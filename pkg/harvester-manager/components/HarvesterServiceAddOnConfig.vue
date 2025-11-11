@@ -51,21 +51,12 @@ export default {
   },
 
   data() {
-    const annotations = this.resource?.metadata?.annotations || {};
-
-    const harvesterAddOnConfig = {};
-
-    HARVESTER_ADD_ON_CONFIG.forEach((c) => {
-      harvesterAddOnConfig[c.variableName] = annotations[c.key] || c.default;
-    });
-
-    const showShareIP = !!annotations[HCI_LABELS_ANNOTATIONS.PRIMARY_SERVICE];
-
     return {
-      ...harvesterAddOnConfig,
-      showShareIP,
-      rke2Versions: {},
-      network:      annotations[HCI_LABELS_ANNOTATIONS.CLOUD_PROVIDER_NETWORK] || ''
+      ipam:          this.resource?.metadata?.annotations?.[HCI_LABELS_ANNOTATIONS.CLOUD_PROVIDER_IPAM] || 'dhcp',
+      sharedService: this.resource?.metadata?.annotations?.[HCI_LABELS_ANNOTATIONS.PRIMARY_SERVICE] || '',
+      showShareIP:   !!this.resource?.metadata?.annotations?.[HCI_LABELS_ANNOTATIONS.PRIMARY_SERVICE],
+      rke2Versions:  {},
+      network:       this.resource?.metadata?.annotations?.[HCI_LABELS_ANNOTATIONS.CLOUD_PROVIDER_NETWORK] || ''
     };
   },
 
