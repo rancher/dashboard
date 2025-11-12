@@ -39,45 +39,33 @@ export default {
     RcSeparator,
   },
 
-  data() {
-    const sideNavServiceInitialized = sideNavService.initialized;
+  beforeCreate() {
+    // The helper must exist before data and the (immediate) watchers are initialised
+    this.sideNavServiceInitialized = sideNavService.initialized;
 
     sideNavService.init(this.$store);
+  },
 
-    const { displayVersion, fullVersion } = getVersionInfo(this.$store);
-    const hasProvCluster = this.$store.getters[`management/schemaFor`](CAPI.RANCHER_CLUSTER);
-
-    const canPagination = this.$store.getters[`management/paginationEnabled`]({
-      id:      MANAGEMENT.CLUSTER,
-      context: 'side-bar',
-    }) && this.$store.getters[`management/paginationEnabled`]({
-      id:      CAPI.RANCHER_CLUSTER,
-      context: 'side-bar',
-    });
-    const helper = sideNavService.helper;
-    const provClusters = !canPagination && hasProvCluster ? this.$store.getters[`management/all`](CAPI.RANCHER_CLUSTER) : [];
-    const mgmtClusters = !canPagination ? this.$store.getters[`management/all`](MANAGEMENT.CLUSTER) : [];
-
-    if (!canPagination || !sideNavServiceInitialized) {
+  created() {
+    if (!this.canPagination || !this.sideNavServiceInitialized) {
       // Reduce the impact of the initial load, or properly initialised
       // Doing this here means we don't need an 'immediate' on the watches below
       const args = {
-        pinnedIds:  this.$store.getters['prefs/get'](PINNED_CLUSTERS),
-        recentIds:  this.$store.getters['prefs/get'](RECENT_CLUSTERS),
+        pinnedIds:  this.pinnedIds,
+        recentIds:  this.recentIds,
         searchTerm: '',
       };
 
-      helper.update(args);
+      this.helper.update(args);
     }
+  },
 
+  data() {
     return {
       shown:             false,
       switcherOpen:      false,
-      displayVersion,
-      fullVersion,
       versionClipped:    false,
       clusterFilter:     '',
-      hasProvCluster,
       loadingMoreOthers: false,
       listFailed:        false,
       // Drag-reorder of the pinned shelf. `dragId` is the row being held; `dragOrder` is the ids in the
@@ -95,14 +83,11 @@ export default {
       // Pin/unpin changes the shelf under the user; nothing else in the nav says so out loud.
       navAnnouncement:   '',
 
-      canPagination,
-      helper,
+      helper:                      sideNavService.helper,
       debouncedHelperUpdateSlow:   debounce((...args) => this.helper.update(...args), 1000),
       debouncedHelperUpdateQuick:  debounce((...args) => this.helper.update(...args), 200),
       debouncedHelperUpdateSearch: debounce((...args) => this.helper.update(...args), SEARCH_DEBOUNCE),
       debouncedResetOthers:        debounce(() => this.resetOthersList(), SEARCH_DEBOUNCE),
-      provClusters,
-      mgmtClusters,
     };
   },
 
@@ -110,6 +95,36 @@ export default {
     ...mapGetters(['clusterId']),
     ...mapGetters(['clusterReady', 'isRancher', 'currentCluster', 'currentProduct', 'isRancherInHarvester']),
     ...mapGetters({ features: 'features/get' }),
+
+    displayVersion() {
+      return getVersionInfo(this.$store).displayVersion;
+    },
+
+    fullVersion() {
+      return getVersionInfo(this.$store).fullVersion;
+    },
+
+    hasProvCluster() {
+      return this.$store.getters[`management/schemaFor`](CAPI.RANCHER_CLUSTER);
+    },
+
+    canPagination() {
+      return this.$store.getters[`management/paginationEnabled`]({
+        id:      MANAGEMENT.CLUSTER,
+        context: 'side-bar',
+      }) && this.$store.getters[`management/paginationEnabled`]({
+        id:      CAPI.RANCHER_CLUSTER,
+        context: 'side-bar',
+      });
+    },
+
+    provClusters() {
+      return !this.canPagination && this.hasProvCluster ? this.$store.getters[`management/all`](CAPI.RANCHER_CLUSTER) : [];
+    },
+
+    mgmtClusters() {
+      return !this.canPagination ? this.$store.getters[`management/all`](MANAGEMENT.CLUSTER) : [];
+    },
 
     pinnedIds() {
       return this.$store.getters['prefs/get'](PINNED_CLUSTERS);
