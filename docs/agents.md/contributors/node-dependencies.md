@@ -14,3 +14,4 @@ Dependencies are managed via `package.json` and `yarn` (Yarn Berry, pinned throu
 - Pin exact versions (no `^` or `~`) for dependencies, dev dependencies and `resolutions`. Pin GitHub actions and reusable workflows to a commit SHA
   - Peer dependencies are the exception: use a range whose floor is the lowest version the code works with, so consumers aren't forced onto one exact version
 - Each `resolutions` entry needs a note of why it's there and when it can be removed
+- Yarn runs `package.json` scripts through its own portable shell, which aborts with `Unbound variable "FOO"` when a script references an unset `$FOO`. Write `${FOO:-}` instead, unquoted, so an unset variable expands to no argument at all the way `sh` did. Quoting it as `"${FOO:-}"` passes an empty argument instead, which breaks scripts that branch on `[ $# -eq 1 ]`. Only scripts Yarn evaluates are affected; files under `./scripts/` still run under `bash`
