@@ -3,7 +3,7 @@ import { QUOTA_COMPUTED, TYPES, isEmptyLimit } from './shared';
 import Banner from '@components/Banner/Banner.vue';
 import ResourceQuota from '@shell/components/form/ResourceQuota/ResourceQuotaEntry.vue';
 import { RcButton } from '@components/RcButton';
-import { uniqueId } from 'lodash';
+import { uniq, uniqueId } from 'lodash';
 import { _VIEW } from '@shell/config/query-params';
 
 export default {
@@ -71,12 +71,28 @@ export default {
     isView() {
       return this.mode === _VIEW;
     },
+
+    /**
+     * Custom resource identifiers used by more than one row. Each identifier is a single key in the spec, so
+     * saving would keep one of the rows and silently drop the rest
+     */
+    duplicateIdentifiers() {
+      const identifiers = this.resourceQuotas
+        .filter((quota) => quota.resourceType === TYPES.EXTENDED && quota.resourceIdentifier)
+        .map((quota) => quota.resourceIdentifier);
+
+      return uniq(identifiers.filter((identifier, index) => identifiers.indexOf(identifier) !== index));
+    },
   },
 
   methods: {
     isValid() {
       if (this.isView) {
         return true;
+      }
+
+      if (this.duplicateIdentifiers.length > 0) {
+        return false;
       }
 
       return !this.resourceQuotas.some(
@@ -98,6 +114,10 @@ export default {
 
     removeResource(id) {
       this.resourceQuotas = this.resourceQuotas.filter((quota) => quota.id !== id);
+    },
+
+    isDuplicateIdentifier(quota) {
+      return quota.resourceType === TYPES.EXTENDED && this.duplicateIdentifiers.includes(quota.resourceIdentifier);
     },
 
     remainingTypes(currentType) {
@@ -236,6 +256,7 @@ export default {
         v-model:namespace-default-limit="resourceQuota.namespaceDefaultLimit"
         :index="resourceQuotaIndex + 1"
         :types="remainingTypes(resourceQuota.resourceType)"
+        :duplicate="isDuplicateIdentifier(resourceQuota)"
         :mode="mode"
         @remove="removeResource"
       />

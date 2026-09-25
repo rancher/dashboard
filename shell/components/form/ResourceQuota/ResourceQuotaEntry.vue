@@ -16,6 +16,7 @@ const props = defineProps<{
   index: number,
   mode: string,
   types: any[],
+  duplicate?: boolean,
 }>();
 
 const emit = defineEmits(['remove']);
@@ -54,7 +55,12 @@ const requiredRule = (key: string) => (value: string | number | null | undefined
   return isEmptyLimit(value) ? t(key) : undefined;
 };
 
-const customTypeRules = computed(() => (isCustom.value && !isView.value ? [requiredRule('resourceQuota.errors.customTypeRequired')] : []));
+// A custom identifier is a single key in the spec, so it has to be set and unique
+const customTypeRule = (value: string | number | null | undefined) => {
+  return requiredRule('resourceQuota.errors.customTypeRequired')(value) || (props.duplicate ? t('resourceQuota.errors.duplicateIdentifier') : undefined);
+};
+
+const customTypeRules = computed(() => (isCustom.value && !isView.value ? [customTypeRule] : []));
 const projectLimitRules = computed(() => (isView.value ? [] : [requiredRule('resourceQuota.errors.projectLimitRequired')]));
 const namespaceDefaultLimitRules = computed(() => (isView.value ? [] : [requiredRule('resourceQuota.errors.namespaceDefaultLimitRequired')]));
 
