@@ -148,7 +148,7 @@ export default {
     <template #actions>
       <div class="buttons">
         <rc-button
-          variant="secondary"
+          variant="outline"
           size="large"
           class="mr-10"
           @click="close"
@@ -165,7 +165,7 @@ export default {
 
         <rc-button
           v-else
-          variant="primary"
+          variant="solid"
           size="large"
           :disabled="!canSubmit"
           @click="apply"
