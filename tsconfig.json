@@ -15,6 +15,7 @@
     "isolatedModules": true,
     "noEmit": false,
     "esModuleInterop": true,
+    "resolveJsonModule": true,
     "baseUrl": ".",
     "rootDir": ".",
     "types": [
