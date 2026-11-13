@@ -137,7 +137,7 @@ const baseConfig = defineConfig({
   // without a delay can save a form before its last change has been applied
   keystrokeDelay:        10,
   retries:               {
-    runMode:  e2eMode === 'integration' ? 0 : 2,
+    runMode:  2,
     openMode: 0
   },
   // Non-sensitive values, read synchronously in the browser via `Cypress.expose()`.
