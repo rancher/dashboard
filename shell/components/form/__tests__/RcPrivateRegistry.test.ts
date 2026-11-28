@@ -5,6 +5,7 @@ import { Checkbox } from '@components/Form/Checkbox';
 import LabeledInput from '@components/Form/LabeledInput/LabeledInput.vue';
 import RcSelectOrCreateAuthSecret from '@shell/components/form/RcSelectOrCreateAuthSecret.vue';
 import { AUTH_TYPE } from '@shell/config/types';
+import { PRIVATE_REGISTRY_CONTEXT } from '@shell/components/form/PrivateRegistry.constants';
 
 const buildStore = (): Store<any> => {
   return createStore({
@@ -56,6 +57,17 @@ describe('rcPrivateRegistry', () => {
       const wrapper = mountRcPrivateRegistry({ enabled: true });
 
       expect(wrapper.emitted('update:enabled')).toBeUndefined();
+    });
+  });
+
+  describe('auth secret selector', () => {
+    it.each([
+      PRIVATE_REGISTRY_CONTEXT.PROVISIONING,
+      PRIVATE_REGISTRY_CONTEXT.IMPORTING,
+    ])('should not offer SSH key secrets in the %p context', (context) => {
+      const wrapper = mountRcPrivateRegistry({ enabled: true, context });
+
+      expect(wrapper.findComponent(RcSelectOrCreateAuthSecret).props('allowSsh')).toBe(false);
     });
   });
 
