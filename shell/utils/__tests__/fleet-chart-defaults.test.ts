@@ -72,6 +72,7 @@ describe('utils: fleet-chart-defaults', () => {
 
       return {
         dispatch,
+        commit:  jest.fn(),
         chartGetter,
         getters: {
           'management/schemaFor': jest.fn(() => schema),
