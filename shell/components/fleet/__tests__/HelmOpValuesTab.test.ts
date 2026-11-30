@@ -1,7 +1,7 @@
 import { shallowMount } from '@vue/test-utils';
 import HelmOpValuesTab from '@shell/components/fleet/HelmOpValuesTab.vue';
 import { _EDIT, _VIEW } from '@shell/config/query-params';
-import { EDITOR_MODES } from '@shell/components/YamlEditor.vue';
+import { EDITOR_MODES } from '@shell/components/YamlEditor';
 
 describe('component: HelmOpValuesTab', () => {
   const defaultProps = {
