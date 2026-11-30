@@ -274,6 +274,58 @@ describe('actions', () => {
       expect(commit).toHaveBeenCalledWith('clusterReady', true);
       expect(names.indexOf('federatorMissing')).toBeLessThan(names.indexOf('clusterReady'));
     });
+
+    it('loads the cluster into the management store when find returned an uncached model', async() => {
+      const cluster = { id: 'c-abc', isReady: true };
+      const commit = jest.fn();
+      const dispatch = jest.fn((action: string) => {
+        if (action === 'management/find') {
+          return Promise.resolve(cluster);
+        }
+
+        return Promise.resolve();
+      });
+      const storeGetters = {
+        'cluster/schemaFor':    () => undefined,
+        'management/schemaFor': () => undefined,
+        'management/byId':      () => undefined,
+        'prefs/get':            () => ({}),
+      };
+
+      await actions.loadCluster({
+        state: { managementReady: true }, commit, dispatch, getters: storeGetters, rootGetters: {}
+      }, {
+        id: 'c-abc', product: 'explorer', oldProduct: undefined, oldPkg: undefined, newPkg: undefined, targetRoute: undefined
+      });
+
+      expect(dispatch).toHaveBeenCalledWith('management/load', { data: cluster, invalidatePageCache: false });
+    });
+
+    it('does not reload the cluster when it is already in the management store', async() => {
+      const cluster = { id: 'c-abc', isReady: true };
+      const commit = jest.fn();
+      const dispatch = jest.fn((action: string) => {
+        if (action === 'management/find') {
+          return Promise.resolve(cluster);
+        }
+
+        return Promise.resolve();
+      });
+      const storeGetters = {
+        'cluster/schemaFor':    () => undefined,
+        'management/schemaFor': () => undefined,
+        'management/byId':      () => cluster,
+        'prefs/get':            () => ({}),
+      };
+
+      await actions.loadCluster({
+        state: { managementReady: true }, commit, dispatch, getters: storeGetters, rootGetters: {}
+      }, {
+        id: 'c-abc', product: 'explorer', oldProduct: undefined, oldPkg: undefined, newPkg: undefined, targetRoute: undefined
+      });
+
+      expect(dispatch).not.toHaveBeenCalledWith('management/load', expect.anything());
+    });
   });
 
   describe('onLogout', () => {

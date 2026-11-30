@@ -1066,6 +1066,10 @@ export const actions = {
         console.warn('Cluster is not ready, cannot load it:', cluster.nameDisplay); // eslint-disable-line no-console
         throw new Error('Unready cluster');
       }
+
+      if (!getters['management/byId']?.(MANAGEMENT.CLUSTER, id)) {
+        await dispatch('management/load', { data: cluster, invalidatePageCache: false });
+      }
     } catch (e) {
       console.warn('Failed to find cluster, or cluster is not ready. Cluster:', id, '.Error: ', e); // eslint-disable-line no-console
       commit('clusterId', null);
