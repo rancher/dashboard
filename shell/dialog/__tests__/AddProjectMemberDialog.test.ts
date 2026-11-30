@@ -46,6 +46,16 @@ describe('component: AddProjectMemberDialog', () => {
 
       expect(createButton().props('disabled')).toBe(false);
     });
+
+    it('should disable Create when a member is selected but no role templates are selected', async() => {
+      wrapper = createWrapper({ saveInModal: true });
+
+      await selectMember('local://u-abc12');
+      wrapper.findComponent(ProjectMemberEditor).props('value').roleTemplateIds = [];
+      await nextTick();
+
+      expect(createButton().props('disabled')).toBe(true);
+    });
   });
 
   describe('when handing the bindings back to the caller', () => {
@@ -74,6 +84,16 @@ describe('component: AddProjectMemberDialog', () => {
       await selectMember('local://u-abc12');
 
       expect(addButton().attributes('disabled')).toBeUndefined();
+    });
+
+    it('should disable Add when a member is selected but no role templates are selected', async() => {
+      wrapper = createWrapper();
+
+      await selectMember('local://u-abc12');
+      wrapper.findComponent(ProjectMemberEditor).props('value').roleTemplateIds = [];
+      await nextTick();
+
+      expect(addButton().attributes('disabled')).toStrictEqual('');
     });
   });
 });

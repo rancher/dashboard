@@ -129,6 +129,7 @@ describe('Cluster Project and Members', { tags: ['@explorer2', '@adminUser'] }, 
     projectMembership.triggerAddProjectMemberAction('default');
     projectMembership.selectProjectCustomPermission();
     projectMembership.selectClusterOrProjectMember(username);
+    cy.get('[data-testid="card-actions-slot"] button.role-primary').should('be.disabled');
     projectMembership.checkTheseProjectCustomPermissions([0, 1]);
 
     cy.intercept('POST', '/v3/projectroletemplatebindings').as('createProjectMembership');
