@@ -146,6 +146,39 @@ assertBuiltPkgs() {
   echo "build-pkg produced '${ACTUAL}' as expected"
 }
 
+# Shell 3.0.x depends on Yarn Classic, so starting from it puts Classic in the app's
+# node_modules/.bin, which `npm init` puts first on PATH. The update has to install with
+# the Yarn the app pins rather than that one.
+UPDATE_FROM_SHELL_VERSION="3.0.14"
+
+verifyExtensionUpdate() {
+  echo "Verifying extension update from @rancher/shell ${UPDATE_FROM_SHELL_VERSION}"
+
+  FORCE_COLOR=true yarn create @rancher/extension upd-pkg --app-name upd-app | cat
+
+  pushd upd-app > /dev/null
+
+  node -e 'const fs = require("fs"); const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")); pkg.dependencies["@rancher/shell"] = process.argv[1]; fs.writeFileSync("package.json", `${ JSON.stringify(pkg, null, 2) }\n`);' "${UPDATE_FROM_SHELL_VERSION}"
+
+  yarn install --no-immutable
+
+  # The update refuses to run outside a clean git repository
+  git init -q
+  git add -A
+  git -c user.name=ci -c user.email=ci@localhost commit -qm init
+
+  npm init -y @rancher/extension@${SHELL_VERSION} -- --update
+
+  if git diff --quiet yarn.lock; then
+    echo "The update did not change yarn.lock"
+    exit 1
+  fi
+
+  FORCE_COLOR=true yarn build-pkg upd-pkg | cat
+
+  popd > /dev/null
+}
+
 # Publish shell pkg (tag is needed as publish-shell is optimized to work with release-shell-pkg workflow)
 echo "Publishing Shell package to local registry"
 yarn install --immutable
@@ -210,8 +243,11 @@ if [ "${SKIP_STANDALONE}" == "false" ]; then
   FORCE_COLOR=true yarn build-pkg | cat
   assertBuiltPkgs "test-pkg-0.1.0" "test-pkg-2-0.1.0"
 
-  echo "Cleaning temporary dir"
   popd > /dev/null
+
+  verifyExtensionUpdate
+
+  echo "Cleaning temporary dir"
 
   if [ "${TEST_PERSIST_BUILD}" != "true" ]; then
     echo "Removing folder ${DIR}"

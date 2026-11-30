@@ -50,12 +50,23 @@ appPackage.dependencies['@rancher/shell'] = shellVersion;
 
 fs.writeFileSync(path.join(dest, 'package.json'), `${ JSON.stringify(appPackage, null, 2) }\n`);
 
+// `npm init @rancher/extension -- --update` puts the app's node_modules/.bin first on PATH, and
+// @rancher/shell 3.0.x and earlier install Yarn Classic there, which refuses a project pinned to
+// Yarn Berry. Go through Corepack for those projects so the pinned version runs instead.
+const usesYarnBerry = /^yarn@(?!1\.)/.test(appPackage.packageManager || '');
+const [installCmd, installArgs] = usesYarnBerry ? ['corepack', ['yarn', 'install', '--no-immutable']] : ['yarn', ['install', '--no-immutable']];
+
 // The update rewrites package.json, so the lockfile has to change. Yarn Classic accepts the flag too.
-const install = spawnSync(`yarn`, ['install', '--no-immutable'], {
+const install = spawnSync(installCmd, installArgs, {
   cwd:   dest,
   shell: false,
   stdio: ['ignore', process.stdout, process.stderr],
 });
+
+if (install.error?.code === 'ENOENT' && usesYarnBerry) {
+  console.error(`package.json was updated, but Corepack is needed to run ${ appPackage.packageManager } and was not found. Install it (npm install -g corepack), then run: corepack yarn install --no-immutable`); // eslint-disable-line no-console
+  process.exit(1);
+}
 
 if (install.status !== 0) {
   process.exit(install.status ?? 1);
