@@ -6,8 +6,6 @@
 # The script runs `yarn why` for each dependency and generates a clear report of whether any
 # of the dependencies re used
 
-DIR=$(cd $(dirname $0)/..; pwd)
-
 CYAN="\033[96m"
 YELLOW="\033[93m"
 RESET="\033[0m"
@@ -15,10 +13,6 @@ BOLD="\033[1m"
 
 COUNT=0
 LIST=""
-
-FILE=$DIR/check.txt
-
-TOTAL=$(sed -n '$=' $FILE)
 
 echo -e "${CYAN}Dependency Checker${RESET}"
 echo -e "${CYAN}------------------${RESET}"
@@ -30,6 +24,7 @@ if [ -z "$1" ]; then
 fi
 
 FILE=$1
+TOTAL=$(sed -n '$=' "$FILE")
 
 echo -e "Checking dependencies listed in file: ${CYAN}${FILE}${RESET}"
 echo ""
@@ -40,15 +35,19 @@ echo ""
 while IFS= read -r line || [ -n "$line" ]; do
   echo -e "${CYAN}Checking: $line${RESET}"
 
-  TEXT=$(yarn why $line --no-progress 2>&1)
-  OUT=$(grep "error We couldn't find a match" <<< "$TEXT")
+  # Yarn 4 prints nothing and exits 0 when no package depends on the dependency
+  if ! TEXT=$(yarn why "$line" 2>&1 < /dev/null); then
+    echo -e "${YELLOW}${BOLD} Error: yarn why failed for $line${RESET}"
+    echo "$TEXT"
+    exit 1
+  fi
 
-  if [ $? -eq 1 ]; then
+  if [ -n "$TEXT" ]; then
     echo -e "${YELLOW}${BOLD} Warning: $line is used${RESET}"
     COUNT=$((COUNT+1))
     LIST+="    $line\n"
   fi
-done < $FILE
+done < "$FILE"
 
 echo ""
 echo -e "${CYAN}Check completed${RESET}"
