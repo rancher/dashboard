@@ -386,8 +386,6 @@ export default {
       } else {
         delete spec[key];
       }
-
-      this.updateCachedAuthVal(val, key);
     },
 
     updateTargets(value) {
@@ -506,6 +504,7 @@ export default {
 
       await this.$nextTick(() => {
         this.updateAuth(secret.metadata.name, name);
+        this.updateCachedAuthVal(secret.metadata.name, name);
       });
 
       return secret;

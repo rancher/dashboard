@@ -122,6 +122,11 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
       gitRepoCreatePage.gitAuthSelectOrCreate().createSSHAuth('test1', 'test1', 'KNOWN_HOSTS');
       gitRepoCreatePage.helmAuthSelectOrCreate().createBasicAuth('test', 'test');
       gitRepoCreatePage.setHelmRepoURLRegex(helmRepoURLRegex);
+
+      gitRepoCreatePage.resourceDetail().createEditView().previousPage();
+      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
+      gitRepoCreatePage.helmRepoURLRegex().value().should('eq', helmRepoURLRegex);
+
       // #Percy tests
       gitRepoCreatePage.displaySelfHealingInformationMessage();
 

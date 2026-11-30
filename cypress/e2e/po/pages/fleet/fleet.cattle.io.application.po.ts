@@ -82,8 +82,12 @@ export class FleetGitRepoCreateEditPo extends BaseDetailPagePo {
     return LabeledInputPo.byLabel(this.self(), 'Repository URL').set(url);
   }
 
+  helmRepoURLRegex() {
+    return LabeledInputPo.bySelector(this.self(), '[data-testid="gitrepo-helm-repo-url-regex"]');
+  }
+
   setHelmRepoURLRegex(regexStr = 'https://charts.rancher.io/*') {
-    return LabeledInputPo.bySelector(this.self(), '[data-testid="gitrepo-helm-repo-url-regex"]').set(regexStr);
+    return this.helmRepoURLRegex().set(regexStr);
   }
 
   setGitRepoPath(path: string) {

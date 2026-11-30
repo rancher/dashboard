@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
 import { _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
 import { AUTH_TYPE } from '@shell/config/types';
 import { base64Encode } from '@shell/utils/crypto';
@@ -461,5 +461,70 @@ describe('view: fleet.cattle.io.gitrepo, the credential a policy defaults to - s
     await wrapper.vm.applyPolicyDefaults();
 
     expect(wrapper.vm.value.spec.clientSecretName).toBeFalsy();
+  });
+});
+
+describe('view: fleet.cattle.io.gitrepo, Helm Repos URL regex - should', () => {
+  const regex = 'https://charts.example.com/.*';
+
+  const mountWithRegex = (selected: string) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }, { spec: { helmRepoURLRegex: regex } }));
+
+    wrapper.vm.updateCachedAuthVal({ selected }, 'helmSecretName');
+
+    return wrapper;
+  };
+
+  it.each([
+    AUTH_TYPE._BASIC,
+    AUTH_TYPE._SSH,
+  ])('keep the regex when the %s secret created in the form is selected again', (selected) => {
+    const wrapper = mountWithRegex(selected);
+
+    wrapper.vm.updateAuth(null, 'helmSecretName');
+    wrapper.vm.updateCachedAuthVal({ selected }, 'helmSecretName');
+
+    expect(wrapper.vm.value.spec.helmRepoURLRegex).toStrictEqual(regex);
+    expect(wrapper.vm.displayHelmRepoUrlRegex).toStrictEqual(true);
+    expect(wrapper.vm.tempCachedValues.helmSecretName).toStrictEqual({ selected });
+  });
+
+  it('remove the regex when Helm authentication is set to None', () => {
+    const wrapper = mountWithRegex(AUTH_TYPE._BASIC);
+
+    wrapper.vm.updateAuth(null, 'helmSecretName');
+    wrapper.vm.updateCachedAuthVal({ selected: AUTH_TYPE._NONE }, 'helmSecretName');
+
+    expect(wrapper.vm.value.spec.helmRepoURLRegex).toBeUndefined();
+    expect(wrapper.vm.displayHelmRepoUrlRegex).toStrictEqual(false);
+  });
+});
+
+describe('view: fleet.cattle.io.gitrepo, doCreate - should', () => {
+  const originalDispatch = mockStore.dispatch;
+
+  afterEach(() => {
+    mockStore.dispatch = originalDispatch;
+  });
+
+  it('not create the secret again on a second save', async() => {
+    const fakeSecret: any = {
+      metadata: { name: 'helmrepo-auth-abc' },
+      save:     jest.fn().mockResolvedValue(undefined),
+    };
+
+    mockStore.dispatch = jest.fn().mockResolvedValue(fakeSecret);
+
+    const wrapper = shallowMount(GitRepoComponent, initGitRepo({ mode: _CREATE }));
+
+    wrapper.vm.updateCachedAuthVal({
+      selected: AUTH_TYPE._BASIC, publicKey: 'user', privateKey: 'pass'
+    }, 'helmSecretName');
+
+    await wrapper.vm.doCreateSecrets();
+    await wrapper.vm.doCreateSecrets();
+
+    expect(fakeSecret.save).toHaveBeenCalledTimes(1);
+    expect(wrapper.vm.value.spec.helmSecretName).toStrictEqual('helmrepo-auth-abc');
   });
 });
