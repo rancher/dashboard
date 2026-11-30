@@ -13,6 +13,7 @@ The following two concepts are important to understand for UI extension developm
 - **Node.js Version:**
   - For the latest version, you will need Node.js **version `v24`** (tested with `v24.14.0`).
 - Corepack enabled: `corepack enable`. The development app pins its Yarn version in the `packageManager` field of `package.json`, and Corepack runs that version. Yarn Classic installed with `npm install -g yarn` refuses to run in the development app.
+  - Node.js 25 and later no longer include Corepack. Install it first with `npm install -g corepack`. If a global Yarn Classic is already installed, that install fails with `EEXIST`; remove Yarn Classic first (for example `npm uninstall -g yarn`).
 - Have a Rancher system up and running. See https://ranchermanager.docs.rancher.com/getting-started/installation-and-upgrade
 
 ---
@@ -41,6 +42,16 @@ cd my-app && yarn install --no-immutable
 This command will create a new development app in a folder called `my-app` and also creates your first extension package, also named `my-app` (inside `/pkg` folder), populating it with the minimum files needed for your extension.
 
 > NOTE: `--no-immutable` is only needed for this very first install. The development app ships a `.yarnrc.yml` with `enableImmutableInstalls: true`, and Yarn refuses to *create* a missing `yarn.lock` under an immutable install. Once the lockfile exists, use plain `yarn install` so that an unexpected dependency bump fails the install instead of being silently written to `yarn.lock`. Commit the generated `yarn.lock`.
+
+> NOTE: Yarn 4 does not read `.npmrc`. To install from a private or air-gapped npm registry, configure it in the development app's `.yarnrc.yml` instead, with `npmRegistryServer` for the default registry and `npmScopes` for a scoped registry. Read tokens from the environment rather than committing them:
+>
+> ```yaml
+> npmRegistryServer: "https://npm.example.com"
+> npmScopes:
+>   my-org:
+>     npmRegistryServer: "https://npm.pkg.example.com"
+>     npmAuthToken: "${NPM_TOKEN:-}"
+> ```
 
 > NOTE: the `npm init` command must always use the same tag as the one that generated it. See examples below.
 

@@ -13,6 +13,8 @@ Prerequisites:
 
   Yarn Classic installed with `npm install --global yarn` refuses to run in this repository.
 
+  Node 25 and later no longer include Corepack. Install it first with `npm install --global corepack`. If a global Yarn Classic is already installed, that install fails with `EEXIST`; remove Yarn Classic first (for example `npm uninstall --global yarn`).
+
 Run:
 
 ```bash
