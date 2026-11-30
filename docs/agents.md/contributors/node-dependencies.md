@@ -2,7 +2,7 @@
 
 Dependencies are managed via `package.json` and `yarn` (Yarn Berry, pinned through the `packageManager` field and activated with Corepack)
 
-- To install dependencies use `yarn install`. Every `.yarnrc.yml` sets `enableImmutableInstalls: true`, so this fails if the dependencies and versions listed in `package.json` are out of step with the `yarn.lock` file, rather than silently rewriting the lockfile. Never work around this by passing `--no-immutable`
+- To install dependencies use `yarn install`. Every `.yarnrc.yml` sets `enableImmutableInstalls: true`, so this fails if the dependencies and versions listed in `package.json` are out of step with the `yarn.lock` file, rather than silently rewriting the lockfile. Never work around this by passing `--no-immutable`. The one exception is resolving merge conflicts in `yarn.lock` after a merge or rebase: an immutable install refuses a conflicted lockfile, so run `yarn install --no-immutable` to let Yarn resolve the conflict, then review the resulting `yarn.lock` diff before committing
 - To add a dependency use `yarn add -E ...`
 - To upgrade a dependency use `yarn up -E ...`
 - Always pass `--exact` (`-E`). Without it `yarn add`/`yarn up` write a caret range, which breaks the rule that all dependencies are pinned to a specific patch version

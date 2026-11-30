@@ -26,14 +26,14 @@ Under an immutable install Yarn regenerates the lockfile in memory, compares it 
 
 Immutability applies only to `yarn install`. `yarn add ...` and `yarn up ...` are unaffected and update `yarn.lock` as normal.
 
-For the rare case where `yarn install` must rebuild the lockfile, use one of the following:
+For the rare case where `yarn install` must rebuild the lockfile, such as resolving merge conflicts in `yarn.lock` after a merge or rebase, use one of the following:
 
 ```sh
 yarn install --no-immutable
 YARN_ENABLE_IMMUTABLE_INSTALLS=false yarn install
 ```
 
-Do not use these to work around a failing install in this repository. A failure means `package.json` and `yarn.lock` have drifted, and the fix is to make the intended change with `yarn add`/`yarn up` and commit the lockfile.
+Do not use these to work around a failing install in this repository. A failure means `package.json` and `yarn.lock` have drifted, and the fix is to make the intended change with `yarn add`/`yarn up` and commit the lockfile. After resolving a merge conflict, review the resulting `yarn.lock` diff before committing it.
 
 ### Minimum release age
 
