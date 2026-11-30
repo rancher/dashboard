@@ -486,7 +486,7 @@ describe('view: fleet.cattle.io.gitrepo, Helm Repos URL regex - should', () => {
 
     expect(wrapper.vm.value.spec.helmRepoURLRegex).toStrictEqual(regex);
     expect(wrapper.vm.displayHelmRepoUrlRegex).toStrictEqual(true);
-    expect(wrapper.vm.tempCachedValues.helmSecretName).toStrictEqual({ selected });
+    expect(wrapper.vm.tempCachedValues).toHaveProperty('helmSecretName', { selected });
   });
 
   it('remove the regex when Helm authentication is set to None', () => {
