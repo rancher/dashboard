@@ -332,6 +332,34 @@ describe('component: MoveNamespaceDialog', () => {
       expect(saved.setLabel).toHaveBeenCalledTimes(1);
       expect(failed.setLabel).toHaveBeenCalledTimes(2);
       expect(failed.setLabel).toHaveBeenLastCalledWith('field.cattle.io/projectId', undefined);
+      expect(wrapper.vm.errors).toStrictEqual(['test-namespace: Save failed']);
+    });
+
+    it('should not restore the old project when the save refreshed the namespace', async() => {
+      const namespace = createMockNamespace('p-abc123');
+
+      namespace.metadata = {
+        resourceVersion: '1',
+        labels:          { 'field.cattle.io/projectId': 'p-abc123' },
+        annotations:     { 'field.cattle.io/projectId': 'local:p-abc123' }
+      };
+      // on a 409 save() loads the latest namespace before rejecting
+      namespace.save.mockImplementation(() => {
+        namespace.metadata.resourceVersion = '2';
+
+        return Promise.reject(Object.assign(new Error('conflict'), { _status: 409 }));
+      });
+
+      wrapper = mountComponent({ resources: [namespace] });
+      await wrapper.vm.$options.fetch.call(wrapper.vm);
+
+      wrapper.vm.targetProject = 'p-def456';
+
+      await wrapper.vm.move(jest.fn());
+
+      expect(namespace.setLabel).toHaveBeenCalledTimes(1);
+      expect(namespace.setAnnotation).toHaveBeenCalledTimes(1);
+      expect(wrapper.vm.errors).toHaveLength(1);
     });
 
     it('should clear previous errors when moving again', async() => {
