@@ -233,4 +233,127 @@ describe('component: SelectOrCreateAuthSecret', () => {
       expect(optionValues).not.toContain('default/plain');
     });
   });
+
+  describe('matching auth types', () => {
+    const secret = (type: string, name: string, extra = {}) => ({
+      _type:          type,
+      id:             `default/${ name }`,
+      dataPreview:    'preview',
+      subTypeDisplay: 'type',
+      metadata:       { name, namespace: 'default' },
+      ...extra,
+    });
+    const sshSecret = secret('kubernetes.io/ssh-auth', 'ssh');
+    const basicSecret = secret('kubernetes.io/basic-auth', 'basic');
+    const githubAppSecret = secret('Opaque', 'gh-app', { isGithubApp: true });
+    const rkeSecret = secret('rke.cattle.io/auth-config', 'rke');
+
+    const matchingSetup = (props: any, selected: any = AUTH_TYPE._NONE, secrets: any = { allSecrets: [sshSecret, basicSecret, githubAppSecret] }) => mount(SelectOrCreateAuthSecret, {
+      ...requiredSetup(),
+      props: {
+        mode:               _EDIT,
+        namespace:          'default',
+        value:              {},
+        allowGithubApp:     true,
+        registerBeforeHook: () => {},
+        ...props,
+      },
+      data() {
+        return { ...secrets, selected } as any;
+      }
+    });
+
+    const optionValues = (wrapper: any) => wrapper.vm.options.map((o: any) => o.value).filter((v: any) => v);
+
+    it.each([
+      [[AUTH_TYPE._SSH], [AUTH_TYPE._SSH, AUTH_TYPE._NONE, 'default/ssh']],
+      [[AUTH_TYPE._BASIC, AUTH_TYPE._GITHUB_APP], [AUTH_TYPE._BASIC, AUTH_TYPE._GITHUB_APP, AUTH_TYPE._NONE, 'default/basic', 'default/gh-app']],
+      [null, [AUTH_TYPE._BASIC, AUTH_TYPE._SSH, AUTH_TYPE._GITHUB_APP, AUTH_TYPE._NONE, 'default/ssh', 'default/basic', 'default/gh-app']],
+    ])('should, for matchingAuthTypes %p, offer and list only %p', (matchingAuthTypes, expected) => {
+      expect(optionValues(matchingSetup({ matchingAuthTypes }))).toStrictEqual(expected);
+    });
+
+    it.each([
+      ['allSecrets'],
+      ['filteredSecrets'],
+    ])('should filter secrets from %p by matching auth type', (source) => {
+      const wrapper = matchingSetup({ matchingAuthTypes: [AUTH_TYPE._SSH] }, AUTH_TYPE._NONE, { [source]: [sshSecret, basicSecret] });
+
+      expect(optionValues(wrapper)).toStrictEqual([AUTH_TYPE._SSH, AUTH_TYPE._NONE, 'default/ssh']);
+    });
+
+    it.each([
+      ['S3', { allowS3: true }, AUTH_TYPE._S3],
+      ['RKE', { allowRke: true }, AUTH_TYPE._RKE],
+      ['image pull secret', { fixedImagePullSecret: true }, AUTH_TYPE._IMAGE_PULL_SECRET],
+    ])('should not offer the %p create option when it is not a matching auth type', (_, props, authType) => {
+      const wrapper = matchingSetup({ ...props, matchingAuthTypes: [AUTH_TYPE._SSH] });
+
+      expect(optionValues(wrapper)).not.toContain(authType);
+    });
+
+    it.each([
+      ['S3', { allowS3: true }, AUTH_TYPE._S3],
+      ['RKE', { allowRke: true }, AUTH_TYPE._RKE],
+      ['image pull secret', { fixedImagePullSecret: true }, AUTH_TYPE._IMAGE_PULL_SECRET],
+    ])('should offer the %p create option when it is a matching auth type', (_, props, authType) => {
+      const wrapper = matchingSetup({ ...props, matchingAuthTypes: [authType] });
+
+      expect(optionValues(wrapper)).toContain(authType);
+    });
+
+    it.each([
+      [[AUTH_TYPE._S3], true],
+      [[AUTH_TYPE._SSH], false],
+    ])('should list S3 cloud credentials for matchingAuthTypes %p: %p', (matchingAuthTypes, listed) => {
+      const wrapper = matchingSetup({ allowS3: true, matchingAuthTypes }, AUTH_TYPE._NONE, {
+        allSecrets:    [],
+        allCloudCreds: [{
+          id: 'cattle-global-data:cc-s3', provider: 's3', nameDisplay: 's3', providerDisplay: 'S3'
+        }]
+      });
+
+      expect(optionValues(wrapper).includes('cattle-global-data:cc-s3')).toBe(listed);
+    });
+
+    it('should keep a selected secret of another type, with its usual label', () => {
+      const wrapper = matchingSetup({ matchingAuthTypes: [AUTH_TYPE._SSH] }, 'default/basic');
+
+      expect(optionValues(wrapper)).toStrictEqual([AUTH_TYPE._SSH, AUTH_TYPE._NONE, 'default/ssh', 'default/basic']);
+      expect((wrapper.vm as any).options.find((o: any) => o.value === 'default/basic').label).toStrictEqual('basic (type: preview)');
+    });
+
+    it('should keep a selected create option of another type', () => {
+      const wrapper = matchingSetup({ matchingAuthTypes: [AUTH_TYPE._SSH] }, AUTH_TYPE._BASIC);
+
+      expect(optionValues(wrapper)).toStrictEqual([AUTH_TYPE._BASIC, AUTH_TYPE._SSH, AUTH_TYPE._NONE, 'default/ssh']);
+    });
+
+    it.each([
+      ['a secret of another type', 'default/basic', [AUTH_TYPE._SSH], 'some.warning', true],
+      ['a GitHub App secret on an SSH URL', 'default/gh-app', [AUTH_TYPE._SSH], 'some.warning', true],
+      ['an RKE secret', 'default/rke', [AUTH_TYPE._SSH], 'some.warning', true],
+      ['a create option of another type', AUTH_TYPE._GITHUB_APP, [AUTH_TYPE._SSH], 'some.warning', true],
+      ['a matching secret', 'default/ssh', [AUTH_TYPE._SSH], 'some.warning', false],
+      ['a matching create option', AUTH_TYPE._SSH, [AUTH_TYPE._SSH], 'some.warning', false],
+      ['none', AUTH_TYPE._NONE, [AUTH_TYPE._SSH], 'some.warning', false],
+      ['a secret that is not loaded', 'default/missing', [AUTH_TYPE._SSH], 'some.warning', false],
+      ['an Opaque secret that is not a GitHub App', 'default/plain', [AUTH_TYPE._SSH], 'some.warning', false],
+      ['a secret of a type with no auth type', 'default/docker', [AUTH_TYPE._SSH], 'some.warning', false],
+      ['a secret of another type without a warning key', 'default/basic', [AUTH_TYPE._SSH], null, false],
+      ['a secret without matching types', 'default/basic', null, 'some.warning', false],
+    ])('should show the mismatch warning for %s: %p', (_, selected, matchingAuthTypes, mismatchWarningKey, shown) => {
+      const plainSecret = secret('Opaque', 'plain', { isGithubApp: false });
+      const dockerSecret = secret('kubernetes.io/dockerconfigjson', 'docker');
+      const wrapper = matchingSetup({ matchingAuthTypes, mismatchWarningKey }, selected, { allSecrets: [sshSecret, basicSecret, githubAppSecret, rkeSecret, plainSecret, dockerSecret] });
+
+      expect(wrapper.find('[data-testid="auth-secret-mismatch-warning"]').exists()).toBe(shown);
+    });
+
+    it('should show the mismatch warning with the given label key', () => {
+      const wrapper = matchingSetup({ matchingAuthTypes: [AUTH_TYPE._SSH], mismatchWarningKey: 'some.warning' }, 'default/basic');
+
+      expect(wrapper.findComponent({ name: 'Banner' }).props('labelKey')).toStrictEqual('some.warning');
+    });
+  });
 });
