@@ -97,6 +97,7 @@ export default {
         // The namespace is the same object the list shows, so put the old project back if the save fails
         const previousLabel = namespace.metadata?.labels?.[PROJECT];
         const previousAnnotation = namespace.metadata?.annotations?.[PROJECT];
+        const previousVersion = namespace.metadata?.resourceVersion;
 
         namespace.setLabel(PROJECT, this.targetProject && this.targetProject !== NONE_VALUE ? this.targetProject : null);
         namespace.setAnnotation(PROJECT, clusterWithProjectId);
@@ -104,8 +105,11 @@ export default {
         try {
           await namespace.save();
         } catch (err) {
-          namespace.setLabel(PROJECT, previousLabel);
-          namespace.setAnnotation(PROJECT, previousAnnotation);
+          // On a 409 save() has already loaded the latest namespace, which must not be overwritten
+          if (namespace.metadata?.resourceVersion === previousVersion) {
+            namespace.setLabel(PROJECT, previousLabel);
+            namespace.setAnnotation(PROJECT, previousAnnotation);
+          }
 
           throw err;
         }
