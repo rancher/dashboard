@@ -96,11 +96,12 @@ if [ "$1" == "--verify" ]; then
 else
   echo "Package built successfully in dist/ directory"
   echo ""
-  echo "To test with yarn link:"
-  echo "  cd dist"
-  echo "  yarn install && yarn link"
+  echo "To test with yarn link, run this in your other project:"
+  echo "  yarn link $(pwd)/dist"
   echo ""
-  echo "Then in your other project:"
-  echo "  yarn link '@rancher/cypress'"
+  echo "To undo the link:"
+  echo "  yarn unlink $(pwd)/dist"
+  echo ""
+  echo "These are Yarn 4 commands. In a Yarn 1 project, run 'yarn link' in dist/ and then 'yarn link @rancher/cypress' in your project"
   echo ""
 fi

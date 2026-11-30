@@ -6,6 +6,8 @@ Suppose we are creating a new UI - it will include the Rancher Shell code via it
 
 We can `yarn link` to improve this workflow.
 
+This guide uses Yarn 4, which new extensions are created with. For an extension that still uses Yarn Classic (Yarn 1), see [Yarn Classic extensions](#yarn-classic-extensions).
+
 The published `@rancher/shell` package includes generated type definitions that a checkout of the Dashboard repository does not. Generate them first, from the root of the Dashboard repository:
 
 ```sh
@@ -27,5 +29,19 @@ yarn unlink <path-to-dashboard>/shell
 ```
 
 This allows us to develop a new UI Application and be able to make changes to the Shell - in this use case, we're working against two git repositories, so we need to ensure we commit changes accordingly.
+
+## Yarn Classic extensions
+
+Yarn Classic does not accept a path in `yarn link <path>` and fails with `No registered package found`. Its older two-step flow (`yarn link` inside `shell`, then `yarn link @rancher/shell` in the app) no longer works either, because the Dashboard repository now runs Yarn 4.
+
+Instead, after generating the type definitions as above, point the app's `@rancher/shell` dependency in `package.json` at the `shell` folder with the `link:` protocol:
+
+```json
+"@rancher/shell": "link:<path-to-dashboard>/shell"
+```
+
+Then run `yarn install`. Yarn Classic symlinks the folder into `node_modules`, so changes to the shell code hot-reload. Do not commit this change, or any resulting `yarn.lock` change. To remove the link, restore the original version of `@rancher/shell` and run `yarn install` again.
+
+Use `link:` rather than `file:`, which copies the folder once and does not pick up later changes. Yarn Classic does not support `portal:`.
 
 > Note: This feature is most useful for dashboard developers - generally we encourage the use of the published shell module
