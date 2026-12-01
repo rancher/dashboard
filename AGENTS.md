@@ -142,6 +142,12 @@ When either created, editing, viewing or listing a kubernetes resource the follo
     - Bad - `const a = { .. } as MyInterface`
     - Good - `const a: MyInterface = { .. }`
   - Avoid creating new Typescript Interfaces and Types if they exist already in `shell/types`
+- Lists
+  - List columns should use a path in the resource itself, not a getter on its model
+    - Lists use server-side pagination, so the server does the sorting and filtering. A model getter only exists in the browser
+    - To sort or filter on a column the path must also be indexed server-side (see `docusaurus/docs/extensions/performance/scaling/lists.md` → Choosing fields to display, sort and filter on). For a custom resource add the field to the CRD's `additionalPrinterColumns` and reference it as `metadata.fields.<index>`
+    - Bad - a `priority` model getter that returns `this.spec.priority ?? 0`, used as a column
+    - Good - `priority` given a default in the CRD (`default: 0`), added to `additionalPrinterColumns` and the column references `metadata.fields.<index>`
 
 ## Unit Tests
 
