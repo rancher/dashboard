@@ -18,11 +18,19 @@ To get started, follow the `Getting Started` section.
     - Large pages with lots of code and styles should be avoided by breaking the page up into smaller Vue components.
     - Place source tag above template above style.
     - style tag should contain `lang='scss' scoped`.
+    - Shared or generic components (`shell/components/`, `pkg/rancher-components`) must not name a specific feature's types in their props
+      - Bad - a shared menu's `actionArgs` prop typed with the export feature's `TableActionContext`
+      - Good - a generic, e.g. `actionArgs?<T>(action: T, resources: unknown[])`
+      - Good - the feature has its own props type that extends the shared one
   - `Linting`: Follow the ESLint configuration in the root.
   - `CSS`:
     - SCSS variables are in `shell/assets/styles/`.
+  - `Accessibility`:
+    - When code removes or replaces the element that has keyboard focus (deleting a tab, closing a row, a live update taking an item away), move focus to the element that takes its place. Never leave it on `<body>` (WCAG 2.4.3).
+    - When the UI changes what the user is looking at without them acting (e.g. a live update removes the open view), announce it through an `aria-live` region so screen reader users know why it changed (WCAG 4.1.3).
 - **File Structure:**
   - `creators/`: Tools for scaffolding new extensions.
+    - Some generated files are also shown in full in `docusaurus/docs/extensions/` (e.g. `jest.config.js`, `svgTransform.js` and the `unit-tests.yml` workflow in `unit-testing.md`). When changing a file under `creators/extension/app/files/` or `creators/extension/pkg/files/`, update its copy in the docs too
   - `cypress/`: Cypress E2E test specifications.
   - `docs/`: Internal documentation source.
   - `docusaurus/`: Public documentation source.
