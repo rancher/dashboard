@@ -1,0 +1,196 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useRouter } from 'vue-router';
+import { useStore } from 'vuex';
+import { Banner } from '@components/Banner';
+import { RcButton } from '@components/RcButton';
+import { useI18n } from '@shell/composables/useI18n';
+import { ApiRequest, ApiResponse, HTTP_METHOD } from './api-request';
+import { apiRootOf, pageForApiUrl } from './api-url';
+import { ApiUiContext } from './contexts';
+import JsonView from './JsonView.vue';
+
+const props = defineProps<{
+  request: ApiRequest,
+  response: ApiResponse,
+  context: ApiUiContext,
+  clusterId: string,
+  /** The resource's list, offered after a successful delete */
+  listUrl?: string,
+}>();
+
+const emit = defineEmits<{
+  /** Send the same request again (it never reached the API) */
+  retry: [],
+  /** Go back to the request's editor to change it */
+  edit: [],
+  reload: [],
+  close: [],
+}>();
+
+const FOLLOW_ON = {
+  RETRY:           'retry',
+  FOLLOW_LOCATION: 'followLocation',
+  FOLLOW_SELF:     'followSelf',
+  EDIT_RETRY:      'editRetry',
+  LIST:            'list',
+  RELOAD:          'reload',
+} as const;
+
+const router = useRouter();
+const { t } = useI18n(useStore());
+
+const reached = computed(() => props.response.status !== undefined);
+const failed = computed(() => !reached.value || (props.response.status as number) >= 400);
+const body = computed<any>(() => props.response.body);
+const hasJsonBody = computed(() => body.value !== null && typeof body.value === 'object');
+
+const origins = computed(() => {
+  try {
+    return [new URL(body.value?.links?.self).origin];
+  } catch (e) {
+    return [];
+  }
+});
+
+const page = (url?: string) => (url ? pageForApiUrl(url, props.context, props.clusterId, origins.value) : undefined);
+
+const headerLines = computed(() => Object.entries(props.response.headers || {}).map(([name, value]) => `${ name }: ${ value }`).join('\n'));
+
+/**
+ * The one thing most worth doing next, by what came back
+ */
+const followOn = computed<{ action: typeof FOLLOW_ON[keyof typeof FOLLOW_ON], to?: string }>(() => {
+  if (!reached.value) {
+    return { action: FOLLOW_ON.RETRY };
+  }
+
+  const location = page(props.response.headers?.location);
+
+  if (location) {
+    return { action: FOLLOW_ON.FOLLOW_LOCATION, to: location };
+  }
+
+  const self = page(body.value?.links?.self);
+
+  if (self) {
+    return { action: FOLLOW_ON.FOLLOW_SELF, to: self };
+  }
+
+  if (failed.value) {
+    return { action: FOLLOW_ON.EDIT_RETRY };
+  }
+
+  const list = props.request.method === HTTP_METHOD.DELETE ? page(props.listUrl) : undefined;
+
+  if (list) {
+    return { action: FOLLOW_ON.LIST, to: list };
+  }
+
+  return { action: FOLLOW_ON.RELOAD };
+});
+
+function next() {
+  const { action, to } = followOn.value;
+
+  if (to) {
+    router.push(to);
+  } else if (action === FOLLOW_ON.RETRY) {
+    emit('retry');
+  } else if (action === FOLLOW_ON.EDIT_RETRY) {
+    emit('edit');
+  } else {
+    emit('reload');
+  }
+}
+</script>
+
+<template>
+  <div
+    class="response-view"
+    data-testid="api-ui-response"
+  >
+    <h2>{{ t('internalApiUi.response.title', {}, true) }}</h2>
+
+    <Banner
+      :color="failed ? 'error' : 'success'"
+      data-testid="api-ui-response-status"
+    >
+      <template v-if="reached">
+        {{ t('internalApiUi.response.status', { method: request.method, status: response.status, statusText: response.statusText || '' }, true) }}
+      </template>
+      <template v-else>
+        {{ t('internalApiUi.error.transport', { message: response.message }, true) }}
+      </template>
+    </Banner>
+
+    <template v-if="reached">
+      <h3>{{ t('internalApiUi.response.headers', {}, true) }}</h3>
+      <pre
+        class="headers"
+        data-testid="api-ui-response-headers"
+      >{{ headerLines }}</pre>
+
+      <h3>{{ t('internalApiUi.response.body', {}, true) }}</h3>
+      <JsonView
+        v-if="hasJsonBody"
+        :data="body"
+        :context="context"
+        :cluster-id="clusterId"
+        :api-root="apiRootOf(request.url)"
+      />
+      <pre
+        v-else-if="typeof body === 'string' && body"
+        class="raw"
+        data-testid="api-ui-response-raw"
+      >{{ body }}</pre>
+      <p
+        v-else
+        class="text-muted"
+      >
+        {{ t('internalApiUi.response.noBody', {}, true) }}
+      </p>
+    </template>
+
+    <div class="actions">
+      <RcButton
+        variant="secondary"
+        data-testid="api-ui-response-close"
+        @click="emit('close')"
+      >
+        {{ t('internalApiUi.response.close', {}, true) }}
+      </RcButton>
+      <RcButton
+        variant="primary"
+        :data-testid="`api-ui-response-${ followOn.action }`"
+        @click="next"
+      >
+        {{ t(`internalApiUi.response.followOn.${ followOn.action }`, {}, true) }}
+      </RcButton>
+    </div>
+  </div>
+</template>
+
+<style lang="scss" scoped>
+.response-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+
+  h2, h3 {
+    margin: 0;
+  }
+
+  pre {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--gap);
+  }
+}
+</style>

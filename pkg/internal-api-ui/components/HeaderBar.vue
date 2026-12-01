@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useStore } from 'vuex';
-import { useI18n } from '@shell/composables/useI18n';
+import AsyncButton, { AsyncButtonCallback } from '@shell/components/AsyncButton.vue';
 
 defineProps<{
   title?: string,
@@ -10,10 +9,9 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  reload: []
+  /** `done` is called once the reload has finished, with whether it worked */
+  reload: [done: AsyncButtonCallback]
 }>();
-
-const { t } = useI18n(useStore());
 </script>
 
 <template>
@@ -34,19 +32,13 @@ const { t } = useI18n(useStore());
       >{{ url }}</code>
     </div>
     <div class="actions">
-      <button
-        type="button"
-        class="btn role-secondary"
-        data-testid="api-ui-reload"
+      <AsyncButton
+        mode="manual-refresh"
+        action-color="role-secondary"
+        component-testid="api-ui-reload"
         :disabled="loading"
-        @click="emit('reload')"
-      >
-        <i
-          :class="['icon', loading ? 'icon-spinner icon-spin' : 'icon-refresh']"
-          aria-hidden="true"
-        />
-        {{ t('internalApiUi.header.reload', {}, true) }}
-      </button>
+        @click="(done: AsyncButtonCallback) => emit('reload', done)"
+      />
     </div>
   </div>
 </template>
@@ -77,10 +69,6 @@ const { t } = useI18n(useStore());
     display: flex;
     gap: var(--gap);
     flex-shrink: 0;
-  }
-
-  .btn .icon {
-    margin-right: 4px;
   }
 }
 </style>
