@@ -15,6 +15,24 @@ export function apiRootOf(apiPath: string): string | undefined {
 }
 
 /**
+ * Steve returns `/v1/...` links for the local cluster, even under /k8s/clusters/local/v1. On the local cluster page they
+ * become /k8s/clusters/local/v1 paths, so links and requests stay in the form the page uses
+ */
+function clusterPath(path: string, context: ApiUiContext, clusterId: string): string {
+  return context === API_UI_CONTEXT.CLUSTER && clusterId === 'local' && path.startsWith('/v1') ? `/k8s/clusters/local${ path }` : path;
+}
+
+/**
+ * The path and query an API link is requested by from this page (the request goes through the dashboard, whatever host
+ * the API put in its links)
+ */
+export function apiPathOf(url: string, context: ApiUiContext, clusterId: string): string {
+  const { pathname, search } = new URL(url, window.location.origin);
+
+  return `${ clusterPath(pathname, context, clusterId) }${ search }`;
+}
+
+/**
  * The dashboard page for an API url, or undefined when the page can't show it.
  *
  * `origins` are the hosts the API answers on besides the page's own: the API builds its links from the host it was
@@ -33,17 +51,11 @@ export function pageForApiUrl(url: string, context: ApiUiContext, clusterId: str
     return undefined;
   }
 
-  let path = parsed.pathname;
-
-  if (!API_ROOT.test(path) || SUBSCRIBE.test(path)) {
+  if (!API_ROOT.test(parsed.pathname) || SUBSCRIBE.test(parsed.pathname)) {
     return undefined;
   }
 
-  // Steve returns `/v1/...` links for the local cluster, even under /k8s/clusters/local/v1. Stay on the cluster page
-  if (context === API_UI_CONTEXT.CLUSTER && clusterId === 'local' && path.startsWith('/v1')) {
-    path = `/k8s/clusters/local${ path }`;
-  }
-
+  const path = clusterPath(parsed.pathname, context, clusterId);
   const steveCluster = path.match(STEVE_CLUSTER_PATH)?.[1];
 
   if (steveCluster) {
