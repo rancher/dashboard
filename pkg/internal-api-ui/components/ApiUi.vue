@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
+import Loading from '@shell/components/Loading.vue';
 import RichTranslation from '@shell/components/RichTranslation.vue';
 import { useI18n } from '@shell/composables/useI18n';
+import { MANAGEMENT } from '@shell/config/types';
 import { VIEW_IN_API } from '@shell/store/prefs';
+import { ucFirst } from '@shell/utils/string';
 import { API_UI_CONTEXT, ApiUiContext } from './contexts';
+import { apiRootOf, pageForApiUrl } from './api-url';
+import GlobalIntro from './GlobalIntro.vue';
+import HeaderBar from './HeaderBar.vue';
+import JsonView from './JsonView.vue';
 
 const props = defineProps<{
   context: ApiUiContext
@@ -14,6 +21,7 @@ const props = defineProps<{
 
 const store = useStore();
 const route = useRoute();
+const router = useRouter();
 const { t } = useI18n(store);
 
 const enabled = computed(() => !!store.getters['prefs/get'](VIEW_IN_API));
@@ -31,6 +39,8 @@ const apiUrl = computed(() => {
   return `/${ apiPath.value }${ search }`;
 });
 
+const apiRoot = computed(() => apiRootOf(`/${ apiPath.value }`));
+
 const routeClusterId = computed(() => route.params.cluster as string);
 
 const clusterMismatch = computed(() => {
@@ -40,6 +50,178 @@ const clusterMismatch = computed(() => {
 
   return apiPath.value.match(/^k8s\/clusters\/([^/]+)\//)?.[1] !== routeClusterId.value;
 });
+
+const loading = ref(false);
+const body = ref<any>();
+const rawText = ref<string>();
+const error = ref<{ status?: number, statusText?: string, message?: string }>();
+const schemaId = ref<string>();
+const references = ref<Record<string, string>>({});
+
+// Responses that arrive after the user has moved on are dropped
+let latestRequest = 0;
+
+const request = (url: string) => store.dispatch('management/request', { url, redirectUnauthorized: false });
+
+/**
+ * Collection urls of the types the response's schema references (`reference[cluster]`), to link those values
+ */
+async function loadReferences(response: any, requestId: number) {
+  const type = response?.type === 'collection' ? response.resourceType : response?.type;
+
+  if (!type || !apiRoot.value) {
+    return;
+  }
+
+  const schema = await request(`${ apiRoot.value }/schemas/${ type }`).catch(() => undefined);
+  const referenced: Record<string, string> = {};
+
+  for (const [field, def] of Object.entries<any>(schema?.resourceFields || {})) {
+    const refType = def?.type?.match(/^(?:array\[)?reference\[(?:.*\/)?([^\]/]+)\]/)?.[1];
+
+    if (refType) {
+      referenced[field] = refType;
+    }
+  }
+
+  const collections: Record<string, string> = {};
+
+  await Promise.all([...new Set(Object.values(referenced))].map(async(refType) => {
+    const refSchema = await request(`${ apiRoot.value }/schemas/${ refType }`).catch(() => undefined);
+
+    if (refSchema?.links?.collection) {
+      collections[refType] = refSchema.links.collection;
+    }
+  }));
+
+  if (requestId !== latestRequest) {
+    return;
+  }
+
+  schemaId.value = schema?.id;
+  references.value = Object.fromEntries(Object.entries(referenced)
+    .filter(([, refType]) => collections[refType])
+    .map(([field, refType]) => [field, collections[refType]]));
+}
+
+/**
+ * `request` wraps a body that isn't JSON as `{ data: <text> }`, so show that as the text it was
+ */
+function showBody(response: any) {
+  if (/json/.test(response?._headers?.['content-type'] || '')) {
+    body.value = response;
+    rawText.value = undefined;
+  } else {
+    body.value = undefined;
+    rawText.value = typeof response?.data === 'string' ? response.data : undefined;
+  }
+}
+
+async function load() {
+  const requestId = ++latestRequest;
+
+  loading.value = true;
+  error.value = undefined;
+  schemaId.value = undefined;
+  references.value = {};
+
+  try {
+    const response = await request(apiUrl.value);
+
+    if (requestId !== latestRequest) {
+      return;
+    }
+
+    showBody(response);
+    loadReferences(response, requestId);
+  } catch (e: any) {
+    if (requestId !== latestRequest) {
+      return;
+    }
+
+    // An API error carries its response (`_status`, body); a transport error doesn't
+    if (e?._status) {
+      showBody(e);
+      error.value = { status: e._status, statusText: e._statusText };
+    } else {
+      error.value = { message: e?.message || String(e) };
+    }
+  } finally {
+    if (requestId === latestRequest) {
+      loading.value = false;
+    }
+  }
+}
+
+/**
+ * The type's label from the dashboard's type map, when the store for this API knows the type
+ */
+function typeLabel(type: string, count: number): string {
+  const inStore = props.context === API_UI_CONTEXT.CLUSTER ? 'cluster' : (apiRoot.value === '/v3' ? 'rancher' : 'management');
+  const schema = store.getters[`${ inStore }/schemaFor`](type);
+
+  return ucFirst(schema ? store.getters['type-map/labelFor'](schema, count) : type);
+}
+
+const title = computed(() => {
+  const response = body.value;
+
+  if (!response?.type || error.value) {
+    return undefined;
+  }
+
+  let out: string;
+
+  if (response.type === 'collection') {
+    // A steve list in one namespace: /v1/<type>/<namespace>
+    const namespace = apiRoot.value && apiRoot.value !== '/v3' ? `/${ apiPath.value }`.slice(apiRoot.value.length).split('/')[2] : undefined;
+    const types = typeLabel(response.resourceType, 2);
+
+    out = namespace ? t('internalApiUi.title.collectionInNamespace', { types, namespace }, true) : types;
+  } else {
+    const type = typeLabel(response.type, 1);
+    const name = response.metadata?.name || response.name || response.id;
+    const namespace = response.metadata?.namespace || response.namespaceId;
+
+    out = t(namespace ? 'internalApiUi.title.resourceInNamespace' : 'internalApiUi.title.resource', {
+      type, name, namespace
+    }, true);
+  }
+
+  if (props.context === API_UI_CONTEXT.CLUSTER) {
+    const cluster = store.getters['management/byId'](MANAGEMENT.CLUSTER, routeClusterId.value)?.nameDisplay || routeClusterId.value;
+
+    out = t('internalApiUi.title.inCluster', { title: out, cluster }, true);
+  }
+
+  return out;
+});
+
+watch([apiUrl, enabled, clusterMismatch], () => {
+  latestRequest++;
+  body.value = undefined;
+  rawText.value = undefined;
+  error.value = undefined;
+  loading.value = false;
+
+  if (!enabled.value || clusterMismatch.value) {
+    return;
+  }
+
+  if (!apiPath.value) {
+    if (props.context === API_UI_CONTEXT.CLUSTER) {
+      const root = pageForApiUrl(`/k8s/clusters/${ routeClusterId.value }/v1`, props.context, routeClusterId.value);
+
+      if (root) {
+        router.replace(root);
+      }
+    }
+
+    return;
+  }
+
+  load();
+}, { immediate: true });
 </script>
 
 <template>
@@ -69,10 +251,52 @@ const clusterMismatch = computed(() => {
       {{ t('internalApiUi.clusterMismatch', { cluster: routeClusterId, path: apiUrl }, true) }}
     </Banner>
 
-    <code
-      v-else
-      data-testid="api-ui-url"
-    >{{ apiUrl }}</code>
+    <GlobalIntro v-else-if="!apiPath && context === API_UI_CONTEXT.GLOBAL" />
+
+    <template v-else-if="apiPath">
+      <HeaderBar
+        :title="title"
+        :url="apiUrl"
+        :loading="loading"
+        @reload="load"
+      />
+
+      <div
+        v-if="loading && !body"
+        class="loading"
+        data-testid="api-ui-loading"
+      >
+        <Loading mode="relative" />
+      </div>
+
+      <Banner
+        v-if="error"
+        color="error"
+        data-testid="api-ui-error"
+      >
+        <template v-if="error.status">
+          {{ t('internalApiUi.error.status', { status: error.status, statusText: error.statusText || '' }, true) }}
+        </template>
+        <template v-else>
+          {{ t('internalApiUi.error.transport', { message: error.message }, true) }}
+        </template>
+      </Banner>
+
+      <JsonView
+        v-if="body"
+        :data="body"
+        :context="context"
+        :cluster-id="routeClusterId"
+        :api-root="apiRoot"
+        :schema-id="schemaId"
+        :references="references"
+      />
+      <pre
+        v-else-if="rawText"
+        class="raw"
+        data-testid="api-ui-raw"
+      >{{ rawText }}</pre>
+    </template>
   </div>
 </template>
 
@@ -81,5 +305,15 @@ const clusterMismatch = computed(() => {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
+
+  .loading {
+    position: relative;
+    min-height: 200px;
+  }
+
+  .raw {
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
 }
 </style>
