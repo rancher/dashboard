@@ -98,6 +98,17 @@ When either created, editing, viewing or listing a kubernetes resource the follo
     - Bad - `const a = { .. } as MyInterface`
     - Good - `const a: MyInterface = { .. }`
   - Avoid creating new Typescript Interfaces and Types if they exist already in `shell/types`
+  - Keep a function in the file that needs it
+    - If more than one file in a similar file structure needs it, put it in a util file close to them
+    - Only truly global functions, called from many different places, go in a global utils file (e.g. `shell/utils/`)
+    - Bad - starting a feature by adding its functions to a new `shell/utils/<feature>.ts`, or a package-wide `utils/` file, when each function has one or two callers
+  - When a value is one of a fixed set of primitives (e.g. a Vue component prop), define the values as consts and derive the type from them
+    - Good - `export const STATUSES = ['active', 'inactive', 'pending'] as const; export type Status = typeof STATUSES[number];`
+    - Bad - the prop typed `'active' | 'inactive' | 'pending'`, with string literals in each caller
+- Built-in extensions (`pkg/`)
+  - Build a new built-in extension on the shell and extension APIs (`docusaurus/docs/extensions/api/`)
+  - Keep its components, translations, routes and other extension-specific changes in the extension's own folder
+    - A shell change is only for a generic extension point or API that any extension could use, never logic for one extension
 - Lists
   - List columns should use a path in the resource itself, not a getter on its model
     - Lists use server-side pagination, so the server does the sorting and filtering. A model getter only exists in the browser
