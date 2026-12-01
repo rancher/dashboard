@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useStore } from 'vuex';
+import { RcButton } from '@components/RcButton';
+import { useI18n } from '@shell/composables/useI18n';
 import { ApiRequest, ApiResponse, HTTP_METHOD } from './api-request';
 import { apiPathOf } from './api-url';
 import { ApiUiContext } from './contexts';
-import { Operation } from './operations';
+import { OPERATION, Operation } from './operations';
+import BodyEditor from './BodyEditor.vue';
 import RequestPreview from './RequestPreview.vue';
 import ResponseView from './ResponseView.vue';
 
@@ -16,6 +19,8 @@ const props = defineProps<{
   schema: any,
   context: ApiUiContext,
   clusterId: string,
+  /** The API root the target came from, e.g. `/v3` */
+  apiRoot?: string,
 }>();
 
 const emit = defineEmits<{
@@ -24,20 +29,59 @@ const emit = defineEmits<{
 }>();
 
 const STAGE = {
+  EDIT:     'edit',
   PREVIEW:  'preview',
   RESPONSE: 'response',
 } as const;
 
 type Stage = typeof STAGE[keyof typeof STAGE];
 
-const store = useStore();
+// Steve adds these to what it returns for the UI; they aren't part of the resource
+const STEVE_ADDED_METADATA = ['fields', 'relationships', 'state'];
 
-const stage = ref<Stage>(STAGE.PREVIEW);
+const store = useStore();
+const { t } = useI18n(store);
+
+// Delete has nothing to edit: its preview is the confirmation
+const editable = computed(() => props.operation !== OPERATION.DELETE);
+
+const stage = ref<Stage>(editable.value ? STAGE.EDIT : STAGE.PREVIEW);
 const sending = ref(false);
 const response = ref<ApiResponse>();
 const changed = ref(false);
+const bodyValid = ref(true);
 
-const request = computed<ApiRequest>(() => ({ method: HTTP_METHOD.DELETE, url: apiPathOf(props.target?.links?.remove, props.context, props.clusterId) }));
+/**
+ * The resource as the body of a `PUT`. Norman takes only its `resourceFields` (as the old api-ui sent); steve takes
+ * the object as it came, less what steve adds for the UI
+ */
+function editSeed(): Record<string, unknown> {
+  const copy = JSON.parse(JSON.stringify(props.target));
+
+  if (props.apiRoot === '/v3') {
+    return Object.fromEntries(Object.keys(props.schema?.resourceFields || {}).filter((key) => key in copy).map((key) => [key, copy[key]]));
+  }
+
+  delete copy.links;
+  delete copy.actions;
+  STEVE_ADDED_METADATA.forEach((key) => delete copy.metadata?.[key]);
+
+  return copy;
+}
+
+const body = ref<any>(props.operation === OPERATION.EDIT ? editSeed() : undefined);
+
+const request = computed<ApiRequest>(() => {
+  const at = (link: string) => apiPathOf(link, props.context, props.clusterId);
+
+  if (props.operation === OPERATION.EDIT) {
+    return {
+      method: HTTP_METHOD.PUT, url: at(props.target?.links?.update), body: body.value
+    };
+  }
+
+  return { method: HTTP_METHOD.DELETE, url: at(props.target?.links?.remove) };
+});
 
 /**
  * The store's `request` result (or error) as an `ApiResponse`. `request` wraps a body that isn't JSON as `{ data: <text> }`
@@ -83,12 +127,38 @@ async function send() {
     class="write-flow"
     data-testid="api-ui-write-flow"
   >
+    <template v-if="stage === STAGE.EDIT">
+      <h2>{{ t(`internalApiUi.operation.${ operation }`, {}, true) }}</h2>
+      <BodyEditor
+        v-model:value="body"
+        :fields="schema?.resourceFields"
+        :operation="operation"
+        @update:valid="(valid) => bodyValid = valid"
+      />
+      <div class="actions">
+        <RcButton
+          variant="secondary"
+          data-testid="api-ui-edit-cancel"
+          @click="emit('close', changed)"
+        >
+          {{ t('internalApiUi.request.cancel', {}, true) }}
+        </RcButton>
+        <RcButton
+          variant="primary"
+          data-testid="api-ui-edit-next"
+          :disabled="!bodyValid"
+          @click="stage = STAGE.PREVIEW"
+        >
+          {{ t('internalApiUi.editor.next', {}, true) }}
+        </RcButton>
+      </div>
+    </template>
     <RequestPreview
-      v-if="stage === STAGE.PREVIEW"
+      v-else-if="stage === STAGE.PREVIEW"
       :request="request"
       :sending="sending"
       @send="send"
-      @cancel="emit('close', changed)"
+      @cancel="editable ? stage = STAGE.EDIT : emit('close', changed)"
     />
     <ResponseView
       v-else-if="response"
@@ -98,7 +168,7 @@ async function send() {
       :cluster-id="clusterId"
       :list-url="schema?.links?.collection"
       @retry="send"
-      @edit="stage = STAGE.PREVIEW"
+      @edit="stage = editable ? STAGE.EDIT : STAGE.PREVIEW"
       @reload="emit('close', true)"
       @close="emit('close', changed)"
     />
@@ -110,5 +180,15 @@ async function send() {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
+
+  h2 {
+    margin: 0;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--gap);
+  }
 }
 </style>

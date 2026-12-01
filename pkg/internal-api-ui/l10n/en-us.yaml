@@ -17,6 +17,21 @@ internalApiUi:
     edit: Edit
     patch: Patch
     delete: Delete
+  editor:
+    form: Form
+    json: JSON
+    jsonLabel: Request body
+    next: Preview request
+    invalidJson: "The JSON isn't valid, so it can't be sent or shown as a form: {message}"
+    notAnObject: The body isn't a JSON object, so it can't be shown as a form.
+  form:
+    null: "NULL"
+    required: Required
+    invalidInt: Must be a whole number
+    invalidNumber: Must be a number
+    invalidJson: "Isn't valid JSON: {message}"
+    noFields: This type has no fields this request can set. Use the JSON view.
+    noSchema: "This type's schema doesn't describe its fields (Kubernetes types in steve), so there's no form. Use the JSON view."
   request:
     title: Request
     http: HTTP

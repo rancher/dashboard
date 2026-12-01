@@ -94,7 +94,8 @@ const followOn = computed<{ action: typeof FOLLOW_ON[keyof typeof FOLLOW_ON], to
 function next() {
   const { action, to } = followOn.value;
 
-  if (to) {
+  // A link to the page already open (an edit's self link) changes no route, so it's a reload
+  if (to && router.resolve(to).fullPath !== router.currentRoute.value.fullPath) {
     router.push(to);
   } else if (action === FOLLOW_ON.RETRY) {
     emit('retry');
