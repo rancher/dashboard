@@ -179,8 +179,12 @@ const operations = computed<Operation[]>(() => {
   }
 
   const resourceMethods: string[] = schema.value.resourceMethods || [];
+  const offered: [Operation, string, string][] = [
+    [OPERATION.EDIT, HTTP_METHOD.PUT, 'update'],
+    [OPERATION.DELETE, HTTP_METHOD.DELETE, 'remove'],
+  ];
 
-  return resourceMethods.includes(HTTP_METHOD.DELETE) && response.links?.remove ? [OPERATION.DELETE] : [];
+  return offered.filter(([, method, link]) => resourceMethods.includes(method) && response.links?.[link]).map(([operation]) => operation);
 });
 
 const title = computed(() => {
@@ -321,6 +325,7 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         :schema="schema"
         :context="context"
         :cluster-id="routeClusterId"
+        :api-root="apiRoot"
         @close="closeOperation"
       />
       <JsonView
