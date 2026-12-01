@@ -9,6 +9,14 @@ internalApiUi:
   error:
     status: "The API responded {status} {statusText}"
     transport: "The request didn't reach the API: {message}"
+  header:
+    refresh: Refresh
+    operations: More actions
+  operation:
+    create: Create
+    edit: Edit
+    patch: Patch
+    delete: Delete
   request:
     title: Request
     http: HTTP

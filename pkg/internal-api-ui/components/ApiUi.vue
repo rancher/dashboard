@@ -11,9 +11,12 @@ import { VIEW_IN_API } from '@shell/store/prefs';
 import { ucFirst } from '@shell/utils/string';
 import { API_UI_CONTEXT, ApiUiContext } from './contexts';
 import { apiRootOf, pageForApiUrl } from './api-url';
+import { HTTP_METHOD } from './api-request';
+import { OPERATION, Operation } from './operations';
 import GlobalIntro from './GlobalIntro.vue';
 import HeaderBar from './HeaderBar.vue';
 import JsonView from './JsonView.vue';
+import WriteFlow from './WriteFlow.vue';
 
 const props = defineProps<{
   context: ApiUiContext
@@ -55,8 +58,9 @@ const loading = ref(false);
 const body = ref<any>();
 const rawText = ref<string>();
 const error = ref<{ status?: number, statusText?: string, message?: string }>();
-const schemaId = ref<string>();
+const schema = ref<any>();
 const references = ref<Record<string, string>>({});
+const operation = ref<Operation>();
 
 // Responses that arrive after the user has moved on are dropped
 let latestRequest = 0;
@@ -64,19 +68,20 @@ let latestRequest = 0;
 const request = (url: string) => store.dispatch('management/request', { url, redirectUnauthorized: false });
 
 /**
- * Collection urls of the types the response's schema references (`reference[cluster]`), to link those values
+ * The schema of the response's type (what can be done with it), and the collection urls of the types it references
+ * (`reference[cluster]`), to link those values
  */
-async function loadReferences(response: any, requestId: number) {
+async function loadSchema(response: any, requestId: number) {
   const type = response?.type === 'collection' ? response.resourceType : response?.type;
 
   if (!type || !apiRoot.value) {
     return;
   }
 
-  const schema = await request(`${ apiRoot.value }/schemas/${ type }`).catch(() => undefined);
+  const typeSchema = await request(`${ apiRoot.value }/schemas/${ type }`).catch(() => undefined);
   const referenced: Record<string, string> = {};
 
-  for (const [field, def] of Object.entries<any>(schema?.resourceFields || {})) {
+  for (const [field, def] of Object.entries<any>(typeSchema?.resourceFields || {})) {
     const refType = def?.type?.match(/^(?:array\[)?reference\[(?:.*\/)?([^\]/]+)\]/)?.[1];
 
     if (refType) {
@@ -98,7 +103,7 @@ async function loadReferences(response: any, requestId: number) {
     return;
   }
 
-  schemaId.value = schema?.id;
+  schema.value = typeSchema;
   references.value = Object.fromEntries(Object.entries(referenced)
     .filter(([, refType]) => collections[refType])
     .map(([field, refType]) => [field, collections[refType]]));
@@ -122,7 +127,6 @@ async function load() {
 
   loading.value = true;
   error.value = undefined;
-  schemaId.value = undefined;
   references.value = {};
 
   try {
@@ -133,7 +137,7 @@ async function load() {
     }
 
     showBody(response);
-    loadReferences(response, requestId);
+    loadSchema(response, requestId);
   } catch (e: any) {
     if (requestId !== latestRequest) {
       return;
@@ -158,10 +162,26 @@ async function load() {
  */
 function typeLabel(type: string, count: number): string {
   const inStore = props.context === API_UI_CONTEXT.CLUSTER ? 'cluster' : (apiRoot.value === '/v3' ? 'rancher' : 'management');
-  const schema = store.getters[`${ inStore }/schemaFor`](type);
+  const storeSchema = store.getters[`${ inStore }/schemaFor`](type);
 
-  return ucFirst(schema ? store.getters['type-map/labelFor'](schema, count) : type);
+  return ucFirst(storeSchema ? store.getters['type-map/labelFor'](storeSchema, count) : type);
 }
+
+/**
+ * What the user can do with this response. The schema says what the API supports; the response's own links say what
+ * this user may do. Steve leaves out links the user can't use. Norman doesn't, so norman can offer what then gets a 403
+ */
+const operations = computed<Operation[]>(() => {
+  const response = body.value;
+
+  if (!schema.value || !response || error.value || response.type === 'collection') {
+    return [];
+  }
+
+  const resourceMethods: string[] = schema.value.resourceMethods || [];
+
+  return resourceMethods.includes(HTTP_METHOD.DELETE) && response.links?.remove ? [OPERATION.DELETE] : [];
+});
 
 const title = computed(() => {
   const response = body.value;
@@ -197,11 +217,21 @@ const title = computed(() => {
   return out;
 });
 
+function closeOperation(changed: boolean) {
+  operation.value = undefined;
+
+  if (changed) {
+    load();
+  }
+}
+
 watch([apiUrl, enabled, clusterMismatch], () => {
   latestRequest++;
   body.value = undefined;
   rawText.value = undefined;
   error.value = undefined;
+  schema.value = undefined;
+  operation.value = undefined;
   loading.value = false;
 
   if (!enabled.value || clusterMismatch.value) {
@@ -258,7 +288,9 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         :title="title"
         :url="apiUrl"
         :loading="loading"
-        @reload="(done) => load().then(() => done(!error))"
+        :operations="operation ? [] : operations"
+        @reload="load"
+        @operation="(chosen) => operation = chosen"
       />
 
       <div
@@ -282,13 +314,22 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         </template>
       </Banner>
 
+      <WriteFlow
+        v-if="operation && body"
+        :operation="operation"
+        :target="body"
+        :schema="schema"
+        :context="context"
+        :cluster-id="routeClusterId"
+        @close="closeOperation"
+      />
       <JsonView
-        v-if="body"
+        v-else-if="body"
         :data="body"
         :context="context"
         :cluster-id="routeClusterId"
         :api-root="apiRoot"
-        :schema-id="schemaId"
+        :schema-id="schema?.id"
         :references="references"
       />
       <pre

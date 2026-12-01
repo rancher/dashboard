@@ -1,17 +1,37 @@
 <script setup lang="ts">
-import AsyncButton, { AsyncButtonCallback } from '@shell/components/AsyncButton.vue';
+import { computed } from 'vue';
+import { useStore } from 'vuex';
+import { RcButton } from '@components/RcButton';
+import { RcButtonSplit } from '@components/RcButtonSplit';
+import { useI18n } from '@shell/composables/useI18n';
+import { Operation } from './operations';
 
-defineProps<{
+const props = defineProps<{
   title?: string,
   /** The API url the page requests */
   url: string,
   loading: boolean,
+  /** What the user can do with this response, offered beside Refresh */
+  operations: Operation[],
 }>();
 
 const emit = defineEmits<{
-  /** `done` is called once the reload has finished, with whether it worked */
-  reload: [done: AsyncButtonCallback]
+  reload: [],
+  operation: [operation: Operation],
 }>();
+
+const { t } = useI18n(useStore());
+
+const items = computed(() => props.operations.map((operation) => ({ id: operation, label: t(`internalApiUi.operation.${ operation }`, {}, true) })));
+
+// The split button gives back the item's id as a plain string
+function select(id: string) {
+  const operation = props.operations.find((offered) => offered === id);
+
+  if (operation) {
+    emit('operation', operation);
+  }
+}
 </script>
 
 <template>
@@ -31,14 +51,50 @@ const emit = defineEmits<{
         data-testid="api-ui-url"
       >{{ url }}</code>
     </div>
-    <div class="actions">
-      <AsyncButton
-        mode="manual-refresh"
-        action-color="role-secondary"
-        component-testid="api-ui-reload"
+    <div
+      class="actions"
+      :data-testid="items.length ? 'api-ui-actions' : undefined"
+    >
+      <RcButtonSplit
+        v-if="items.length"
+        variant="secondary"
+        :items="items"
+        :left-icon="loading ? undefined : 'refresh'"
         :disabled="loading"
-        @click="(done: AsyncButtonCallback) => emit('reload', done)"
-      />
+        :aria-label-trigger="t('internalApiUi.header.operations', {}, true)"
+        @click="emit('reload')"
+        @select="select"
+      >
+        <template
+          v-if="loading"
+          #before
+        >
+          <i
+            class="icon icon-spinner icon-spin"
+            aria-hidden="true"
+          />
+        </template>
+        {{ t('internalApiUi.header.refresh', {}, true) }}
+      </RcButtonSplit>
+      <RcButton
+        v-else
+        variant="secondary"
+        data-testid="api-ui-refresh"
+        :left-icon="loading ? undefined : 'refresh'"
+        :disabled="loading"
+        @click="emit('reload')"
+      >
+        <template
+          v-if="loading"
+          #before
+        >
+          <i
+            class="icon icon-spinner icon-spin"
+            aria-hidden="true"
+          />
+        </template>
+        {{ t('internalApiUi.header.refresh', {}, true) }}
+      </RcButton>
     </div>
   </div>
 </template>

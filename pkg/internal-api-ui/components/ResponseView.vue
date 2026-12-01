@@ -65,6 +65,13 @@ const followOn = computed<{ action: typeof FOLLOW_ON[keyof typeof FOLLOW_ON], to
     return { action: FOLLOW_ON.RETRY };
   }
 
+  // A delete answers with what it deleted, self link and all: the list is where to go, not the resource that's gone
+  const list = props.request.method === HTTP_METHOD.DELETE && !failed.value ? page(props.listUrl) : undefined;
+
+  if (list) {
+    return { action: FOLLOW_ON.LIST, to: list };
+  }
+
   const location = page(props.response.headers?.location);
 
   if (location) {
@@ -79,12 +86,6 @@ const followOn = computed<{ action: typeof FOLLOW_ON[keyof typeof FOLLOW_ON], to
 
   if (failed.value) {
     return { action: FOLLOW_ON.EDIT_RETRY };
-  }
-
-  const list = props.request.method === HTTP_METHOD.DELETE ? page(props.listUrl) : undefined;
-
-  if (list) {
-    return { action: FOLLOW_ON.LIST, to: list };
   }
 
   return { action: FOLLOW_ON.RELOAD };
