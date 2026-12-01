@@ -258,7 +258,7 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         :title="title"
         :url="apiUrl"
         :loading="loading"
-        @reload="load"
+        @reload="(done) => load().then(() => done(!error))"
       />
 
       <div

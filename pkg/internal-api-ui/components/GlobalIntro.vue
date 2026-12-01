@@ -8,13 +8,9 @@ import { API_UI_CONTEXT } from './contexts';
 const { t } = useI18n(useStore());
 
 const roots = [
-  {
-    key: 'norman', path: '/v3', to: pageForApiUrl('/v3', API_UI_CONTEXT.GLOBAL, BLANK_CLUSTER)
-  },
-  {
-    key: 'steve', path: '/v1', to: pageForApiUrl('/v1', API_UI_CONTEXT.GLOBAL, BLANK_CLUSTER)
-  },
-];
+  { key: 'norman', path: '/v3' },
+  { key: 'steve', path: '/v1' },
+].map((root) => ({ ...root, to: pageForApiUrl(root.path, API_UI_CONTEXT.GLOBAL, BLANK_CLUSTER) || '' }));
 </script>
 
 <template>

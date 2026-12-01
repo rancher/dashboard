@@ -9,8 +9,27 @@ internalApiUi:
   error:
     status: "The API responded {status} {statusText}"
     transport: "The request didn't reach the API: {message}"
-  header:
-    reload: Reload
+  request:
+    title: Request
+    http: HTTP
+    curl: cURL
+    curlKeyHint: "Replace {accessKey} and {secretKey} with the access and secret key of an API key. <createKeyLink>Create an API key</createKeyLink>."
+    send: Send
+    cancel: Cancel
+  response:
+    title: Response
+    status: "{method} responded {status} {statusText}"
+    headers: Headers
+    body: Body
+    noBody: No body
+    close: Close
+    followOn:
+      retry: Retry
+      followLocation: Follow Location
+      followSelf: Follow Self Link
+      editRetry: Edit & Retry
+      list: Go to the list
+      reload: Reload
   json:
     label: API response
   intro:
