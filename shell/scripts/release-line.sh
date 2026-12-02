@@ -18,7 +18,16 @@ release_line_from_version() {
   fi
 }
 
-# 217.0.1 -> rancher-2.17, 217.0.1-rc.1 -> rancher-2.17-pre-release.
+# 217.0.1 -> rancher-2.17, 217.0.1-rc.1 -> latest-pre-release.
+#
+# Pre-releases all share one tag rather than carrying a line of their own. Only master publishes
+# a pre-release — check-package-tag-version.sh refuses a stable version from master and a
+# pre-release from a release branch — and master is always the next line in development, so a
+# per-line pre-release tag would carry no information that `latest-pre-release` does not.
+#
+# `latest` is not returned for a release line. A publish from the GA line points `latest` at
+# itself afterwards, on top of the line tag, so that a line which stops being GA keeps a line tag
+# that is current rather than frozen at its first release.
 #
 # Versions from before the scheme, and the throwaway versions used when publishing to a local
 # registry in tests, keep the global labels. Publishing one of those to the public registry is
@@ -26,20 +35,23 @@ release_line_from_version() {
 npm_dist_tag() {
   local version="$1"
   local line
-  local base="latest"
 
   line=$(release_line_from_version "$version")
 
-  if [ -n "$line" ]; then
-    base="rancher-${line}"
+  if [[ $version == *"-"* ]]; then
+    if [ -n "$line" ]; then
+      echo "latest-pre-release"
+    else
+      echo "pre-release"
+    fi
+
+    return
   fi
 
-  if [[ $version != *"-"* ]]; then
-    echo "$base"
-  elif [ "$base" == "latest" ]; then
-    echo "pre-release"
+  if [ -n "$line" ]; then
+    echo "rancher-${line}"
   else
-    echo "${base}-pre-release"
+    echo "latest"
   fi
 }
 

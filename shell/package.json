@@ -1,6 +1,6 @@
 {
   "name": "@rancher/shell",
-  "version": "217.0.0-alpha.0",
+  "version": "217.0.0-rc.1",
   "rancherVersion": "2.17",
   "description": "Rancher Dashboard Shell",
   "repository": "https://github.com/rancher/dashboard",
