@@ -167,6 +167,15 @@ function typeLabel(type: string, count: number): string {
   return ucFirst(storeSchema ? store.getters['type-map/labelFor'](storeSchema, count) : type);
 }
 
+// A steve list in one namespace: /v1/<type>/<namespace>
+const listNamespace = computed(() => {
+  if (body.value?.type !== 'collection' || !apiRoot.value || apiRoot.value === '/v3') {
+    return undefined;
+  }
+
+  return `/${ apiPath.value }`.slice(apiRoot.value.length).split('/')[2] || undefined;
+});
+
 /**
  * What the user can do with this response. The schema says what the API supports; the response's own links say what
  * this user may do. Steve leaves out links the user can't use. Norman doesn't, so norman can offer what then gets a 403
@@ -174,8 +183,15 @@ function typeLabel(type: string, count: number): string {
 const operations = computed<Operation[]>(() => {
   const response = body.value;
 
-  if (!schema.value || !response || error.value || response.type === 'collection') {
+  if (!schema.value || !response || error.value) {
     return [];
+  }
+
+  if (response.type === 'collection') {
+    const collectionMethods: string[] = schema.value.collectionMethods || [];
+
+    // `createTypes` is only there for users who may create
+    return collectionMethods.includes(HTTP_METHOD.POST) && Object.keys(response.createTypes || {}).length ? [OPERATION.CREATE] : [];
   }
 
   const resourceMethods: string[] = schema.value.resourceMethods || [];
@@ -197,11 +213,9 @@ const title = computed(() => {
   let out: string;
 
   if (response.type === 'collection') {
-    // A steve list in one namespace: /v1/<type>/<namespace>
-    const namespace = apiRoot.value && apiRoot.value !== '/v3' ? `/${ apiPath.value }`.slice(apiRoot.value.length).split('/')[2] : undefined;
     const types = typeLabel(response.resourceType, 2);
 
-    out = namespace ? t('internalApiUi.title.collectionInNamespace', { types, namespace }, true) : types;
+    out = listNamespace.value ? t('internalApiUi.title.collectionInNamespace', { types, namespace: listNamespace.value }, true) : types;
   } else {
     const type = typeLabel(response.type, 1);
     const name = response.metadata?.name || response.name || response.id;
@@ -326,6 +340,7 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         :context="context"
         :cluster-id="routeClusterId"
         :api-root="apiRoot"
+        :namespace="listNamespace"
         @close="closeOperation"
       />
       <JsonView
