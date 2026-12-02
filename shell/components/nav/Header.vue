@@ -79,6 +79,7 @@ export default {
       LOGGED_OUT,
       navHeaderRight:          null,
       extensionHeaderActions:  getApplicableExtensionEnhancements(this, ExtensionPoint.ACTION, ActionLocation.HEADER, this.$route),
+      extensionMenuActions:    getApplicableExtensionEnhancements(this, ExtensionPoint.ACTION, ActionLocation.HEADER_MENU, this.$route),
       extensionActionsEnabled: {},
       ctx:                     this
     };
@@ -194,8 +195,26 @@ export default {
       return this.authEnabled && (this.showWhatsNewLink || this.showPreferencesLink || this.showAccountAndApiKeyLink);
     },
 
+    /**
+     * Extension entries for the three dot menu, as menu options. One that isn't enabled is left out rather than shown
+     * greyed: an entry is a link, with nothing to say when it can't be used
+     */
+    extensionMenuOptions() {
+      return this.extensionMenuActions
+        .filter((action) => action.enabled === undefined || (typeof action.enabled === 'function' ? action.enabled(this.ctx) === true : action.enabled === true))
+        .map((action, i) => ({
+          label:           action.labelFn ? action.labelFn(this.ctx) : (action.labelKey ? this.t(action.labelKey) : action.label),
+          icon:            action.icon,
+          svg:             action.svg,
+          weight:          action.weight,
+          enabled:         true,
+          action:          `extension-menu-action-${ i }`,
+          extensionAction: action,
+        }));
+    },
+
     showPageActions() {
-      return !this.featureRancherDesktop && this.pageActions && this.pageActions.length;
+      return !this.featureRancherDesktop && (!!this.pageActions?.length || !!this.extensionMenuOptions.length);
     },
 
     showUserMenu() {
@@ -345,6 +364,7 @@ export default {
       handler(neu) {
         if (neu) {
           this.extensionHeaderActions = getApplicableExtensionEnhancements(this, ExtensionPoint.ACTION, ActionLocation.HEADER, neu);
+          this.extensionMenuActions = getApplicableExtensionEnhancements(this, ExtensionPoint.ACTION, ActionLocation.HEADER_MENU, neu);
           this.updateExtensionActionsEnabled();
 
           // getDynamic marks component definitions raw, so they stay out of the
@@ -801,7 +821,11 @@ export default {
       </div>
 
       <div class="center-self">
-        <header-page-action-menu v-if="showPageActions" />
+        <header-page-action-menu
+          v-if="showPageActions"
+          :extension-options="extensionMenuOptions"
+          @extension-action="handleExtensionAction"
+        />
         <NotificationCenter />
         <rc-dropdown
           v-if="showUserMenu"
