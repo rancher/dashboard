@@ -7,8 +7,8 @@ import Loading from '@shell/components/Loading.vue';
 import RichTranslation from '@shell/components/RichTranslation.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import { MANAGEMENT } from '@shell/config/types';
-import { VIEW_IN_API } from '@shell/store/prefs';
 import { ucFirst } from '@shell/utils/string';
+import { canViewInApi } from '@shell/utils/view-in-api';
 import { API_UI_CONTEXT, ApiUiContext } from './contexts';
 import { apiRootOf, pageForApiUrl } from './api-url';
 import { HTTP_METHOD } from './api-request';
@@ -27,7 +27,7 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n(store);
 
-const enabled = computed(() => !!store.getters['prefs/get'](VIEW_IN_API));
+const enabled = computed(() => canViewInApi(store.getters));
 
 const apiPath = computed(() => {
   const segments = route.params.apiPath;

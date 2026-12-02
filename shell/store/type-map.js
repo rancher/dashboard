@@ -56,6 +56,7 @@
 //                            -- `navResources` is an optional array of resource types. The nav item stays
 //                               highlighted while on a route for one of those resources. For example, some
 //                               create/edit pages of a type have no nav entry of their own.
+//                            -- `ifPref` is an optional user preference key. The item only shows while it's on.
 //
 // spoofedType(obj)           Create a fake type that can be treated like a normal type
 //
@@ -1155,6 +1156,10 @@ export const getters = {
                 continue;
               }
             }
+          }
+
+          if (item.ifPref && !rootGetters['prefs/get'](item.ifPref)) {
+            continue;
           }
 
           if (virtSpoofedModes.includes(TYPE_MODES.BASIC) && !getters.groupForBasicType(product, id) ) {

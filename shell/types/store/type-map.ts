@@ -252,6 +252,8 @@ export interface TypeMapVirtualType {
   ifHaveType?: string;
   /** Used in conjunction with "ifHaveType", display only if resource type allows this verb (GET, POST, PUT, DELETE) */
   ifHaveVerb?: string;
+  /** Display only if this user preference (its key) is on */
+  ifPref?: string;
   /** Display label for the custom page */
   label?: string;
   /** Translation key for the label */
