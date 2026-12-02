@@ -13,7 +13,8 @@ import {
   MODE
 } from '@shell/config/query-params';
 import { EVENT, NAMESPACE } from '@shell/config/types';
-import { VIEW_IN_API, DEV } from '@shell/store/prefs';
+import { apiPagePath, canViewInApi } from '@shell/utils/view-in-api';
+import { STORE } from '@shell/store/store-types';
 import { addObject, addObjects, findBy, removeAt } from '@shell/utils/array';
 import CustomValidators from '@shell/utils/custom-validators';
 import { downloadFile, generateZip } from '@shell/utils/download';
@@ -1014,7 +1015,7 @@ export default class Resource {
       {
         action:  'viewInApi',
         label:   this.t('action.viewInApi'),
-        icon:    'icon icon-external-link',
+        icon:    'icon icon-code',
         enabled: this.canViewInApi,
       },
       {
@@ -1095,11 +1096,7 @@ export default class Resource {
   }
 
   get canViewInApi() {
-    try {
-      return this.hasLink('self') && this.$rootGetters['prefs/get'](VIEW_IN_API);
-    } catch {
-      return this.hasLink('self') && this.$rootGetters['prefs/get'](DEV);
-    }
+    return this.hasLink('self') && canViewInApi(this.$rootGetters);
   }
 
   get canYaml() {
@@ -1724,7 +1721,10 @@ export default class Resource {
   }
 
   viewInApi() {
-    window.open(this.links.self, '_blank');
+    // `isClusterStore` is only set on an extension's own stores, not the core `cluster` store
+    const isClusterStore = this.$getters['storeName'] === STORE.CLUSTER || !!this.$getters['isClusterStore'];
+
+    this.currentRouter().push(apiPagePath(this.links.self, isClusterStore, this.$rootGetters['clusterId']));
   }
 
   promptRemove(resources) {
