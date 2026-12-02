@@ -38,6 +38,7 @@ internalApiUi:
     invalidInt: Must be a whole number
     invalidNumber: Must be a number
     invalidJson: "Isn't valid JSON: {message}"
+    referencePartial: "Only the first {count} are listed. Type the id of any other."
     noFields: This type has no fields this request can set. Use the JSON view.
     noSchema: "This type's schema doesn't describe its fields (Kubernetes types in steve), so there's no form. Use the JSON view."
     tab:

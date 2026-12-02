@@ -17,6 +17,8 @@ const props = defineProps<{
   operation: Operation,
   /** Only the JSON view, for a body the schema's fields don't describe (a patch) */
   jsonOnly?: boolean,
+  /** For the form: the collection (as an API path) of each field's referenced type */
+  references?: Record<string, string>,
 }>();
 
 const emit = defineEmits<{
@@ -91,6 +93,7 @@ watch(() => (view.value === EDITOR_VIEW.JSON ? !jsonError.value : formValid.valu
         :value="value"
         :fields="fields"
         :operation="operation"
+        :references="references"
         @update:value="(neu) => emit('update:value', neu)"
         @update:valid="(valid) => formValid = valid"
       />

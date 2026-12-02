@@ -27,6 +27,8 @@ const props = defineProps<{
   apiRoot?: string,
   /** The namespace the page's list is limited to, for a create's seed */
   namespace?: string,
+  /** The collection url of each of the schema's `reference[x]` fields' types */
+  references?: Record<string, string>,
 }>();
 
 const emit = defineEmits<{
@@ -112,6 +114,9 @@ function changePatchType(type: PatchType) {
 
   patchType.value = type;
 }
+
+// A new key starts the JSON editor again when a patch type change replaces the body
+const editorKey = computed(() => (props.operation === OPERATION.PATCH && patchType.value === PATCH_TYPE.JSON ? 'json-patch' : 'body'));
 
 const createTypes = computed<string[]>(() => Object.keys(props.target?.createTypes || {}));
 const createType = ref<string>(createTypes.value.includes(props.schema?.id) ? props.schema.id : createTypes.value[0]);
@@ -248,6 +253,9 @@ if (props.operation === OPERATION.CREATE) {
   prepareCreate();
 }
 
+// They're the page schema's references: a create type with its own schema has none
+const formReferences = computed(() => (createSchema.value !== props.schema && props.operation === OPERATION.CREATE ? {} : Object.fromEntries(Object.entries(props.references || {}).map(([field, url]) => [field, apiPathOf(url, props.context, props.clusterId)]))));
+
 const createTypeOptions = computed(() => createTypes.value.map((type) => ({ label: type, value: type })));
 
 const request = computed<ApiRequest>(() => {
@@ -356,12 +364,12 @@ async function send() {
       >
         <Loading mode="relative" />
       </div>
-      <!-- The key starts the JSON editor again when a patch type change replaces the body -->
       <BodyEditor
         v-else
-        :key="operation === OPERATION.PATCH && patchType === PATCH_TYPE.JSON ? 'json-patch' : 'body'"
+        :key="editorKey"
         v-model:value="body"
         :json-only="operation === OPERATION.PATCH"
+        :references="formReferences"
         :fields="(operation === OPERATION.CREATE ? createSchema : schema)?.resourceFields"
         :operation="operation"
         @update:valid="(valid) => bodyValid = valid"

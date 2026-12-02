@@ -15,7 +15,9 @@ const props = withDefaults(defineProps<{
   value: unknown,
   /** Whether a list or key / value field shows the name as its title (not when something around it already does) */
   titled?: boolean,
-}>(), { titled: true });
+  /** A `reference[x]` field's choices: the first page of the referenced collection, `partial` when there are more */
+  reference?: { options: { label: string, value: string }[], partial: boolean },
+}>(), { titled: true, reference: undefined });
 
 const emit = defineEmits<{
   'update:value': [value: unknown],
@@ -31,6 +33,7 @@ const FIELD_KIND = {
   INT_OR_STRING: 'intOrString',
   BOOLEAN:       'boolean',
   ENUM:          'enum',
+  REFERENCE:     'reference',
   ARRAY:         'array',
   MAP:           'map',
   JSON:          'json',
@@ -63,6 +66,8 @@ const kind = computed<FieldKind>(() => {
     return FIELD_KIND.BOOLEAN;
   case 'enum':
     return FIELD_KIND.ENUM;
+  case 'reference':
+    return props.reference ? FIELD_KIND.REFERENCE : FIELD_KIND.TEXT;
   case 'array':
     return typeList.value.length === 2 && TEXT_TYPES.includes(subtype) ? FIELD_KIND.ARRAY : FIELD_KIND.JSON;
   case 'map':
@@ -153,7 +158,15 @@ function setNull(checked: boolean) {
 const NULL_OPTION = '__null__';
 
 const selectOptions = computed(() => {
-  const options: { label: string, value: unknown }[] = kind.value === FIELD_KIND.BOOLEAN ? [{ label: 'false', value: false }, { label: 'true', value: true }] : (props.field?.options || []).map((option: string) => ({ label: option, value: option }));
+  let options: { label: string, value: unknown }[];
+
+  if (kind.value === FIELD_KIND.BOOLEAN) {
+    options = [{ label: 'false', value: false }, { label: 'true', value: true }];
+  } else if (kind.value === FIELD_KIND.REFERENCE) {
+    options = props.reference?.options || [];
+  } else {
+    options = (props.field?.options || []).map((option: string) => ({ label: option, value: option }));
+  }
 
   return nullable.value && !props.field?.required ? [{ label: t('internalApiUi.form.null', {}, true), value: NULL_OPTION }, ...options] : options;
 });
@@ -170,7 +183,9 @@ const textType = computed(() => {
   }
 });
 
-const usesSelect = computed(() => kind.value === FIELD_KIND.ENUM || (kind.value === FIELD_KIND.BOOLEAN && nullable.value));
+const usesSelect = computed(() => kind.value === FIELD_KIND.ENUM || kind.value === FIELD_KIND.REFERENCE || (kind.value === FIELD_KIND.BOOLEAN && nullable.value));
+// Only the first page of a reference's collection is listed, so any other id can be typed
+const isReference = computed(() => kind.value === FIELD_KIND.REFERENCE);
 const selectValue = computed<string | boolean | undefined>(() => {
   if (isNull.value) {
     return NULL_OPTION;
@@ -190,15 +205,26 @@ const rules = computed(() => [() => error.value]);
     :data-testid="`api-ui-field-${ name }`"
   >
     <div class="input">
-      <LabeledSelect
-        v-if="usesSelect"
-        :label="name"
-        :tooltip="field.description"
-        :required="!!field.required"
-        :options="selectOptions"
-        :value="selectValue"
-        @update:value="(selected: unknown) => emit('update:value', selected === NULL_OPTION ? null : selected)"
-      />
+      <template v-if="usesSelect">
+        <LabeledSelect
+          :label="name"
+          :tooltip="field.description"
+          :required="!!field.required"
+          :options="selectOptions"
+          :value="selectValue"
+          :searchable="isReference"
+          :taggable="isReference"
+          :create-option="(typed: string) => ({ label: typed, value: typed })"
+          @update:value="(selected: unknown) => emit('update:value', selected === NULL_OPTION ? null : selected)"
+        />
+        <p
+          v-if="isReference && reference?.partial"
+          class="text-muted reference-partial"
+          data-testid="api-ui-reference-partial"
+        >
+          {{ t('internalApiUi.form.referencePartial', { count: reference.options.length }, true) }}
+        </p>
+      </template>
       <Checkbox
         v-else-if="kind === FIELD_KIND.BOOLEAN"
         :label="name"
@@ -255,6 +281,10 @@ const rules = computed(() => [() => error.value]);
   .input {
     flex: 1;
     min-width: 0;
+  }
+
+  .reference-partial {
+    margin: var(--gap-sm) 0 0;
   }
 
   .null {
