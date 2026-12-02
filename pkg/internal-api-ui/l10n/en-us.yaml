@@ -24,6 +24,11 @@ internalApiUi:
     next: Preview request
     createType: Type to create
     createSchemaError: "The schema for {type} couldn't be fetched, so there's no form ({message}). Use the JSON view."
+    patchTypeLabel: Patch type
+    patchType:
+      merge: Merge patch (application/merge-patch+json)
+      strategicMerge: Strategic merge patch (application/strategic-merge-patch+json)
+      json: JSON patch (application/json-patch+json)
     seedError: "The schemaDefinition for {type} couldn't be fetched ({message}), so the body only has apiVersion, kind and metadata. Add the fields {type} requires in the JSON view."
     invalidJson: "The JSON isn't valid, so it can't be sent or shown as a form: {message}"
     notAnObject: The body isn't a JSON object, so it can't be shown as a form.

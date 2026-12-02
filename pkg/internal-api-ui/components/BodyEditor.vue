@@ -15,6 +15,8 @@ const props = defineProps<{
   /** The schema's `resourceFields`, for the form */
   fields?: Record<string, any> | null,
   operation: Operation,
+  /** Only the JSON view, for a body the schema's fields don't describe (a patch) */
+  jsonOnly?: boolean,
 }>();
 
 const emit = defineEmits<{
@@ -32,7 +34,7 @@ type EditorView = typeof EDITOR_VIEW[keyof typeof EDITOR_VIEW];
 
 const { t } = useI18n(useStore());
 
-const view = ref<EditorView>(EDITOR_VIEW.FORM);
+const view = ref<EditorView>(props.jsonOnly ? EDITOR_VIEW.JSON : EDITOR_VIEW.FORM);
 const views = [
   { label: t('internalApiUi.editor.form', {}, true), value: EDITOR_VIEW.FORM },
   { label: t('internalApiUi.editor.json', {}, true), value: EDITOR_VIEW.JSON },
@@ -76,6 +78,7 @@ watch(() => (view.value === EDITOR_VIEW.JSON ? !jsonError.value : formValid.valu
     data-testid="api-ui-body-editor"
   >
     <ButtonGroup
+      v-if="!jsonOnly"
       v-model:value="view"
       :options="views"
       :disabled="!!jsonError || (view === EDITOR_VIEW.JSON && !formable)"
@@ -101,7 +104,7 @@ watch(() => (view.value === EDITOR_VIEW.JSON ? !jsonError.value : formValid.valu
         {{ t('internalApiUi.editor.invalidJson', { message: jsonError }, true) }}
       </Banner>
       <Banner
-        v-else-if="!formable"
+        v-else-if="!formable && !jsonOnly"
         color="info"
       >
         {{ t('internalApiUi.editor.notAnObject', {}, true) }}

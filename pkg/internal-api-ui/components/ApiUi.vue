@@ -197,6 +197,7 @@ const operations = computed<Operation[]>(() => {
   const resourceMethods: string[] = schema.value.resourceMethods || [];
   const offered: [Operation, string, string][] = [
     [OPERATION.EDIT, HTTP_METHOD.PUT, 'update'],
+    [OPERATION.PATCH, HTTP_METHOD.PATCH, 'patch'],
     [OPERATION.DELETE, HTTP_METHOD.DELETE, 'remove'],
   ];
 

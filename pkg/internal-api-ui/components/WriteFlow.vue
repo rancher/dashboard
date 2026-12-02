@@ -5,6 +5,7 @@ import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
 import Loading from '@shell/components/Loading.vue';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
+import { PATCH_CONTENT_TYPE } from '@shell/apis/resources/patch-content-type';
 import { useI18n } from '@shell/composables/useI18n';
 import { ApiRequest, ApiResponse, HTTP_METHOD } from './api-request';
 import { apiPathOf } from './api-url';
@@ -41,6 +42,17 @@ const STAGE = {
 
 type Stage = typeof STAGE[keyof typeof STAGE];
 
+/**
+ * The patch types steve accepts, each sent as the `Content-Type`
+ */
+const PATCH_TYPE = {
+  MERGE:           PATCH_CONTENT_TYPE.MERGE,
+  STRATEGIC_MERGE: PATCH_CONTENT_TYPE.STRATEGIC_MERGE,
+  JSON:            'application/json-patch+json',
+} as const;
+
+type PatchType = typeof PATCH_TYPE[keyof typeof PATCH_TYPE];
+
 // Steve adds these to what it returns for the UI; they aren't part of the resource
 const STEVE_ADDED_METADATA = ['fields', 'relationships', 'state'];
 
@@ -75,6 +87,31 @@ function editSeed(): Record<string, unknown> {
 }
 
 const body = ref<any>(props.operation === OPERATION.EDIT ? editSeed() : undefined);
+
+const patchType = ref<PatchType>(PATCH_TYPE.MERGE);
+const patchTypeOptions = [
+  { label: t('internalApiUi.editor.patchType.merge', {}, true), value: PATCH_TYPE.MERGE },
+  { label: t('internalApiUi.editor.patchType.strategicMerge', {}, true), value: PATCH_TYPE.STRATEGIC_MERGE },
+  { label: t('internalApiUi.editor.patchType.json', {}, true), value: PATCH_TYPE.JSON },
+];
+// A JSON patch is a list of operations, the other types a partial object
+const patchSeed = (type: PatchType) => (type === PATCH_TYPE.JSON ? [] : {});
+
+if (props.operation === OPERATION.PATCH) {
+  body.value = patchSeed(patchType.value);
+}
+
+/**
+ * Merge and strategic merge take the same body, so it's kept between them. To or from a JSON patch the body can't
+ * carry over and starts again
+ */
+function changePatchType(type: PatchType) {
+  if ((type === PATCH_TYPE.JSON) !== (patchType.value === PATCH_TYPE.JSON)) {
+    body.value = patchSeed(type);
+  }
+
+  patchType.value = type;
+}
 
 const createTypes = computed<string[]>(() => Object.keys(props.target?.createTypes || {}));
 const createType = ref<string>(createTypes.value.includes(props.schema?.id) ? props.schema.id : createTypes.value[0]);
@@ -228,6 +265,12 @@ const request = computed<ApiRequest>(() => {
     };
   }
 
+  if (props.operation === OPERATION.PATCH) {
+    return {
+      method: HTTP_METHOD.PATCH, url: at(props.target?.links?.patch), headers: { 'Content-Type': patchType.value }, body: body.value
+    };
+  }
+
   return { method: HTTP_METHOD.DELETE, url: at(props.target?.links?.remove) };
 });
 
@@ -285,6 +328,14 @@ async function send() {
         data-testid="api-ui-create-type"
         @update:value="changeCreateType"
       />
+      <LabeledSelect
+        v-if="operation === OPERATION.PATCH"
+        :label="t('internalApiUi.editor.patchTypeLabel', {}, true)"
+        :options="patchTypeOptions"
+        :value="patchType"
+        data-testid="api-ui-patch-type"
+        @update:value="changePatchType"
+      />
       <Banner
         v-if="createSchemaError"
         color="warning"
@@ -305,9 +356,12 @@ async function send() {
       >
         <Loading mode="relative" />
       </div>
+      <!-- The key starts the JSON editor again when a patch type change replaces the body -->
       <BodyEditor
         v-else
+        :key="operation === OPERATION.PATCH && patchType === PATCH_TYPE.JSON ? 'json-patch' : 'body'"
         v-model:value="body"
+        :json-only="operation === OPERATION.PATCH"
         :fields="(operation === OPERATION.CREATE ? createSchema : schema)?.resourceFields"
         :operation="operation"
         @update:valid="(valid) => bodyValid = valid"
