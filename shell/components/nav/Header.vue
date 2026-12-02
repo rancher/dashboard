@@ -203,7 +203,7 @@ export default {
       return this.extensionMenuActions
         .filter((action) => action.enabled === undefined || (typeof action.enabled === 'function' ? action.enabled(this.ctx) === true : action.enabled === true))
         .map((action, i) => ({
-          label:           action.labelFn ? action.labelFn(this.ctx) : (action.labelKey ? this.t(action.labelKey) : action.label),
+          label:           action.labelKey ? this.t(action.labelKey) : action.label,
           icon:            action.icon,
           svg:             action.svg,
           weight:          action.weight,

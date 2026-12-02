@@ -165,11 +165,6 @@ export type HeaderAction = BaseAction & {
 /** Options for an `ActionLocation.HEADER_MENU` action: an entry in the header's three dot menu */
 export type HeaderMenuAction = BaseAction & {
   /**
-   * The label, for one that depends on the page. Called with the same context as `enabled`.
-   * Supersedes `label` and `labelKey`
-   */
-  labelFn?: (ctx: any) => string;
-  /**
    * The order in the menu, highest first, with the page's own entries at 0. Defaults to 0; ties keep the order added
    */
   weight?: number;

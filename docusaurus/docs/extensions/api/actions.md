@@ -122,7 +122,6 @@ An entry in the Header's three dot menu, listed with the entries the current pag
 |---|---|---|---|
 |`label`| String | v2.17 | Entry label |
 |`labelKey`| String | v2.17 | Same as "label" but allows for translation. Will superseed "label" |
-|`labelFn`| Function | v2.17 | Returns the label, for one that depends on the page (e.g. the resource shown). Called with the same context as `enabled`. Will superseed "label" and "labelKey" |
 |`icon`| String | v2.17 | icon name (based on [rancher icons](https://rancher.github.io/icons/)) |
 |`svg`| Function | v2.17 | icon based on a SVG file which can be included using `@require` |
 |`weight`| Number | v2.17 | Order in the menu, highest first. The page's own entries have weight 0. Defaults to 0; entries with the same weight keep the order they were added in, the page's own first |
@@ -136,11 +135,10 @@ plugin.addAction(
   ActionLocation.HEADER_MENU,
   { resource: ['*'] },
   {
-    labelFn(ctx: any) {
-      return `Open ${ ctx.$route.params.resource } in my tool`;
-    },
-    icon:   'icon-code',
-    weight: -10,
+    labelKey: 'plugin-examples.header-menu-action',
+    label:    'Open in my tool',
+    icon:     'icon-code',
+    weight:   -10,
     invoke(opts: any, resources: any, globals: any) {
       console.log('header menu entry for', globals.$route.params.resource); // eslint-disable-line no-console
     }

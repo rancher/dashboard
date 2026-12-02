@@ -4,6 +4,7 @@ import { NAME as EXPLORER } from '@shell/config/product/explorer';
 import { ProductChildCustomPage } from '@shell/core/plugin-products-external';
 import { VIEW_IN_API } from '@shell/store/prefs';
 import routes, { CLUSTER_PAGE_NAME } from './routing';
+import { addHeaderMenu } from './header-menu';
 
 // The cluster page's root, and its Cluster Explorer side nav entry
 const clusterPage: ProductChildCustomPage = {
@@ -26,4 +27,5 @@ export default function(plugin: IPlugin): void {
 
   plugin.addRoutes(routes);
   plugin.extendProduct(EXPLORER, [clusterPage]);
+  addHeaderMenu(plugin);
 }
