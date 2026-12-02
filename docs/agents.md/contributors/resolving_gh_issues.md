@@ -44,8 +44,13 @@
 
 ### Comments
 
-- Comments should only accompany a code change if the reason for the change is not clear and obvious.
+- Comments should only accompany a code change if the reason for the change is not clear and obvious. Exception: public API
+  - New props, composables, and exported functions and types used by extensions or other components get a JSDoc block: what it does, each parameter, and `@returns`
+  - Put JSDoc above type properties, not as trailing comments, so IntelliSense shows it
+  - Mark a deprecated type with `@deprecated` and what to use instead
 - Comments should be short and concise.
+- A `TODO`, a skipped test (`it.skip`, `describe.skip`) or a temporary workaround links the GitHub issue that tracks it. No bare `TODO`s
+  - A workaround for a bug elsewhere links that bug or its release note
 
 ### CSS
 
