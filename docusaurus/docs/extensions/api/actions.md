@@ -27,6 +27,7 @@ _Arguments_
 | Key | Type | Rancher Version | Description |
 |---|---|---|---|
 |`ActionLocation.HEADER`| String | v2.7.2 | Location for an action on the Header of Rancher Dashboard |
+|`ActionLocation.HEADER_MENU`| String | v2.17 | Location for an entry in the three dot menu of the Header of Rancher Dashboard |
 |`ActionLocation.TABLE`| String | v2.7.2 | Location for an action on a List View Table of Rancher Dashboard |
 
 <br/>
@@ -34,6 +35,8 @@ _Arguments_
 `when` Object admissable values:
 
 `LocationConfig` as described above for the [LocationConfig object](./common#locationconfig).
+
+`options` is typed per location: `HeaderAction` for `ActionLocation.HEADER`, `HeaderMenuAction` for `ActionLocation.HEADER_MENU` and `TableRowAction` for `ActionLocation.TABLE` (all from `@shell/core/types`). `Action` still takes every location's options together.
 
 <br/>
 <br/>
@@ -99,6 +102,47 @@ plugin.addAction(
       console.log('action executed 2', this); // eslint-disable-line no-console
       console.log(opts); // eslint-disable-line no-console
       console.log(resources); // eslint-disable-line no-console
+    }
+  }
+);
+```
+
+<br/>
+<br/>
+
+### ActionLocation.HEADER_MENU options
+
+*(From Rancher version v2.17)*
+
+An entry in the Header's three dot menu, listed with the entries the current page adds (e.g. "Set as login page"). The menu shows whenever it has an entry, from the page or an extension.
+
+`options` config object. Admissable parameters for the `options` with `'ActionLocation.HEADER_MENU'` are:
+
+| Key | Type | Rancher Version | Description |
+|---|---|---|---|
+|`label`| String | v2.17 | Entry label |
+|`labelKey`| String | v2.17 | Same as "label" but allows for translation. Will superseed "label" |
+|`labelFn`| Function | v2.17 | Returns the label, for one that depends on the page (e.g. the resource shown). Called with the same context as `enabled`. Will superseed "label" and "labelKey" |
+|`icon`| String | v2.17 | icon name (based on [rancher icons](https://rancher.github.io/icons/)) |
+|`svg`| Function | v2.17 | icon based on a SVG file which can be included using `@require` |
+|`weight`| Number | v2.17 | Order in the menu, highest first. The page's own entries have weight 0. Defaults to 0; entries with the same weight keep the order they were added in, the page's own first |
+|`enabled`| Function \| Boolean | v2.17 | Whether the entry is shown. A function returning a boolean is checked again whenever the reactive state it reads changes. An entry that isn't enabled is left out of the menu |
+|`invoke`| Function | v2.17 | function executed when the entry is clicked |
+
+Usage example for `'ActionLocation.HEADER_MENU'`:
+
+```ts
+plugin.addAction(
+  ActionLocation.HEADER_MENU,
+  { resource: ['*'] },
+  {
+    labelFn(ctx: any) {
+      return `Open ${ ctx.$route.params.resource } in my tool`;
+    },
+    icon:   'icon-code',
+    weight: -10,
+    invoke(opts: any, resources: any, globals: any) {
+      console.log('header menu entry for', globals.$route.params.resource); // eslint-disable-line no-console
     }
   }
 );
