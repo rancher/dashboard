@@ -13,6 +13,7 @@ describe('release_line_from_version', () => {
   it.each([
     ['217.0.1', '2.17'],
     ['217.0.0-rc.1', '2.17'],
+    ['217.0.0-alpha.0', '2.17'],
     ['218.4.2-rc.1', '2.18'],
     ['2100.0.0', '2.100'],
   ])('maps %p to the %p line', (version, expected) => {
@@ -89,6 +90,12 @@ describe('npm_dist_tag', () => {
   it('never returns latest for a release line, so only the GA line can be pointed there', () => {
     for (const version of ['217.0.1', '217.0.0-rc.1', '218.0.0', '2100.0.0']) {
       expect(run('npm_dist_tag', version)).not.toStrictEqual('latest');
+    }
+  });
+
+  it('never returns an empty tag, so a publish can never fall through to npm\'s implicit latest', () => {
+    for (const version of ['217.0.1', '217.0.0-rc.1', '3.0.16', '99.99.99', '2.17.0']) {
+      expect(run('npm_dist_tag', version)).not.toStrictEqual('');
     }
   });
 });
