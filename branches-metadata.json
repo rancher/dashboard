@@ -41,6 +41,10 @@
         "codeFreeze": false
       },
       "eol": false,
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
+      },
       "e2e": {
         "rancher-image": {
           "namespace": "rancher",
@@ -72,6 +76,10 @@
         "codeFreeze": false
       },
       "eol": false,
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
+      },
       "e2e": {
         "rancher-image": {
           "namespace": "rancher",
@@ -102,6 +110,10 @@
         "codeFreeze": false
       },
       "eol": false,
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
+      },
       "e2e": {
         "rancher-image": {
           "registry": "stgregistry.suse.com",
@@ -122,6 +134,10 @@
         "codeFreeze": false
       },
       "eol": false,
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
+      },
       "e2e": {
         "rancher-image": {
           "registry": "stgregistry.suse.com",
@@ -142,6 +158,10 @@
         "codeFreeze": false
       },
       "eol": false,
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
+      },
       "e2e": {
         "rancher-image": {
           "registry": "stgregistry.suse.com",
