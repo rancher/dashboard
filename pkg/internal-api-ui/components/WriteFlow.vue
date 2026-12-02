@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useStore } from 'vuex';
+import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
+import Loading from '@shell/components/Loading.vue';
+import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import { ApiRequest, ApiResponse, HTTP_METHOD } from './api-request';
 import { apiPathOf } from './api-url';
@@ -21,6 +24,8 @@ const props = defineProps<{
   clusterId: string,
   /** The API root the target came from, e.g. `/v3` */
   apiRoot?: string,
+  /** The namespace the page's list is limited to, for a create's seed */
+  namespace?: string,
 }>();
 
 const emit = defineEmits<{
@@ -71,8 +76,151 @@ function editSeed(): Record<string, unknown> {
 
 const body = ref<any>(props.operation === OPERATION.EDIT ? editSeed() : undefined);
 
+const createTypes = computed<string[]>(() => Object.keys(props.target?.createTypes || {}));
+const createType = ref<string>(createTypes.value.includes(props.schema?.id) ? props.schema.id : createTypes.value[0]);
+// The schema of the type being created, which a createTypes choice can change
+const createSchema = ref<any>(props.schema);
+const createSchemaError = ref<string>();
+const seedError = ref<string>();
+const preparing = ref(false);
+
+const get = (url: string) => store.dispatch('management/request', { url, redirectUnauthorized: false });
+
+/**
+ * An empty value of a schemaDefinition field's type, filled with what its own definition requires
+ */
+function emptyValue(field: any, definitions: Record<string, any>, seen: Set<string>): unknown {
+  switch (field?.type) {
+  case 'string':
+    return '';
+  case 'int':
+    return 0;
+  case 'boolean':
+    return false;
+  case 'array':
+    return [];
+  case 'map':
+    return {};
+  default:
+    return definitions[field?.type] ? requiredOf(field.type, definitions, seen) : {};
+  }
+}
+
+/**
+ * The fields a schemaDefinition marks required, recursively. `seen` stops a definition that contains itself
+ */
+function requiredOf(definitionId: string, definitions: Record<string, any>, seen: Set<string>): Record<string, unknown> {
+  if (seen.has(definitionId)) {
+    return {};
+  }
+
+  const next = new Set(seen).add(definitionId);
+
+  return Object.fromEntries(Object.entries<any>(definitions[definitionId]?.resourceFields || {})
+    .filter(([, field]) => field?.required)
+    .map(([name, field]) => [name, emptyValue(field, definitions, next)]));
+}
+
+/**
+ * Where a create starts. Norman: the schema's defaults, and what the collection says new resources get
+ * (`createDefaults`). Steve: what the type's schemaDefinition requires, plus `metadata.name` and, when namespaced,
+ * `metadata.namespace`: openapi doesn't mark them required (`generateName` is the alternative), but most creates fail
+ * without them
+ */
+async function createSeed(type: string, typeSchema: any): Promise<Record<string, unknown>> {
+  if (props.apiRoot === '/v3') {
+    const defaults = Object.entries<any>(typeSchema?.resourceFields || {})
+      .filter(([, field]) => field?.create && field.default !== undefined && field.default !== null)
+      .map(([name, field]) => [name, field.default]);
+
+    return { ...Object.fromEntries(defaults), ...props.target?.createDefaults };
+  }
+
+  seedError.value = undefined;
+
+  const definition = await get(`${ props.apiRoot }/schemaDefinitions/${ type }`).catch((e: any) => {
+    // A 5xx is steve not having the definition yet (`SchemasNotRefreshed`) or failing to build it, so the seed is
+    // short of the required fields
+    if (createType.value !== type) {
+      return undefined;
+    }
+
+    if (!e?._status || e._status >= 500) {
+      seedError.value = e?._status ? `${ e._status } ${ e.message || e._statusText || '' }`.trim() : e?.message || String(e);
+    } else {
+      console.error(`internal-api-ui: schemaDefinition for ${ type } not fetched`, e); // eslint-disable-line no-console
+    }
+
+    return undefined;
+  });
+  const required: Record<string, any> = definition ? requiredOf(definition.definitionType, definition.definitions || {}, new Set()) : {};
+  const {
+    group, version, kind, namespaced
+  } = typeSchema?.attributes || {};
+
+  return {
+    apiVersion: group ? `${ group }/${ version }` : version,
+    kind,
+    ...required,
+    metadata:   {
+      ...required.metadata,
+      name: '',
+      ...(namespaced ? { namespace: props.namespace || '' } : {}),
+    },
+  };
+}
+
+async function prepareCreate() {
+  const type = createType.value;
+
+  preparing.value = true;
+
+  const seed = await createSeed(type, createSchema.value);
+
+  if (createType.value === type) {
+    body.value = seed;
+    preparing.value = false;
+  }
+}
+
+/**
+ * Another of the collection's create types: its schema gives the form, and the body is seeded afresh for it. What the
+ * user entered for the previous type is dropped
+ */
+async function changeCreateType(type: string) {
+  createType.value = type;
+  createSchemaError.value = undefined;
+  preparing.value = true;
+
+  const typeSchema = await get(`${ props.apiRoot }/schemas/${ type }`).catch((e: any) => {
+    if (createType.value === type) {
+      createSchemaError.value = e?._status ? `${ e._status } ${ e._statusText || '' }`.trim() : e?.message || String(e);
+    }
+
+    return undefined;
+  });
+
+  // A later choice supersedes this one
+  if (createType.value === type) {
+    createSchema.value = typeSchema;
+    await prepareCreate();
+  }
+}
+
+if (props.operation === OPERATION.CREATE) {
+  prepareCreate();
+}
+
+const createTypeOptions = computed(() => createTypes.value.map((type) => ({ label: type, value: type })));
+
 const request = computed<ApiRequest>(() => {
   const at = (link: string) => apiPathOf(link, props.context, props.clusterId);
+
+  if (props.operation === OPERATION.CREATE) {
+    return {
+      method: HTTP_METHOD.POST, url: at(props.target?.createTypes?.[createType.value]), body: body.value
+    };
+  }
 
   if (props.operation === OPERATION.EDIT) {
     return {
@@ -129,9 +277,38 @@ async function send() {
   >
     <template v-if="stage === STAGE.EDIT">
       <h2>{{ t(`internalApiUi.operation.${ operation }`, {}, true) }}</h2>
+      <LabeledSelect
+        v-if="operation === OPERATION.CREATE && createTypes.length > 1"
+        :label="t('internalApiUi.editor.createType', {}, true)"
+        :options="createTypeOptions"
+        :value="createType"
+        data-testid="api-ui-create-type"
+        @update:value="changeCreateType"
+      />
+      <Banner
+        v-if="createSchemaError"
+        color="warning"
+        data-testid="api-ui-create-schema-error"
+      >
+        {{ t('internalApiUi.editor.createSchemaError', { type: createType, message: createSchemaError }, true) }}
+      </Banner>
+      <Banner
+        v-if="seedError"
+        color="error"
+        data-testid="api-ui-seed-error"
+      >
+        {{ t('internalApiUi.editor.seedError', { type: createType, message: seedError }, true) }}
+      </Banner>
+      <div
+        v-if="preparing"
+        class="preparing"
+      >
+        <Loading mode="relative" />
+      </div>
       <BodyEditor
+        v-else
         v-model:value="body"
-        :fields="schema?.resourceFields"
+        :fields="(operation === OPERATION.CREATE ? createSchema : schema)?.resourceFields"
         :operation="operation"
         @update:valid="(valid) => bodyValid = valid"
       />
@@ -146,7 +323,7 @@ async function send() {
         <RcButton
           variant="primary"
           data-testid="api-ui-edit-next"
-          :disabled="!bodyValid"
+          :disabled="preparing || !bodyValid"
           @click="stage = STAGE.PREVIEW"
         >
           {{ t('internalApiUi.editor.next', {}, true) }}
@@ -183,6 +360,11 @@ async function send() {
 
   h2 {
     margin: 0;
+  }
+
+  .preparing {
+    position: relative;
+    min-height: 200px;
   }
 
   .actions {

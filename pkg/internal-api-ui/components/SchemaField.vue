@@ -8,12 +8,14 @@ import ArrayList from '@shell/components/form/ArrayList.vue';
 import KeyValue from '@shell/components/form/KeyValue.vue';
 import { useI18n } from '@shell/composables/useI18n';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   name: string,
   /** The field's definition from the schema's `resourceFields` */
   field: any,
   value: unknown,
-}>();
+  /** Whether a list or key / value field shows the name as its title (not when something around it already does) */
+  titled?: boolean,
+}>(), { titled: true });
 
 const emit = defineEmits<{
   'update:value': [value: unknown],
@@ -206,7 +208,7 @@ const rules = computed(() => [() => error.value]);
       />
       <ArrayList
         v-else-if="kind === FIELD_KIND.ARRAY && !isNull"
-        :title="name"
+        :title="titled ? name : undefined"
         :value="Array.isArray(value) ? value : []"
         :required="!!field.required"
         mode="edit"
@@ -214,7 +216,7 @@ const rules = computed(() => [() => error.value]);
       />
       <KeyValue
         v-else-if="kind === FIELD_KIND.MAP && !isNull"
-        :title="name"
+        :title="titled ? name : undefined"
         :value="value && typeof value === 'object' ? value : {}"
         :as-map="true"
         mode="edit"

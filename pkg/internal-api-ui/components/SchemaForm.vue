@@ -2,6 +2,8 @@
 import { computed, reactive, watch } from 'vue';
 import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
+import Tabbed from '@shell/components/Tabbed/index.vue';
+import Tab from '@shell/components/Tabbed/Tab.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import { OPERATION, Operation } from './operations';
 import SchemaField from './SchemaField.vue';
@@ -26,6 +28,12 @@ const shown = computed(() => Object.entries(props.fields || {})
   .filter(([, field]) => (props.operation === OPERATION.CREATE ? field?.create : field?.update))
   .sort(([a], [b]) => a.localeCompare(b)));
 
+// Shown together in tabs at the end of the form, as the dashboard's own forms do
+const TABBED_FIELDS = ['labels', 'annotations'];
+
+const tabbed = computed(() => TABBED_FIELDS.map((name) => shown.value.find(([shownName]) => shownName === name)).filter((entry): entry is [string, any] => !!entry));
+const inline = computed(() => shown.value.filter(([name]) => !TABBED_FIELDS.includes(name)));
+
 const validity = reactive<Record<string, boolean>>({});
 
 watch(() => shown.value.every(([name]) => validity[name] !== false), (valid) => emit('update:valid', valid), { immediate: true });
@@ -49,7 +57,7 @@ function update(name: string, fieldValue: unknown) {
       {{ t(fields ? 'internalApiUi.form.noFields' : 'internalApiUi.form.noSchema', {}, true) }}
     </Banner>
     <SchemaField
-      v-for="[name, field] in shown"
+      v-for="[name, field] in inline"
       :key="name"
       :name="name"
       :field="field"
@@ -57,6 +65,28 @@ function update(name: string, fieldValue: unknown) {
       @update:value="(fieldValue: unknown) => update(name, fieldValue)"
       @update:valid="(valid: boolean) => validity[name] = valid"
     />
+    <Tabbed
+      v-if="tabbed.length"
+      :use-hash="false"
+      data-testid="api-ui-form-tabs"
+    >
+      <Tab
+        v-for="([name, field], i) in tabbed"
+        :key="name"
+        :name="name"
+        :label="t(`internalApiUi.form.tab.${ name }`, {}, true)"
+        :weight="tabbed.length - i"
+      >
+        <SchemaField
+          :name="name"
+          :field="field"
+          :titled="false"
+          :value="value[name]"
+          @update:value="(fieldValue: unknown) => update(name, fieldValue)"
+          @update:valid="(valid: boolean) => validity[name] = valid"
+        />
+      </Tab>
+    </Tabbed>
   </div>
 </template>
 
