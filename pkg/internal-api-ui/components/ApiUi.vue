@@ -342,6 +342,7 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         :cluster-id="routeClusterId"
         :api-root="apiRoot"
         :namespace="listNamespace"
+        :references="references"
         @close="closeOperation"
       />
       <JsonView

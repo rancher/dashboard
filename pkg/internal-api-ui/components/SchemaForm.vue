@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
 import Tabbed from '@shell/components/Tabbed/index.vue';
@@ -14,6 +14,8 @@ const props = defineProps<{
   /** The schema's `resourceFields` */
   fields?: Record<string, any> | null,
   operation: Operation,
+  /** The collection (as an API path) of each field's referenced type, e.g. `clusterId` → `/v3/clusters` */
+  references?: Record<string, string>,
 }>();
 
 const emit = defineEmits<{
@@ -21,7 +23,10 @@ const emit = defineEmits<{
   'update:valid': [valid: boolean],
 }>();
 
-const { t } = useI18n(useStore());
+const REFERENCE_PAGE_SIZE = 100;
+
+const store = useStore();
+const { t } = useI18n(store);
 
 // The fields this operation can set: `create` ones on a create, `update` ones on an edit (as the old api-ui)
 const shown = computed(() => Object.entries(props.fields || {})
@@ -37,6 +42,33 @@ const inline = computed(() => shown.value.filter(([name]) => !TABBED_FIELDS.incl
 const validity = reactive<Record<string, boolean>>({});
 
 watch(() => shown.value.every(([name]) => validity[name] !== false), (valid) => emit('update:valid', valid), { immediate: true });
+
+const referenceOptions = ref<Record<string, { options: { label: string, value: string }[], partial: boolean }>>({});
+
+/**
+ * Options for each shown `reference[x]` field: the first page of the referenced collection, one request per collection.
+ * Norman can't search by part of a name, so the rest can only be typed as an id. A field whose collection isn't known
+ * or can't be fetched stays a text input
+ */
+watch([shown, () => props.references], async() => {
+  const fields = shown.value
+    .map(([name, field]) => [name, /^reference\[/.test(field?.type || '') ? props.references?.[name] : undefined])
+    .filter((entry): entry is [string, string] => !!entry[1]);
+  const pages: Record<string, any> = {};
+
+  await Promise.all([...new Set(fields.map(([, collection]) => collection))].map(async(collection) => {
+    pages[collection] = await store.dispatch('management/request', { url: `${ collection }?limit=${ REFERENCE_PAGE_SIZE }&sort=name`, redirectUnauthorized: false }).catch(() => undefined);
+  }));
+
+  referenceOptions.value = Object.fromEntries(fields
+    .filter(([, collection]) => pages[collection])
+    .map(([name, collection]) => {
+      const page = pages[collection];
+      const options = (page.data || []).map((resource: any) => ({ label: resource.name ? `${ resource.name } (${ resource.id })` : resource.id, value: resource.id }));
+
+      return [name, { options, partial: !!page.pagination?.partial }];
+    }));
+}, { immediate: true });
 
 function update(name: string, fieldValue: unknown) {
   // Only this field changes: everything else in the body, known to the form or not, is kept
@@ -62,6 +94,7 @@ function update(name: string, fieldValue: unknown) {
       :name="name"
       :field="field"
       :value="value[name]"
+      :reference="referenceOptions[name]"
       @update:value="(fieldValue: unknown) => update(name, fieldValue)"
       @update:valid="(valid: boolean) => validity[name] = valid"
     />
