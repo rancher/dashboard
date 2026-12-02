@@ -210,6 +210,12 @@ case $PKG_NAME in
   "creators")
     echo "Publishing only Creators pkg via tagged release"
 
+    # Bake this release line's chart annotations into the scaffolding template, so that an
+    # extension created from this creators build declares the line it was built for without
+    # needing to reach for branches-metadata.json at scaffold time. Runs before the dry-run
+    # version rewrite below, which would otherwise hide which line this is.
+    node "${BASE_DIR}/.github/workflows/scripts/generate-creators-annotations.js"
+
     # with the changes in https://github.com/rancher/dashboard/pull/16166/files#diff-d954ab41ef46f7fdbaaf6d8c2bc715ad2cc823a829317b6ff93a3c94a92811f1
     #  with NPM 11.3 --dry--run now does additional checks, one of them is the version number
     #  so for dry runs we need to provide a valid version number here (not something published before)

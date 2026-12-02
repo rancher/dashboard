@@ -10,8 +10,8 @@ const { createAgentsFiles, createSkillFiles } = require('./agents/init');
 const args = process.argv.slice(2);
 let extensionName = '';
 let appName = '';
-let migrate = false;
 let updateOnly = false;
+let updateTargetLine = ''; // Rancher line to move an extension onto, e.g. '2.18'
 let skeletonOnly = false;
 let ignoreShellDepCheck = false; // Ignore the check for @rancher/shell dependency (Only used for testing)
 let skipAgents = false; // Don't add AGENTS.md and friends to the skeleton application
@@ -28,8 +28,8 @@ for (let index = 0; index < args.length; index++) {
     console.log(`Usage: ${ creatorPkg.name } [options] [extension-name]`);
     console.log('\nOptions:');
     console.log('  --help, -h          Show help');
-    console.log('  --migrate           Migrate an existing extension to Vue 3');
-    console.log('  --update, -u        Update applications');
+    console.log('  --update, -u [line] Update applications. Give a Rancher line, e.g. "--update 2.18",');
+    console.log('                      to move the extension onto that line');
     console.log('  --app-name, -a      Specify the name of the application');
     console.log('  --skeleton-only, -s Create only the skeleton application');
     console.log('  --skip-agents       Do not add AGENTS.md and the Rancher UI reference docs');
@@ -38,12 +38,16 @@ for (let index = 0; index < args.length; index++) {
     console.log('\nNote: When using "npm init", pass "--" before options:');
     console.log('  npm init @rancher/extension@latest my-ext -- --app-name my-app');
     process.exit(0);
-  case '--migrate':
-    migrate = true;
-    break;
   case '--update':
   case '-u':
     updateOnly = true;
+
+    // An optional target line, as in `--update 2.18`, moves the extension onto that Rancher
+    // line. Without one the update just refreshes against the line this creators belongs to.
+    if (args[index + 1] && /^2\.\d+$/.test(args[index + 1])) {
+      updateTargetLine = args[index + 1];
+      index++;
+    }
     break;
   case '--app-name':
   case '-a':
@@ -81,7 +85,7 @@ for (let index = 0; index < args.length; index++) {
 
 // Adding the guidance to a folder that already exists needs nothing else from the
 // creator - no extension name, no npm lookups - so handle it and get out
-if ((agentsOnly || skillOnly) && !extensionName && !updateOnly && !skeletonOnly && !migrate) {
+if ((agentsOnly || skillOnly) && !extensionName && !updateOnly && !skeletonOnly) {
   if (skillOnly) {
     createSkillFiles(process.cwd());
   } else {
@@ -91,7 +95,7 @@ if ((agentsOnly || skillOnly) && !extensionName && !updateOnly && !skeletonOnly 
   process.exit(0);
 }
 
-if (!extensionName && !updateOnly && !skeletonOnly && !migrate) {
+if (!extensionName && !updateOnly && !skeletonOnly) {
   console.error('Please provide an extension name.');
   process.exit(1);
 }
@@ -104,16 +108,38 @@ function npmViewJson(command) {
   return Array.isArray(parsed) ? (parsed[0] ?? {}) : parsed;
 }
 
-// Infer the tag used based on the installed version and dist-tags
+// The npm dist-tag a build of this line carries, e.g. 217.0.1 -> rancher-2.17. From Rancher 2.17
+// the major is the Rancher minor, so a creators build knows its own line without asking npm.
+//
+// Pre-releases all share one tag rather than carrying a line of their own, because only master
+// publishes them and master is always the next line in development. Mirrors npm_dist_tag in
+// shell/scripts/release-line.sh; the two have to agree or a creators build will look for a Shell
+// under a tag that was never written.
+function releaseLineTag(version) {
+  const match = String(version).match(/^2(\d{2,})\./);
+
+  if (!match) {
+    return null;
+  }
+
+  return String(version).includes('-') ? 'latest-pre-release' : `rancher-2.${ match[1] }`;
+}
+
+// Work out which tag this creators build was installed under, which is also the tag the Shell
+// it belongs with is published under
 try {
   const packageName = creatorPkg.name;
   const currentVersion = creatorPkg.version;
 
-  // Fetch the dist-tags from npm
-  const distTags = npmViewJson(`npm view ${ packageName } dist-tags --json`);
+  tagUsed = releaseLineTag(currentVersion);
 
-  // Find the tag matching the current version
-  tagUsed = Object.keys(distTags).find((tag) => distTags[tag] === currentVersion) || 'latest';
+  if (!tagUsed) {
+    // Versions from before the release-line scheme, and the throwaway versions used when
+    // publishing to a local registry for tests, have to be matched against npm the old way.
+    const distTags = npmViewJson(`npm view ${ packageName } dist-tags --json`);
+
+    tagUsed = Object.keys(distTags).find((tag) => distTags[tag] === currentVersion) || 'latest';
+  }
 
   console.log(`Inferred tag used: ${ tagUsed }`);
 } catch (error) {
@@ -121,24 +147,30 @@ try {
   process.exit(1);
 }
 
-// Now, check the version of `@rancher/shell` package based on the inferred tag
+// Moving to another line means installing that line's Shell rather than this creators' own.
+// The stable tag is deliberate: an extension being moved forward should land on a released
+// Shell, not on whatever pre-release the line happens to be at.
+const shellTag = updateTargetLine ? `rancher-${ updateTargetLine }` : tagUsed;
+
+// Now, check the version of `@rancher/shell` package based on the resolved tag
 let shellVersion = 'latest';
 const shellPackageName = '@rancher/shell';
 
 try {
-  // Fetch the version of the `@rancher/shell` package that corresponds to the inferred tag.
+  // Fetch the version of the `@rancher/shell` package that corresponds to the resolved tag.
   // `npm view <pkg> dist-tags.<tag>` splits the field path on dots, so a release-line tag such as
   // `rancher-2.17` is read as the `17` field of a `rancher-2` object and comes back empty. Fetch
   // the whole map and index it here instead.
   const shellDistTags = npmViewJson(`npm view ${ shellPackageName } dist-tags --json`);
-  const tagVersion = shellDistTags[tagUsed];
+  const tagVersion = shellDistTags[shellTag];
 
   if (tagVersion) {
     shellVersion = tagVersion;
-  } else if (/^rancher-2\.\d+$/.test(tagUsed)) {
-    // Falling back to `latest` here would scaffold against whichever line happens to be GA, which
-    // is not the line the user asked for. Better to stop than to hand them the wrong Shell.
-    throw new Error(`the creators package was installed from '${ tagUsed }' but ${ shellPackageName } has no '${ tagUsed }' tag`);
+  } else if (updateTargetLine || releaseLineTag(creatorPkg.version)) {
+    // Falling back to `latest` here would scaffold against a different Rancher's Shell, which
+    // is worse than stopping: the extension would be built against an API it never runs on.
+    console.error(`  ${ shellPackageName } has no "${ shellTag }" release, so there is no Shell for this line yet.`);
+    process.exit(1);
   } else {
     shellVersion = execSync(`npm view ${ shellPackageName } version`, { stdio: 'pipe' }).toString().trim();
   }
@@ -147,9 +179,7 @@ try {
   process.exit(1);
 }
 
-if (!migrate) {
-  console.log(`  Using version ${ shellVersion } for ${ shellPackageName }`);
-}
+console.log(`  Using version ${ shellVersion } for ${ shellPackageName }`);
 
 const basePath = process.cwd();
 let skeletonPath;
@@ -184,18 +214,6 @@ const skeletonExists = fs.existsSync(skeletonPath);
 const pkgExists = fs.existsSync(pkgPath);
 
 try {
-  if (migrate) {
-    if (!isInsideSkeleton) {
-      throw new Error('Migrate option can only be used inside a skeleton application.');
-    }
-
-    console.log(`Migrating extension to Vue 3...`);
-    execSync(`node ${ path.join(__dirname, 'migrate', 'init') } ${ args.join(' ') }`, { stdio: 'inherit' });
-
-    console.log('Migration completed successfully.');
-    process.exit(0);
-  }
-
   if (updateOnly) {
     // Run the update script directly
     console.log('Updating applications...');

@@ -1,57 +1,108 @@
 #!/usr/bin/env node
+/* eslint-disable no-console */
+
+// Updating an extension.
+//
+// This does three things and nothing else: pin @rancher/shell to the resolved version, and —
+// when a target line is given, as in `--update 2.18` — rewrite the chart annotations on every
+// extension and repin the reusable rancher/dashboard workflows to that line's branch.
+//
+// It deliberately does not copy boilerplate over the author's files. An extension's config
+// drifts from the skeleton on purpose, and an update that overwrites it is a worse outcome
+// than one that leaves it alone.
 
 const path = require('path');
 const fs = require('fs-extra');
-const { spawnSync } = require('child_process');
+const { spawnSync, execFileSync } = require('child_process');
+const { moveToLine } = require('./line-move');
 
 const baseFolder = path.resolve(path.join(__dirname, '..'));
 const dest = path.resolve('.');
 
-// Remove first two args
-const args = process.argv;
-
-args.splice(0, 2);
-
-const res = spawnSync(path.join(__dirname, 'upgrade'), args, {
-  cwd:   dest,
-  shell: false,
-  stdio: ['ignore', process.stdout, process.stderr],
-});
-
-if (res.status !== 0) {
-  process.exit(res.status);
-}
-
-// Read the existing package.json
-let rawdata = fs.readFileSync(path.join(dest, 'package.json'));
-const appPackage = JSON.parse(rawdata);
-
-// Read the package.json from the app creator
-rawdata = fs.readFileSync(path.join(baseFolder, 'app', 'package.json'));
-const latestPackage = JSON.parse(rawdata);
-
-// Update dependency versions to match the latest from the creator
-if ( latestPackage.dependencies ) {
-  Object.keys(latestPackage.dependencies).forEach((key) => {
-    appPackage.dependencies[key] = latestPackage.dependencies[key];
-  });
-} else {
-  console.warn('No dependencies found in latestPackage.'); // eslint-disable-line no-console
-}
-
-// Add in the webpack resolution
-appPackage.resolutions = appPackage.resolutions || {};
-appPackage.resolutions['**/webpack'] = '4';
-
-// Update the version of @rancher/shell
+// Remove the node binary and this script, leaving [shellVersion, tagUsed, ...callerArgs]
+const args = process.argv.slice(2);
 const shellVersion = args[0];
+const force = args.includes('-f');
+
+// The Rancher line this creators build was published for, and the line the caller asked to
+// move to. `--update 2.18` run from the 2.17 creators means fromLine 2.17, toLine 2.18.
+const creatorsVersion = require(path.join(baseFolder, 'package.json')).version;
+const fromLineMatch = String(creatorsVersion).match(/^2(\d{2,})\./);
+const fromLine = fromLineMatch ? `2.${ fromLineMatch[1] }` : null;
+
+function parseTargetLine(argv) {
+  const flag = argv.findIndex((arg) => arg === '--update' || arg === '-u');
+
+  return flag !== -1 && /^2\.\d+$/.test(argv[flag + 1] || '') ? argv[flag + 1] : null;
+}
+
+function bail(message, hint) {
+  console.error(message);
+
+  if (hint) {
+    console.error(hint);
+  }
+
+  process.exit(1);
+}
+
+// This rewrites files in place, so insist on a clean git tree unless told otherwise. That is
+// the whole safety model: whatever it changes, the author can read in `git diff`.
+if (!force) {
+  if (!fs.existsSync(path.join(dest, '.git'))) {
+    bail('Not running in a git repository. Re-run with -f to ignore this check',
+      'Note: This action will update your files - running in a git repository will ensure you have visibility over changes made');
+  }
+
+  const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: dest, encoding: 'utf8' }).trim();
+
+  if (dirty) {
+    bail('Git repository is not clean. Re-run with -f to ignore this check',
+      'Note: This action will update your files - running in a clean git repository will ensure you have visibility over changes made');
+  }
+}
+
+const appPackagePath = path.join(dest, 'package.json');
+
+if (!fs.existsSync(appPackagePath)) {
+  bail("Can't find package.json - check you're running from the correct folder");
+}
+
+const appPackage = JSON.parse(fs.readFileSync(appPackagePath, 'utf8'));
+
+if (!appPackage.dependencies?.['@rancher/shell']) {
+  bail("package.json does not reference @rancher/shell - check you're running from the correct folder");
+}
+
+console.log(`Updating @rancher/shell to ${ shellVersion }`);
 
 appPackage.dependencies['@rancher/shell'] = shellVersion;
 
-fs.writeFileSync(path.join(dest, 'package.json'), `${ JSON.stringify(appPackage, null, 2) }\n`);
+fs.writeFileSync(appPackagePath, `${ JSON.stringify(appPackage, null, 2) }\n`);
 
-spawnSync(`yarn`, ['install'], {
+const toLine = parseTargetLine(args);
+
+if (toLine) {
+  if (!fromLine) {
+    bail(`This creators build is version ${ creatorsVersion }, which belongs to no release line, so it cannot work out what to move from.`);
+  }
+
+  try {
+    moveToLine({
+      dest,
+      baked: require(path.join(baseFolder, 'pkg', 'pkg.package.json')).rancher.annotations,
+      fromLine,
+      toLine
+    });
+  } catch (e) {
+    bail(`Failed to move the extension to ${ toLine }: ${ e.message }`);
+  }
+}
+
+spawnSync('yarn', ['install'], {
   cwd:   dest,
   shell: false,
   stdio: ['ignore', process.stdout, process.stderr],
 });
+
+/* eslint-enable no-console */
