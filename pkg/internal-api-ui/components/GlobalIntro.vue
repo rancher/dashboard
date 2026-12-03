@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { useStore } from 'vuex';
+import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
-import { BLANK_CLUSTER } from '@shell/store/store-types';
-import { pageForApiUrl } from './api-url';
-import { API_UI_CONTEXT } from './contexts';
+
+const emit = defineEmits<{
+  /** Go to an API root */
+  navigate: [url: string],
+  /** Open an API root in a new tab (ctrl, meta or shift click) */
+  open: [url: string],
+}>();
 
 const { t } = useI18n(useStore());
 
 const roots = [
   { key: 'norman', path: '/v3' },
   { key: 'steve', path: '/v1' },
-].map((root) => ({ ...root, to: pageForApiUrl(root.path, API_UI_CONTEXT.GLOBAL, BLANK_CLUSTER) || '' }));
+];
+
+function follow(path: string, event: MouseEvent) {
+  emit(event.metaKey || event.ctrlKey || event.shiftKey ? 'open' : 'navigate', path);
+}
 </script>
 
 <template>
@@ -25,12 +34,13 @@ const roots = [
         v-for="root in roots"
         :key="root.key"
       >
-        <router-link
-          :to="root.to"
+        <RcButton
+          variant="link"
           :data-testid="`api-ui-root-${ root.key }`"
+          @click="(event: MouseEvent) => follow(root.path, event)"
         >
           {{ t(`internalApiUi.intro.${ root.key }.label`, {}, true) }} <code>{{ root.path }}</code>
-        </router-link>
+        </RcButton>
         <p class="text-muted">
           {{ t(`internalApiUi.intro.${ root.key }.description`, {}, true) }}
         </p>

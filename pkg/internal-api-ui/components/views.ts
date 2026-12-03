@@ -10,9 +10,9 @@ export const RESOURCE_VIEW = {
 export type ResourceView = typeof RESOURCE_VIEW[keyof typeof RESOURCE_VIEW];
 
 /**
- * A view the page can switch to, and the dashboard page that shows it
+ * A view the page can switch to, and its api url
  */
 export interface OfferedView {
   view: ResourceView,
-  page: string,
+  url: string,
 }

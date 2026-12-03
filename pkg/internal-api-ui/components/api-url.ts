@@ -1,9 +1,4 @@
-import { BLANK_CLUSTER } from '@shell/store/store-types';
-import { CLUSTER_PATH_SEGMENT, GLOBAL_PATH_SEGMENT } from '../routing';
-import { API_UI_CONTEXT, ApiUiContext } from './contexts';
-
 const API_ROOT = /^(\/v1|\/v3|\/k8s\/clusters\/[^/]+\/v1)(\/|$)/;
-const STEVE_CLUSTER_PATH = /^\/k8s\/clusters\/([^/]+)\/v1(\/|$)/;
 // The websocket isn't a resource the page can show. The raw kube api passthrough (`/apis`) never matches API_ROOT
 const SUBSCRIBE = /\/subscribe$/;
 
@@ -15,30 +10,22 @@ export function apiRootOf(apiPath: string): string | undefined {
 }
 
 /**
- * Steve returns `/v1/...` links for the local cluster, even under /k8s/clusters/local/v1. On the local cluster page they
- * become /k8s/clusters/local/v1 paths, so links and requests stay in the form the page uses
- */
-function clusterPath(path: string, context: ApiUiContext, clusterId: string): string {
-  return context === API_UI_CONTEXT.CLUSTER && clusterId === 'local' && path.startsWith('/v1') ? `/k8s/clusters/local${ path }` : path;
-}
-
-/**
  * The path and query an API link is requested by from this page (the request goes through the dashboard, whatever host
  * the API put in its links)
  */
-export function apiPathOf(url: string, context: ApiUiContext, clusterId: string): string {
+export function apiPathOf(url: string): string {
   const { pathname, search } = new URL(url, window.location.origin);
 
-  return `${ clusterPath(pathname, context, clusterId) }${ search }`;
+  return `${ pathname }${ search }`;
 }
 
 /**
- * The dashboard page for an API url, or undefined when the page can't show it.
+ * The api url (path and query) the page shows for a link or a typed url, or undefined when the page can't show it.
  *
  * `origins` are the hosts the API answers on besides the page's own: the API builds its links from the host it was
  * asked on, which isn't the page's behind a proxy (e.g. the dev server)
  */
-export function pageForApiUrl(url: string, context: ApiUiContext, clusterId: string, origins: string[] = []): string | undefined {
+export function apiUrlOf(url: string, origins: string[] = []): string | undefined {
   let parsed: URL;
 
   try {
@@ -55,12 +42,5 @@ export function pageForApiUrl(url: string, context: ApiUiContext, clusterId: str
     return undefined;
   }
 
-  const path = clusterPath(parsed.pathname, context, clusterId);
-  const steveCluster = path.match(STEVE_CLUSTER_PATH)?.[1];
-
-  if (steveCluster) {
-    return `/c/${ steveCluster }/${ CLUSTER_PATH_SEGMENT }${ path }${ parsed.search }`;
-  }
-
-  return `/c/${ BLANK_CLUSTER }/${ GLOBAL_PATH_SEGMENT }${ path }${ parsed.search }`;
+  return `${ parsed.pathname }${ parsed.search }`;
 }

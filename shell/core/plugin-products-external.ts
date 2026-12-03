@@ -64,8 +64,6 @@ export type ProductChildCustomPage = LabelOrLabelKey & {
     ifHaveType?: string;
     /** Used in conjunction with "ifHaveType", display only if resource type allows this verb (GET, POST, PUT, DELETE) */
     ifHaveVerb?: string;
-    /** Display only if this user preference is on. The preference's key, e.g. `VIEW_IN_API` from `@shell/store/prefs` */
-    ifPref?: string;
   };
 
   /** Control how the child displays in the side menu  */

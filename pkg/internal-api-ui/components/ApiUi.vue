@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
 import Loading from '@shell/components/Loading.vue';
@@ -11,8 +10,7 @@ import { ROWS_PER_PAGE } from '@shell/store/prefs';
 import paginationUtils from '@shell/utils/pagination-utils';
 import { ucFirst } from '@shell/utils/string';
 import { canViewInApi } from '@shell/utils/view-in-api';
-import { API_UI_CONTEXT, ApiUiContext } from './contexts';
-import { apiPathOf, apiRootOf, pageForApiUrl } from './api-url';
+import { apiPathOf, apiRootOf, apiUrlOf } from './api-url';
 import { HTTP_METHOD } from './api-request';
 import {
   COLLECTION_MODE, CollectionMode, PAGE_SIZE_PARAM, PAGING_PARAMS, queryParams, withParams
@@ -26,40 +24,35 @@ import JsonView from './JsonView.vue';
 import WriteFlow from './WriteFlow.vue';
 
 const props = defineProps<{
-  context: ApiUiContext
+  /** The api url to show (path and query), or '' for the introduction */
+  url: string,
+}>();
+
+const emit = defineEmits<{
+  /** Go to an api url */
+  navigate: [url: string],
+  /** The same place, reworded (the default page size added): no new history entry */
+  replace: [url: string],
+  /** Open an api url in a new tab */
+  open: [url: string],
+  /** What the view shows, for its tab */
+  title: [title: string | undefined],
 }>();
 
 const store = useStore();
-const route = useRoute();
-const router = useRouter();
 const { t } = useI18n(store);
 
 const enabled = computed(() => canViewInApi(store.getters));
 
-const apiPath = computed(() => {
-  const segments = route.params.apiPath;
+const apiUrl = computed(() => props.url);
 
-  return Array.isArray(segments) ? segments.join('/') : segments || '';
-});
-
-// Taken from the full path rather than `route.query`, so repeated params (several `filter`) keep their order and encoding
-const apiUrl = computed(() => {
-  const { search } = new URL(route.fullPath, window.location.origin);
-
-  return `/${ apiPath.value }${ search }`;
-});
+// The url's path, without its leading `/` or its query
+const apiPath = computed(() => props.url.split('?')[0].replace(/^\/+/, ''));
 
 const apiRoot = computed(() => apiRootOf(`/${ apiPath.value }`));
 
-const routeClusterId = computed(() => route.params.cluster as string);
-
-const clusterMismatch = computed(() => {
-  if (props.context !== API_UI_CONTEXT.CLUSTER || !apiPath.value) {
-    return false;
-  }
-
-  return apiPath.value.match(/^k8s\/clusters\/([^/]+)\//)?.[1] !== routeClusterId.value;
-});
+// The downstream (or `local`) cluster a `/k8s/clusters/<id>/v1` url is on
+const urlCluster = computed(() => apiPath.value.match(/^k8s\/clusters\/([^/]+)\//)?.[1]);
 
 const loading = ref(false);
 const body = ref<any>();
@@ -119,9 +112,9 @@ const pageSizeOptions = computed<number[]>(() => (store.getters['prefs/options']
 const typeCollectionPath = computed(() => !!apiRoot.value && `/${ apiPath.value }`.slice(apiRoot.value.length).split('/').filter(Boolean).length === 1);
 
 /**
- * This url's page with the user's page size added, when it isn't paged yet. A collection is never asked for unbounded
+ * This url with the user's page size added, when it isn't paged yet. A collection is never asked for unbounded
  */
-function pagedPage(): string | undefined {
+function pagedUrl(): string | undefined {
   const mode = collectionMode.value;
 
   if (!mode) {
@@ -136,17 +129,17 @@ function pagedPage(): string | undefined {
 
   const pageSize = parseInt(store.getters['prefs/get'](ROWS_PER_PAGE), 10) || 100;
 
-  return pageForApiUrl(withParams(apiUrl.value, { [PAGE_SIZE_PARAM[mode]]: pageSize }), props.context, routeClusterId.value);
+  return withParams(apiUrl.value, { [PAGE_SIZE_PARAM[mode]]: pageSize });
 }
 
 /**
- * Open an API url (or a norman link, whatever its host) on this page
+ * Go to an api url, or a norman link whatever its host
  */
 function navigate(url: string) {
-  const page = pageForApiUrl(apiPathOf(url, props.context, routeClusterId.value), props.context, routeClusterId.value);
+  const target = apiUrlOf(apiPathOf(url));
 
-  if (page) {
-    router.push(page);
+  if (target) {
+    emit('navigate', target);
   }
 }
 
@@ -256,10 +249,10 @@ async function load() {
 
     // A collection the path didn't show (a steve list in one namespace) is paged once its response says what it is
     if (response?.type === 'collection' && pathView.value?.view !== RESOURCE_VIEW.ROOT) {
-      const paged = pagedPage();
+      const paged = pagedUrl();
 
       if (paged) {
-        router.replace(paged);
+        emit('replace', paged);
 
         return;
       }
@@ -294,7 +287,7 @@ async function load() {
  * The type's label from the dashboard's type map, when the store for this API knows the type
  */
 function typeLabel(type: string, count: number): string {
-  const inStore = props.context === API_UI_CONTEXT.CLUSTER ? 'cluster' : (apiRoot.value === '/v3' ? 'rancher' : 'management');
+  const inStore = apiRoot.value === '/v3' ? 'rancher' : 'management';
   const storeSchema = store.getters[`${ inStore }/schemaFor`](type);
 
   return ucFirst(storeSchema ? store.getters['type-map/labelFor'](storeSchema, count) : type);
@@ -368,8 +361,8 @@ const title = computed(() => {
     }, true);
   }
 
-  if (props.context === API_UI_CONTEXT.CLUSTER) {
-    const cluster = store.getters['management/byId'](MANAGEMENT.CLUSTER, routeClusterId.value)?.nameDisplay || routeClusterId.value;
+  if (urlCluster.value) {
+    const cluster = store.getters['management/byId'](MANAGEMENT.CLUSTER, urlCluster.value)?.nameDisplay || urlCluster.value;
 
     out = t('internalApiUi.title.inCluster', { title: out, cluster }, true);
   }
@@ -401,12 +394,8 @@ const views = computed<OfferedView[]>(() => {
     return [];
   }
 
-  const pageFor = (path: string) => pageForApiUrl(path, props.context, routeClusterId.value);
-
   if (current.view === RESOURCE_VIEW.ROOT) {
-    const page = pageFor(`${ apiRoot.value }/schemas`);
-
-    return page ? [{ view: RESOURCE_VIEW.SCHEMAS, page }] : [];
+    return [{ view: RESOURCE_VIEW.SCHEMAS, url: `${ apiRoot.value }/schemas` }];
   }
 
   const typeSchema = current.view === RESOURCE_VIEW.SCHEMA ? body.value : (current.view === RESOURCE_VIEW.SCHEMA_DEFINITION ? definedSchema.value : schema.value);
@@ -415,13 +404,13 @@ const views = computed<OfferedView[]>(() => {
   const steve = apiRoot.value !== '/v3';
 
   const offered: [ResourceView, string | undefined][] = [
-    [RESOURCE_VIEW.RESOURCE, current.view === RESOURCE_VIEW.RESOURCE ? route.fullPath : undefined],
-    [RESOURCE_VIEW.LIST, collection ? pageFor(apiPathOf(collection, props.context, routeClusterId.value)) : undefined],
-    [RESOURCE_VIEW.SCHEMA, pageFor(`${ apiRoot.value }/schemas/${ current.type }`)],
-    [RESOURCE_VIEW.SCHEMA_DEFINITION, steve ? pageFor(`${ apiRoot.value }/schemaDefinitions/${ current.type }`) : undefined],
+    [RESOURCE_VIEW.RESOURCE, current.view === RESOURCE_VIEW.RESOURCE ? apiUrl.value : undefined],
+    [RESOURCE_VIEW.LIST, collection ? apiUrlOf(apiPathOf(collection)) : undefined],
+    [RESOURCE_VIEW.SCHEMA, `${ apiRoot.value }/schemas/${ current.type }`],
+    [RESOURCE_VIEW.SCHEMA_DEFINITION, steve ? `${ apiRoot.value }/schemaDefinitions/${ current.type }` : undefined],
   ];
 
-  return offered.filter((entry): entry is [ResourceView, string] => !!entry[1]).map(([view, page]) => ({ view, page }));
+  return offered.filter((entry): entry is [ResourceView, string] => !!entry[1]).map(([view, url]) => ({ view, url }));
 });
 
 /**
@@ -465,7 +454,9 @@ function closeOperation(changed: boolean) {
   }
 }
 
-watch([apiUrl, enabled, clusterMismatch], async() => {
+watch(title, (neu) => emit('title', neu), { immediate: true });
+
+watch([apiUrl, enabled], async() => {
   const watchId = ++latestRequest;
 
   body.value = undefined;
@@ -476,19 +467,7 @@ watch([apiUrl, enabled, clusterMismatch], async() => {
   operation.value = undefined;
   loading.value = false;
 
-  if (!enabled.value || clusterMismatch.value) {
-    return;
-  }
-
-  if (!apiPath.value) {
-    if (props.context === API_UI_CONTEXT.CLUSTER) {
-      const root = pageForApiUrl(`/k8s/clusters/${ routeClusterId.value }/v1`, props.context, routeClusterId.value);
-
-      if (root) {
-        router.replace(root);
-      }
-    }
-
+  if (!enabled.value || !apiPath.value) {
     return;
   }
 
@@ -499,10 +478,10 @@ watch([apiUrl, enabled, clusterMismatch], async() => {
   }
 
   if (typeCollectionPath.value) {
-    const paged = pagedPage();
+    const paged = pagedUrl();
 
     if (paged) {
-      router.replace(paged);
+      emit('replace', paged);
 
       return;
     }
@@ -531,17 +510,13 @@ watch([apiUrl, enabled, clusterMismatch], async() => {
       </RichTranslation>
     </Banner>
 
-    <Banner
-      v-else-if="clusterMismatch"
-      color="error"
-      data-testid="api-ui-cluster-mismatch"
-    >
-      {{ t('internalApiUi.clusterMismatch', { cluster: routeClusterId, path: apiUrl }, true) }}
-    </Banner>
+    <GlobalIntro
+      v-else-if="!apiPath"
+      @navigate="navigate"
+      @open="(url) => emit('open', url)"
+    />
 
-    <GlobalIntro v-else-if="!apiPath && context === API_UI_CONTEXT.GLOBAL" />
-
-    <template v-else-if="apiPath">
+    <template v-else>
       <HeaderBar
         :title="title"
         :url="apiUrl"
@@ -551,7 +526,7 @@ watch([apiUrl, enabled, clusterMismatch], async() => {
         :current-view="currentView?.view"
         @reload="load"
         @operation="(chosen) => operation = chosen"
-        @view="(page) => router.push(page)"
+        @view="navigate"
       />
 
       <CollectionControls
@@ -591,23 +566,24 @@ watch([apiUrl, enabled, clusterMismatch], async() => {
         :action="operation.action"
         :target="operation.target || body"
         :schema="schema"
-        :context="context"
-        :cluster-id="routeClusterId"
+        :current-url="apiUrl"
         :api-root="apiRoot"
         :namespace="listNamespace"
         :references="references"
         @close="closeOperation"
+        @navigate="navigate"
+        @open="(url) => emit('open', url)"
       />
       <JsonView
         v-else-if="body"
         :data="body"
-        :context="context"
-        :cluster-id="routeClusterId"
         :api-root="apiRoot"
         :schema-id="schema?.id"
         :references="references"
         link-actions
         @action="(action, target) => operation = { operation: OPERATION.ACTION, action, target }"
+        @navigate="navigate"
+        @open="(url) => emit('open', url)"
       />
       <pre
         v-else-if="rawText"

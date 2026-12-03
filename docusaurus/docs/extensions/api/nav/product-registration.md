@@ -408,7 +408,6 @@ A page inside a product that renders a Vue component you provide. Equivalent to 
 | `ifFeature` | `string` | Display only if the specified feature flag is present |
 | `ifHaveType` | `string` | Display only if the specified resource type exists |
 | `ifHaveVerb` | `string` | Used with `ifHaveType` — display only if the resource type allows this verb (`GET`, `POST`, `PUT`, `DELETE`) |
-| `ifPref` | `string` | Display only if this user preference is on — the preference's key, e.g. `VIEW_IN_API` from `@shell/store/prefs`. Checked whenever the side menu is built, e.g. on entering the product (Rancher v2.17) |
 
 <br/>
 

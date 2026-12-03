@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
-import { useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { RcCodeMirror } from '@components/RcCodeMirror';
 import { useI18n } from '@shell/composables/useI18n';
-import { pageForApiUrl } from './api-url';
-import { ApiUiContext } from './contexts';
+import { apiUrlOf } from './api-url';
 
 const props = defineProps<{
   data: any,
-  context: ApiUiContext,
-  clusterId: string,
   /** The API root the response came from, e.g. `/v3` */
   apiRoot?: string,
   /** The schema of the response's type, to link its `reference[...]` fields */
@@ -26,18 +22,21 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** An action name was clicked: the action, and the object (the response, or one of a collection's items) it runs on */
   action: [name: string, target: any],
+  /** A link was followed: the api url it goes to */
+  navigate: [url: string],
+  /** A link was opened apart (ctrl, meta, shift or middle click): the api url to open in a new tab */
+  open: [url: string],
 }>();
 
 interface Link {
   from: number,
   to: number,
-  /** The page the link opens */
-  page?: string,
+  /** The api url the link goes to */
+  url?: string,
   /** The action the link runs */
   action?: { name: string, target: any },
 }
 
-const router = useRouter();
 const { t } = useI18n(useStore());
 
 const origins = computed(() => {
@@ -48,10 +47,10 @@ const origins = computed(() => {
   }
 });
 
-const page = (url: string) => pageForApiUrl(url, props.context, props.clusterId, origins.value);
+const page = (url: string) => apiUrlOf(url, origins.value);
 
 /**
- * The dashboard page a value links to, if any
+ * The api url a value links to, if any
  *
  * @param key the value's key in its parent
  * @param parent the object holding the value
@@ -140,7 +139,7 @@ const json = computed(() => {
 
     if (target) {
       links.push({
-        from, to: text.length, page: target
+        from, to: text.length, url: target
       });
     }
   };
@@ -150,11 +149,12 @@ const json = computed(() => {
   return { text, links };
 });
 
-// An action link opens a form rather than a page, so it has no href: its `data-action` is its index in the links
-const buildLinks = (): DecorationSet => Decoration.set(json.value.links.map(({ from, to, page }, index) => Decoration.mark({
+// Links go to an api url in the page's tabs rather than a page of their own, so none has an href: its `data-link` is
+// its index in the links
+const buildLinks = (): DecorationSet => Decoration.set(json.value.links.map(({ from, to, url }, index) => Decoration.mark({
   tagName:    'a',
   class:      'api-ui-link',
-  attributes: page ? { href: router.resolve(page).href, 'data-page': page } : { role: 'button', 'data-action': String(index) },
+  attributes: { role: url ? 'link' : 'button', 'data-link': String(index) },
 }).range(from, to)));
 
 const refreshLinks = StateEffect.define<null>();
@@ -172,24 +172,45 @@ const editorView = shallowRef<EditorView>();
 // After RcCodeMirror has applied a new document, so the ranges always match the text
 watch(() => json.value.links, () => editorView.value?.dispatch({ effects: refreshLinks.of(null) }), { flush: 'post' });
 
+const linkAt = (event: MouseEvent): Link | undefined => {
+  const link = (event.target as HTMLElement)?.closest?.('a.api-ui-link');
+
+  return link ? json.value.links[Number(link.getAttribute('data-link'))] : undefined;
+};
+
+/**
+ * A plain click follows a link in this tab, or runs an action. A ctrl, meta or shift click, or a middle click, opens a
+ * link's url in a new tab (an action has nowhere else to open)
+ */
 const followLinks = EditorView.domEventHandlers({
   click(event) {
-    const link = (event.target as HTMLElement)?.closest?.('a.api-ui-link');
+    const link = linkAt(event);
 
-    // Modified clicks keep the browser's behaviour (a new tab or window from the href)
-    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    if (!link || event.button !== 0 || event.altKey) {
       return false;
     }
 
     event.preventDefault();
 
-    const action = link.hasAttribute('data-action') ? json.value.links[Number(link.getAttribute('data-action'))]?.action : undefined;
-
-    if (action) {
-      emit('action', action.name, action.target);
-    } else {
-      router.push(link.getAttribute('data-page') as string);
+    if (link.action) {
+      if (!event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        emit('action', link.action.name, link.action.target);
+      }
+    } else if (link.url) {
+      emit(event.metaKey || event.ctrlKey || event.shiftKey ? 'open' : 'navigate', link.url);
     }
+
+    return true;
+  },
+  auxclick(event) {
+    const link = linkAt(event);
+
+    if (!link?.url || event.button !== 1) {
+      return false;
+    }
+
+    event.preventDefault();
+    emit('open', link.url);
 
     return true;
   }

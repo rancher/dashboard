@@ -24,8 +24,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   reload: [],
   operation: [operation: OfferedOperation],
-  /** The page of the view the user switched to */
-  view: [page: string],
+  /** The api url of the view the user switched to */
+  view: [url: string],
 }>();
 
 const { t } = useI18n(useStore());
@@ -44,7 +44,7 @@ function switchView(view: ResourceView) {
   const offered = props.views?.find((option) => option.view === view);
 
   if (offered && view !== props.currentView) {
-    emit('view', offered.page);
+    emit('view', offered.url);
   }
 }
 
