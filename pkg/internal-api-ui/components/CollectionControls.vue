@@ -1,0 +1,59 @@
+<script setup lang="ts">
+import { useStore } from 'vuex';
+import { Banner } from '@components/Banner';
+import { useI18n } from '@shell/composables/useI18n';
+import { COLLECTION_MODE, CollectionMode } from './collection-query';
+import CollectionPaging from './CollectionPaging.vue';
+
+defineProps<{
+  mode: CollectionMode,
+  /** The collection response */
+  response: any,
+  /** The API url the page requested */
+  apiUrl: string,
+  /** The page sizes to offer */
+  pageSizeOptions: number[],
+}>();
+
+const emit = defineEmits<{
+  /** The API url (or norman link) to go to */
+  navigate: [url: string],
+}>();
+
+const { t } = useI18n(useStore());
+</script>
+
+<template>
+  <Banner
+    v-if="mode === COLLECTION_MODE.STEVE_NO_VAI"
+    color="info"
+    class="m-0"
+    data-testid="api-ui-collection-unavailable"
+  >
+    {{ t('internalApiUi.collection.unavailable', {}, true) }}
+  </Banner>
+  <div
+    v-else
+    class="collection-controls"
+    data-testid="api-ui-collection-controls"
+  >
+    <CollectionPaging
+      :mode="mode"
+      :response="response"
+      :api-url="apiUrl"
+      :page-size-options="pageSizeOptions"
+      @navigate="(url) => emit('navigate', url)"
+    />
+  </div>
+</template>
+
+<style lang="scss" scoped>
+.collection-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+  padding: var(--gap-md);
+  border: 1px solid var(--border);
+  border-radius: var(--border-radius);
+}
+</style>

@@ -7,13 +7,19 @@ import Loading from '@shell/components/Loading.vue';
 import RichTranslation from '@shell/components/RichTranslation.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import { MANAGEMENT } from '@shell/config/types';
+import { ROWS_PER_PAGE } from '@shell/store/prefs';
+import paginationUtils from '@shell/utils/pagination-utils';
 import { ucFirst } from '@shell/utils/string';
 import { canViewInApi } from '@shell/utils/view-in-api';
 import { API_UI_CONTEXT, ApiUiContext } from './contexts';
 import { apiPathOf, apiRootOf, pageForApiUrl } from './api-url';
 import { HTTP_METHOD } from './api-request';
+import {
+  COLLECTION_MODE, CollectionMode, PAGE_SIZE_PARAM, PAGING_PARAMS, queryParams, withParams
+} from './collection-query';
 import { OPERATION, OfferedOperation, Operation } from './operations';
 import { OfferedView, RESOURCE_VIEW, ResourceView } from './views';
+import CollectionControls from './CollectionControls.vue';
 import GlobalIntro from './GlobalIntro.vue';
 import HeaderBar from './HeaderBar.vue';
 import JsonView from './JsonView.vue';
@@ -69,6 +75,80 @@ const operation = ref<OfferedOperation>();
 let latestRequest = 0;
 
 const request = (url: string) => store.dispatch('management/request', { url, redirectUnauthorized: false });
+
+// The cluster a steve path is on: `local` for /v1
+const steveCluster = computed(() => (!apiRoot.value || apiRoot.value === '/v3' ? undefined : apiRoot.value.match(/^\/k8s\/clusters\/([^/]+)\/v1$/)?.[1] || 'local'));
+
+// Whether each downstream cluster's steve has its SQL cache (vai), asked once per cluster
+const vaiClusters = ref<Record<string, boolean>>({});
+
+async function checkVai() {
+  const cluster = steveCluster.value;
+
+  if (!cluster || cluster === 'local' || cluster in vaiClusters.value) {
+    return;
+  }
+
+  // No `ui-sql-cache` feature (a 404) is a steve where it was removed because the cache is always on
+  const vai = await paginationUtils.isDownstreamSteveCacheEnabled({ dispatch: store.dispatch }, cluster).catch((e: any) => e?._status === 404);
+
+  vaiClusters.value = { ...vaiClusters.value, [cluster]: !!vai };
+}
+
+/**
+ * How this API's collections page, filter and sort. Upstream steve always has its SQL cache (the shell's `ui-sql-cache`
+ * note); a downstream cluster is asked, as the dashboard does (`checkVai`). Undefined until it has answered
+ */
+const collectionMode = computed<CollectionMode | undefined>(() => {
+  if (!apiRoot.value) {
+    return undefined;
+  }
+
+  if (apiRoot.value === '/v3') {
+    return COLLECTION_MODE.NORMAN;
+  }
+
+  const vai = steveCluster.value === 'local' ? true : vaiClusters.value[steveCluster.value as string];
+
+  return vai === undefined ? undefined : (vai ? COLLECTION_MODE.STEVE_VAI : COLLECTION_MODE.STEVE_NO_VAI);
+});
+
+const pageSizeOptions = computed<number[]>(() => (store.getters['prefs/options'](ROWS_PER_PAGE) || []).map((size: any) => parseInt(size, 10)).filter((size: number) => size > 0));
+
+// One segment after the root (`/v1/pods`, `/v3/users`) is always a collection
+const typeCollectionPath = computed(() => !!apiRoot.value && `/${ apiPath.value }`.slice(apiRoot.value.length).split('/').filter(Boolean).length === 1);
+
+/**
+ * This url's page with the user's page size added, when it isn't paged yet. A collection is never asked for unbounded
+ */
+function pagedPage(): string | undefined {
+  const mode = collectionMode.value;
+
+  if (!mode) {
+    return undefined;
+  }
+
+  const params = queryParams(apiUrl.value).map(([key]) => key);
+
+  if (PAGING_PARAMS[mode].some((param) => params.includes(param))) {
+    return undefined;
+  }
+
+  const pageSize = parseInt(store.getters['prefs/get'](ROWS_PER_PAGE), 10) || 100;
+
+  return pageForApiUrl(withParams(apiUrl.value, { [PAGE_SIZE_PARAM[mode]]: pageSize }), props.context, routeClusterId.value);
+}
+
+/**
+ * Open an API url (or a norman link, whatever its host) on this page
+ */
+function navigate(url: string) {
+  const page = pageForApiUrl(apiPathOf(url, props.context, routeClusterId.value), props.context, routeClusterId.value);
+
+  if (page) {
+    router.push(page);
+  }
+}
 
 /**
  * The schema of the response's type (what can be done with it), and the collection urls of the types it references
@@ -172,6 +252,17 @@ async function load() {
 
     if (requestId !== latestRequest) {
       return;
+    }
+
+    // A collection the path didn't show (a steve list in one namespace) is paged once its response says what it is
+    if (response?.type === 'collection' && pathView.value?.view !== RESOURCE_VIEW.ROOT) {
+      const paged = pagedPage();
+
+      if (paged) {
+        router.replace(paged);
+
+        return;
+      }
     }
 
     showBody(response);
@@ -333,6 +424,29 @@ const views = computed<OfferedView[]>(() => {
   return offered.filter((entry): entry is [ResourceView, string] => !!entry[1]).map(([view, page]) => ({ view, page }));
 });
 
+/**
+ * A collection's filter, sort and page controls: on norman's paged collections and vai's counted ones (steve lists that
+ * aren't vai backed, such as its schemas, have no `count`), or the note that steve without vai has none
+ */
+const showCollectionControls = computed(() => {
+  const response = body.value;
+
+  if (response?.type !== 'collection' || error.value || operation.value || pathView.value?.view === RESOURCE_VIEW.ROOT) {
+    return false;
+  }
+
+  switch (collectionMode.value) {
+  case COLLECTION_MODE.NORMAN:
+    return !!response.pagination;
+  case COLLECTION_MODE.STEVE_VAI:
+    return typeof response.count === 'number';
+  case COLLECTION_MODE.STEVE_NO_VAI:
+    return true;
+  default:
+    return false;
+  }
+});
+
 function closeOperation(changed: boolean) {
   operation.value = undefined;
 
@@ -341,8 +455,9 @@ function closeOperation(changed: boolean) {
   }
 }
 
-watch([apiUrl, enabled, clusterMismatch], () => {
-  latestRequest++;
+watch([apiUrl, enabled, clusterMismatch], async() => {
+  const watchId = ++latestRequest;
+
   body.value = undefined;
   rawText.value = undefined;
   error.value = undefined;
@@ -365,6 +480,22 @@ watch([apiUrl, enabled, clusterMismatch], () => {
     }
 
     return;
+  }
+
+  await checkVai();
+
+  if (watchId !== latestRequest) {
+    return;
+  }
+
+  if (typeCollectionPath.value) {
+    const paged = pagedPage();
+
+    if (paged) {
+      router.replace(paged);
+
+      return;
+    }
   }
 
   load();
@@ -411,6 +542,15 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         @reload="load"
         @operation="(chosen) => operation = chosen"
         @view="(page) => router.push(page)"
+      />
+
+      <CollectionControls
+        v-if="showCollectionControls && collectionMode"
+        :mode="collectionMode"
+        :response="body"
+        :api-url="apiUrl"
+        :page-size-options="pageSizeOptions"
+        @navigate="navigate"
       />
 
       <div
