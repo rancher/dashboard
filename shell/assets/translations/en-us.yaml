@@ -508,9 +508,17 @@ accountAndKeys:
   apiKeys:
     title: API Keys
     notAllowed: You do not have permission to manage API Keys
-    apiEndpoint: "API Endpoint:"
-    copyApiEnpoint: Copy API Endpoint to clipboard
-    browseInApi: Browse in Internal API
+    endpoints:
+      title: API Endpoints
+      norman:
+        label: Norman
+        description: Rancher's v3 API, for Rancher resources such as clusters, projects, users and tokens
+        copy: Copy the Norman API endpoint to the clipboard
+      steve:
+        label: Steve
+        description: The v1 API, for every Kubernetes resource in the local cluster and Rancher's resources stored as Kubernetes resources
+        copy: Copy the Steve API endpoint to the clipboard
+    browseInApi: Browse
     add:
       description:
         label: Description

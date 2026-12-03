@@ -304,7 +304,8 @@ accountAndKeys:
   apiKeys:
     title: API 密钥
     notAllowed: 你没有权限管理 API 密钥
-    apiEndpoint: "API 端点"
+    endpoints:
+      title: "API 端点"
     add:
       description:
         label: 描述
