@@ -176,6 +176,8 @@ function moveFocus(by: number | 'first' | 'last') {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
+  // The plain layout gives its pages no space below them
+  padding-bottom: 40px;
 
   // The rule belongs to the row, so it spans the width however far the tabs scroll; Close all sits at its end
   .view-tabs-row {
