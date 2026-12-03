@@ -652,6 +652,7 @@ watch([apiUrl, enabled], async() => {
         :target="operation.target || body"
         :schema="schema"
         :current-url="apiUrl"
+        :title="title"
         :api-root="apiRoot"
         :namespace="listNamespace"
         :references="references"
