@@ -89,17 +89,10 @@ const buttons = computed<{ id: string, icon: 'chevron-beginning' | 'chevron-left
   ];
 });
 
-const summary = computed(() => {
-  if (norman.value) {
-    const total = props.response?.pagination?.total;
+// norman doesn't say which page it's on
+const position = computed(() => (norman.value ? '' : t('internalApiUi.collection.page', { page: page.value, pages: pages.value }, true)));
 
-    return total === undefined ? '' : t('internalApiUi.collection.total', { total }, true);
-  }
-
-  return t('internalApiUi.collection.page', {
-    page: page.value, pages: pages.value, count: count.value
-  }, true);
-});
+const total = computed<number | undefined>(() => (norman.value ? props.response?.pagination?.total : count.value));
 
 const sizeOptions = computed(() => [...new Set([...props.pageSizeOptions, ...(pageSize.value ? [pageSize.value] : [])])]
   .sort((a, b) => a - b)
@@ -116,49 +109,68 @@ function setPageSize(size: number) {
     class="collection-paging"
     data-testid="api-ui-paging"
   >
-    <div class="buttons">
-      <RcButton
-        v-for="button in buttons"
+    <div class="line">
+      <template
+        v-for="(button, i) in buttons"
         :key="button.id"
-        variant="multiAction"
-        size="small"
-        :left-icon="button.icon"
-        :disabled="!button.url"
-        :aria-label="t(`sortableTable.ariaLabel.${ button.id }PageBtn`)"
-        :data-testid="`api-ui-paging-${ button.id }`"
-        @click="button.url && emit('navigate', button.url)"
-      />
+      >
+        <span
+          v-if="i === 2"
+          class="position"
+          data-testid="api-ui-paging-position"
+        >{{ position }}</span>
+        <RcButton
+          variant="multiAction"
+          size="small"
+          :left-icon="button.icon"
+          :disabled="!button.url"
+          :aria-label="t(`sortableTable.ariaLabel.${ button.id }PageBtn`)"
+          :data-testid="`api-ui-paging-${ button.id }`"
+          @click="button.url && emit('navigate', button.url)"
+        />
+      </template>
+    </div>
+    <div class="line">
       <span
         class="summary"
         data-testid="api-ui-paging-summary"
-      >{{ summary }}</span>
+      >{{ total === undefined ? '' : t('internalApiUi.collection.total', { total }, true) }}</span>
+      <span class="per-page">{{ t('internalApiUi.collection.pageSize', {}, true) }}</span>
+      <LabeledSelect
+        class="page-size"
+        :value="pageSize"
+        :options="sizeOptions"
+        :aria-label="t('internalApiUi.collection.pageSize', {}, true)"
+        data-testid="api-ui-page-size"
+        @update:value="setPageSize"
+      />
     </div>
-    <LabeledSelect
-      class="page-size"
-      :label="t('internalApiUi.collection.pageSize', {}, true)"
-      :value="pageSize"
-      :options="sizeOptions"
-      data-testid="api-ui-page-size"
-      @update:value="setPageSize"
-    />
   </div>
 </template>
 
 <style lang="scss" scoped>
 .collection-paging {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-md);
+  flex-direction: column;
+  gap: 4px;
 
-  .buttons {
+  .line {
     display: flex;
     align-items: center;
     gap: var(--gap);
   }
 
+  .position {
+    flex: 1;
+    text-align: center;
+  }
+
+  .summary {
+    flex: 1;
+  }
+
   .page-size {
-    width: 160px;
+    width: 90px;
   }
 }
 </style>

@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
+import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
-import { COLLECTION_MODE, CollectionMode } from './collection-query';
+import { COLLECTION_MODE, CollectionMode, withParams } from './collection-query';
 import CollectionFilter from './CollectionFilter.vue';
 import CollectionPaging from './CollectionPaging.vue';
 import CollectionSort from './CollectionSort.vue';
 
-defineProps<{
+const props = defineProps<{
   mode: CollectionMode,
   /** The collection response. None when the request failed: there's nothing to page */
   response?: any,
@@ -25,6 +27,14 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n(useStore());
+
+const filter = ref<InstanceType<typeof CollectionFilter>>();
+const sort = ref<InstanceType<typeof CollectionSort>>();
+
+// The filter and sort rows as they're set now, in one request
+function apply() {
+  emit('navigate', withParams(props.apiUrl, { ...filter.value?.changes(), ...sort.value?.changes() }));
+}
 </script>
 
 <template>
@@ -41,19 +51,6 @@ const { t } = useI18n(useStore());
     class="collection-controls"
     data-testid="api-ui-collection-controls"
   >
-    <CollectionFilter
-      :mode="mode"
-      :api-url="apiUrl"
-      :collection-filters="collectionFilters"
-      @navigate="(url) => emit('navigate', url)"
-    />
-    <CollectionSort
-      v-if="mode !== COLLECTION_MODE.NORMAN || response?.sort"
-      :mode="mode"
-      :api-url="apiUrl"
-      :response="response"
-      @navigate="(url) => emit('navigate', url)"
-    />
     <CollectionPaging
       v-if="response"
       :mode="mode"
@@ -62,6 +59,29 @@ const { t } = useI18n(useStore());
       :page-size-options="pageSizeOptions"
       @navigate="(url) => emit('navigate', url)"
     />
+    <CollectionFilter
+      ref="filter"
+      :mode="mode"
+      :api-url="apiUrl"
+      :collection-filters="collectionFilters"
+    />
+    <CollectionSort
+      v-if="mode !== COLLECTION_MODE.NORMAN || response?.sort"
+      ref="sort"
+      :mode="mode"
+      :api-url="apiUrl"
+      :response="response"
+      @navigate="(url) => emit('navigate', url)"
+    />
+    <RcButton
+      variant="primary"
+      size="small"
+      class="apply"
+      data-testid="api-ui-collection-apply"
+      @click="apply"
+    >
+      {{ t('internalApiUi.collection.apply', {}, true) }}
+    </RcButton>
   </div>
 </template>
 
@@ -73,5 +93,9 @@ const { t } = useI18n(useStore());
   padding: var(--gap-md);
   border: 1px solid var(--border);
   border-radius: var(--border-radius);
+
+  .apply {
+    align-self: flex-end;
+  }
 }
 </style>
