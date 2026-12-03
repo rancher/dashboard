@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
 import { useStore } from 'vuex';
+import { ensureSyntaxTree, foldEffect, unfoldAll } from '@codemirror/language';
 import { StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import { RcButton } from '@components/RcButton';
 import { RcCodeMirror } from '@components/RcCodeMirror';
 import { useI18n } from '@shell/composables/useI18n';
 import { apiUrlOf } from './api-url';
@@ -226,6 +228,26 @@ const linkTheme = EditorView.theme({
 });
 
 const extensions: Extension[] = [linkField, followLinks, linkTheme];
+
+/**
+ * Folds the object or array value of each of the root's fields, leaving the root open. From a tree of the whole document:
+ * the state's own stops short of a long response's end
+ */
+function collapseAll() {
+  const view = editorView.value;
+  const root = view ? ensureSyntaxTree(view.state, view.state.doc.length, 5000)?.topNode.getChild('Object') : undefined;
+
+  if (!view || !root) {
+    return;
+  }
+
+  const effects = root.getChildren('Property')
+    .map((property) => property.lastChild)
+    .filter((value) => (value?.name === 'Object' || value?.name === 'Array') && view.state.doc.lineAt(value.from).number !== view.state.doc.lineAt(value.to).number)
+    .map((value) => foldEffect.of({ from: value!.from + 1, to: value!.to - 1 }));
+
+  view.dispatch({ effects });
+}
 </script>
 
 <template>
@@ -233,21 +255,53 @@ const extensions: Extension[] = [linkField, followLinks, linkTheme];
     class="json-view"
     data-testid="api-ui-json"
   >
-    <RcCodeMirror
-      :model-value="json.text"
-      language="json"
-      read-only
-      line-wrapping
-      :extensions="extensions"
-      :aria-label="t('internalApiUi.json.label', {}, true)"
-      @ready="(view) => editorView = view"
-    />
+    <div class="fold-actions">
+      <RcButton
+        variant="tertiary"
+        size="small"
+        data-testid="api-ui-json-collapse-all"
+        @click="collapseAll"
+      >
+        {{ t('internalApiUi.json.collapseAll', {}, true) }}
+      </RcButton>
+      <RcButton
+        variant="tertiary"
+        size="small"
+        data-testid="api-ui-json-expand-all"
+        @click="editorView && unfoldAll(editorView)"
+      >
+        {{ t('internalApiUi.json.expandAll', {}, true) }}
+      </RcButton>
+    </div>
+    <div class="editor">
+      <RcCodeMirror
+        :model-value="json.text"
+        language="json"
+        read-only
+        line-wrapping
+        :extensions="extensions"
+        :aria-label="t('internalApiUi.json.label', {}, true)"
+        @ready="(view) => editorView = view"
+      />
+    </div>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .json-view {
-  border: 1px solid var(--border);
-  border-radius: var(--border-radius);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  .fold-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--gap);
+  }
+
+  .editor {
+    border: 1px solid var(--border);
+    border-radius: var(--border-radius);
+  }
 }
 </style>

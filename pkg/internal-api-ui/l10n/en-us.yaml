@@ -118,6 +118,8 @@ internalApiUi:
       reload: Reload
   json:
     label: API response
+    collapseAll: Collapse all
+    expandAll: Expand all
   intro:
     title: Rancher API
     description: Browse and call the APIs the dashboard uses. Every resource links to the resources, schemas and collections it refers to.
