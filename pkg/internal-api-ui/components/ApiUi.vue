@@ -202,17 +202,23 @@ function navigate(url: string) {
 }
 
 /**
- * The schema of the response's type (what can be done with it), and the collection urls of the types it references
- * (`reference[cluster]`), to link those values
+ * The schema of the response's type: what can be done with it
  */
-async function loadSchema(response: any, requestId: number) {
+function loadTypeSchema(response: any): Promise<any> {
   const type = response?.type === 'collection' ? response.resourceType : response?.type;
 
   if (!type || !apiRoot.value) {
-    return;
+    return Promise.resolve(undefined);
   }
 
-  const typeSchema = await request(`${ apiRoot.value }/schemas/${ type }`).catch(() => undefined);
+  return request(`${ apiRoot.value }/schemas/${ type }`).catch(() => undefined);
+}
+
+/**
+ * The collection urls of the types the type's schema references (`reference[cluster]`), to link those values. They only
+ * add links, so the response is shown without waiting for them
+ */
+async function loadReferences(typeSchema: any, requestId: number) {
   const referenced: Record<string, string> = {};
 
   for (const [field, def] of Object.entries<any>(typeSchema?.resourceFields || {})) {
@@ -237,7 +243,6 @@ async function loadSchema(response: any, requestId: number) {
     return;
   }
 
-  schema.value = typeSchema;
   references.value = Object.fromEntries(Object.entries(referenced)
     .filter(([, refType]) => collections[refType])
     .map(([field, refType]) => [field, collections[refType]]));
@@ -270,13 +275,6 @@ const pathView = computed<{ view: ResourceView, type?: string } | undefined>(() 
   return undefined;
 });
 
-async function loadDefinedSchema(type: string, requestId: number) {
-  const typeSchema = await request(`${ apiRoot.value }/schemas/${ type }`).catch(() => undefined);
-
-  if (requestId === latestRequest) {
-    definedSchema.value = typeSchema;
-  }
-}
 
 /**
  * `request` wraps a body that isn't JSON as `{ data: <text> }`, so show that as the text it was
@@ -296,7 +294,6 @@ async function load() {
 
   loading.value = true;
   error.value = undefined;
-  references.value = {};
 
   try {
     const response = await request(apiUrl.value);
@@ -316,12 +313,22 @@ async function load() {
       }
     }
 
-    showBody(response);
-    loadSchema(response, requestId);
+    // Shown together with its type's schema (and on a schema definition, the defined type's), so the views, operations
+    // and links don't arrive after it
+    const definedType = pathView.value?.view === RESOURCE_VIEW.SCHEMA_DEFINITION ? pathView.value.type : undefined;
+    const [typeSchema, defined] = await Promise.all([
+      loadTypeSchema(response),
+      definedType ? request(`${ apiRoot.value }/schemas/${ definedType }`).catch(() => undefined) : undefined,
+    ]);
 
-    if (pathView.value?.view === RESOURCE_VIEW.SCHEMA_DEFINITION && pathView.value.type) {
-      loadDefinedSchema(pathView.value.type, requestId);
+    if (requestId !== latestRequest) {
+      return;
     }
+
+    schema.value = typeSchema;
+    definedSchema.value = defined;
+    showBody(response);
+    loadReferences(typeSchema, requestId);
   } catch (e: any) {
     if (requestId !== latestRequest) {
       return;
@@ -555,6 +562,7 @@ watch([apiUrl, enabled], async() => {
   error.value = undefined;
   schema.value = undefined;
   definedSchema.value = undefined;
+  references.value = {};
   operation.value = undefined;
   loading.value = false;
 
