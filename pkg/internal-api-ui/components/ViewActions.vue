@@ -86,10 +86,12 @@ function select(id: string) {
 </template>
 
 <style lang="scss" scoped>
+// Refresh on the left, the operations on the right
 .view-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--gap);
 }
 </style>

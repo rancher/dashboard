@@ -36,7 +36,7 @@ function switchView(view: ResourceView) {
     v-if="options.length"
     :value="currentView"
     :options="options"
-    size="small"
+    size="medium"
     data-testid="api-ui-views"
     @update:value="switchView"
   />
