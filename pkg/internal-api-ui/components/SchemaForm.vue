@@ -28,9 +28,16 @@ const REFERENCE_PAGE_SIZE = 100;
 const store = useStore();
 const { t } = useI18n(store);
 
-// The fields this operation can set: `create` ones on a create, `update` ones on an edit (as the old api-ui)
+// The fields this operation can set: `create` ones on a create, `update` ones on an edit (as the old api-ui), all of an
+// action's input
 const shown = computed(() => Object.entries(props.fields || {})
-  .filter(([, field]) => (props.operation === OPERATION.CREATE ? field?.create : field?.update))
+  .filter(([, field]) => {
+    if (props.operation === OPERATION.ACTION) {
+      return true;
+    }
+
+    return props.operation === OPERATION.CREATE ? field?.create : field?.update;
+  })
   .sort(([a], [b]) => a.localeCompare(b)));
 
 // Shown together in tabs at the end of the form, as the dashboard's own forms do

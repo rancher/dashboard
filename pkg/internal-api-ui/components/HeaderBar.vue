@@ -5,7 +5,7 @@ import { RcButton } from '@components/RcButton';
 import { RcButtonSplit } from '@components/RcButtonSplit';
 import ButtonGroup from '@shell/components/ButtonGroup.vue';
 import { useI18n } from '@shell/composables/useI18n';
-import { Operation } from './operations';
+import { OPERATION, OfferedOperation } from './operations';
 import { OfferedView, ResourceView } from './views';
 
 const props = defineProps<{
@@ -14,7 +14,7 @@ const props = defineProps<{
   url: string,
   loading: boolean,
   /** What the user can do with this response, offered beside Refresh */
-  operations: Operation[],
+  operations: OfferedOperation[],
   /** The views the user can switch to */
   views?: OfferedView[],
   /** The view the page shows */
@@ -23,14 +23,19 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   reload: [],
-  operation: [operation: Operation],
+  operation: [operation: OfferedOperation],
   /** The page of the view the user switched to */
   view: [page: string],
 }>();
 
 const { t } = useI18n(useStore());
 
-const items = computed(() => props.operations.map((operation) => ({ id: operation, label: t(`internalApiUi.operation.${ operation }`, {}, true) })));
+const idOf = ({ operation, action }: OfferedOperation) => (action ? `${ operation }:${ action }` : operation);
+
+const items = computed(() => props.operations.map((offered) => ({
+  id:    idOf(offered),
+  label: offered.operation === OPERATION.ACTION ? t('internalApiUi.operation.action', { action: offered.action }, true) : t(`internalApiUi.operation.${ offered.operation }`, {}, true),
+})));
 
 const viewOptions = computed(() => (props.views || []).map(({ view }) => ({ label: t(`internalApiUi.view.${ view }`, {}, true), value: view })));
 
@@ -45,7 +50,7 @@ function switchView(view: ResourceView) {
 
 // The split button gives back the item's id as a plain string
 function select(id: string) {
-  const operation = props.operations.find((offered) => offered === id);
+  const operation = props.operations.find((offered) => idOf(offered) === id);
 
   if (operation) {
     emit('operation', operation);

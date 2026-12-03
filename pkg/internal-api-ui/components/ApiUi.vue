@@ -12,7 +12,7 @@ import { canViewInApi } from '@shell/utils/view-in-api';
 import { API_UI_CONTEXT, ApiUiContext } from './contexts';
 import { apiPathOf, apiRootOf, pageForApiUrl } from './api-url';
 import { HTTP_METHOD } from './api-request';
-import { OPERATION, Operation } from './operations';
+import { OPERATION, OfferedOperation, Operation } from './operations';
 import { OfferedView, RESOURCE_VIEW, ResourceView } from './views';
 import GlobalIntro from './GlobalIntro.vue';
 import HeaderBar from './HeaderBar.vue';
@@ -63,7 +63,7 @@ const schema = ref<any>();
 // On a schemaDefinition page, the schema of the type it defines
 const definedSchema = ref<any>();
 const references = ref<Record<string, string>>({});
-const operation = ref<Operation>();
+const operation = ref<OfferedOperation>();
 
 // Responses that arrive after the user has moved on are dropped
 let latestRequest = 0;
@@ -220,20 +220,25 @@ const listNamespace = computed(() => {
 
 /**
  * What the user can do with this response. The schema says what the API supports; the response's own links say what
- * this user may do. Steve leaves out links the user can't use. Norman doesn't, so norman can offer what then gets a 403
+ * this user may do. Steve leaves out links the user can't use. Norman doesn't, so norman can offer what then gets a 403.
+ * Actions are the ones the response lists in its `actions`: those this user can run on it now
  */
-const operations = computed<Operation[]>(() => {
+const operations = computed<OfferedOperation[]>(() => {
   const response = body.value;
 
   if (!schema.value || !response || error.value) {
     return [];
   }
 
+  const actions: OfferedOperation[] = Object.keys(response.actions || {}).sort().map((action) => ({ operation: OPERATION.ACTION, action }));
+
   if (response.type === 'collection') {
     const collectionMethods: string[] = schema.value.collectionMethods || [];
 
     // `createTypes` is only there for users who may create
-    return collectionMethods.includes(HTTP_METHOD.POST) && Object.keys(response.createTypes || {}).length ? [OPERATION.CREATE] : [];
+    const create = collectionMethods.includes(HTTP_METHOD.POST) && Object.keys(response.createTypes || {}).length ? [{ operation: OPERATION.CREATE }] : [];
+
+    return [...create, ...actions];
   }
 
   const resourceMethods: string[] = schema.value.resourceMethods || [];
@@ -243,7 +248,10 @@ const operations = computed<Operation[]>(() => {
     [OPERATION.DELETE, HTTP_METHOD.DELETE, 'remove'],
   ];
 
-  return offered.filter(([, method, link]) => resourceMethods.includes(method) && response.links?.[link]).map(([operation]) => operation);
+  return [
+    ...offered.filter(([, method, link]) => resourceMethods.includes(method) && response.links?.[link]).map(([operation]) => ({ operation })),
+    ...actions,
+  ];
 });
 
 const title = computed(() => {
@@ -428,7 +436,8 @@ watch([apiUrl, enabled, clusterMismatch], () => {
 
       <WriteFlow
         v-if="operation && body"
-        :operation="operation"
+        :operation="operation.operation"
+        :action="operation.action"
         :target="body"
         :schema="schema"
         :context="context"
