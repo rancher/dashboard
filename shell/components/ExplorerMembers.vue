@@ -447,7 +447,7 @@ export default {
             >
               <span
                 class="role-value"
-                :class="{'text-link-enabled' : row.canViewInApi}"
+                :class="{'text-link-enabled' : getProjectRoleBinding(row, role)?.canViewInApi}"
                 @click="viewRoleInAPI(row, role)"
               >
                 {{ role.nameDisplay }}
