@@ -195,6 +195,27 @@ export function normanFilters(url: string, collectionFilters: Record<string, { m
   });
 }
 
+export interface VaiSort {
+  field: string,
+  ascending: boolean,
+}
+
+/**
+ * vai's `sort` param (`a.b,-c.d`: a `-` sorts that field descending) as rows
+ */
+export function parseVaiSort(param = ''): VaiSort[] {
+  return param.split(',').map((field) => field.trim()).filter(Boolean).map((field) => (field.startsWith('-') ? { field: field.slice(1), ascending: false } : { field, ascending: true }));
+}
+
+/**
+ * Rows as vai's `sort` param, or undefined when there are none
+ */
+export function buildVaiSort(rows: VaiSort[]): string | undefined {
+  const fields = rows.filter((row) => row.field.trim()).map((row) => `${ row.ascending ? '' : '-' }${ row.field.trim() }`);
+
+  return fields.length ? fields.join(',') : undefined;
+}
+
 /**
  * A norman filter row's param name
  */
