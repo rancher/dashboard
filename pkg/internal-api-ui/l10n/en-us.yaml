@@ -28,13 +28,14 @@ internalApiUi:
     edit: Edit
     patch: Patch
     delete: Delete
+    action: "Action: {action}"
   editor:
     form: Form
     json: JSON
     jsonLabel: Request body
     next: Preview request
     createType: Type to create
-    createSchemaError: "The schema for {type} couldn't be fetched, so there's no form ({message}). Use the JSON view."
+    schemaError: "The schema for {type} couldn't be fetched, so there's no form ({message}). Use the JSON view."
     patchTypeLabel: Patch type
     patchType:
       merge: Merge patch (application/merge-patch+json)

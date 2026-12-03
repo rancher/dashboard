@@ -17,6 +17,8 @@ import ResponseView from './ResponseView.vue';
 
 const props = defineProps<{
   operation: Operation,
+  /** For an action, which of the target's `actions` it runs */
+  action?: string,
   /** The response the operation acts on: the resource, or the collection for a create */
   target: any,
   /** The schema of the target's type */
@@ -61,8 +63,20 @@ const STEVE_ADDED_METADATA = ['fields', 'relationships', 'state'];
 const store = useStore();
 const { t } = useI18n(store);
 
-// Delete has nothing to edit: its preview is the confirmation
-const editable = computed(() => props.operation !== OPERATION.DELETE);
+// An action's input type, from the schema's `resourceActions` (`collectionActions` on a collection). Without one, the
+// action is sent with no body
+const actionInput = computed<string | undefined>(() => {
+  if (props.operation !== OPERATION.ACTION) {
+    return undefined;
+  }
+
+  const actions = props.target?.type === 'collection' ? props.schema?.collectionActions : props.schema?.resourceActions;
+
+  return actions?.[props.action || '']?.input || undefined;
+});
+
+// Delete, and an action without input, have nothing to edit: the preview is the confirmation
+const editable = computed(() => props.operation !== OPERATION.DELETE && (props.operation !== OPERATION.ACTION || !!actionInput.value));
 
 const stage = ref<Stage>(editable.value ? STAGE.EDIT : STAGE.PREVIEW);
 const sending = ref(false);
@@ -120,13 +134,25 @@ const editorKey = computed(() => (props.operation === OPERATION.PATCH && patchTy
 
 const createTypes = computed<string[]>(() => Object.keys(props.target?.createTypes || {}));
 const createType = ref<string>(createTypes.value.includes(props.schema?.id) ? props.schema.id : createTypes.value[0]);
-// The schema of the type being created, which a createTypes choice can change
-const createSchema = ref<any>(props.schema);
-const createSchemaError = ref<string>();
+// The schema whose fields make the form: the target's, the type being created (a createTypes choice can change it) or
+// the action's input type
+const bodySchema = ref<any>(props.operation === OPERATION.ACTION ? undefined : props.schema);
+const schemaError = ref<{ type: string, message: string }>();
 const seedError = ref<string>();
 const preparing = ref(false);
 
 const get = (url: string) => store.dispatch('management/request', { url, redirectUnauthorized: false });
+
+const describeError = (e: any): string => (e?._status ? `${ e._status } ${ e._statusText || '' }`.trim() : e?.message || String(e));
+
+/**
+ * The non-null defaults of the fields `include` lets in
+ */
+function defaultsOf(fields: Record<string, any> = {}, include: (field: any) => boolean = () => true): Record<string, unknown> {
+  return Object.fromEntries(Object.entries<any>(fields)
+    .filter(([, field]) => include(field) && field?.default !== undefined && field.default !== null)
+    .map(([name, field]) => [name, field.default]));
+}
 
 /**
  * An empty value of a schemaDefinition field's type, filled with what its own definition requires
@@ -171,11 +197,7 @@ function requiredOf(definitionId: string, definitions: Record<string, any>, seen
  */
 async function createSeed(type: string, typeSchema: any): Promise<Record<string, unknown>> {
   if (props.apiRoot === '/v3') {
-    const defaults = Object.entries<any>(typeSchema?.resourceFields || {})
-      .filter(([, field]) => field?.create && field.default !== undefined && field.default !== null)
-      .map(([name, field]) => [name, field.default]);
-
-    return { ...Object.fromEntries(defaults), ...props.target?.createDefaults };
+    return { ...defaultsOf(typeSchema?.resourceFields, (field) => field?.create), ...props.target?.createDefaults };
   }
 
   seedError.value = undefined;
@@ -217,7 +239,7 @@ async function prepareCreate() {
 
   preparing.value = true;
 
-  const seed = await createSeed(type, createSchema.value);
+  const seed = await createSeed(type, bodySchema.value);
 
   if (createType.value === type) {
     body.value = seed;
@@ -231,12 +253,12 @@ async function prepareCreate() {
  */
 async function changeCreateType(type: string) {
   createType.value = type;
-  createSchemaError.value = undefined;
+  schemaError.value = undefined;
   preparing.value = true;
 
   const typeSchema = await get(`${ props.apiRoot }/schemas/${ type }`).catch((e: any) => {
     if (createType.value === type) {
-      createSchemaError.value = e?._status ? `${ e._status } ${ e._statusText || '' }`.trim() : e?.message || String(e);
+      schemaError.value = { type, message: describeError(e) };
     }
 
     return undefined;
@@ -244,17 +266,37 @@ async function changeCreateType(type: string) {
 
   // A later choice supersedes this one
   if (createType.value === type) {
-    createSchema.value = typeSchema;
+    bodySchema.value = typeSchema;
     await prepareCreate();
   }
 }
 
-if (props.operation === OPERATION.CREATE) {
-  prepareCreate();
+/**
+ * An action's input starts from its input type's defaults
+ */
+async function prepareAction(inputType: string) {
+  preparing.value = true;
+
+  try {
+    bodySchema.value = await get(`${ props.apiRoot }/schemas/${ inputType }`);
+  } catch (e: any) {
+    schemaError.value = { type: inputType, message: describeError(e) };
+  }
+
+  body.value = defaultsOf(bodySchema.value?.resourceFields);
+  preparing.value = false;
 }
 
-// They're the page schema's references: a create type with its own schema has none
-const formReferences = computed(() => (createSchema.value !== props.schema && props.operation === OPERATION.CREATE ? {} : Object.fromEntries(Object.entries(props.references || {}).map(([field, url]) => [field, apiPathOf(url, props.context, props.clusterId)]))));
+if (props.operation === OPERATION.CREATE) {
+  prepareCreate();
+} else if (actionInput.value) {
+  prepareAction(actionInput.value);
+}
+
+// They're the page schema's references: a create type or an action input with its own schema has none
+const formReferences = computed(() => (bodySchema.value !== props.schema ? {} : Object.fromEntries(Object.entries(props.references || {}).map(([field, url]) => [field, apiPathOf(url, props.context, props.clusterId)]))));
+
+const heading = computed(() => (props.operation === OPERATION.ACTION ? t('internalApiUi.operation.action', { action: props.action }, true) : t(`internalApiUi.operation.${ props.operation }`, {}, true)));
 
 const createTypeOptions = computed(() => createTypes.value.map((type) => ({ label: type, value: type })));
 
@@ -276,6 +318,12 @@ const request = computed<ApiRequest>(() => {
   if (props.operation === OPERATION.PATCH) {
     return {
       method: HTTP_METHOD.PATCH, url: at(props.target?.links?.patch), headers: { 'Content-Type': patchType.value }, body: body.value
+    };
+  }
+
+  if (props.operation === OPERATION.ACTION) {
+    return {
+      method: HTTP_METHOD.POST, url: at(props.target?.actions?.[props.action || '']), body: actionInput.value ? body.value : undefined
     };
   }
 
@@ -327,7 +375,7 @@ async function send() {
     data-testid="api-ui-write-flow"
   >
     <template v-if="stage === STAGE.EDIT">
-      <h2>{{ t(`internalApiUi.operation.${ operation }`, {}, true) }}</h2>
+      <h2>{{ heading }}</h2>
       <LabeledSelect
         v-if="operation === OPERATION.CREATE && createTypes.length > 1"
         :label="t('internalApiUi.editor.createType', {}, true)"
@@ -345,11 +393,11 @@ async function send() {
         @update:value="changePatchType"
       />
       <Banner
-        v-if="createSchemaError"
+        v-if="schemaError"
         color="warning"
-        data-testid="api-ui-create-schema-error"
+        data-testid="api-ui-schema-error"
       >
-        {{ t('internalApiUi.editor.createSchemaError', { type: createType, message: createSchemaError }, true) }}
+        {{ t('internalApiUi.editor.schemaError', schemaError, true) }}
       </Banner>
       <Banner
         v-if="seedError"
@@ -370,7 +418,7 @@ async function send() {
         v-model:value="body"
         :json-only="operation === OPERATION.PATCH"
         :references="formReferences"
-        :fields="(operation === OPERATION.CREATE ? createSchema : schema)?.resourceFields"
+        :fields="bodySchema?.resourceFields"
         :operation="operation"
         @update:valid="(valid) => bodyValid = valid"
       />
