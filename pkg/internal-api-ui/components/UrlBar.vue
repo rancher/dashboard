@@ -80,7 +80,7 @@ function reset() {
       >
       <RcButton
         variant="secondary"
-        size="small"
+        size="large"
         data-testid="api-ui-go"
         @click="go"
       >
@@ -92,7 +92,7 @@ function reset() {
       />
       <RcButton
         variant="multiAction"
-        size="small"
+        size="large"
         left-icon="chevron-left"
         :disabled="!canGoBack"
         :aria-label="t('internalApiUi.urlBar.back', {}, true)"
@@ -101,7 +101,7 @@ function reset() {
       />
       <RcButton
         variant="multiAction"
-        size="small"
+        size="large"
         left-icon="chevron-right"
         :disabled="!canGoForward"
         :aria-label="t('internalApiUi.urlBar.forward', {}, true)"

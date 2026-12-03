@@ -29,7 +29,7 @@ internalApiUi:
   view:
     schemas: Schemas
     resource: Resource
-    list: List
+    list: Collection
     schema: Schema
     schemaDefinition: Schema Definition
   exclude:
