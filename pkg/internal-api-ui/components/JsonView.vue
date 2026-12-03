@@ -23,6 +23,8 @@ const props = defineProps<{
   foldExcept?: string[],
   /** The page shows Collapse all / Expand all itself, calling the exposed `collapseAll` / `expandAll` */
   hideFoldActions?: boolean,
+  /** Fill the height its parent gives it and scroll inside, rather than grow with the response */
+  fill?: boolean,
 }>();
 
 const emit = defineEmits<{
@@ -231,7 +233,10 @@ const linkTheme = EditorView.theme({
   }
 });
 
-const extensions: Extension[] = [linkField, followLinks, linkTheme];
+// Filling a box of a set height, the editor scrolls itself rather than growing
+const fillTheme = EditorView.theme({ '.cm-scroller': { overflow: 'auto' } });
+
+const extensions = computed<Extension[]>(() => [linkField, followLinks, linkTheme, ...(props.fill ? [fillTheme] : [])]);
 
 /**
  * Folds the object or array value of each of the root's fields but `except`, leaving the root open. From a tree of the
@@ -275,6 +280,7 @@ defineExpose({ collapseAll: () => collapseAll(), expandAll });
 <template>
   <div
     class="json-view"
+    :class="{ fill }"
     data-testid="api-ui-json"
   >
     <div
@@ -327,6 +333,16 @@ defineExpose({ collapseAll: () => collapseAll(), expandAll });
   .editor {
     border: 1px solid var(--border);
     border-radius: var(--border-radius);
+  }
+
+  &.fill {
+    flex: 1;
+    min-height: 0;
+
+    .editor {
+      flex: 1;
+      min-height: 0;
+    }
   }
 }
 </style>

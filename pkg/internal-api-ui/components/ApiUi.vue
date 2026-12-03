@@ -694,6 +694,7 @@ watch([apiUrl, enabled], async() => {
             v-else-if="body"
             ref="jsonView"
             hide-fold-actions
+            fill
             :data="body"
             :api-root="apiRoot"
             :schema-id="schema?.id"
@@ -747,10 +748,14 @@ watch([apiUrl, enabled], async() => {
 </template>
 
 <style lang="scss" scoped>
+// The tab's height, which the response fills and scrolls inside. Anything taller than it (a write flow, a long sidebar)
+// overflows and the page scrolls as before
 .api-ui {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
+  flex: 1;
+  min-height: 0;
 
   .heading {
     display: flex;
@@ -772,9 +777,11 @@ watch([apiUrl, enabled], async() => {
   }
 
   .view {
+    flex: 1;
+    min-height: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
-    align-items: start;
+    grid-template-rows: minmax(0, 1fr);
     gap: var(--gap-md);
   }
 
@@ -783,24 +790,22 @@ watch([apiUrl, enabled], async() => {
     flex-direction: column;
     gap: var(--gap-md);
     min-width: 0;
+    min-height: 0;
   }
 
-  // Sticks to the top of the page's scroll area. Not a scroll box itself: that would clip the actions' menu, which the
-  // split button renders in place
   .side {
-    position: sticky;
-    top: 0;
+    align-self: start;
   }
 
-  // Too narrow for two columns: the controls go above the view
+  // Too narrow for two columns: the controls go above the view, and the page grows with the response
   @media (max-width: 1000px) {
     .view {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
     }
 
     .side {
       order: -1;
-      position: static;
     }
   }
 
