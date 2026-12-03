@@ -13,6 +13,7 @@ import CopyToClipboardText from '@shell/components/CopyToClipboardText';
 import TabTitle from '@shell/components/TabTitle';
 import { RcSeparator } from '@components/RcSeparator';
 import { RcHeading } from '@components/RcHeading';
+import { apiPagePath, canViewInApi } from '@shell/utils/view-in-api';
 
 const API_ENDPOINT = '/v3';
 
@@ -91,6 +92,11 @@ export default {
       const path = API_ENDPOINT.replace(/^\/+/, '');
 
       return `${ base }${ path }`;
+    },
+
+    // The endpoint on the dashboard's own API pages, for those who can see them
+    apiPage() {
+      return canViewInApi(this.$store.getters) ? apiPagePath(API_ENDPOINT, false) : undefined;
     },
 
     apiKeySchema() {
@@ -205,6 +211,14 @@ export default {
             :aria-label="t('accountAndKeys.apiKeys.copyApiEnpoint')"
             :text="apiUrl"
           />
+          <router-link
+            v-if="apiPage"
+            :to="apiPage"
+            class="ml-10"
+            data-testid="account-api-endpoint-page"
+          >
+            {{ t("accountAndKeys.apiKeys.browseInApi") }}
+          </router-link>
         </div>
       </div>
       <button
