@@ -34,8 +34,8 @@ export default class KontainerDriver extends Driver {
       { divider: true },
       {
         action:  'viewInApi',
-        enabled: true,
-        icon:    'icon icon-external-link',
+        enabled: this.canViewInApi,
+        icon:    'icon icon-code',
         label:   this.t('action.viewInApi'),
       },
       { divider: true },
