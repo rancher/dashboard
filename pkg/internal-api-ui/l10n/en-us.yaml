@@ -29,6 +29,11 @@ internalApiUi:
     page: "Page {page} of {pages} ({count} items)"
     total: "{total} items"
     apply: Apply
+    sort:
+      title: Sort
+      add: Add sort field
+      ascending: Ascending
+      descending: Descending
     filter:
       title: Filter
       field: Field

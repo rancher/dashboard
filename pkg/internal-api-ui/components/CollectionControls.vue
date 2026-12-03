@@ -5,6 +5,7 @@ import { useI18n } from '@shell/composables/useI18n';
 import { COLLECTION_MODE, CollectionMode } from './collection-query';
 import CollectionFilter from './CollectionFilter.vue';
 import CollectionPaging from './CollectionPaging.vue';
+import CollectionSort from './CollectionSort.vue';
 
 defineProps<{
   mode: CollectionMode,
@@ -44,6 +45,13 @@ const { t } = useI18n(useStore());
       :mode="mode"
       :api-url="apiUrl"
       :collection-filters="collectionFilters"
+      @navigate="(url) => emit('navigate', url)"
+    />
+    <CollectionSort
+      v-if="mode !== COLLECTION_MODE.NORMAN || response?.sort"
+      :mode="mode"
+      :api-url="apiUrl"
+      :response="response"
       @navigate="(url) => emit('navigate', url)"
     />
     <CollectionPaging
