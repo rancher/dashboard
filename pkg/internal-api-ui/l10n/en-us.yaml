@@ -17,6 +17,12 @@ internalApiUi:
   header:
     refresh: Refresh
     operations: More actions
+  view:
+    schemas: Schemas
+    resource: Resource
+    list: List
+    schema: Schema
+    schemaDefinition: Schema Definition
   operation:
     create: Create
     edit: Edit

@@ -3,8 +3,10 @@ import { computed } from 'vue';
 import { useStore } from 'vuex';
 import { RcButton } from '@components/RcButton';
 import { RcButtonSplit } from '@components/RcButtonSplit';
+import ButtonGroup from '@shell/components/ButtonGroup.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import { Operation } from './operations';
+import { OfferedView, ResourceView } from './views';
 
 const props = defineProps<{
   title?: string,
@@ -13,16 +15,33 @@ const props = defineProps<{
   loading: boolean,
   /** What the user can do with this response, offered beside Refresh */
   operations: Operation[],
+  /** The views the user can switch to */
+  views?: OfferedView[],
+  /** The view the page shows */
+  currentView?: ResourceView,
 }>();
 
 const emit = defineEmits<{
   reload: [],
   operation: [operation: Operation],
+  /** The page of the view the user switched to */
+  view: [page: string],
 }>();
 
 const { t } = useI18n(useStore());
 
 const items = computed(() => props.operations.map((operation) => ({ id: operation, label: t(`internalApiUi.operation.${ operation }`, {}, true) })));
+
+const viewOptions = computed(() => (props.views || []).map(({ view }) => ({ label: t(`internalApiUi.view.${ view }`, {}, true), value: view })));
+
+// The button group also emits for the button that's already active
+function switchView(view: ResourceView) {
+  const offered = props.views?.find((option) => option.view === view);
+
+  if (offered && view !== props.currentView) {
+    emit('view', offered.page);
+  }
+}
 
 // The split button gives back the item's id as a plain string
 function select(id: string) {
@@ -55,6 +74,14 @@ function select(id: string) {
       class="actions"
       :data-testid="items.length ? 'api-ui-actions' : undefined"
     >
+      <ButtonGroup
+        v-if="viewOptions.length"
+        :value="currentView"
+        :options="viewOptions"
+        size="small"
+        data-testid="api-ui-views"
+        @update:value="switchView"
+      />
       <RcButtonSplit
         v-if="items.length"
         variant="secondary"
@@ -123,6 +150,7 @@ function select(id: string) {
 
   .actions {
     display: flex;
+    align-items: center;
     gap: var(--gap);
     flex-shrink: 0;
   }
