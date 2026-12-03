@@ -15,7 +15,11 @@ import { RcSeparator } from '@components/RcSeparator';
 import { RcHeading } from '@components/RcHeading';
 import { apiPagePath, canViewInApi } from '@shell/utils/view-in-api';
 
-const API_ENDPOINT = '/v3';
+// The APIs a client can be pointed at: norman, and steve for the local cluster
+const API_ENDPOINTS = [
+  { id: 'norman', path: '/v3' },
+  { id: 'steve', path: '/v1' },
+];
 
 export default {
   components: {
@@ -87,16 +91,18 @@ export default {
       return url;
     },
 
-    apiUrl() {
-      const base = this.apiUrlBase;
-      const path = API_ENDPOINT.replace(/^\/+/, '');
-
-      return `${ base }${ path }`;
+    // The endpoints are shown with the API pages, to those who can see them
+    showApiEndpoints() {
+      return canViewInApi(this.$store.getters);
     },
 
-    // The endpoint on the dashboard's own API pages, for those who can see them
-    apiPage() {
-      return canViewInApi(this.$store.getters) ? apiPagePath(API_ENDPOINT, false) : undefined;
+    // Each API's url, and its page on the dashboard's own API pages
+    apiEndpoints() {
+      return API_ENDPOINTS.map(({ id, path }) => ({
+        id,
+        url:  `${ this.apiUrlBase }${ path.replace(/^\/+/, '') }`,
+        page: apiPagePath(path, false),
+      }));
     },
 
     apiKeySchema() {
@@ -205,20 +211,39 @@ export default {
           v-t="'accountAndKeys.apiKeys.title'"
           :size="2"
         />
-        <div class="api-url">
-          <span>{{ t("accountAndKeys.apiKeys.apiEndpoint") }}</span>
-          <CopyToClipboardText
-            :aria-label="t('accountAndKeys.apiKeys.copyApiEnpoint')"
-            :text="apiUrl"
-          />
-          <router-link
-            v-if="apiPage"
-            :to="apiPage"
-            class="ml-10"
-            data-testid="account-api-endpoint-page"
-          >
-            {{ t("accountAndKeys.apiKeys.browseInApi") }}
-          </router-link>
+        <div
+          v-if="showApiEndpoints"
+          class="api-endpoints"
+          data-testid="account-api-endpoints"
+        >
+          <span class="text-label">{{ t("accountAndKeys.apiKeys.endpoints.title") }}</span>
+          <div class="endpoints">
+            <template
+              v-for="endpoint in apiEndpoints"
+              :key="endpoint.id"
+            >
+              <span
+                v-clean-tooltip="t(`accountAndKeys.apiKeys.endpoints.${ endpoint.id }.description`)"
+                class="endpoint-label"
+              >{{ t(`accountAndKeys.apiKeys.endpoints.${ endpoint.id }.label`) }}</span>
+              <CopyToClipboardText
+                :aria-label="t(`accountAndKeys.apiKeys.endpoints.${ endpoint.id }.copy`)"
+                :text="endpoint.url"
+                :data-testid="`account-api-endpoint-${ endpoint.id }`"
+              />
+              <router-link
+                :to="endpoint.page"
+                class="endpoint-page"
+                :data-testid="`account-api-endpoint-${ endpoint.id }-page`"
+              >
+                <i
+                  class="icon icon-code"
+                  aria-hidden="true"
+                />
+                {{ t("accountAndKeys.apiKeys.browseInApi") }}
+              </router-link>
+            </template>
+          </div>
         </div>
       </div>
       <button
@@ -268,6 +293,7 @@ export default {
 
   .keys-header {
     display: flex;
+    align-items: flex-start;
     div {
       flex: 1;
     }
@@ -281,11 +307,27 @@ export default {
     }
   }
 
-  .api-url {
-    display: flex;
+  .api-endpoints {
+    // The heading's own 10px is the gap above
+    margin-bottom: 10px;
 
-    > span {
-      margin-right: 6px;
+    .endpoints {
+      display: grid;
+      grid-template-columns: max-content max-content max-content;
+      align-items: center;
+      column-gap: 16px;
+      row-gap: 4px;
+      margin-top: 4px;
+    }
+
+    .endpoint-label {
+      font-weight: 600;
+    }
+
+    .endpoint-page {
+      display: flex;
+      align-items: center;
+      gap: 4px;
     }
   }
 </style>
