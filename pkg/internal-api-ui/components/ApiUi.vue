@@ -16,8 +16,10 @@ import {
   COLLECTION_MODE, CollectionMode, PAGE_SIZE_PARAM, PAGING_PARAMS, queryParams, withParams
 } from './collection-query';
 import { OPERATION, OfferedOperation, Operation } from './operations';
+import { EXCLUDE_PARAM, readSettings } from './settings';
 import { OfferedView, RESOURCE_VIEW, ResourceView } from './views';
 import CollectionControls from './CollectionControls.vue';
+import ExcludePaths from './ExcludePaths.vue';
 import GlobalIntro from './GlobalIntro.vue';
 import HeaderBar from './HeaderBar.vue';
 import JsonView from './JsonView.vue';
@@ -121,14 +123,14 @@ const typeCollectionPath = computed(() => !!apiRoot.value && `/${ apiPath.value 
 /**
  * This url with the user's page size added, when it isn't paged yet. A collection is never asked for unbounded
  */
-function pagedUrl(): string | undefined {
+function pagedUrl(url = apiUrl.value): string | undefined {
   const mode = collectionMode.value;
 
   if (!mode) {
     return undefined;
   }
 
-  const params = queryParams(apiUrl.value).map(([key]) => key);
+  const params = queryParams(url).map(([key]) => key);
 
   if (PAGING_PARAMS[mode].some((param) => params.includes(param))) {
     return undefined;
@@ -136,7 +138,52 @@ function pagedUrl(): string | undefined {
 
   const pageSize = parseInt(store.getters['prefs/get'](ROWS_PER_PAGE), 10) || 100;
 
-  return withParams(apiUrl.value, { [PAGE_SIZE_PARAM[mode]]: pageSize });
+  return withParams(url, { [PAGE_SIZE_PARAM[mode]]: pageSize });
+}
+
+// A steve resource or list: not its root, schemas or schema definitions
+const excludable = computed(() => {
+  if (!apiRoot.value || apiRoot.value === '/v3') {
+    return false;
+  }
+
+  const [kind] = `/${ apiPath.value }`.slice(apiRoot.value.length).split('/').filter(Boolean);
+
+  return !!kind && kind !== 'schemas' && kind !== 'schemaDefinitions';
+});
+
+const excluding = computed(() => queryParams(apiUrl.value).some(([key]) => key === EXCLUDE_PARAM));
+
+/**
+ * The url with the user's excluded paths added, when it's a steve resource or list that names none of its own
+ */
+function excludedUrl(url: string): string {
+  const paths = readSettings().exclude;
+
+  if (!excludable.value || !paths.length || queryParams(url).some(([key]) => key === EXCLUDE_PARAM)) {
+    return url;
+  }
+
+  return withParams(url, { [EXCLUDE_PARAM]: paths });
+}
+
+/**
+ * An edit sends the whole resource back, so one shown without some of its paths is fetched again with them all
+ */
+async function chooseOperation(chosen: OfferedOperation) {
+  const self = body.value?.links?.self;
+
+  if (chosen.operation !== OPERATION.EDIT || !excluding.value || !self) {
+    operation.value = chosen;
+
+    return;
+  }
+
+  try {
+    operation.value = { ...chosen, target: await request(apiPathOf(self)) };
+  } catch (e: any) {
+    error.value = e?._status ? { status: e._status, statusText: e._statusText } : { message: e?.message || String(e) };
+  }
 }
 
 /**
@@ -502,14 +549,12 @@ watch([apiUrl, enabled], async() => {
     return;
   }
 
-  if (typeCollectionPath.value) {
-    const paged = pagedUrl();
+  const url = excludedUrl((typeCollectionPath.value && pagedUrl()) || apiUrl.value);
 
-    if (paged) {
-      emit('replace', paged);
+  if (url !== apiUrl.value) {
+    emit('replace', url);
 
-      return;
-    }
+    return;
   }
 
   load();
@@ -559,8 +604,14 @@ watch([apiUrl, enabled], async() => {
         :views="operation ? [] : views"
         :current-view="currentView?.view"
         @reload="load"
-        @operation="(chosen) => operation = chosen"
+        @operation="chooseOperation"
         @view="navigate"
+      />
+
+      <ExcludePaths
+        v-if="excludable && !operation"
+        :api-url="apiUrl"
+        @navigate="navigate"
       />
 
       <CollectionControls

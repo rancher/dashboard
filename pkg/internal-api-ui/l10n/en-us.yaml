@@ -32,6 +32,10 @@ internalApiUi:
     list: List
     schema: Schema
     schemaDefinition: Schema Definition
+  exclude:
+    label: Excluded paths
+    placeholder: Type a path, e.g. metadata.managedFields
+    tooltip: Fields steve leaves out of the response (its exclude param). Your choice is kept for later requests.
   collection:
     unavailable: "This cluster's steve API has no SQL cache, so there are no filter, sort or page controls. Params typed into the url are still sent."
     pageSize: Page size
