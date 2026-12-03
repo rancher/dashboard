@@ -176,8 +176,17 @@ function moveFocus(by: number | 'first' | 'last') {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
-  // The plain layout gives its pages no space below them
-  padding-bottom: 40px;
+  // The window's height below the header (and the layout's 20px above the page), so the view's response scrolls
+  // inside it rather than the page growing. The plain layout gives its pages no space below them
+  box-sizing: border-box;
+  height: calc(100vh - var(--header-height) - 20px);
+  padding-bottom: 20px;
+
+  // Too narrow for the sidebar beside the response: the page grows and scrolls instead
+  @media (max-width: 1000px) {
+    height: auto;
+    padding-bottom: 40px;
+  }
 
   // The rule belongs to the row, so it spans the width however far the tabs scroll; Close all sits at its end
   .view-tabs-row {
