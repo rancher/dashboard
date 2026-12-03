@@ -1,20 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
 import { ApiRequest, ApiResponse, HTTP_METHOD } from './api-request';
-import { apiRootOf, pageForApiUrl } from './api-url';
-import { ApiUiContext } from './contexts';
+import { apiRootOf, apiUrlOf } from './api-url';
 import JsonView from './JsonView.vue';
 
 const props = defineProps<{
   request: ApiRequest,
   response: ApiResponse,
-  context: ApiUiContext,
-  clusterId: string,
+  /** The api url the page shows */
+  currentUrl: string,
   /** The resource's list, offered after a successful delete */
   listUrl?: string,
 }>();
@@ -26,6 +24,10 @@ const emit = defineEmits<{
   edit: [],
   reload: [],
   close: [],
+  /** Go to an api url */
+  navigate: [url: string],
+  /** Open an api url in a new tab */
+  open: [url: string],
 }>();
 
 const FOLLOW_ON = {
@@ -37,7 +39,6 @@ const FOLLOW_ON = {
   RELOAD:          'reload',
 } as const;
 
-const router = useRouter();
 const { t } = useI18n(useStore());
 
 const reached = computed(() => props.response.status !== undefined);
@@ -53,7 +54,7 @@ const origins = computed(() => {
   }
 });
 
-const page = (url?: string) => (url ? pageForApiUrl(url, props.context, props.clusterId, origins.value) : undefined);
+const page = (url?: string) => (url ? apiUrlOf(url, origins.value) : undefined);
 
 const headerLines = computed(() => Object.entries(props.response.headers || {}).map(([name, value]) => `${ name }: ${ value }`).join('\n'));
 
@@ -94,9 +95,9 @@ const followOn = computed<{ action: typeof FOLLOW_ON[keyof typeof FOLLOW_ON], to
 function next() {
   const { action, to } = followOn.value;
 
-  // A link to the page already open (an edit's self link) changes no route, so it's a reload
-  if (to && router.resolve(to).fullPath !== router.currentRoute.value.fullPath) {
-    router.push(to);
+  // A link to the url already shown (an edit's self link) goes nowhere new, so it's a reload
+  if (to && to !== props.currentUrl) {
+    emit('navigate', to);
   } else if (action === FOLLOW_ON.RETRY) {
     emit('retry');
   } else if (action === FOLLOW_ON.EDIT_RETRY) {
@@ -137,9 +138,9 @@ function next() {
       <JsonView
         v-if="hasJsonBody"
         :data="body"
-        :context="context"
-        :cluster-id="clusterId"
         :api-root="apiRootOf(request.url)"
+        @navigate="(url) => emit('navigate', url)"
+        @open="(url) => emit('open', url)"
       />
       <pre
         v-else-if="typeof body === 'string' && body"

@@ -1,11 +1,7 @@
 internalApiUi:
-  nav:
-    cluster: Internal API
   headerMenu:
-    global: Global Internal API
-    resource: Resource Internal API
+    global: View Internal API
   disabled: View in API is disabled. Turn it on in <prefsLink>Preferences</prefsLink>, under Advanced Features.
-  clusterMismatch: "This page is for cluster {cluster}, so it only requests paths under /k8s/clusters/{cluster}/v1. {path} isn't one of them."
   title:
     resource: "{type} {name}"
     resourceInNamespace: "{type} {name} in {namespace}"

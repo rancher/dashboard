@@ -9,7 +9,6 @@ import { PATCH_CONTENT_TYPE } from '@shell/apis/resources/patch-content-type';
 import { useI18n } from '@shell/composables/useI18n';
 import { ApiRequest, ApiResponse, HTTP_METHOD } from './api-request';
 import { apiPathOf } from './api-url';
-import { ApiUiContext } from './contexts';
 import { OPERATION, Operation } from './operations';
 import BodyEditor from './BodyEditor.vue';
 import RequestPreview from './RequestPreview.vue';
@@ -23,8 +22,8 @@ const props = defineProps<{
   target: any,
   /** The schema of the target's type */
   schema: any,
-  context: ApiUiContext,
-  clusterId: string,
+  /** The api url the page shows */
+  currentUrl: string,
   /** The API root the target came from, e.g. `/v3` */
   apiRoot?: string,
   /** The namespace the page's list is limited to, for a create's seed */
@@ -36,6 +35,10 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** `changed`: a request reached the API, so what the page shows may be stale */
   close: [changed: boolean],
+  /** Go to an api url (a follow-on) */
+  navigate: [url: string],
+  /** Open an api url in a new tab */
+  open: [url: string],
 }>();
 
 const STAGE = {
@@ -294,14 +297,14 @@ if (props.operation === OPERATION.CREATE) {
 }
 
 // They're the page schema's references: a create type or an action input with its own schema has none
-const formReferences = computed(() => (bodySchema.value !== props.schema ? {} : Object.fromEntries(Object.entries(props.references || {}).map(([field, url]) => [field, apiPathOf(url, props.context, props.clusterId)]))));
+const formReferences = computed(() => (bodySchema.value !== props.schema ? {} : Object.fromEntries(Object.entries(props.references || {}).map(([field, url]) => [field, apiPathOf(url)]))));
 
 const heading = computed(() => (props.operation === OPERATION.ACTION ? t('internalApiUi.operation.action', { action: props.action }, true) : t(`internalApiUi.operation.${ props.operation }`, {}, true)));
 
 const createTypeOptions = computed(() => createTypes.value.map((type) => ({ label: type, value: type })));
 
 const request = computed<ApiRequest>(() => {
-  const at = (link: string) => apiPathOf(link, props.context, props.clusterId);
+  const at = (link: string) => apiPathOf(link);
 
   if (props.operation === OPERATION.CREATE) {
     return {
@@ -451,13 +454,14 @@ async function send() {
       v-else-if="response"
       :request="request"
       :response="response"
-      :context="context"
-      :cluster-id="clusterId"
+      :current-url="currentUrl"
       :list-url="schema?.links?.collection"
       @retry="send"
       @edit="stage = editable ? STAGE.EDIT : STAGE.PREVIEW"
       @reload="emit('close', true)"
       @close="emit('close', changed)"
+      @navigate="(url) => emit('navigate', url)"
+      @open="(url) => emit('open', url)"
     />
   </div>
 </template>

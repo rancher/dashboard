@@ -57,16 +57,11 @@ There are other factors that assist in this, namely values from the `type-map`.
 
 ## Exploring the API
 
-The dashboard's Internal API pages (the built-in extension `pkg/internal-api-ui`) browse both Norman and Steve APIs. They show any API response as JSON with its links followable, switch between a resource, its list, its schema and its schemaDefinition, filter, sort and page collections, and preview then send creates, edits, patches, deletes and actions.
+The dashboard's Internal API page (the built-in extension `pkg/internal-api-ui`) browses both Norman and Steve APIs, for Rancher and for any downstream cluster. It shows any API response as JSON with its links followable, switches between a resource, its list, its schema and its schemaDefinition, filters, sorts and pages collections, and previews then sends creates, edits, patches, deletes and actions.
 
-They're turned on per user by the `View in API` preference (Preferences, Advanced Features). The urls end in the API path being requested:
+It's turned on per user by the `View in API` preference (Preferences, Advanced Features). The page is `/c/_/internal-api-global`, and the API url it shows is its `api` query param, e.g. `/c/_/internal-api-global?api=/v3/clusters` or `?api=/k8s/clusters/<id>/v1/pods`.
 
-| Page | Example |
-| ---- | ------- |
-| Global: Norman, and Steve for the management ("local") cluster | `/c/_/internal-api-global/v3/clusters`, `/c/_/internal-api-global/v1/management.cattle.io.users` |
-| A cluster's Steve API, inside Cluster Explorer | `/c/<id>/explorer/internal-api/k8s/clusters/<id>/v1/pods` |
-
-The ways in are the header's three dot menu (Global Internal API, Resource Internal API), Cluster Explorer's side nav (Internal API), a resource's action menu (View in Internal API) and the API Endpoint on Account & API Keys.
+The ways in are the header's three dot menu (View Internal API), a resource's action menu (View in Internal API) and the API Endpoints on Account & API Keys.
 
 Until it's removed from the server, Rancher also serves its older [api-ui](https://github.com/rancher/api-ui) when a browser requests `/v3` or `/v1` directly. The dashboard dev server proxies those paths (and `/api-ui`) to the Rancher install, so it shows there too
 
