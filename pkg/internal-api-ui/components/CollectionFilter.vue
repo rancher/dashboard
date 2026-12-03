@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { LabeledInput } from '@components/Form/LabeledInput';
 import { RcButton } from '@components/RcButton';
+import { RcIconTooltip } from '@components/RcIconTooltip';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import {
@@ -105,7 +106,14 @@ defineExpose({ changes });
     class="collection-filter"
     data-testid="api-ui-filter"
   >
-    <h4>{{ t('internalApiUi.collection.filter.title', {}, true) }}</h4>
+    <h4>
+      {{ t('internalApiUi.collection.filter.title', {}, true) }}
+      <RcIconTooltip
+        v-if="!norman"
+        :content="t('internalApiUi.collection.filter.vaiFields', {}, true)"
+        data-testid="api-ui-filter-tooltip"
+      />
+    </h4>
     <div
       v-for="(param, i) in kept"
       :key="`kept-${ i }`"

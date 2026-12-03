@@ -45,6 +45,7 @@ internalApiUi:
     sort:
       title: Sort
       add: Add sort field
+      vaiFields: Steve supports sorting only on a selection of properties
       ascending: Ascending
       descending: Descending
     filter:
@@ -53,6 +54,7 @@ internalApiUi:
       path: Field path
       value: Value
       add: Add filter
+      vaiFields: Steve supports filtering only on a selection of properties
       remove: Remove
       operator:
         label: Operator

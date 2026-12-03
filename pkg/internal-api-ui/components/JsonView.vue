@@ -3,6 +3,7 @@ import { computed, shallowRef, watch } from 'vue';
 import { useStore } from 'vuex';
 import { ensureSyntaxTree, foldEffect, unfoldAll } from '@codemirror/language';
 import { StateEffect, StateField, type Extension } from '@codemirror/state';
+import type { SyntaxNode } from '@lezer/common';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { RcButton } from '@components/RcButton';
 import { RcCodeMirror } from '@components/RcCodeMirror';
@@ -239,8 +240,9 @@ const fillTheme = EditorView.theme({ '.cm-scroller': { overflow: 'auto' } });
 const extensions = computed<Extension[]>(() => [linkField, followLinks, linkTheme, ...(props.fill ? [fillTheme] : [])]);
 
 /**
- * Folds the object or array value of each of the root's fields but `except`, leaving the root open. From a tree of the
- * whole document: the state's own stops short of a long response's end
+ * Folds the object or array value of each of the root's fields but `except`, leaving the root open. A field left open
+ * that's a list (a collection's `data`) has each of its objects folded the same way, so its items read as resources do.
+ * From a tree of the whole document: the state's own stops short of a long response's end
  */
 function collapseAll(except: string[] = []) {
   const view = editorView.value;
@@ -251,13 +253,22 @@ function collapseAll(except: string[] = []) {
   }
 
   const kept = except.map((field) => JSON.stringify(field));
-  const effects = root.getChildren('Property')
-    .filter((property) => !kept.includes(view.state.sliceDoc(property.firstChild?.from, property.firstChild?.to)))
-    .map((property) => property.lastChild)
-    .filter((value) => (value?.name === 'Object' || value?.name === 'Array') && view.state.doc.lineAt(value.from).number !== view.state.doc.lineAt(value.to).number)
-    .map((value) => foldEffect.of({ from: value!.from + 1, to: value!.to - 1 }));
+  const multiline = (node: SyntaxNode) => view.state.doc.lineAt(node.from).number !== view.state.doc.lineAt(node.to).number;
+  const foldable = (node: SyntaxNode | null): node is SyntaxNode => (node?.name === 'Object' || node?.name === 'Array') && multiline(node);
+  const fieldsOf = (object: SyntaxNode) => object.getChildren('Property').map((property) => ({
+    name:  view.state.sliceDoc(property.firstChild?.from, property.firstChild?.to),
+    value: property.lastChild,
+  }));
 
-  view.dispatch({ effects });
+  const ranges = fieldsOf(root).flatMap(({ name, value }) => {
+    if (!kept.includes(name)) {
+      return foldable(value) ? [value] : [];
+    }
+
+    return value?.name === 'Array' ? value.getChildren('Object').flatMap((item) => fieldsOf(item).map((field) => field.value).filter(foldable)) : [];
+  });
+
+  view.dispatch({ effects: ranges.map((value) => foldEffect.of({ from: value.from + 1, to: value.to - 1 })) });
 }
 
 function expandAll() {
