@@ -474,6 +474,13 @@ function closeOperation(changed: boolean) {
 
 watch(title, (neu) => emit('title', neu), { immediate: true });
 
+// The title's cluster name, as only a page of clusters may be in the store
+watch(urlCluster, (id) => {
+  if (id && !store.getters['management/byId'](MANAGEMENT.CLUSTER, id)) {
+    store.dispatch('management/find', { type: MANAGEMENT.CLUSTER, id }).catch(() => {});
+  }
+}, { immediate: true });
+
 watch([apiUrl, enabled], async() => {
   const watchId = ++latestRequest;
 

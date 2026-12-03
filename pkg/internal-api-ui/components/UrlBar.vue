@@ -4,6 +4,7 @@ import { useStore } from 'vuex';
 import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
 import { apiPathOf, apiUrlOf } from './api-url';
+import ClusterSwitcher from './ClusterSwitcher.vue';
 
 const props = defineProps<{
   /** The api url the view shows, '' for the introduction */
@@ -64,24 +65,6 @@ function reset() {
     data-testid="api-ui-url-bar"
   >
     <div class="row">
-      <RcButton
-        variant="multiAction"
-        size="small"
-        left-icon="chevron-left"
-        :disabled="!canGoBack"
-        :aria-label="t('internalApiUi.urlBar.back', {}, true)"
-        data-testid="api-ui-back"
-        @click="emit('back')"
-      />
-      <RcButton
-        variant="multiAction"
-        size="small"
-        left-icon="chevron-right"
-        :disabled="!canGoForward"
-        :aria-label="t('internalApiUi.urlBar.forward', {}, true)"
-        data-testid="api-ui-forward"
-        @click="emit('forward')"
-      />
       <input
         v-model="draft"
         type="text"
@@ -103,6 +86,28 @@ function reset() {
       >
         {{ t('internalApiUi.urlBar.go', {}, true) }}
       </RcButton>
+      <ClusterSwitcher
+        :url="url"
+        @go="(to) => emit('go', to)"
+      />
+      <RcButton
+        variant="multiAction"
+        size="small"
+        left-icon="chevron-left"
+        :disabled="!canGoBack"
+        :aria-label="t('internalApiUi.urlBar.back', {}, true)"
+        data-testid="api-ui-back"
+        @click="emit('back')"
+      />
+      <RcButton
+        variant="multiAction"
+        size="small"
+        left-icon="chevron-right"
+        :disabled="!canGoForward"
+        :aria-label="t('internalApiUi.urlBar.forward', {}, true)"
+        data-testid="api-ui-forward"
+        @click="emit('forward')"
+      />
     </div>
     <p
       v-if="error"
