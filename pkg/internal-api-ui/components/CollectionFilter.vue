@@ -6,7 +6,7 @@ import { RcButton } from '@components/RcButton';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import {
-  buildVaiFilter, COLLECTION_MODE, CollectionMode, normanFilterParam, normanFilters, parseVaiFilter, queryParams, VAI_OPERATOR_NAMES, VAI_OPERATORS, withParams
+  buildVaiFilter, COLLECTION_MODE, CollectionMode, normanFilterParam, normanFilters, parseVaiFilter, queryParams, VAI_OPERATOR_NAMES, VAI_OPERATORS
 } from './collection-query';
 
 const props = defineProps<{
@@ -15,11 +15,6 @@ const props = defineProps<{
   apiUrl: string,
   /** norman: the type schema's `collectionFilters` */
   collectionFilters?: Record<string, { modifiers?: string[] }>,
-}>();
-
-const emit = defineEmits<{
-  /** The API url to go to */
-  navigate: [url: string],
 }>();
 
 interface Row {
@@ -55,12 +50,15 @@ watch(() => [props.apiUrl, props.collectionFilters], () => {
 
 const fieldOptions = computed(() => Object.keys(props.collectionFilters || {}).sort());
 
+// What a vai operator does, for its option and its tooltip. norman's modifiers (`eq`, `prefix`, ...) say it themselves
+const meaning = (operator: string) => (norman.value ? undefined : t(`internalApiUi.collection.filter.operator.${ VAI_OPERATOR_NAMES[operator as keyof typeof VAI_OPERATOR_NAMES] }`, {}, true));
+
 const operatorOptions = (row: Row) => {
   if (norman.value) {
     return props.collectionFilters?.[row.field]?.modifiers || ['eq'];
   }
 
-  return VAI_OPERATORS.map((operator) => ({ label: t(`internalApiUi.collection.filter.operator.${ VAI_OPERATOR_NAMES[operator] }`, {}, true), value: operator }));
+  return VAI_OPERATORS.map((operator) => ({ label: `${ operator }  ${ meaning(operator) }`, value: operator }));
 };
 
 const hasValue = (row: Row) => norman.value || !['exists', '!exists'].includes(row.operator);
@@ -71,33 +69,35 @@ function add() {
   });
 }
 
-// A new filter starts again from the first page
-function apply() {
+/**
+ * The url params these rows set (a new filter starts again from the first page)
+ */
+function changes(): Record<string, string[] | undefined> {
   const complete = rows.value.filter((row) => row.field.trim());
 
   if (!norman.value) {
-    emit('navigate', withParams(props.apiUrl, {
+    return {
       filter: [...kept.value, ...complete.map((row) => buildVaiFilter({
         field: row.field.trim(), operator: VAI_OPERATORS.find((operator) => operator === row.operator) || '=', value: row.value
       }))],
       page: undefined,
-    }));
-
-    return;
+    };
   }
 
-  const changes: Record<string, string[] | undefined> = Object.fromEntries(normanFilters(props.apiUrl, props.collectionFilters).map(({ param }) => [param, undefined]));
+  const params: Record<string, string[] | undefined> = Object.fromEntries(normanFilters(props.apiUrl, props.collectionFilters).map(({ param }) => [param, undefined]));
 
   complete.forEach((row) => {
     const param = normanFilterParam({
       field: row.field, modifier: row.operator, value: row.value
     });
 
-    changes[param] = [...(changes[param] || []), row.value];
+    params[param] = [...(params[param] || []), row.value];
   });
 
-  emit('navigate', withParams(props.apiUrl, { ...changes, marker: undefined }));
+  return { ...params, marker: undefined };
 }
+
+defineExpose({ changes });
 </script>
 
 <template>
@@ -105,22 +105,21 @@ function apply() {
     class="collection-filter"
     data-testid="api-ui-filter"
   >
-    <h3>{{ t('internalApiUi.collection.filter.title', {}, true) }}</h3>
+    <h4>{{ t('internalApiUi.collection.filter.title', {}, true) }}</h4>
     <div
       v-for="(param, i) in kept"
       :key="`kept-${ i }`"
-      class="kept"
+      class="line"
       data-testid="api-ui-filter-kept"
     >
-      <code>filter={{ param }}</code>
+      <code class="grow">filter={{ param }}</code>
       <RcButton
-        variant="tertiary"
+        variant="multiAction"
         size="small"
+        left-icon="close"
         :aria-label="t('internalApiUi.collection.filter.remove', {}, true)"
         @click="kept.splice(i, 1)"
-      >
-        {{ t('internalApiUi.collection.filter.remove', {}, true) }}
-      </RcButton>
+      />
     </div>
     <div
       v-for="(row, i) in rows"
@@ -131,55 +130,61 @@ function apply() {
       <LabeledSelect
         v-if="norman"
         v-model:value="row.field"
-        class="field"
-        :label="t('internalApiUi.collection.filter.field', {}, true)"
         :options="fieldOptions"
+        :placeholder="t('internalApiUi.collection.filter.field', {}, true)"
+        :aria-label="t('internalApiUi.collection.filter.field', {}, true)"
         @update:value="row.operator = 'eq'"
       />
       <LabeledInput
         v-else
         v-model:value="row.field"
-        class="field"
-        :label="t('internalApiUi.collection.filter.path', {}, true)"
         placeholder="metadata.name"
+        :aria-label="t('internalApiUi.collection.filter.path', {}, true)"
       />
-      <LabeledSelect
-        v-model:value="row.operator"
-        class="operator"
-        :label="t('internalApiUi.collection.filter.operator.label', {}, true)"
-        :options="operatorOptions(row)"
-      />
-      <LabeledInput
-        v-if="hasValue(row)"
-        v-model:value="row.value"
-        class="value"
-        :label="t('internalApiUi.collection.filter.value', {}, true)"
-        :placeholder="['in', 'notin'].includes(row.operator) ? 'a,b' : ''"
-      />
-      <RcButton
-        variant="tertiary"
-        size="small"
-        @click="rows.splice(i, 1)"
-      >
-        {{ t('internalApiUi.collection.filter.remove', {}, true) }}
-      </RcButton>
+      <div class="line">
+        <LabeledSelect
+          v-model:value="row.operator"
+          class="operator"
+          :title="meaning(row.operator)"
+          :options="operatorOptions(row)"
+          :aria-label="t('internalApiUi.collection.filter.operator.label', {}, true)"
+          data-testid="api-ui-filter-operator"
+        >
+          <!-- Just the symbol once chosen: its meaning is the tooltip -->
+          <template #selected-option="option">
+            {{ option.value ?? option.label }}
+          </template>
+        </LabeledSelect>
+        <LabeledInput
+          v-if="hasValue(row)"
+          v-model:value="row.value"
+          class="grow"
+          :placeholder="['in', 'notin'].includes(row.operator) ? 'a,b' : t('internalApiUi.collection.filter.value', {}, true)"
+          :aria-label="t('internalApiUi.collection.filter.value', {}, true)"
+        />
+        <span
+          v-else
+          class="grow"
+        />
+        <RcButton
+          variant="multiAction"
+          size="small"
+          left-icon="close"
+          :aria-label="t('internalApiUi.collection.filter.remove', {}, true)"
+          data-testid="api-ui-filter-remove"
+          @click="rows.splice(i, 1)"
+        />
+      </div>
     </div>
-    <div class="actions">
+    <div>
       <RcButton
-        variant="secondary"
+        variant="link"
         size="small"
+        left-icon="plus"
         data-testid="api-ui-filter-add"
         @click="add"
       >
         {{ t('internalApiUi.collection.filter.add', {}, true) }}
-      </RcButton>
-      <RcButton
-        variant="primary"
-        size="small"
-        data-testid="api-ui-filter-apply"
-        @click="apply"
-      >
-        {{ t('internalApiUi.collection.apply', {}, true) }}
       </RcButton>
     </div>
   </div>
@@ -191,27 +196,30 @@ function apply() {
   flex-direction: column;
   gap: var(--gap);
 
-  h3 {
+  h4 {
     margin: 0;
   }
 
-  .row, .kept {
+  .row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .line {
     display: flex;
     align-items: center;
     gap: var(--gap);
   }
 
-  .field, .value {
-    flex: 1;
-  }
-
   .operator {
-    width: 200px;
+    width: 80px;
+    flex: none;
   }
 
-  .actions {
-    display: flex;
-    gap: var(--gap);
+  .grow {
+    flex: 1;
+    min-width: 0;
   }
 }
 </style>

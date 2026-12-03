@@ -39,7 +39,7 @@ internalApiUi:
   collection:
     unavailable: "This cluster's steve API has no SQL cache, so there are no filter, sort or page controls. Params typed into the url are still sent."
     pageSize: Page size
-    page: "Page {page} of {pages} ({count} items)"
+    page: "{page} / {pages}"
     total: "{total} items"
     apply: Apply
     sort:
@@ -56,16 +56,16 @@ internalApiUi:
       remove: Remove
       operator:
         label: Operator
-        equals: "= (equals)"
-        notEquals: "!= (doesn't equal)"
-        contains: "~ (contains)"
-        notContains: "!~ (doesn't contain)"
-        in: in (one of)
-        notIn: notin (none of)
-        lessThan: "< (less than)"
-        greaterThan: "> (greater than)"
-        exists: exists
-        notExists: doesn't exist
+        equals: equals
+        notEquals: doesn't equal
+        contains: contains
+        notContains: doesn't contain
+        in: one of
+        notIn: none of
+        lessThan: less than
+        greaterThan: greater than
+        exists: has the field
+        notExists: doesn't have the field
   operation:
     create: Create
     edit: Edit
