@@ -47,10 +47,10 @@ import VmStorageOptions from './VmStorageOptions.vue';
 const STORAGE_NETWORK = 'storage-network.settings.harvesterhci.io';
 const HARVESTER_CPU_MODEL = 'harvester-system/node-cpu-model-configuration';
 
-// init qemu guest agent
 export const OS_LINUX = 'linux';
 export const OS_WINDOWS = 'windows';
 
+// init qemu guest agent
 export const QGA_JSON = {
   package_update: true,
   packages:       ['qemu-guest-agent'],
@@ -330,7 +330,9 @@ export default {
     let userDataIsBase64 = true;
     let networkDataIsBase64 = true;
 
-    if (isCreate) {
+    // A new pool added to an existing cluster has no user data when it was copied from a Windows pool
+    // (see the harvesterconfig model); it starts with the guest agent, like a new Linux pool.
+    if (isCreate || (!this.value.id && this.value.userData === undefined)) {
       installAgent = true;
       userData = this.addCloudConfigComment(QGA_JSON);
       this.value.userData = base64Encode(userData);
@@ -410,7 +412,7 @@ export default {
     ...mapGetters({ t: 'i18n/t' }),
 
     isWindows() {
-      return this.value.os === OS_WINDOWS;
+      return this.value.guestOs === OS_WINDOWS;
     },
 
     osOptions() {
@@ -418,11 +420,6 @@ export default {
         { label: this.t('cluster.credential.harvester.os.linux'), value: OS_LINUX },
         { label: this.t('cluster.credential.harvester.os.windows'), value: OS_WINDOWS },
       ];
-    },
-
-    osDisabled() {
-      // The OS of an existing pool cannot change: Rancher fixes the pool's machineOS at creation.
-      return this.disabled || !!(this.isEdit && this.value.id);
     },
 
     cpuModelOptions() {
@@ -680,12 +677,25 @@ export default {
       this.value.networkData = base64Encode(neu);
     },
 
-    isWindows(neu) {
-      // The guest agent install stanza (packages + systemctl) is cloud-init only; Windows images ship the agent.
-      if (neu && this.installAgent) {
-        this.installAgent = false;
-        this.updateAgent(false);
-      }
+    isWindows: {
+      handler(neu, old) {
+        // Never rewrite the user data of an existing pool just by opening it.
+        if (this.disabledEdit) {
+          return;
+        }
+
+        if (neu && this.installAgent) {
+          // The guest agent install stanza (packages + systemctl) is cloud-init only; Windows images ship the agent.
+          this.installAgent = false;
+          this.updateAgent(false);
+        } else if (!neu && old && !this.installAgent) {
+          // Back to Linux: restore the guest agent, as for any new Linux pool.
+          this.installAgent = true;
+          this.updateAgent(true);
+        }
+      },
+      // Also on init: a pool can start as Windows (for example a cloned cluster), with the default user data.
+      immediate: true
     },
 
     userData(neu) {
@@ -1227,7 +1237,8 @@ export default {
 
     /**
      * The guest OS field only exists in the HarvesterConfig schema when Rancher ships a node driver that supports
-     * Windows machines (the `harvester-os` flag). Choosing Windows also marks the machine pool as a Windows pool.
+     * Windows machines (the `harvester-guest-os` flag, `guestOs` in the schema). Choosing Windows also marks the
+     * machine pool as a Windows pool.
      */
     async fetchHasMachineOS() {
       try {
@@ -1235,7 +1246,7 @@ export default {
 
         await schema?.fetchResourceFields?.();
 
-        this.hasMachineOS = !!this.$store.getters['management/pathExistsInSchema'](HCI.HARVESTER_CONFIG, 'os');
+        this.hasMachineOS = !!this.$store.getters['management/pathExistsInSchema'](HCI.HARVESTER_CONFIG, 'guestOs');
       } catch (e) {
         this.hasMachineOS = false;
       }
@@ -1586,12 +1597,16 @@ export default {
       <template v-if="hasMachineOS">
         <div class="row mt-20">
           <div class="col span-6">
+            <!--
+              Locked for existing pools: changing machineOS replaces every machine of the pool (the cattle.io/os
+              label is part of the machine template), and would need a matching image and roles at the same time.
+            -->
             <LabeledSelect
-              v-model:value="value.os"
+              v-model:value="value.guestOs"
               data-testid="harvester-machine-os"
               :mode="mode"
               :options="osOptions"
-              :disabled="osDisabled"
+              :disabled="disabledEdit"
               :placeholder="t('cluster.credential.harvester.os.linux')"
               label-key="cluster.credential.harvester.os.label"
             />
