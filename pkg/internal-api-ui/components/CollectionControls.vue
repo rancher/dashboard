@@ -75,7 +75,7 @@ function apply() {
     />
     <RcButton
       variant="primary"
-      size="small"
+      size="medium"
       class="apply"
       data-testid="api-ui-collection-apply"
       @click="apply"

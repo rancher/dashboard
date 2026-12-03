@@ -62,6 +62,7 @@ function select(id: string) {
     </RcButton>
     <div
       v-if="first && items.length"
+      class="actions"
       data-testid="api-ui-actions"
     >
       <RcButtonSplit
@@ -93,5 +94,11 @@ function select(id: string) {
   align-items: center;
   justify-content: space-between;
   gap: var(--gap);
+
+  // The split button's dropdown places its menu against its own wrapper, which is inline: in a flex box it's the
+  // button's height rather than the text line's, so the menu opens below the button, not over it
+  .actions {
+    display: flex;
+  }
 }
 </style>
