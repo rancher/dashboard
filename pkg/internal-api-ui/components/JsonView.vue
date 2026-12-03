@@ -19,6 +19,8 @@ const props = defineProps<{
   references?: Record<string, string>,
   /** Link the names in each `actions` map (a resource's or a collection's), emitting `action` when one is clicked */
   linkActions?: boolean,
+  /** Start each response with its root's fields folded, but these. None given: start open */
+  foldExcept?: string[],
 }>();
 
 const emit = defineEmits<{
@@ -230,10 +232,10 @@ const linkTheme = EditorView.theme({
 const extensions: Extension[] = [linkField, followLinks, linkTheme];
 
 /**
- * Folds the object or array value of each of the root's fields, leaving the root open. From a tree of the whole document:
- * the state's own stops short of a long response's end
+ * Folds the object or array value of each of the root's fields but `except`, leaving the root open. From a tree of the
+ * whole document: the state's own stops short of a long response's end
  */
-function collapseAll() {
+function collapseAll(except: string[] = []) {
   const view = editorView.value;
   const root = view ? ensureSyntaxTree(view.state, view.state.doc.length, 5000)?.topNode.getChild('Object') : undefined;
 
@@ -241,13 +243,22 @@ function collapseAll() {
     return;
   }
 
+  const kept = except.map((field) => JSON.stringify(field));
   const effects = root.getChildren('Property')
+    .filter((property) => !kept.includes(view.state.sliceDoc(property.firstChild?.from, property.firstChild?.to)))
     .map((property) => property.lastChild)
     .filter((value) => (value?.name === 'Object' || value?.name === 'Array') && view.state.doc.lineAt(value.from).number !== view.state.doc.lineAt(value.to).number)
     .map((value) => foldEffect.of({ from: value!.from + 1, to: value!.to - 1 }));
 
   view.dispatch({ effects });
 }
+
+// Each new response starts folded as asked, once the editor holds it
+watch([editorView, () => json.value.text], () => {
+  if (props.foldExcept) {
+    collapseAll(props.foldExcept);
+  }
+}, { flush: 'post' });
 </script>
 
 <template>
@@ -260,7 +271,7 @@ function collapseAll() {
         variant="tertiary"
         size="small"
         data-testid="api-ui-json-collapse-all"
-        @click="collapseAll"
+        @click="collapseAll()"
       >
         {{ t('internalApiUi.json.collapseAll', {}, true) }}
       </RcButton>
