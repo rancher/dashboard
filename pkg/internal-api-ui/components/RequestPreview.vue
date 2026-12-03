@@ -87,14 +87,7 @@ const preview = computed(() => (format.value === PREVIEW_FORMAT.CURL ? curl.valu
       />
     </div>
 
-    <div class="preview">
-      <pre data-testid="api-ui-request-text">{{ preview }}</pre>
-      <CopyToClipboard
-        :text="preview"
-        class="copy"
-      />
-    </div>
-
+    <!-- Before the command, which can't be run without them -->
     <RichTranslation
       v-if="format === PREVIEW_FORMAT.CURL"
       k="internalApiUi.request.curlKeyHint"
@@ -103,12 +96,25 @@ const preview = computed(() => (format.value === PREVIEW_FORMAT.CURL ? curl.valu
       class="text-muted"
       data-testid="api-ui-request-key-hint"
     >
+      <template #accountLink="{ content }">
+        <router-link :to="{ name: 'account' }">
+          {{ content }}
+        </router-link>
+      </template>
       <template #createKeyLink="{ content }">
         <router-link :to="{ name: 'account-create-key' }">
           {{ content }}
         </router-link>
       </template>
     </RichTranslation>
+
+    <div class="preview">
+      <pre data-testid="api-ui-request-text">{{ preview }}</pre>
+      <CopyToClipboard
+        :text="preview"
+        class="copy"
+      />
+    </div>
 
     <div class="actions">
       <RcButton

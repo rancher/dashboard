@@ -312,6 +312,7 @@ export default {
         v-model:value="viewInApi"
         data-testid="prefs__viewInApi"
         :label="t('prefs.advFeatures.viewInApi', {}, true)"
+        :description="t('prefs.advFeatures.viewInApiDescription', {}, true)"
         class="mt-10"
       />
       <template v-if="!isHarvester">

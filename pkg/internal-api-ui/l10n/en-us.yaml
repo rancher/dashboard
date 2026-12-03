@@ -103,7 +103,7 @@ internalApiUi:
     title: Request
     http: HTTP
     curl: cURL
-    curlKeyHint: "Replace {accessKey} and {secretKey} with the access and secret key of an API key. <createKeyLink>Create an API key</createKeyLink>."
+    curlKeyHint: "{accessKey} and {secretKey} are shell variables: export them as the access and secret key of an API key from <accountLink>Account & API Keys</accountLink>. <createKeyLink>Create an API key</createKeyLink>."
     send: Send
     cancel: Cancel
   response:
