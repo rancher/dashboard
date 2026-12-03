@@ -68,7 +68,7 @@ internalApiUi:
         notExists: doesn't have the field
   operation:
     create: Create
-    edit: Edit
+    edit: Put
     patch: Patch
     delete: Delete
     action: "Action: {action}"
