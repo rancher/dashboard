@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { LabeledInput } from '@components/Form/LabeledInput';
 import { RcButton } from '@components/RcButton';
+import { RcIconTooltip } from '@components/RcIconTooltip';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import {
@@ -62,7 +63,14 @@ defineExpose({ changes });
     class="collection-sort"
     data-testid="api-ui-sort"
   >
-    <h4>{{ t('internalApiUi.collection.sort.title', {}, true) }}</h4>
+    <h4>
+      {{ t('internalApiUi.collection.sort.title', {}, true) }}
+      <RcIconTooltip
+        v-if="!norman"
+        :content="t('internalApiUi.collection.sort.vaiFields', {}, true)"
+        data-testid="api-ui-sort-tooltip"
+      />
+    </h4>
     <div
       v-if="norman"
       class="line"
