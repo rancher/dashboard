@@ -37,11 +37,10 @@ const pageSize = computed<number | undefined>(() => {
 
 const page = computed(() => Math.max(1, parseInt(param('page') || '', 10) || 1));
 
-const pages = computed(() => {
-  const count = props.response?.count;
+// vai leaves `count` out when it's 0
+const count = computed<number>(() => props.response?.count ?? 0);
 
-  return pageSize.value && typeof count === 'number' ? Math.max(1, Math.ceil(count / pageSize.value)) : 1;
-});
+const pages = computed(() => (pageSize.value ? Math.max(1, Math.ceil(count.value / pageSize.value)) : 1));
 
 const toPage = (to: number) => withParams(props.apiUrl, { page: to });
 
@@ -98,7 +97,7 @@ const summary = computed(() => {
   }
 
   return t('internalApiUi.collection.page', {
-    page: page.value, pages: pages.value, count: props.response?.count ?? '?'
+    page: page.value, pages: pages.value, count: count.value
   }, true);
 });
 

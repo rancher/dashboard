@@ -37,7 +37,7 @@ const decode = (part: string): string => {
 };
 
 // Characters the API reads as they are, left readable in the url
-const encode = (part: string): string => encodeURIComponent(part).replace(/%(5B|5D|28|29|2C|3A|3D|21|7E)/gi, (match) => decodeURIComponent(match));
+const encode = (part: string): string => encodeURIComponent(part).replace(/%(5B|5D|28|29|2C|3A|3D|21|7E|2F)/gi, (match) => decodeURIComponent(match));
 
 /**
  * An API url's query params, in order and decoded. A param that's repeated (steve's `filter`) appears once per value
@@ -68,3 +68,134 @@ export function withParams(url: string, changes: Record<string, string | number 
 
   return query ? `${ path }?${ query }` : path;
 }
+
+/**
+ * vai's filter operators (steve `sqlpartition/queryparser`). `exists` and `!exists` are written as the bare field and
+ * `!<field>`
+ */
+export const VAI_OPERATORS = ['=', '!=', '~', '!~', 'in', 'notin', '<', '>', 'exists', '!exists'] as const;
+
+export type VaiOperator = typeof VAI_OPERATORS[number];
+
+/**
+ * Each operator's name, for its label's translation key
+ */
+export const VAI_OPERATOR_NAMES: Record<VaiOperator, string> = {
+  '=':       'equals',
+  '!=':      'notEquals',
+  '~':       'contains',
+  '!~':      'notContains',
+  in:        'in',
+  notin:     'notIn',
+  '<':       'lessThan',
+  '>':       'greaterThan',
+  exists:    'exists',
+  '!exists': 'notExists',
+};
+
+export interface VaiFilter {
+  field: string,
+  operator: VaiOperator,
+  /** A comma separated list for `in` / `notin`, nothing for `exists` / `!exists` */
+  value: string,
+}
+
+const VAI_FIELD = '[^\\s=!~<>(),"]+';
+const VAI_COMPARE = new RegExp(`^(${ VAI_FIELD })\\s*(!=|!~|==|=|~|<|>)\\s*(.*)$`);
+const VAI_SET = new RegExp(`^(${ VAI_FIELD })\\s+(in|notin)\\s*\\((.*)\\)$`, 'i');
+const VAI_EXISTS = new RegExp(`^(!?)(${ VAI_FIELD })$`);
+// Values the dashboard sends without quotes
+const VAI_PLAIN_VALUE = /^[\w.-]*$/;
+
+/**
+ * One `filter` param as a row, or undefined when a row can't show it: several requirements ORed with commas, or
+ * anything else typed into the url
+ */
+export function parseVaiFilter(param: string): VaiFilter | undefined {
+  const text = param.trim();
+  const set = text.match(VAI_SET);
+
+  if (set) {
+    return {
+      field: set[1], operator: set[2].toLowerCase() as VaiOperator, value: set[3].trim()
+    };
+  }
+
+  const exists = text.match(VAI_EXISTS);
+
+  if (exists) {
+    return {
+      field: exists[2], operator: exists[1] ? '!exists' : 'exists', value: ''
+    };
+  }
+
+  const compare = text.match(VAI_COMPARE);
+
+  if (!compare) {
+    return undefined;
+  }
+
+  const raw = compare[3].trim();
+  const quoted = raw.match(/^"(.*)"$/);
+
+  // An unquoted comma starts another requirement (OR)
+  if (!quoted && raw.includes(',')) {
+    return undefined;
+  }
+
+  return {
+    field: compare[1], operator: (compare[2] === '==' ? '=' : compare[2]) as VaiOperator, value: quoted ? quoted[1].replace(/\\"/g, '"') : raw
+  };
+}
+
+/**
+ * A row as a `filter` param. A value with more than letters, digits, `_`, `.` and `-` is quoted, as the dashboard does
+ */
+export function buildVaiFilter({ field, operator, value }: VaiFilter): string {
+  switch (operator) {
+  case 'exists':
+    return field;
+  case '!exists':
+    return `!${ field }`;
+  case 'in':
+  case 'notin':
+    return `${ field } ${ operator } (${ value.split(',').map((one) => one.trim()).filter(Boolean).join(',') })`;
+  default:
+    return `${ field }${ operator }${ VAI_PLAIN_VALUE.test(value) ? value : `"${ value.replace(/"/g, '\\"') }"` }`;
+  }
+}
+
+export interface NormanFilter {
+  field: string,
+  modifier: string,
+  value: string,
+}
+
+/**
+ * norman's filter params: `<field>=<value>` (`eq`) or `<field>_<modifier>=<value>`, for the fields its schema's
+ * `collectionFilters` lists. Each comes with the param it was read from
+ */
+export function normanFilters(url: string, collectionFilters: Record<string, { modifiers?: string[] }> = {}): (NormanFilter & { param: string })[] {
+  return queryParams(url).flatMap(([param, value]) => {
+    if (collectionFilters[param]) {
+      return [{
+        param, field: param, modifier: 'eq', value
+      }];
+    }
+
+    const modified = param.match(/^(.+)_([a-z]+)$/);
+
+    if (modified && collectionFilters[modified[1]]?.modifiers?.includes(modified[2])) {
+      return [{
+        param, field: modified[1], modifier: modified[2], value
+      }];
+    }
+
+    return [];
+  });
+}
+
+/**
+ * A norman filter row's param name
+ */
+export const normanFilterParam = ({ field, modifier }: NormanFilter): string => (modifier === 'eq' ? field : `${ field }_${ modifier }`);
