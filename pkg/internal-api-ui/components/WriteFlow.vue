@@ -26,6 +26,8 @@ const props = defineProps<{
   currentUrl: string,
   /** What the page shows, which closing the flow goes back to */
   title?: string,
+  /** Where the page wants the editor's Form / JSON switch */
+  toolbar?: HTMLElement,
   /** The API root the target came from, e.g. `/v3` */
   apiRoot?: string,
   /** The namespace the page's list is limited to, for a create's seed */
@@ -301,7 +303,9 @@ if (props.operation === OPERATION.CREATE) {
 // They're the page schema's references: a create type or an action input with its own schema has none
 const formReferences = computed(() => (bodySchema.value !== props.schema ? {} : Object.fromEntries(Object.entries(props.references || {}).map(([field, url]) => [field, apiPathOf(url)]))));
 
-const heading = computed(() => (props.operation === OPERATION.ACTION ? t('internalApiUi.operation.action', { action: props.action }, true) : t(`internalApiUi.operation.${ props.operation }`, {}, true)));
+// The editor's JSON fills the page and scrolls inside; its form, and the later stages, grow and the page scrolls
+const editorView = ref<'form' | 'json'>();
+const fill = computed(() => stage.value === STAGE.EDIT && editorView.value === 'json');
 
 const createTypeOptions = computed(() => createTypes.value.map((type) => ({ label: type, value: type })));
 
@@ -377,10 +381,10 @@ async function send() {
 <template>
   <div
     class="write-flow"
+    :class="{ fill }"
     data-testid="api-ui-write-flow"
   >
     <template v-if="stage === STAGE.EDIT">
-      <h2>{{ heading }}</h2>
       <LabeledSelect
         v-if="operation === OPERATION.CREATE && createTypes.length > 1"
         :label="t('internalApiUi.editor.createType', {}, true)"
@@ -425,7 +429,9 @@ async function send() {
         :references="formReferences"
         :fields="bodySchema?.resourceFields"
         :operation="operation"
+        :toolbar="toolbar"
         @update:valid="(valid) => bodyValid = valid"
+        @update:view="(view) => editorView = view"
       />
       <div class="actions">
         <RcButton
@@ -470,13 +476,19 @@ async function send() {
 </template>
 
 <style lang="scss" scoped>
+// As tall as it needs, the page scrolling, with space below its buttons at the page's end. Filling the page's height
+// instead for the JSON editor, which scrolls itself
 .write-flow {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
+  flex: none;
+  padding-bottom: 20px;
 
-  h2 {
-    margin: 0;
+  &.fill {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 0;
   }
 
   .preparing {
