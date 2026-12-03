@@ -24,6 +24,8 @@ const props = defineProps<{
   schema: any,
   /** The api url the page shows */
   currentUrl: string,
+  /** What the page shows, which closing the flow goes back to */
+  title?: string,
   /** The API root the target came from, e.g. `/v3` */
   apiRoot?: string,
   /** The namespace the page's list is limited to, for a create's seed */
@@ -455,6 +457,7 @@ async function send() {
       :request="request"
       :response="response"
       :current-url="currentUrl"
+      :title="title"
       :list-url="schema?.links?.collection"
       @retry="send"
       @edit="stage = editable ? STAGE.EDIT : STAGE.PREVIEW"

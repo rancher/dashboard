@@ -112,7 +112,8 @@ internalApiUi:
     headers: Headers
     body: Body
     noBody: No body
-    close: Close
+    back: Back
+    backTo: "Back to {title}"
     followOn:
       retry: Retry
       followLocation: Follow Location

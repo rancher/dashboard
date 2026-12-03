@@ -13,6 +13,8 @@ const props = defineProps<{
   response: ApiResponse,
   /** The api url the page shows */
   currentUrl: string,
+  /** What the page shows, which Back returns to */
+  title?: string,
   /** The resource's list, offered after a successful delete */
   listUrl?: string,
 }>();
@@ -156,12 +158,14 @@ function next() {
     </template>
 
     <div class="actions">
+      <!-- After a delete the page it was opened on is gone: the list is where to go -->
       <RcButton
+        v-if="followOn.action !== FOLLOW_ON.LIST"
         variant="secondary"
         data-testid="api-ui-response-close"
         @click="emit('close')"
       >
-        {{ t('internalApiUi.response.close', {}, true) }}
+        {{ title ? t('internalApiUi.response.backTo', { title }, true) : t('internalApiUi.response.back', {}, true) }}
       </RcButton>
       <RcButton
         variant="primary"
