@@ -3,16 +3,19 @@ import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
 import { useI18n } from '@shell/composables/useI18n';
 import { COLLECTION_MODE, CollectionMode } from './collection-query';
+import CollectionFilter from './CollectionFilter.vue';
 import CollectionPaging from './CollectionPaging.vue';
 
 defineProps<{
   mode: CollectionMode,
-  /** The collection response */
-  response: any,
+  /** The collection response. None when the request failed: there's nothing to page */
+  response?: any,
   /** The API url the page requested */
   apiUrl: string,
   /** The page sizes to offer */
   pageSizeOptions: number[],
+  /** norman: the type schema's `collectionFilters` */
+  collectionFilters?: Record<string, { modifiers?: string[] }>,
 }>();
 
 const emit = defineEmits<{
@@ -37,7 +40,14 @@ const { t } = useI18n(useStore());
     class="collection-controls"
     data-testid="api-ui-collection-controls"
   >
+    <CollectionFilter
+      :mode="mode"
+      :api-url="apiUrl"
+      :collection-filters="collectionFilters"
+      @navigate="(url) => emit('navigate', url)"
+    />
     <CollectionPaging
+      v-if="response"
       :mode="mode"
       :response="response"
       :api-url="apiUrl"

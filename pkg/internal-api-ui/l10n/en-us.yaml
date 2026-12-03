@@ -28,6 +28,26 @@ internalApiUi:
     pageSize: Page size
     page: "Page {page} of {pages} ({count} items)"
     total: "{total} items"
+    apply: Apply
+    filter:
+      title: Filter
+      field: Field
+      path: Field path
+      value: Value
+      add: Add filter
+      remove: Remove
+      operator:
+        label: Operator
+        equals: "= (equals)"
+        notEquals: "!= (doesn't equal)"
+        contains: "~ (contains)"
+        notContains: "!~ (doesn't contain)"
+        in: in (one of)
+        notIn: notin (none of)
+        lessThan: "< (less than)"
+        greaterThan: "> (greater than)"
+        exists: exists
+        notExists: doesn't exist
   operation:
     create: Create
     edit: Edit

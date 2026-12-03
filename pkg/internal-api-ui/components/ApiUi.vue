@@ -425,13 +425,23 @@ const views = computed<OfferedView[]>(() => {
 });
 
 /**
- * A collection's filter, sort and page controls: on norman's paged collections and vai's counted ones (steve lists that
- * aren't vai backed, such as its schemas, have no `count`), or the note that steve without vai has none
+ * A collection's filter, sort and page controls: on norman's paged collections and vai backed ones (they have a
+ * `revision`, which steve lists that aren't vai backed, such as its schemas, don't; vai leaves out a `count` of 0), or
+ * the note that steve without vai has none
  */
 const showCollectionControls = computed(() => {
   const response = body.value;
 
-  if (response?.type !== 'collection' || error.value || operation.value || pathView.value?.view === RESOURCE_VIEW.ROOT) {
+  if (operation.value || pathView.value?.view === RESOURCE_VIEW.ROOT) {
+    return false;
+  }
+
+  // vai refuses a filter or sort it can't use (a field it doesn't index): keep the controls so it can be changed
+  if (error.value) {
+    return collectionMode.value === COLLECTION_MODE.STEVE_VAI && queryParams(apiUrl.value).some(([key]) => key === 'filter' || key === 'sort');
+  }
+
+  if (response?.type !== 'collection') {
     return false;
   }
 
@@ -439,7 +449,7 @@ const showCollectionControls = computed(() => {
   case COLLECTION_MODE.NORMAN:
     return !!response.pagination;
   case COLLECTION_MODE.STEVE_VAI:
-    return typeof response.count === 'number';
+    return response.revision !== undefined;
   case COLLECTION_MODE.STEVE_NO_VAI:
     return true;
   default:
@@ -547,9 +557,10 @@ watch([apiUrl, enabled, clusterMismatch], async() => {
       <CollectionControls
         v-if="showCollectionControls && collectionMode"
         :mode="collectionMode"
-        :response="body"
+        :response="error ? undefined : body"
         :api-url="apiUrl"
         :page-size-options="pageSizeOptions"
+        :collection-filters="schema?.collectionFilters"
         @navigate="navigate"
       />
 
