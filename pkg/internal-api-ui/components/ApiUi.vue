@@ -438,6 +438,21 @@ const currentView = computed<{ view: ResourceView, type?: string } | undefined>(
   return response.type === 'collection' ? { view: RESOURCE_VIEW.LIST, type: response.resourceType } : { view: RESOURCE_VIEW.RESOURCE, type: response.type };
 });
 
+// What a response starts folded to: its fields, but a list's items or a schema definition's definitions. A root starts open
+const foldExcept = computed<string[] | undefined>(() => {
+  switch (currentView.value?.view) {
+  case RESOURCE_VIEW.RESOURCE:
+  case RESOURCE_VIEW.SCHEMA:
+    return [];
+  case RESOURCE_VIEW.LIST:
+    return ['data'];
+  case RESOURCE_VIEW.SCHEMA_DEFINITION:
+    return ['definitions'];
+  default:
+    return undefined;
+  }
+});
+
 /**
  * The other views of the page's type (its list, schema and schemaDefinition), or a root's schema list
  */
@@ -666,6 +681,7 @@ watch([apiUrl, enabled], async() => {
         :api-root="apiRoot"
         :schema-id="schema?.id"
         :references="references"
+        :fold-except="foldExcept"
         link-actions
         @action="(action, target) => operation = { operation: OPERATION.ACTION, action, target }"
         @navigate="navigate"
