@@ -153,7 +153,7 @@ function setPageSize(size: number) {
 .collection-paging {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--gap-md);
 
   .line {
     display: flex;
