@@ -68,6 +68,8 @@ const urlCluster = computed(() => apiPath.value.match(/^k8s\/clusters\/([^/]+)\/
 const loading = ref(false);
 const body = ref<any>();
 const rawText = ref<string>();
+// Loading again what's already shown (a Refresh, or a write flow's changes), rather than a new url
+const refreshing = computed(() => loading.value && !!(body.value || rawText.value));
 const error = ref<{ status?: number, statusText?: string, message?: string }>();
 const schema = ref<any>();
 // On a schemaDefinition page, the schema of the type it defines
@@ -545,7 +547,8 @@ function closeOperation(changed: boolean) {
   }
 }
 
-watch(title, (neu) => emit('title', neu), { immediate: true });
+// After the url watcher has cleared the old response: before it, a new url's title is made from the old response
+watch(title, (neu) => emit('title', neu), { immediate: true, flush: 'post' });
 
 // The title's cluster name, as only a page of clusters may be in the store
 watch(urlCluster, (id) => {
@@ -634,7 +637,11 @@ watch([apiUrl, enabled], async() => {
               {{ title }}
             </h1>
             <!-- The views and the folding share the medium size: the views' button group has no smaller one to match -->
-            <div class="heading-actions">
+            <div
+              class="heading-actions"
+              :class="{ refreshing }"
+              :inert="refreshing || undefined"
+            >
               <ViewSwitcher
                 :views="operation ? [] : views"
                 :current-view="currentView?.view"
@@ -698,33 +705,46 @@ watch([apiUrl, enabled], async() => {
             @navigate="navigate"
             @open="(url) => emit('open', url)"
           />
-          <JsonView
-            v-else-if="body"
-            ref="jsonView"
-            hide-fold-actions
-            fill
-            :data="body"
-            :api-root="apiRoot"
-            :schema-id="schema?.id"
-            :references="references"
-            :fold-except="foldExcept"
-            link-actions
-            @action="(action, target) => operation = { operation: OPERATION.ACTION, action, target }"
-            @navigate="navigate"
-            @open="(url) => emit('open', url)"
-          />
-          <pre
-            v-else-if="rawText"
-            class="raw"
-            data-testid="api-ui-raw"
-          >{{ rawText }}</pre>
+          <!-- A Refresh keeps the response on screen, under the loading indicator -->
+          <div
+            v-else-if="body || rawText"
+            class="viewer"
+          >
+            <JsonView
+              v-if="body"
+              ref="jsonView"
+              hide-fold-actions
+              fill
+              :data="body"
+              :api-root="apiRoot"
+              :schema-id="schema?.id"
+              :references="references"
+              :fold-except="foldExcept"
+              link-actions
+              @action="(action, target) => operation = { operation: OPERATION.ACTION, action, target }"
+              @navigate="navigate"
+              @open="(url) => emit('open', url)"
+            />
+            <pre
+              v-else
+              class="raw"
+              data-testid="api-ui-raw"
+            >{{ rawText }}</pre>
+            <div
+              v-if="refreshing"
+              data-testid="api-ui-refreshing"
+            >
+              <Loading mode="relative" />
+            </div>
+          </div>
         </div>
 
-        <!-- What can be done with the view, beside it and in view while it scrolls -->
-        <!-- Once the first response is in, so Refresh doesn't show before what goes with it -->
+        <!-- What can be done with the view. Once the first response is in, so Refresh doesn't show before what goes with it -->
         <aside
           v-if="body || error || rawText"
           class="side"
+          :class="{ refreshing }"
+          :inert="refreshing || undefined"
           data-testid="api-ui-side"
         >
           <ViewActions
@@ -771,10 +791,17 @@ watch([apiUrl, enabled], async() => {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--gap-md);
+    // Its buttons' height, kept while there's no title or buttons yet, so the view doesn't move when they arrive
+    min-height: 32px;
 
     h1 {
       margin: 0;
     }
+  }
+
+  // Disabled (inert) while the view reloads
+  .refreshing {
+    opacity: 0.5;
   }
 
   .heading-actions {
@@ -817,9 +844,20 @@ watch([apiUrl, enabled], async() => {
     }
   }
 
+  // The new url's loading indicator fills the viewer's place, as the response will
   .loading {
     position: relative;
+    flex: 1;
     min-height: 200px;
+  }
+
+  // Holds the response, and the loading indicator over it while it's refreshed
+  .viewer {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
   }
 
   .raw {
