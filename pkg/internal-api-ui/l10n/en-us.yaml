@@ -1,6 +1,11 @@
 internalApiUi:
   headerMenu:
     global: View Internal API
+  tabs:
+    label: API views
+    new: New tab
+    close: "Close {name}"
+    closeAll: Close all
   disabled: View in API is disabled. Turn it on in <prefsLink>Preferences</prefsLink>, under Advanced Features.
   title:
     resource: "{type} {name}"
