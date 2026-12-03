@@ -5,6 +5,7 @@ import { useStore } from 'vuex';
 import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
 import { ApiTab, useApiTabs } from './api-tabs';
+import { apiUrlOf } from './api-url';
 import ApiUi from './ApiUi.vue';
 
 const route = useRoute();
@@ -25,12 +26,19 @@ const queryUrl = () => {
 };
 
 // A url arriving in the page's own url (View in API, a shared link) opens a tab for it, unless it's the active tab's
-// own: a reload, or the page keeping the url in step below
+// own: a reload, or the page keeping the url in step below. One the page can't show isn't requested, and is replaced
+// by the active tab's
 watch(() => route.query.api, () => {
   const url = queryUrl();
 
-  if (url && url !== urlOf(active.value)) {
+  if (!url || url === urlOf(active.value)) {
+    return;
+  }
+
+  if (apiUrlOf(url)) {
     add(url);
+  } else {
+    router.replace({ query: urlOf(active.value) ? { api: urlOf(active.value) } : {} });
   }
 }, { immediate: true });
 
