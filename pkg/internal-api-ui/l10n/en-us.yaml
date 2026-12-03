@@ -23,6 +23,11 @@ internalApiUi:
     list: List
     schema: Schema
     schemaDefinition: Schema Definition
+  collection:
+    unavailable: "This cluster's steve API has no SQL cache, so there are no filter, sort or page controls. Params typed into the url are still sent."
+    pageSize: Page size
+    page: "Page {page} of {pages} ({count} items)"
+    total: "{total} items"
   operation:
     create: Create
     edit: Edit
