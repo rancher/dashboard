@@ -616,42 +616,43 @@ watch([apiUrl, enabled], async() => {
     />
 
     <template v-else-if="enabled">
-      <div class="heading">
-        <h1
-          v-if="title"
-          data-testid="api-ui-title"
-        >
-          {{ title }}
-        </h1>
-        <div class="heading-actions">
-          <ViewSwitcher
-            :views="operation ? [] : views"
-            :current-view="currentView?.view"
-            @view="navigate"
-          />
-          <template v-if="body && !operation">
-            <RcButton
-              variant="tertiary"
-              size="small"
-              data-testid="api-ui-json-collapse-all"
-              @click="jsonView?.collapseAll()"
-            >
-              {{ t('internalApiUi.json.collapseAll', {}, true) }}
-            </RcButton>
-            <RcButton
-              variant="tertiary"
-              size="small"
-              data-testid="api-ui-json-expand-all"
-              @click="jsonView?.expandAll()"
-            >
-              {{ t('internalApiUi.json.expandAll', {}, true) }}
-            </RcButton>
-          </template>
-        </div>
-      </div>
-
       <div class="view">
         <div class="main">
+          <div class="heading">
+            <h1
+              v-if="title"
+              data-testid="api-ui-title"
+            >
+              {{ title }}
+            </h1>
+            <!-- The views and the folding share the medium size: the views' button group has no smaller one to match -->
+            <div class="heading-actions">
+              <ViewSwitcher
+                :views="operation ? [] : views"
+                :current-view="currentView?.view"
+                @view="navigate"
+              />
+              <template v-if="body && !operation">
+                <RcButton
+                  variant="tertiary"
+                  size="medium"
+                  data-testid="api-ui-json-collapse-all"
+                  @click="jsonView?.collapseAll()"
+                >
+                  {{ t('internalApiUi.json.collapseAll', {}, true) }}
+                </RcButton>
+                <RcButton
+                  variant="tertiary"
+                  size="medium"
+                  data-testid="api-ui-json-expand-all"
+                  @click="jsonView?.expandAll()"
+                >
+                  {{ t('internalApiUi.json.expandAll', {}, true) }}
+                </RcButton>
+              </template>
+            </div>
+          </div>
+
           <div
             v-if="loading && !body"
             class="loading"
@@ -784,12 +785,11 @@ watch([apiUrl, enabled], async() => {
     min-width: 0;
   }
 
-  // Sticks to the top of the page's scroll area, scrolling itself when it's taller than the window
+  // Sticks to the top of the page's scroll area. Not a scroll box itself: that would clip the actions' menu, which the
+  // split button renders in place
   .side {
     position: sticky;
     top: 0;
-    max-height: calc(100vh - var(--header-height));
-    overflow-y: auto;
   }
 
   // Too narrow for two columns: the controls go above the view
@@ -801,8 +801,6 @@ watch([apiUrl, enabled], async() => {
     .side {
       order: -1;
       position: static;
-      max-height: none;
-      overflow-y: visible;
     }
   }
 
