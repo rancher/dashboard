@@ -78,6 +78,8 @@ const references = ref<Record<string, string>>({});
 const operation = ref<OfferedOperation>();
 // Its Collapse all / Expand all are in the heading
 const jsonView = ref<InstanceType<typeof JsonView>>();
+// The heading's place for a write flow's own controls
+const toolbar = ref<HTMLElement>();
 
 // Responses that arrive after the user has moved on are dropped
 let latestRequest = 0;
@@ -437,6 +439,19 @@ const title = computed(() => {
   return out;
 });
 
+// While a write flow is open the heading says what it does, e.g. "Create: ConfigMaps". The tab keeps the title
+const heading = computed(() => {
+  const open = operation.value;
+
+  if (!open || !title.value) {
+    return title.value;
+  }
+
+  const verb = open.operation === OPERATION.ACTION ? open.action : t(`internalApiUi.operation.${ open.operation }`, {}, true);
+
+  return t('internalApiUi.title.operation', { operation: verb, title: title.value }, true);
+});
+
 const currentView = computed<{ view: ResourceView, type?: string } | undefined>(() => {
   const response = body.value;
 
@@ -634,7 +649,7 @@ watch([apiUrl, enabled], async() => {
               v-if="title"
               data-testid="api-ui-title"
             >
-              {{ title }}
+              {{ heading }}
             </h1>
             <!-- The views and the folding share the medium size: the views' button group has no smaller one to match -->
             <div
@@ -642,6 +657,11 @@ watch([apiUrl, enabled], async() => {
               :class="{ refreshing }"
               :inert="refreshing || undefined"
             >
+              <!-- A write flow's editor puts its Form / JSON switch here -->
+              <div
+                ref="toolbar"
+                class="toolbar"
+              />
               <ViewSwitcher
                 :views="operation ? [] : views"
                 :current-view="currentView?.view"
@@ -698,6 +718,7 @@ watch([apiUrl, enabled], async() => {
             :schema="schema"
             :current-url="apiUrl"
             :title="title"
+            :toolbar="toolbar"
             :api-root="apiRoot"
             :namespace="listNamespace"
             :references="references"

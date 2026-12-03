@@ -20,6 +20,7 @@ internalApiUi:
     resourceInNamespace: "{type} {name} in {namespace}"
     collectionInNamespace: "{types} in {namespace}"
     inCluster: "{title} ({cluster})"
+    operation: "{operation}: {title}"
   error:
     status: "The API responded {status} {statusText}"
     transport: "The request didn't reach the API: {message}"

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { jsonParseLinter } from '@codemirror/lang-json';
+import { EditorView as CodeMirrorView } from '@codemirror/view';
 import { Banner } from '@components/Banner';
 import { RcCodeMirror } from '@components/RcCodeMirror';
 import ButtonGroup from '@shell/components/ButtonGroup.vue';
@@ -19,12 +20,16 @@ const props = defineProps<{
   jsonOnly?: boolean,
   /** For the form: the collection (as an API path) of each field's referenced type */
   references?: Record<string, string>,
+  /** Where the page wants the Form / JSON switch, beside its other view controls. None: above the editor */
+  toolbar?: HTMLElement,
 }>();
 
 const emit = defineEmits<{
   'update:value': [value: any],
   /** Whether the body can be sent: the JSON parses and the form has no errors */
   'update:valid': [valid: boolean],
+  /** Whether the form or the JSON is shown */
+  'update:view': [view: 'form' | 'json'],
 }>();
 
 const EDITOR_VIEW = {
@@ -55,7 +60,11 @@ watch(view, (neu) => {
     jsonText.value = JSON.stringify(props.value, null, 2);
     jsonError.value = undefined;
   }
+  emit('update:view', neu);
 }, { immediate: true });
+
+// Given a height, the JSON scrolls inside it rather than growing
+const jsonExtensions = [CodeMirrorView.theme({ '.cm-scroller': { overflow: 'auto' } })];
 
 function onJson(text: string) {
   jsonText.value = text;
@@ -79,14 +88,19 @@ watch(() => (view.value === EDITOR_VIEW.JSON ? !jsonError.value : formValid.valu
     class="body-editor"
     data-testid="api-ui-body-editor"
   >
-    <ButtonGroup
-      v-if="!jsonOnly"
-      v-model:value="view"
-      :options="views"
-      :disabled="!!jsonError || (view === EDITOR_VIEW.JSON && !formable)"
-      size="small"
-      data-testid="api-ui-editor-view"
-    />
+    <Teleport
+      :to="toolbar"
+      :disabled="!toolbar"
+    >
+      <ButtonGroup
+        v-if="!jsonOnly"
+        v-model:value="view"
+        :options="views"
+        :disabled="!!jsonError || (view === EDITOR_VIEW.JSON && !formable)"
+        size="medium"
+        data-testid="api-ui-editor-view"
+      />
+    </Teleport>
 
     <template v-if="view === EDITOR_VIEW.FORM">
       <SchemaForm
@@ -118,6 +132,7 @@ watch(() => (view.value === EDITOR_VIEW.JSON ? !jsonError.value : formValid.valu
           language="json"
           :linter="lintJson"
           line-wrapping
+          :extensions="jsonExtensions"
           :aria-label="t('internalApiUi.editor.jsonLabel', {}, true)"
           data-testid="api-ui-json-editor"
           @update:model-value="onJson"
@@ -128,12 +143,16 @@ watch(() => (view.value === EDITOR_VIEW.JSON ? !jsonError.value : formValid.valu
 </template>
 
 <style lang="scss" scoped>
+// Fills the height its parent gives it (the write flow's, in JSON), the JSON scrolling inside
 .body-editor {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
+  flex: 1;
+  min-height: 0;
 
   .json {
+    flex: 1;
     border: 1px solid var(--border);
     border-radius: var(--border-radius);
     min-height: 200px;
