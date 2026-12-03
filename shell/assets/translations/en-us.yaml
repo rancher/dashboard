@@ -510,6 +510,7 @@ accountAndKeys:
     notAllowed: You do not have permission to manage API Keys
     apiEndpoint: "API Endpoint:"
     copyApiEnpoint: Copy API Endpoint to clipboard
+    browseInApi: Browse in Internal API
     add:
       description:
         label: Description
