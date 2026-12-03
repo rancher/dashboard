@@ -21,9 +21,9 @@ import { OfferedView, RESOURCE_VIEW, ResourceView } from './views';
 import CollectionControls from './CollectionControls.vue';
 import ExcludePaths from './ExcludePaths.vue';
 import GlobalIntro from './GlobalIntro.vue';
-import HeaderBar from './HeaderBar.vue';
 import JsonView from './JsonView.vue';
 import UrlBar from './UrlBar.vue';
+import ViewActions from './ViewActions.vue';
 import WriteFlow from './WriteFlow.vue';
 
 const props = defineProps<{
@@ -612,86 +612,104 @@ watch([apiUrl, enabled], async() => {
     />
 
     <template v-else-if="enabled">
-      <HeaderBar
-        :title="title"
-        :loading="loading"
-        :operations="operation ? [] : operations"
-        :views="operation ? [] : views"
-        :current-view="currentView?.view"
-        @reload="load"
-        @operation="chooseOperation"
-        @view="navigate"
-      />
-
-      <ExcludePaths
-        v-if="excludable && !operation"
-        :api-url="apiUrl"
-        @navigate="navigate"
-      />
-
-      <CollectionControls
-        v-if="showCollectionControls && collectionMode"
-        :mode="collectionMode"
-        :response="error ? undefined : body"
-        :api-url="apiUrl"
-        :page-size-options="pageSizeOptions"
-        :collection-filters="schema?.collectionFilters"
-        @navigate="navigate"
-      />
-
-      <div
-        v-if="loading && !body"
-        class="loading"
-        data-testid="api-ui-loading"
+      <h1
+        v-if="title"
+        class="title"
+        data-testid="api-ui-title"
       >
-        <Loading mode="relative" />
+        {{ title }}
+      </h1>
+
+      <div class="view">
+        <div class="main">
+          <div
+            v-if="loading && !body"
+            class="loading"
+            data-testid="api-ui-loading"
+          >
+            <Loading mode="relative" />
+          </div>
+
+          <Banner
+            v-if="error"
+            color="error"
+            class="m-0"
+            data-testid="api-ui-error"
+          >
+            <template v-if="error.status">
+              {{ t('internalApiUi.error.status', { status: error.status, statusText: error.statusText || '' }, true) }}
+            </template>
+            <template v-else>
+              {{ t('internalApiUi.error.transport', { message: error.message }, true) }}
+            </template>
+          </Banner>
+
+          <WriteFlow
+            v-if="operation && body"
+            :operation="operation.operation"
+            :action="operation.action"
+            :target="operation.target || body"
+            :schema="schema"
+            :current-url="apiUrl"
+            :title="title"
+            :api-root="apiRoot"
+            :namespace="listNamespace"
+            :references="references"
+            @close="closeOperation"
+            @navigate="navigate"
+            @open="(url) => emit('open', url)"
+          />
+          <JsonView
+            v-else-if="body"
+            :data="body"
+            :api-root="apiRoot"
+            :schema-id="schema?.id"
+            :references="references"
+            :fold-except="foldExcept"
+            link-actions
+            @action="(action, target) => operation = { operation: OPERATION.ACTION, action, target }"
+            @navigate="navigate"
+            @open="(url) => emit('open', url)"
+          />
+          <pre
+            v-else-if="rawText"
+            class="raw"
+            data-testid="api-ui-raw"
+          >{{ rawText }}</pre>
+        </div>
+
+        <!-- What can be done with the view, beside it and in view while it scrolls -->
+        <aside
+          class="side"
+          data-testid="api-ui-side"
+        >
+          <ViewActions
+            :loading="loading"
+            :operations="operation ? [] : operations"
+            :views="operation ? [] : views"
+            :current-view="currentView?.view"
+            @reload="load"
+            @operation="chooseOperation"
+            @view="navigate"
+          />
+
+          <ExcludePaths
+            v-if="excludable && !operation"
+            :api-url="apiUrl"
+            @navigate="navigate"
+          />
+
+          <CollectionControls
+            v-if="showCollectionControls && collectionMode"
+            :mode="collectionMode"
+            :response="error ? undefined : body"
+            :api-url="apiUrl"
+            :page-size-options="pageSizeOptions"
+            :collection-filters="schema?.collectionFilters"
+            @navigate="navigate"
+          />
+        </aside>
       </div>
-
-      <Banner
-        v-if="error"
-        color="error"
-        data-testid="api-ui-error"
-      >
-        <template v-if="error.status">
-          {{ t('internalApiUi.error.status', { status: error.status, statusText: error.statusText || '' }, true) }}
-        </template>
-        <template v-else>
-          {{ t('internalApiUi.error.transport', { message: error.message }, true) }}
-        </template>
-      </Banner>
-
-      <WriteFlow
-        v-if="operation && body"
-        :operation="operation.operation"
-        :action="operation.action"
-        :target="operation.target || body"
-        :schema="schema"
-        :current-url="apiUrl"
-        :title="title"
-        :api-root="apiRoot"
-        :namespace="listNamespace"
-        :references="references"
-        @close="closeOperation"
-        @navigate="navigate"
-        @open="(url) => emit('open', url)"
-      />
-      <JsonView
-        v-else-if="body"
-        :data="body"
-        :api-root="apiRoot"
-        :schema-id="schema?.id"
-        :references="references"
-        :fold-except="foldExcept"
-        link-actions
-        @action="(action, target) => operation = { operation: OPERATION.ACTION, action, target }"
-        @navigate="navigate"
-        @open="(url) => emit('open', url)"
-      />
-      <pre
-        v-else-if="rawText"
-        class="raw"
-        data-testid="api-ui-raw"
-      >{{ rawText }}</pre>
     </template>
   </div>
 </template>
@@ -701,6 +719,46 @@ watch([apiUrl, enabled], async() => {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
+
+  .title {
+    margin: 0;
+  }
+
+  .view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+    gap: var(--gap-md);
+  }
+
+  .main, .side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-md);
+    min-width: 0;
+  }
+
+  // Sticks to the top of the page's scroll area, scrolling itself when it's taller than the window
+  .side {
+    position: sticky;
+    top: 0;
+    max-height: calc(100vh - var(--header-height));
+    overflow-y: auto;
+  }
+
+  // Too narrow for two columns: the controls go above the view
+  @media (max-width: 1000px) {
+    .view {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .side {
+      order: -1;
+      position: static;
+      max-height: none;
+      overflow-y: visible;
+    }
+  }
 
   .loading {
     position: relative;

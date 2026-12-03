@@ -9,7 +9,6 @@ import { OPERATION, OfferedOperation } from './operations';
 import { OfferedView, ResourceView } from './views';
 
 const props = defineProps<{
-  title?: string,
   loading: boolean,
   /** What the user can do with this response, offered beside Refresh */
   operations: OfferedOperation[],
@@ -58,31 +57,22 @@ function select(id: string) {
 
 <template>
   <div
-    class="header-bar"
-    data-testid="api-ui-header-bar"
+    class="view-actions"
+    data-testid="api-ui-view-actions"
   >
-    <div class="heading">
-      <h1
-        v-if="title"
-        data-testid="api-ui-title"
-      >
-        {{ title }}
-      </h1>
-    </div>
+    <ButtonGroup
+      v-if="viewOptions.length"
+      :value="currentView"
+      :options="viewOptions"
+      size="small"
+      data-testid="api-ui-views"
+      @update:value="switchView"
+    />
     <div
-      class="actions"
-      :data-testid="items.length ? 'api-ui-actions' : undefined"
+      v-if="items.length"
+      data-testid="api-ui-actions"
     >
-      <ButtonGroup
-        v-if="viewOptions.length"
-        :value="currentView"
-        :options="viewOptions"
-        size="small"
-        data-testid="api-ui-views"
-        @update:value="switchView"
-      />
       <RcButtonSplit
-        v-if="items.length"
         variant="secondary"
         :items="items"
         :left-icon="loading ? undefined : 'refresh'"
@@ -102,52 +92,34 @@ function select(id: string) {
         </template>
         {{ t('internalApiUi.header.refresh', {}, true) }}
       </RcButtonSplit>
-      <RcButton
-        v-else
-        variant="secondary"
-        data-testid="api-ui-refresh"
-        :left-icon="loading ? undefined : 'refresh'"
-        :disabled="loading"
-        @click="emit('reload')"
-      >
-        <template
-          v-if="loading"
-          #before
-        >
-          <i
-            class="icon icon-spinner icon-spin"
-            aria-hidden="true"
-          />
-        </template>
-        {{ t('internalApiUi.header.refresh', {}, true) }}
-      </RcButton>
     </div>
+    <RcButton
+      v-else
+      variant="secondary"
+      data-testid="api-ui-refresh"
+      :left-icon="loading ? undefined : 'refresh'"
+      :disabled="loading"
+      @click="emit('reload')"
+    >
+      <template
+        v-if="loading"
+        #before
+      >
+        <i
+          class="icon icon-spinner icon-spin"
+          aria-hidden="true"
+        />
+      </template>
+      {{ t('internalApiUi.header.refresh', {}, true) }}
+    </RcButton>
   </div>
 </template>
 
 <style lang="scss" scoped>
-.header-bar {
+.view-actions {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--gap-md);
-
-  .heading {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-
-    h1 {
-      margin: 0;
-    }
-  }
-
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: var(--gap);
-    flex-shrink: 0;
-  }
+  gap: var(--gap);
 }
 </style>
