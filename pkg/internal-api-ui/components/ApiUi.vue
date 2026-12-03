@@ -10,9 +10,10 @@ import { MANAGEMENT } from '@shell/config/types';
 import { ucFirst } from '@shell/utils/string';
 import { canViewInApi } from '@shell/utils/view-in-api';
 import { API_UI_CONTEXT, ApiUiContext } from './contexts';
-import { apiRootOf, pageForApiUrl } from './api-url';
+import { apiPathOf, apiRootOf, pageForApiUrl } from './api-url';
 import { HTTP_METHOD } from './api-request';
 import { OPERATION, Operation } from './operations';
+import { OfferedView, RESOURCE_VIEW, ResourceView } from './views';
 import GlobalIntro from './GlobalIntro.vue';
 import HeaderBar from './HeaderBar.vue';
 import JsonView from './JsonView.vue';
@@ -59,6 +60,8 @@ const body = ref<any>();
 const rawText = ref<string>();
 const error = ref<{ status?: number, statusText?: string, message?: string }>();
 const schema = ref<any>();
+// On a schemaDefinition page, the schema of the type it defines
+const definedSchema = ref<any>();
 const references = ref<Record<string, string>>({});
 const operation = ref<Operation>();
 
@@ -110,6 +113,41 @@ async function loadSchema(response: any, requestId: number) {
 }
 
 /**
+ * The view a page is from its path, where the response can't say: a schema's `type` is `schema`, not the type it describes
+ */
+const pathView = computed<{ view: ResourceView, type?: string } | undefined>(() => {
+  if (!apiRoot.value) {
+    return undefined;
+  }
+
+  const [kind, type, ...rest] = `/${ apiPath.value }`.slice(apiRoot.value.length).split('/').filter(Boolean);
+
+  if (!kind) {
+    return { view: RESOURCE_VIEW.ROOT };
+  }
+
+  if (type && !rest.length) {
+    if (kind === 'schemas') {
+      return { view: RESOURCE_VIEW.SCHEMA, type };
+    }
+
+    if (kind === 'schemaDefinitions') {
+      return { view: RESOURCE_VIEW.SCHEMA_DEFINITION, type };
+    }
+  }
+
+  return undefined;
+});
+
+async function loadDefinedSchema(type: string, requestId: number) {
+  const typeSchema = await request(`${ apiRoot.value }/schemas/${ type }`).catch(() => undefined);
+
+  if (requestId === latestRequest) {
+    definedSchema.value = typeSchema;
+  }
+}
+
+/**
  * `request` wraps a body that isn't JSON as `{ data: <text> }`, so show that as the text it was
  */
 function showBody(response: any) {
@@ -138,6 +176,10 @@ async function load() {
 
     showBody(response);
     loadSchema(response, requestId);
+
+    if (pathView.value?.view === RESOURCE_VIEW.SCHEMA_DEFINITION && pathView.value.type) {
+      loadDefinedSchema(pathView.value.type, requestId);
+    }
   } catch (e: any) {
     if (requestId !== latestRequest) {
       return;
@@ -236,6 +278,53 @@ const title = computed(() => {
   return out;
 });
 
+const currentView = computed<{ view: ResourceView, type?: string } | undefined>(() => {
+  const response = body.value;
+
+  if (!response?.type || error.value) {
+    return undefined;
+  }
+
+  if (pathView.value) {
+    return pathView.value;
+  }
+
+  return response.type === 'collection' ? { view: RESOURCE_VIEW.LIST, type: response.resourceType } : { view: RESOURCE_VIEW.RESOURCE, type: response.type };
+});
+
+/**
+ * The other views of the page's type (its list, schema and schemaDefinition), or a root's schema list
+ */
+const views = computed<OfferedView[]>(() => {
+  const current = currentView.value;
+
+  if (!current || !apiRoot.value) {
+    return [];
+  }
+
+  const pageFor = (path: string) => pageForApiUrl(path, props.context, routeClusterId.value);
+
+  if (current.view === RESOURCE_VIEW.ROOT) {
+    const page = pageFor(`${ apiRoot.value }/schemas`);
+
+    return page ? [{ view: RESOURCE_VIEW.SCHEMAS, page }] : [];
+  }
+
+  const typeSchema = current.view === RESOURCE_VIEW.SCHEMA ? body.value : (current.view === RESOURCE_VIEW.SCHEMA_DEFINITION ? definedSchema.value : schema.value);
+  const collection = typeSchema?.links?.collection;
+  // schemaDefinitions are steve only
+  const steve = apiRoot.value !== '/v3';
+
+  const offered: [ResourceView, string | undefined][] = [
+    [RESOURCE_VIEW.RESOURCE, current.view === RESOURCE_VIEW.RESOURCE ? route.fullPath : undefined],
+    [RESOURCE_VIEW.LIST, collection ? pageFor(apiPathOf(collection, props.context, routeClusterId.value)) : undefined],
+    [RESOURCE_VIEW.SCHEMA, pageFor(`${ apiRoot.value }/schemas/${ current.type }`)],
+    [RESOURCE_VIEW.SCHEMA_DEFINITION, steve ? pageFor(`${ apiRoot.value }/schemaDefinitions/${ current.type }`) : undefined],
+  ];
+
+  return offered.filter((entry): entry is [ResourceView, string] => !!entry[1]).map(([view, page]) => ({ view, page }));
+});
+
 function closeOperation(changed: boolean) {
   operation.value = undefined;
 
@@ -250,6 +339,7 @@ watch([apiUrl, enabled, clusterMismatch], () => {
   rawText.value = undefined;
   error.value = undefined;
   schema.value = undefined;
+  definedSchema.value = undefined;
   operation.value = undefined;
   loading.value = false;
 
@@ -308,8 +398,11 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         :url="apiUrl"
         :loading="loading"
         :operations="operation ? [] : operations"
+        :views="operation ? [] : views"
+        :current-view="currentView?.view"
         @reload="load"
         @operation="(chosen) => operation = chosen"
+        @view="(page) => router.push(page)"
       />
 
       <div
