@@ -124,7 +124,7 @@ defineExpose({ changes });
     <div
       v-for="(row, i) in rows"
       :key="i"
-      class="row"
+      class="filter-row"
       data-testid="api-ui-filter-row"
     >
       <LabeledSelect
@@ -200,7 +200,7 @@ defineExpose({ changes });
     margin: 0;
   }
 
-  .row {
+  .filter-row {
     display: flex;
     flex-direction: column;
     gap: 4px;

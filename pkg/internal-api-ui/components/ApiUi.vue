@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
+import { RcButton } from '@components/RcButton';
 import Loading from '@shell/components/Loading.vue';
 import RichTranslation from '@shell/components/RichTranslation.vue';
 import { useI18n } from '@shell/composables/useI18n';
@@ -24,6 +25,7 @@ import GlobalIntro from './GlobalIntro.vue';
 import JsonView from './JsonView.vue';
 import UrlBar from './UrlBar.vue';
 import ViewActions from './ViewActions.vue';
+import ViewSwitcher from './ViewSwitcher.vue';
 import WriteFlow from './WriteFlow.vue';
 
 const props = defineProps<{
@@ -72,6 +74,8 @@ const schema = ref<any>();
 const definedSchema = ref<any>();
 const references = ref<Record<string, string>>({});
 const operation = ref<OfferedOperation>();
+// Its Collapse all / Expand all are in the heading
+const jsonView = ref<InstanceType<typeof JsonView>>();
 
 // Responses that arrive after the user has moved on are dropped
 let latestRequest = 0;
@@ -612,13 +616,39 @@ watch([apiUrl, enabled], async() => {
     />
 
     <template v-else-if="enabled">
-      <h1
-        v-if="title"
-        class="title"
-        data-testid="api-ui-title"
-      >
-        {{ title }}
-      </h1>
+      <div class="heading">
+        <h1
+          v-if="title"
+          data-testid="api-ui-title"
+        >
+          {{ title }}
+        </h1>
+        <div class="heading-actions">
+          <ViewSwitcher
+            :views="operation ? [] : views"
+            :current-view="currentView?.view"
+            @view="navigate"
+          />
+          <template v-if="body && !operation">
+            <RcButton
+              variant="tertiary"
+              size="small"
+              data-testid="api-ui-json-collapse-all"
+              @click="jsonView?.collapseAll()"
+            >
+              {{ t('internalApiUi.json.collapseAll', {}, true) }}
+            </RcButton>
+            <RcButton
+              variant="tertiary"
+              size="small"
+              data-testid="api-ui-json-expand-all"
+              @click="jsonView?.expandAll()"
+            >
+              {{ t('internalApiUi.json.expandAll', {}, true) }}
+            </RcButton>
+          </template>
+        </div>
+      </div>
 
       <div class="view">
         <div class="main">
@@ -661,6 +691,8 @@ watch([apiUrl, enabled], async() => {
           />
           <JsonView
             v-else-if="body"
+            ref="jsonView"
+            hide-fold-actions
             :data="body"
             :api-root="apiRoot"
             :schema-id="schema?.id"
@@ -679,18 +711,17 @@ watch([apiUrl, enabled], async() => {
         </div>
 
         <!-- What can be done with the view, beside it and in view while it scrolls -->
+        <!-- Once the first response is in, so Refresh doesn't show before what goes with it -->
         <aside
+          v-if="body || error || rawText"
           class="side"
           data-testid="api-ui-side"
         >
           <ViewActions
             :loading="loading"
             :operations="operation ? [] : operations"
-            :views="operation ? [] : views"
-            :current-view="currentView?.view"
             @reload="load"
             @operation="chooseOperation"
-            @view="navigate"
           />
 
           <ExcludePaths
@@ -720,8 +751,23 @@ watch([apiUrl, enabled], async() => {
   flex-direction: column;
   gap: var(--gap-md);
 
-  .title {
-    margin: 0;
+  .heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--gap-md);
+
+    h1 {
+      margin: 0;
+    }
+  }
+
+  .heading-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    margin-left: auto;
   }
 
   .view {

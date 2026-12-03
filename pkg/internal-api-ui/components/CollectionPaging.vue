@@ -138,6 +138,7 @@ function setPageSize(size: number) {
       <span class="per-page">{{ t('internalApiUi.collection.pageSize', {}, true) }}</span>
       <LabeledSelect
         class="page-size"
+        size="medium"
         :value="pageSize"
         :options="sizeOptions"
         :aria-label="t('internalApiUi.collection.pageSize', {}, true)"

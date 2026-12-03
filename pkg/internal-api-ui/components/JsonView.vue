@@ -21,6 +21,8 @@ const props = defineProps<{
   linkActions?: boolean,
   /** Start each response with its root's fields folded, but these. None given: start open */
   foldExcept?: string[],
+  /** The page shows Collapse all / Expand all itself, calling the exposed `collapseAll` / `expandAll` */
+  hideFoldActions?: boolean,
 }>();
 
 const emit = defineEmits<{
@@ -253,12 +255,21 @@ function collapseAll(except: string[] = []) {
   view.dispatch({ effects });
 }
 
+function expandAll() {
+  if (editorView.value) {
+    unfoldAll(editorView.value);
+  }
+}
+
 // Each new response starts folded as asked, once the editor holds it
 watch([editorView, () => json.value.text], () => {
   if (props.foldExcept) {
     collapseAll(props.foldExcept);
   }
 }, { flush: 'post' });
+
+// For a page that shows Collapse all / Expand all itself
+defineExpose({ collapseAll: () => collapseAll(), expandAll });
 </script>
 
 <template>
@@ -266,7 +277,10 @@ watch([editorView, () => json.value.text], () => {
     class="json-view"
     data-testid="api-ui-json"
   >
-    <div class="fold-actions">
+    <div
+      v-if="!hideFoldActions"
+      class="fold-actions"
+    >
       <RcButton
         variant="tertiary"
         size="small"
@@ -279,7 +293,7 @@ watch([editorView, () => json.value.text], () => {
         variant="tertiary"
         size="small"
         data-testid="api-ui-json-expand-all"
-        @click="editorView && unfoldAll(editorView)"
+        @click="expandAll"
       >
         {{ t('internalApiUi.json.expandAll', {}, true) }}
       </RcButton>

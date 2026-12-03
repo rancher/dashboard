@@ -64,7 +64,7 @@ function reset() {
     class="url-bar"
     data-testid="api-ui-url-bar"
   >
-    <div class="row">
+    <div class="url-row">
       <input
         v-model="draft"
         type="text"
@@ -126,7 +126,8 @@ function reset() {
   flex-direction: column;
   gap: 4px;
 
-  .row {
+  // Not the global `.row`, whose :before / :after would take a gap at each end
+  .url-row {
     display: flex;
     align-items: center;
     gap: var(--gap);
