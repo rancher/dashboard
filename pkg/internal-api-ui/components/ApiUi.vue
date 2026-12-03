@@ -21,11 +21,15 @@ import CollectionControls from './CollectionControls.vue';
 import GlobalIntro from './GlobalIntro.vue';
 import HeaderBar from './HeaderBar.vue';
 import JsonView from './JsonView.vue';
+import UrlBar from './UrlBar.vue';
 import WriteFlow from './WriteFlow.vue';
 
 const props = defineProps<{
   /** The api url to show (path and query), or '' for the introduction */
   url: string,
+  /** Whether the tab's history has a url before / after this one */
+  canGoBack?: boolean,
+  canGoForward?: boolean,
 }>();
 
 const emit = defineEmits<{
@@ -37,6 +41,9 @@ const emit = defineEmits<{
   open: [url: string],
   /** What the view shows, for its tab */
   title: [title: string | undefined],
+  /** Through the tab's history */
+  back: [],
+  forward: [],
 }>();
 
 const store = useStore();
@@ -446,6 +453,17 @@ const showCollectionControls = computed(() => {
   }
 });
 
+// The url typed again is a refresh, the introduction's has nothing to refresh
+function go(url: string) {
+  if (url === apiUrl.value) {
+    if (url) {
+      load();
+    }
+  } else {
+    emit('navigate', url);
+  }
+}
+
 function closeOperation(changed: boolean) {
   operation.value = undefined;
 
@@ -510,16 +528,25 @@ watch([apiUrl, enabled], async() => {
       </RichTranslation>
     </Banner>
 
+    <UrlBar
+      v-if="enabled"
+      :url="apiUrl"
+      :can-go-back="canGoBack"
+      :can-go-forward="canGoForward"
+      @go="go"
+      @back="emit('back')"
+      @forward="emit('forward')"
+    />
+
     <GlobalIntro
-      v-else-if="!apiPath"
+      v-if="enabled && !apiPath"
       @navigate="navigate"
       @open="(url) => emit('open', url)"
     />
 
-    <template v-else>
+    <template v-else-if="enabled">
       <HeaderBar
         :title="title"
-        :url="apiUrl"
         :loading="loading"
         :operations="operation ? [] : operations"
         :views="operation ? [] : views"
