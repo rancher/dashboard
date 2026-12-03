@@ -438,7 +438,7 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         v-if="operation && body"
         :operation="operation.operation"
         :action="operation.action"
-        :target="body"
+        :target="operation.target || body"
         :schema="schema"
         :context="context"
         :cluster-id="routeClusterId"
@@ -455,6 +455,8 @@ watch([apiUrl, enabled, clusterMismatch], () => {
         :api-root="apiRoot"
         :schema-id="schema?.id"
         :references="references"
+        link-actions
+        @action="(action, target) => operation = { operation: OPERATION.ACTION, action, target }"
       />
       <pre
         v-else-if="rawText"

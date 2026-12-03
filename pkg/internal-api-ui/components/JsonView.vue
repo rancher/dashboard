@@ -19,12 +19,22 @@ const props = defineProps<{
   schemaId?: string,
   /** `reference[...]` field name → the referenced type's collection url */
   references?: Record<string, string>,
+  /** Link the names in each `actions` map (a resource's or a collection's), emitting `action` when one is clicked */
+  linkActions?: boolean,
+}>();
+
+const emit = defineEmits<{
+  /** An action name was clicked: the action, and the object (the response, or one of a collection's items) it runs on */
+  action: [name: string, target: any],
 }>();
 
 interface Link {
   from: number,
   to: number,
-  page: string,
+  /** The page the link opens */
+  page?: string,
+  /** The action the link runs */
+  action?: { name: string, target: any },
 }
 
 const router = useRouter();
@@ -94,15 +104,26 @@ const json = computed(() => {
         return;
       }
 
-      // The values of a resource's `actions` map are POST urls, not something to open
-      const childInActions = inActions || (key === 'actions' && !!parent?.links);
+      // The values of a resource's `actions` map are POST urls, not something to open. Its keys name the actions
+      const isActions = !inActions && key === 'actions' && !!parent?.links;
+      const childInActions = inActions || isActions;
       const childIndent = `${ indent }  `;
 
       text += isArray ? '[\n' : '{\n';
       entries.forEach(([childKey, child], i) => {
         text += childIndent;
         if (!isArray) {
-          text += `${ JSON.stringify(childKey) }: `;
+          const from = text.length;
+
+          text += JSON.stringify(childKey);
+
+          if (isActions && props.linkActions) {
+            links.push({
+              from, to: text.length, action: { name: String(childKey), target: parent }
+            });
+          }
+
+          text += ': ';
         }
         write(child, childIndent, childKey, value, childInActions);
         text += i < entries.length - 1 ? ',\n' : '\n';
@@ -129,10 +150,11 @@ const json = computed(() => {
   return { text, links };
 });
 
-const buildLinks = (): DecorationSet => Decoration.set(json.value.links.map(({ from, to, page }) => Decoration.mark({
+// An action link opens a form rather than a page, so it has no href: its `data-action` is its index in the links
+const buildLinks = (): DecorationSet => Decoration.set(json.value.links.map(({ from, to, page }, index) => Decoration.mark({
   tagName:    'a',
   class:      'api-ui-link',
-  attributes: { href: router.resolve(page).href, 'data-page': page },
+  attributes: page ? { href: router.resolve(page).href, 'data-page': page } : { role: 'button', 'data-action': String(index) },
 }).range(from, to)));
 
 const refreshLinks = StateEffect.define<null>();
@@ -160,7 +182,14 @@ const followLinks = EditorView.domEventHandlers({
     }
 
     event.preventDefault();
-    router.push(link.getAttribute('data-page') as string);
+
+    const action = link.hasAttribute('data-action') ? json.value.links[Number(link.getAttribute('data-action'))]?.action : undefined;
+
+    if (action) {
+      emit('action', action.name, action.target);
+    } else {
+      router.push(link.getAttribute('data-page') as string);
+    }
 
     return true;
   }
