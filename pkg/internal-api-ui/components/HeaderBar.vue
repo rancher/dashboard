@@ -10,8 +10,6 @@ import { OfferedView, ResourceView } from './views';
 
 const props = defineProps<{
   title?: string,
-  /** The API url the page requests */
-  url: string,
   loading: boolean,
   /** What the user can do with this response, offered beside Refresh */
   operations: OfferedOperation[],
@@ -70,10 +68,6 @@ function select(id: string) {
       >
         {{ title }}
       </h1>
-      <code
-        class="url"
-        data-testid="api-ui-url"
-      >{{ url }}</code>
     </div>
     <div
       class="actions"
@@ -146,10 +140,6 @@ function select(id: string) {
 
     h1 {
       margin: 0;
-    }
-
-    .url {
-      word-break: break-all;
     }
   }
 

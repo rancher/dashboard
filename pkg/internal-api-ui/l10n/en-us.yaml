@@ -6,6 +6,13 @@ internalApiUi:
     new: New tab
     close: "Close {name}"
     closeAll: Close all
+  urlBar:
+    label: API url
+    placeholder: "/v3, /v1 or /k8s/clusters/<cluster>/v1"
+    back: Back
+    forward: Forward
+    go: Go
+    invalid: "Only Rancher's API urls can be shown: under /v3, /v1 or /k8s/clusters/<cluster>/v1, and not their subscribe sockets."
   disabled: View in API is disabled. Turn it on in <prefsLink>Preferences</prefsLink>, under Advanced Features.
   title:
     resource: "{type} {name}"

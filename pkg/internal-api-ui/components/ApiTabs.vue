@@ -12,7 +12,7 @@ const router = useRouter();
 const { t } = useI18n(useStore());
 
 const {
-  tabs, active, urlOf, titleOf, add, select, close, closeAll, navigate, replace, setTitle
+  tabs, active, urlOf, titleOf, add, select, close, closeAll, navigate, replace, setTitle, canGoBack, canGoForward, back, forward
 } = useApiTabs();
 
 const label = (tab: ApiTab) => titleOf(tab) || urlOf(tab) || t('internalApiUi.intro.title', {}, true);
@@ -138,7 +138,11 @@ function moveFocus(by: number | 'first' | 'last') {
     <ApiUi
       :key="active.id"
       :url="urlOf(active)"
+      :can-go-back="canGoBack"
+      :can-go-forward="canGoForward"
       @navigate="navigate"
+      @back="back"
+      @forward="forward"
       @replace="replace"
       @open="(url) => add(url, false)"
       @title="setTitle"
