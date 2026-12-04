@@ -45,6 +45,7 @@ import { fetchAndProcessDynamicContent } from '@shell/utils/dynamic-content';
 import { showReleaseWelcomeIfNew } from '@shell/utils/release-welcome';
 import { PROMETHEUS_FEDERATOR_SYSTEM_NAMESPACES_CONFIG_MAP } from '@shell/utils/monitoring';
 import { resumePendingRepoDownloads } from '@shell/utils/uiplugins-repos';
+import { parseBrandSetting } from '@shell/utils/brand';
 
 // Disables strict mode for all store instances to prevent warning about changing state outside of mutations
 // because it's more efficient to do that sometimes.
@@ -875,7 +876,7 @@ export const actions = {
     }
 
     const pl = res[MANAGEMENT.SETTING]?.find((x) => x.id === 'ui-pl')?.value;
-    const brand = res[MANAGEMENT.SETTING]?.find((x) => x.id === SETTING.BRAND)?.value;
+    const { brand } = parseBrandSetting(res[MANAGEMENT.SETTING]?.find((x) => x.id === SETTING.BRAND)?.value);
     const systemNamespaces = res[MANAGEMENT.SETTING]?.find((x) => x.id === SETTING.SYSTEM_NAMESPACES);
 
     if ( pl ) {

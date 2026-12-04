@@ -11,6 +11,7 @@ import { ALLOWED_SETTINGS, SETTING } from '@shell/config/settings';
 import { RadioGroup } from '@components/Form/Radio';
 import FormValidation from '@shell/mixins/form-validation';
 import { setBrand } from '@shell/config/private-label';
+import { parseBrandSetting } from '@shell/utils/brand';
 import { keyBy, mapValues } from 'lodash';
 import { isLocalhost, isServerUrl } from '@shell/utils/validators/setting';
 
@@ -149,7 +150,7 @@ export default {
       }
 
       if (this.value?.id === SETTING.BRAND) {
-        setBrand(this.value.value);
+        setBrand(parseBrandSetting(this.value.value).brand);
       }
 
       this.save(done);
