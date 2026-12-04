@@ -96,4 +96,25 @@ describe('component: HelmOpAppCoConfigTab', () => {
       expect(resourcesSection.props('lockedSecrets')).toStrictEqual([]);
     });
   });
+
+  it('should pass the chart defaults and their loading state to the values section', () => {
+    const chartDefaults = { replicaCount: 1 };
+    const wrapper = shallowMount(HelmOpAppCoConfigTab, {
+      props: {
+        ...defaultProps, chartDefaults, chartDefaultsLoading: true
+      },
+      global: {
+        stubs: {
+          RcSection:      { template: '<div><slot /></div>' },
+          RcIcon:         true,
+          RcContentGroup: false,
+        }
+      }
+    });
+
+    const valuesTab = wrapper.findComponent({ name: 'HelmOpValuesTab' });
+
+    expect(valuesTab.props('chartDefaults')).toStrictEqual(chartDefaults);
+    expect(valuesTab.props('chartDefaultsLoading')).toBe(true);
+  });
 });

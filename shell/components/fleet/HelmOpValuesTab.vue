@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, nextTick } from 'vue';
+import { ref, nextTick, computed } from 'vue';
 import { useI18n } from '@shell/composables/useI18n';
 import { useStore } from 'vuex';
 import Banner from '@components/Banner/Banner.vue';
 import ButtonGroup from '@shell/components/ButtonGroup';
-import YamlEditor from '@shell/components/YamlEditor';
+import YamlEditor, { EDITOR_MODES } from '@shell/components/YamlEditor';
+import YamlOverridesEditor from '@shell/components/YamlOverridesEditor.vue';
 import FleetValuesFrom from '@shell/components/fleet/FleetValuesFrom.vue';
+import { _VIEW } from '@shell/config/query-params';
 
 import type { ButtonGroupOption } from '@shell/types/components/buttonGroup';
 
@@ -30,6 +32,8 @@ const props = withDefaults(defineProps<{
   realMode: string;
   chartValues: string;
   chartValuesInit: string;
+  chartDefaults?: object | null;
+  chartDefaultsLoading?: boolean;
   yamlForm: string;
   yamlFormOptions: ButtonGroupOption[];
   yamlDiffModeOptions: ButtonGroupOption[];
@@ -43,10 +47,12 @@ const props = withDefaults(defineProps<{
   hideBanner?: boolean;
   compact?: boolean;
 }>(), {
-  hideTitle:           false,
-  isSuseAppCollection: false,
-  bgBorder:            false,
-  hideBanner:          false,
+  chartDefaults:        null,
+  chartDefaultsLoading: false,
+  hideTitle:            false,
+  isSuseAppCollection:  false,
+  bgBorder:             false,
+  hideBanner:           false,
 });
 
 // eslint-disable-next-line func-call-spacing
@@ -58,6 +64,10 @@ const emit = defineEmits<{
 
 const store = useStore();
 const { t } = useI18n(store);
+
+const showOverridesEditor = computed(() => !!props.chartDefaults && !props.isYamlDiff);
+
+const isView = computed(() => props.mode === _VIEW);
 
 const updateYamlForm = () => {
   emit('update:yaml-form');
@@ -121,7 +131,31 @@ const updateValuesFrom = (valuesFrom: unknown) => {
           />
         </div>
 
+        <div
+          v-if="chartDefaultsLoading && !isYamlDiff"
+          role="status"
+          data-testid="helmop-values-loading"
+        >
+          <i class="icon icon-lg icon-spinner icon-spin" />
+          <label class="text-label ml-10">
+            {{ t('fleet.helmOp.values.values.loading') }}
+          </label>
+        </div>
+        <YamlOverridesEditor
+          v-else-if="showOverridesEditor"
+          class="values-overrides-editor"
+          :value="chartValues"
+          :defaults="chartDefaults"
+          :editor-mode="isView ? EDITOR_MODES.VIEW_CODE : editorMode"
+          :chart-defaults-label="t('catalog.install.section.chartDefaults.label')"
+          :chart-defaults-hint="isView ? '' : t('catalog.install.section.chartDefaults.hint')"
+          :overrides-label="t('catalog.install.section.overrides.label')"
+          :overrides-hint="isView ? '' : t('catalog.install.section.overrides.hint')"
+          testid-prefix="helmop-values"
+          @update:value="updateChartValues"
+        />
         <YamlEditor
+          v-else
           ref="yaml"
           :class="{ 'bg-border': bgBorder }"
           :value="chartValues"
@@ -157,6 +191,10 @@ const updateValuesFrom = (valuesFrom: unknown) => {
 
 .yaml-form-controls-spacer {
   flex: 1;
+}
+
+.values-overrides-editor {
+  height: 500px;
 }
 
 .bg-border {
