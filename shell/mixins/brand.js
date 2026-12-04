@@ -6,6 +6,7 @@ import { setTitle } from '@shell/config/private-label';
 import { requireJson } from '@shell/utils/require-asset';
 import { setFavIcon, haveSetFavIcon } from '@shell/utils/favicon';
 import { fetchInitialSettings } from '@shell/utils/settings';
+import { THEME_LOAD } from '@shell/store/uiplugins';
 
 export default {
   async fetch() {
@@ -24,7 +25,9 @@ export default {
   },
 
   computed: {
-    ...mapGetters({ brand: 'management/brand', extensionTheme: 'uiplugins/activeTheme' }),
+    ...mapGetters({
+      brand: 'management/brand', extensionTheme: 'uiplugins/activeTheme', themeLoad: 'uiplugins/themeLoad'
+    }),
 
     // added to fix https://github.com/rancher/dashboard/issues/10788
     // because on logout the brand mixin is mounted, but then a management store reset happens
@@ -61,7 +64,7 @@ export default {
     loadedExtensionTheme() {
       const key = this.extensionTheme;
 
-      return !key || this.$store.getters['uiplugins/themeLoad'](key) === 'loaded' ? key : undefined;
+      return !key || this.themeLoad(key) === THEME_LOAD.LOADED ? key : undefined;
     },
   },
 

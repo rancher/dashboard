@@ -34,9 +34,13 @@ export function getBrandMeta(brand: string): BrandMeta {
  * Contents of the `ui-brand` setting. Stored as a plain brand string, or as JSON when an extension theme is chosen
  */
 export interface BrandSetting {
-  // Built-in brand (e.g. `suse`), empty for none
+  /**
+   * Built-in brand (e.g. `suse`), empty for none
+   */
   brand: string;
-  // Key of the extension theme the admin chose, empty for Default
+  /**
+   * Key of the extension theme the admin chose, empty for Default
+   */
   extensionBrand: string;
 }
 
