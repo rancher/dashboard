@@ -63,7 +63,7 @@ It's turned on per user by the `View in API` preference (Preferences, Advanced F
 
 The ways in are the header's three dot menu (View Internal API), a resource's action menu (View in Internal API) and the API Endpoints on Account & API Keys.
 
-Until it's removed from the server, Rancher also serves its older [api-ui](https://github.com/rancher/api-ui) when a browser requests `/v3` or `/v1` directly. The dashboard dev server proxies those paths (and `/api-ui`) to the Rancher install, so it shows there too
+Until it's removed from the server, Rancher also serves its older [api-ui](https://github.com/rancher/api-ui) when a browser requests `/v3` or `/v1` directly. The dashboard dev server proxies those paths (and `/api-ui`) to the Rancher install, so it shows there too.
 
 ## Synching State
 

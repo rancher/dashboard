@@ -140,7 +140,7 @@ plugin.addAction(
     icon:     'icon-code',
     weight:   -10,
     invoke(opts: any, resources: any, globals: any) {
-      console.log('header menu entry for', globals.$route.params.resource); // eslint-disable-line no-console
+      console.info('header menu entry for', globals.$route.params.resource); // eslint-disable-line no-console
     }
   }
 );
