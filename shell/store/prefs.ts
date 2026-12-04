@@ -3,7 +3,6 @@ import { isEqual } from 'lodash';
 import { SETTING } from '@shell/config/settings';
 import { MANAGEMENT, STEVE } from '@shell/config/types';
 import { clone } from '@shell/utils/object';
-import { getBrandMeta } from '@shell/utils/brand';
 import { VuexStoreGetters } from '@shell/types/store/vuex';
 
 /**
@@ -956,25 +955,4 @@ export const actions = {
 
     return dispatch('set', { key: THEME, value });
   },
-
-  setBrandStyle({ rootState, rootGetters }: PrefsActionContext, dark = false) {
-    if (rootState.managementReady) {
-      try {
-        const brandSetting = rootGetters['management/brand'];
-
-        if (brandSetting !== '') {
-          const brandMeta = getBrandMeta(brandSetting);
-          const hasStylesheet = brandMeta.hasStylesheet === 'true';
-
-          if (hasStylesheet) {
-            // `brandMeta` is an object, so this has always added `[object Object]` and thrown
-            // into the catch below. Spelled out to keep that behaviour while typing the call.
-            document.body.classList.add(String(brandMeta));
-          } else {
-            // TODO option apply color at runtime
-          }
-        }
-      } catch {}
-    }
-  }
 };

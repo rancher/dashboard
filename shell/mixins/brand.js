@@ -19,8 +19,12 @@ export default {
     } catch (e) { }
   },
 
+  data() {
+    return { appliedTheme: '' };
+  },
+
   computed: {
-    ...mapGetters({ brand: 'management/brand' }),
+    ...mapGetters({ brand: 'management/brand', extensionTheme: 'uiplugins/activeTheme' }),
 
     // added to fix https://github.com/rancher/dashboard/issues/10788
     // because on logout the brand mixin is mounted, but then a management store reset happens
@@ -51,6 +55,13 @@ export default {
       }
 
       return this.$store.getters['prefs/theme'];
+    },
+
+    // The active extension theme once its stylesheet has loaded ('' for none), undefined while it loads
+    loadedExtensionTheme() {
+      const key = this.extensionTheme;
+
+      return !key || this.$store.getters['uiplugins/themeLoad'](key) === 'loaded' ? key : undefined;
     },
   },
 
@@ -92,8 +103,26 @@ export default {
         this.setBodyClass();
       },
       immediate: true
+    },
+    // A theme that fails to load steps extensionTheme down to the next choice
+    extensionTheme: {
+      handler(key) {
+        if (key) {
+          this.$store.dispatch('uiplugins/loadTheme', key);
+        }
+      },
+      immediate: true
+    },
+    // The current look stays until the new theme has loaded
+    loadedExtensionTheme: {
+      handler(key) {
+        if (key !== undefined) {
+          this.appliedTheme = key;
+          this.setBodyClass();
+        }
+      },
+      immediate: true
     }
-
   },
   mounted() {
     this.setBodyClass();
@@ -121,15 +150,15 @@ export default {
       const cssClass = isStandalone ? 'dashboard-body' : 'overflow-hidden dashboard-body';
       let bodyClass = `theme-${ this.theme } ${ cssClass }`;
 
-      if ( this.brand ) {
+      // An extension theme replaces the brand's styling, so the brand class is dropped
+      if (this.appliedTheme) {
+        bodyClass = `${ cssClass } theme-ext-${ this.appliedTheme } theme-${ this.theme }`;
+      } else if ( this.brand ) {
         try {
           const brandMeta = requireJson(`~shell/assets/brand/${ this.brand }/metadata.json`);
 
           if (brandMeta?.hasStylesheet === 'true') {
             bodyClass = `${ cssClass } ${ this.brand } theme-${ this.theme }`;
-          } else {
-            bodyClass = `theme-${ this.theme } overflow-hidden dashboard-body`;
-            this.$store.dispatch('prefs/setBrandStyle', this.theme === 'dark');
           }
         } catch {}
       }
