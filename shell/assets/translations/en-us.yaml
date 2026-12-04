@@ -9955,6 +9955,12 @@ branding:
     tip: You can override the link color used throughout the UI with a custom color of your choice.
     useCustom: Use a Custom Link Color
     example: Link Example
+  theme:
+    label: Theme
+    tip: Choose a theme provided by an installed extension. Default is the built-in look. A theme changes styling only, the logos and other branding above still apply. Users can choose a different theme in their preferences.
+    select: Theme
+    default: Default
+    notInstalled: '{key} (not installed)'
 notifications:
   header: Custom notifications
   menuLabel: 'Custom Notifications'
