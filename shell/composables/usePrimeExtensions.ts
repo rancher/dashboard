@@ -255,11 +255,6 @@ export function usePrimeExtensions(store: any, t: (key: string, args?: any, raw?
     const versions = [latest.version, ...older].map((version) => ({
       name: item.name, version, appVersion: version, isVersionCompatible: !item.incompatible, versionIncompatibilityData: {}
     }));
-    const repoNote: Record<string, string> = {
-      none:        t('primeExtensions.install.addsRepo', { name: item.label }, true),
-      failed:      t('primeExtensions.install.retriesRepo', { name: item.label }, true),
-      downloading: t('primeExtensions.install.waitsRepo', { name: item.label }, true),
-    };
 
     return {
       id:                     `prime-${ item.name }`,
@@ -275,7 +270,6 @@ export function usePrimeExtensions(store: any, t: (key: string, args?: any, raw?
       tags:                   item.experimental ? [{
         icon: 'tag-alt', iconTooltip: { key: 'generic.tags' }, labels: [t('primeExtensions.labels.experimental', {}, true)]
       }] : [],
-      mockNotice:      repoNote[repoState.value],
       mockVersionInfo: {
         readme: [
           `## ${ item.label }`,

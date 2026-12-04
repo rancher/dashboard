@@ -14,7 +14,7 @@ const store = useStore();
 const { t } = useI18n(store);
 
 const {
-  isPrime, isAdmin, repoState, loadRepos, recommended, openDetails, askAdmin, dismiss, primeTabRoute
+  isPrime, isAdmin, loadRepos, recommended, openDetails, askAdmin, dismiss, primeTabRoute
 } = usePrimeExtensions(store, t);
 
 onMounted(loadRepos);
@@ -22,19 +22,6 @@ onMounted(loadRepos);
 const visible = computed(() => isPrime.value && recommended.value.length > 0);
 const top = computed(() => recommended.value.slice(0, 3));
 
-// Admins hear about the repository in one line; the Prime Extensions tab has the full note
-const repoNote = computed(() => {
-  switch (repoState.value) {
-  case 'none':
-    return t('primeExtensions.repo.noneShort', {}, true);
-  case 'downloading':
-    return t('primeExtensions.repo.downloadingShort', {}, true);
-  case 'failed':
-    return t('primeExtensions.repo.failedShort', {}, true);
-  default:
-    return '';
-  }
-});
 </script>
 
 <template>
@@ -44,28 +31,19 @@ const repoNote = computed(() => {
     aria-labelledby="prime-home-title"
     data-testid="prime-extensions-home"
   >
-    <div class="prime-home__header">
-      <div class="prime-home__heading">
-        <h2
-          id="prime-home-title"
-          class="prime-home__title"
-        >
-          {{ t('primeExtensions.home.title', {}, true) }}
-        </h2>
-        <router-link
-          :to="primeTabRoute"
-          data-testid="prime-extensions-home-all"
-        >
-          {{ t('primeExtensions.actions.viewAll', {}, true) }}
-        </router-link>
-      </div>
-      <p
-        v-if="isAdmin && repoNote"
-        class="prime-home__note"
-        data-testid="prime-extensions-home-repo"
+    <div class="prime-home__heading">
+      <h2
+        id="prime-home-title"
+        class="prime-home__title"
       >
-        {{ repoNote }}
-      </p>
+        {{ t('primeExtensions.home.title', {}, true) }}
+      </h2>
+      <router-link
+        :to="primeTabRoute"
+        data-testid="prime-extensions-home-all"
+      >
+        {{ t('primeExtensions.actions.viewAll', {}, true) }}
+      </router-link>
     </div>
     <div class="prime-home__cards">
       <PrimeExtensionCard
@@ -108,17 +86,6 @@ const repoNote = computed(() => {
     font-size: 24px;
   }
 
-  // The repository note sits 8px under the heading row (the section's other gaps are 16px)
-  &__header {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  &__note {
-    margin: 0;
-    color: var(--muted);
-  }
 
   // The catalogue grid (Apps and Marketplace library spec): equal columns, min 400px, 16px gaps
   &__cards {

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 import { useStore } from 'vuex';
-import { Banner } from '@components/Banner';
 import { useI18n } from '@shell/composables/useI18n';
 import { usePrimeExtensions } from '@shell/composables/usePrimeExtensions';
 import { openReleaseWelcome } from '@shell/utils/release-welcome';
@@ -28,7 +27,7 @@ const store = useStore();
 const { t } = useI18n(store);
 
 const {
-  isAdmin, repoState, loadRepos, recommended, openDetails, askAdmin, dismiss, primeTabRoute
+  isAdmin, loadRepos, recommended, openDetails, askAdmin, dismiss, primeTabRoute
 } = usePrimeExtensions(store, t);
 
 // "View details" (admins): the extension's details drawer, right here on the page they're on, where they can install.
@@ -61,18 +60,6 @@ onMounted(() => {
 
 const top = computed(() => recommended.value.slice(0, 3));
 
-const repoNote = computed(() => {
-  switch (repoState.value) {
-  case 'none':
-    return t('primeExtensions.repo.noneShort', {}, true);
-  case 'downloading':
-    return t('primeExtensions.repo.downloadingShort', {}, true);
-  case 'failed':
-    return t('primeExtensions.repo.failedShort', {}, true);
-  default:
-    return '';
-  }
-});
 </script>
 
 <template>
@@ -91,14 +78,6 @@ const repoNote = computed(() => {
     <p class="prime-extensions__intro">
       {{ isAdmin ? t('primeExtensions.welcome.intro', {}, true) : t('primeExtensions.welcome.introStandardUser', {}, true) }}
     </p>
-    <Banner
-      v-if="isAdmin && repoNote"
-      :color="repoState === 'failed' ? 'error' : 'info'"
-      class="prime-extensions__banner"
-      data-testid="release-welcome-prime-extensions-repo"
-    >
-      {{ repoNote }}
-    </Banner>
     <ul class="prime-extensions__rows">
       <PrimeExtensionRow
         v-for="item in top"
@@ -142,10 +121,6 @@ const repoNote = computed(() => {
     margin: 0;
     font-size: 14px;
     color: var(--muted);
-  }
-
-  &__banner {
-    margin: 4px 0 0;
   }
 
   &__rows {

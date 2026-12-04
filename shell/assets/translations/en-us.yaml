@@ -6105,25 +6105,14 @@ primeExtensions:
     observability: The SUSE Observability agent runs on your clusters
     tenancy: Several teams share your clusters
     language: Your browser isn't set to English
-  repo:
-    none: The Rancher Prime extensions repository isn't added yet. Installing an extension adds it first (about a minute).
-    noneShort: Installing one adds the Rancher Prime extensions repository first.
-    downloading: The Rancher Prime extensions repository is downloading. This takes about a minute; you can keep working and we'll notify you when it's ready.
-    downloadingShort: The Rancher Prime extensions repository is downloading (about a minute).
-    failed: 'The Rancher Prime extensions repository couldn''t be downloaded. Check the repository, then try again.'
-    failedShort: 'The Rancher Prime extensions repository couldn''t be downloaded.'
-    retry: View repositories
   install:
     title: 'Install {name}'
     everyone: Extensions are installed for everyone who uses this Rancher. Some need a page reload afterwards.
-    addsRepo: 'Rancher first adds the Rancher Prime extensions repository (about a minute), then installs {name}. You can keep working: we''ll tell you in the Notification Center when it''s ready.'
-    retriesRepo: 'The Rancher Prime extensions repository couldn''t be downloaded last time. Rancher tries again, then installs {name}, and we''ll tell you in the Notification Center.'
-    waitsRepo: 'The Rancher Prime extensions repository is still downloading. {name} will install as soon as it''s ready, and we''ll tell you in the Notification Center.'
     devMock: 'Prototype (dev mock): nothing was installed.'
   devMockInstalled: 'Prototype (dev mock): this extension only looks installed, so nothing was changed.'
   details:
     needs: 'Needs:'
-    devMock: 'Prototype (dev mock): versions and details are placeholders until the Rancher Prime repository is indexed.'
+    devMock: 'Prototype (dev mock): versions and details are placeholders.'
   notification:
     title: Try the Rancher Prime extensions
     message: 'Recommended for your environment: {names}{more, plural, =0 {} one { and 1 more} other { and # more}}. Included in your subscription; nothing is installed unless you choose it.'

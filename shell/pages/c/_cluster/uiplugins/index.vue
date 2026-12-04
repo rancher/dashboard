@@ -249,13 +249,6 @@ export default {
       return hasExtensionReposBannerSetting && (uiPluginsRepoNotFound || uiPluginsPartnersRepoNotFound);
     },
 
-    // rancher/ux#589: the page's own banners already report the Prime repository downloading or failing
-    primeRepoPending() {
-      const repo = this.repos?.find((r) => r.urlDisplay === UI_PLUGINS_REPOS.OFFICIAL.URL);
-
-      return !!repo && isReportableExtensionRepo(repo) && ['downloading', 'failed'].includes(repoDownloadState(repo).state);
-    },
-
     applyDarkModeBg() {
       if (this.theme === 'dark') {
         return { 'dark-mode': true };
@@ -1633,7 +1626,7 @@ export default {
     </div>
     <div v-else>
       <Banner
-        v-if="!loading && isAdmin && showAddReposBanner"
+        v-if="!loading && isAdmin && !devMock && showAddReposBanner"
         color="warning"
         role="status"
         class="add-repos-banner mb-20"
@@ -1651,9 +1644,11 @@ export default {
         </button>
       </Banner>
 
-      <!-- rancher/ux#589: repository errors and progress are for admins, who can act on them (QA F3) -->
+      <!-- rancher/ux#589: repository errors and progress are for admins, who can act on them (QA F3). The repository
+           banners are hidden while the DEV-ONLY MOCK is on: they describe the real (Community) backend, which has no
+           Prime repository, and would contradict the mocked Prime extensions -->
       <Banner
-        v-if="!loading && isAdmin && failedRepos.length"
+        v-if="!loading && isAdmin && !devMock && failedRepos.length"
         color="error"
         role="alert"
         class="mb-20"
@@ -1676,7 +1671,7 @@ export default {
       </Banner>
 
       <Banner
-        v-if="!loading && isAdmin && downloadingRepos.length"
+        v-if="!loading && isAdmin && !devMock && downloadingRepos.length"
         color="info"
         role="status"
         class="mb-20"
@@ -1750,7 +1745,6 @@ export default {
         <PrimeExtensionsCatalogue
           v-if="activeTab === TABS_VALUES.PRIME"
           class="prime-tab"
-          :hide-pending-notes="primeRepoPending"
         />
         <!-- rancher/ux#589: why standard users can't act here (QA F6) -->
         <p
