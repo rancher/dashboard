@@ -65,7 +65,7 @@ watch([shown, () => props.references], async() => {
     .filter((entry): entry is [string, string] => !!entry[1]);
   const pages: Record<string, any> = {};
 
-  await Promise.all([...new Set(fields.map(([, collection]) => collection))].map(async(collection) => {
+  await Promise.all(Array.from(new Set(fields.map(([, collection]) => collection))).map(async(collection) => {
     pages[collection] = await store.dispatch(`${ STORE.MANAGEMENT }/request`, { url: `${ collection }?limit=${ REFERENCE_PAGE_SIZE }&sort=name`, redirectUnauthorized: false }).catch((e: any) => {
       // A collection the user can't list (403) or that isn't there (404) leaves the field a text input
       if (![403, 404].includes(e?._status)) {
