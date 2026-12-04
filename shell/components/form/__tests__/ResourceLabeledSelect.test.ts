@@ -91,6 +91,38 @@ describe('component: ResourceLabeledSelect.vue', () => {
     expect(typeof wrapper.findComponent(LabeledSelect).props('paginate')).toBe('function');
   });
 
+  describe('pagination enabled check', () => {
+    afterEach(() => {
+      mockStore.getters['cluster/paginationEnabled'].mockReset().mockReturnValue(true);
+    });
+
+    it.each([
+      ['a context', 'someContext', 'someContext'],
+      ['no context', undefined, null],
+    ])('should ask the store with the resource type and %s', async(_, context, expected) => {
+      const wrapper = shallowMount(ResourceLabeledSelect, {
+        ...requiredSetup(),
+        props: { resourceType: 'testResource', ...(context ? { context } : {}) }
+      });
+
+      await (wrapper.vm.$options as any).fetch.call(wrapper.vm);
+
+      expect(mockStore.getters['cluster/paginationEnabled']).toHaveBeenCalledWith({ id: 'testResource', context: expected });
+    });
+
+    it.each([true, false])('should set paginate to the answer (%p)', async(answer) => {
+      mockStore.getters['cluster/paginationEnabled'].mockReturnValue(answer);
+      const wrapper = shallowMount(ResourceLabeledSelect, {
+        ...requiredSetup(),
+        props: { resourceType: 'testResource' }
+      });
+
+      await (wrapper.vm.$options as any).fetch.call(wrapper.vm);
+
+      expect((wrapper.vm as any).paginate).toStrictEqual(answer);
+    });
+  });
+
   it('should pass correct props and attrs to LabeledSelect', async() => {
     const wrapper = shallowMount(ResourceLabeledSelect, {
       ...requiredSetup(),
