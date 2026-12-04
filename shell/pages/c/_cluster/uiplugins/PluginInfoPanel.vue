@@ -205,6 +205,14 @@ export default {
       // opens with nothing selected and no way to upgrade off it
       const isInstalledVersion = this.info.installed && versionName === this.currentVersion;
 
+      // DEV-ONLY MOCK (design-pipeline rancher/ux#589): Prime extensions whose repository isn't indexed yet
+      if (this.info.mockVersionInfo) {
+        this.infoVersion = versionName;
+        this.versionInfo = this.info.mockVersionInfo;
+
+        return;
+      }
+
       if (!this.info.chart || (selected && !selected.isVersionCompatible && !isInstalledVersion)) {
         return;
       }
@@ -304,6 +312,13 @@ export default {
       :items="info.tags"
       class="plugin-tags-container"
     />
+    <!-- DEV-ONLY MOCK (design-pipeline rancher/ux#589): the Prime repository's state -->
+    <Banner
+      v-if="info.mockNotice"
+      color="info"
+    >
+      {{ info.mockNotice }}
+    </Banner>
     <Banner
       v-for="(msg, i) in warningMessages"
       :key="i"

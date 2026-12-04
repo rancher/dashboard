@@ -128,6 +128,7 @@
 //   mapWeight,
 //   continueOnMatch
 // )
+import { isRancherPrime } from '@shell/config/version';
 import { AGE, NAME, NAMESPACE as NAMESPACE_COL, STATE } from '@shell/config/table-headers';
 import {
   CATALOG,
@@ -221,6 +222,8 @@ export const IF_HAVE = {
   MULTI_CLUSTER:              'multi-cluster',
   NEUVECTOR_NAMESPACE:        'neuvector-namespace',
   ADMIN:                      'admin-user',
+  // rancher/ux#589: admins, or anyone on Rancher Prime (to see the Prime extensions)
+  ADMIN_OR_PRIME:             'admin-or-prime',
   MCM_DISABLED:               'mcm-disabled',
   NOT_STANDALONE_HARVESTER:   'not-standalone-harvester',
   // Show if the user can access cluster OR project role template bindings, so a project-only
@@ -2080,6 +2083,9 @@ function ifHave(getters, option) {
   }
   case IF_HAVE.ADMIN: {
     return isAdminUser(getters);
+  }
+  case IF_HAVE.ADMIN_OR_PRIME: {
+    return isAdminUser(getters) || isRancherPrime();
   }
   case IF_HAVE.MCM_DISABLED: { // There's a general MCM ff, this is conflating it with a harvester concept
     return !getters['isRancherInHarvester'];
