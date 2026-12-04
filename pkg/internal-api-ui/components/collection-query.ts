@@ -171,12 +171,16 @@ export interface NormanFilter {
   value: string,
 }
 
+// norman reads these modifiers' values from the param repeated, not from a comma list
+const NORMAN_LIST_MODIFIERS = ['in', 'notin'];
+
 /**
  * norman's filter params: `<field>=<value>` (`eq`) or `<field>_<modifier>=<value>`, for the fields its schema's
- * `collectionFilters` lists. Each comes with the param it was read from
+ * `collectionFilters` lists. Each comes with the param it was read from. An `in` / `notin` param's repeats are one
+ * filter, its values joined with commas
  */
 export function normanFilters(url: string, collectionFilters: Record<string, { modifiers?: string[] }> = {}): (NormanFilter & { param: string })[] {
-  return queryParams(url).flatMap(([param, value]) => {
+  const filters = queryParams(url).flatMap(([param, value]) => {
     if (collectionFilters[param]) {
       return [{
         param, field: param, modifier: 'eq', value
@@ -193,7 +197,24 @@ export function normanFilters(url: string, collectionFilters: Record<string, { m
 
     return [];
   });
+
+  return filters.reduce((all: (NormanFilter & { param: string })[], filter) => {
+    const list = NORMAN_LIST_MODIFIERS.includes(filter.modifier) && all.find((other) => other.param === filter.param);
+
+    if (list) {
+      list.value = `${ list.value },${ filter.value }`;
+    } else {
+      all.push(filter);
+    }
+
+    return all;
+  }, []);
 }
+
+/**
+ * A norman filter's values, one per param: an `in` / `notin` filter's comma separated list split up
+ */
+export const normanFilterValues = ({ modifier, value }: NormanFilter): string[] => (NORMAN_LIST_MODIFIERS.includes(modifier) ? value.split(',').map((one) => one.trim()).filter(Boolean) : [value]);
 
 export interface VaiSort {
   field: string,

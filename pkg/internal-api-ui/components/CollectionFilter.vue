@@ -7,7 +7,7 @@ import { RcIconTooltip } from '@components/RcIconTooltip';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import {
-  buildVaiFilter, COLLECTION_MODE, CollectionMode, normanFilterParam, normanFilters, parseVaiFilter, queryParams, VAI_OPERATOR_NAMES, VAI_OPERATORS
+  buildVaiFilter, COLLECTION_MODE, CollectionMode, normanFilterParam, normanFilters, normanFilterValues, parseVaiFilter, queryParams, VAI_OPERATOR_NAMES, VAI_OPERATORS
 } from './collection-query';
 
 const props = defineProps<{
@@ -88,11 +88,12 @@ function changes(): Record<string, string[] | undefined> {
   const params: Record<string, string[] | undefined> = Object.fromEntries(normanFilters(props.apiUrl, props.collectionFilters).map(({ param }) => [param, undefined]));
 
   complete.forEach((row) => {
-    const param = normanFilterParam({
+    const filter = {
       field: row.field, modifier: row.operator, value: row.value
-    });
+    };
+    const param = normanFilterParam(filter);
 
-    params[param] = [...(params[param] || []), row.value];
+    params[param] = [...(params[param] || []), ...normanFilterValues(filter)];
   });
 
   return { ...params, marker: undefined };
