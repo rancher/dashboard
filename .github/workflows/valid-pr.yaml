@@ -34,6 +34,20 @@ jobs:
       - name: Check PR Milestone against Branch Config
         run: ./.github/workflows/scripts/pr-check-milestone.sh
 
+  validate-milestone-uniqueness:
+    name: Milestone Uniqueness
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        # The pull request's own copy, so a change that introduces a clash fails on the change
+        # that introduces it rather than on everything afterwards
+        with:
+          fetch-depth: 1
+
+      - name: Check no two branches claim the same milestone
+        run: ./.github/workflows/scripts/check-milestone-uniqueness.js
+
   validate-linked-issue:
     name: Linked Issue
     runs-on: ubuntu-latest
