@@ -8,8 +8,7 @@
   "bin": "./init",
   "files": [
     "**/*.*",
-    "init",
-    "upgrade"
+    "init"
   ],
   "engines": {
     "node": ">=24.0.0"
