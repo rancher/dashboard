@@ -5,6 +5,7 @@
 // import { addObject, removeObject } from '@shell/utils/array';
 
 import { Plugin } from '@shell/core/plugin';
+import { ExtensionTheme } from '@shell/core/types';
 
 interface UIPluginState {
   plugins: Plugin[],
@@ -36,6 +37,23 @@ export const getters = {
 
   ready: (state: any) => {
     return state.ready;
+  },
+
+  /**
+   * Themes provided by loaded extensions. When more than one extension provides a key, the last loaded wins
+   */
+  themes: (state: UIPluginState): (ExtensionTheme & { extension: string })[] => {
+    const themes: { [key: string]: ExtensionTheme & { extension: string } } = {};
+
+    state.plugins.forEach((plugin) => {
+      plugin.themes.forEach(({ key, label }) => {
+        themes[key] = {
+          key, label, extension: plugin.name
+        };
+      });
+    });
+
+    return Object.values(themes);
   },
 };
 
