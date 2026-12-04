@@ -6,7 +6,7 @@ import ButtonGroup from '@shell/components/ButtonGroup.vue';
 import CopyToClipboard from '@shell/components/CopyToClipboard.vue';
 import RichTranslation from '@shell/components/RichTranslation.vue';
 import { useI18n } from '@shell/composables/useI18n';
-import { ApiRequest } from './api-request';
+import { ApiRequest } from '../types/api-request';
 
 const props = defineProps<{
   request: ApiRequest,

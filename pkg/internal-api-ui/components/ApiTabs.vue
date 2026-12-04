@@ -4,8 +4,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
-import { ApiTab, useApiTabs } from './api-tabs';
-import { apiUrlOf } from './api-url';
+import { ApiTab, useApiTabs } from '../composables/useApiTabs';
+import { apiUrlOf } from '../utils/api-url';
 import ApiUi from './ApiUi.vue';
 
 const route = useRoute();

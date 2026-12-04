@@ -8,7 +8,7 @@ import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { RcButton } from '@components/RcButton';
 import { RcCodeMirror } from '@components/RcCodeMirror';
 import { useI18n } from '@shell/composables/useI18n';
-import { apiUrlOf } from './api-url';
+import { apiUrlOf } from '../utils/api-url';
 
 const props = defineProps<{
   data: any,

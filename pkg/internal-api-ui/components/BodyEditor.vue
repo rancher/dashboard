@@ -7,7 +7,7 @@ import { Banner } from '@components/Banner';
 import { RcCodeMirror } from '@components/RcCodeMirror';
 import ButtonGroup from '@shell/components/ButtonGroup.vue';
 import { useI18n } from '@shell/composables/useI18n';
-import { Operation } from './operations';
+import { Operation } from '../types/operations';
 import SchemaForm from './SchemaForm.vue';
 
 const props = defineProps<{

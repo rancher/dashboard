@@ -5,7 +5,7 @@ import { Banner } from '@components/Banner';
 import Tabbed from '@shell/components/Tabbed/index.vue';
 import Tab from '@shell/components/Tabbed/Tab.vue';
 import { useI18n } from '@shell/composables/useI18n';
-import { OPERATION, Operation } from './operations';
+import { OPERATION, Operation } from '../types/operations';
 import SchemaField from './SchemaField.vue';
 
 const props = defineProps<{

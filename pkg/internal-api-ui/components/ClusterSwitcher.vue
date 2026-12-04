@@ -7,7 +7,7 @@ import { useI18n } from '@shell/composables/useI18n';
 import { STORE } from '@shell/store/store-types';
 import { PaginationParamFilter } from '@shell/types/store/pagination.types';
 import { ResourceLabeledSelectPaginateSettings, ResourceLabeledSelectSettings } from '@shell/types/components/resourceLabeledSelect';
-import { apiRootOf } from './api-url';
+import { apiRootOf } from '../utils/api-url';
 
 const props = defineProps<{
   /** A steve api url, local's (`/v1/...`) or another cluster's (`/k8s/clusters/<id>/v1/...`) */

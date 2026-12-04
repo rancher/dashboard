@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { useStore } from 'vuex';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { useI18n } from '@shell/composables/useI18n';
-import { queryParams, withParams } from './collection-query';
-import { EXCLUDE_PARAM, writeSettings } from './settings';
+import { queryParams, withParams } from '../utils/collection-query';
+import { EXCLUDE_PARAM, writeSettings } from '../utils/settings';
 
 const props = defineProps<{
   /** A steve resource or list's api url */
