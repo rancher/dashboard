@@ -2,6 +2,7 @@ import { importTypes } from '@rancher/auto-import';
 import { IPlugin } from '@shell/core/types';
 import routes from './routing';
 import { addHeaderMenu } from './header-menu';
+import { PAGINATION_CONFIG } from './config/pagination';
 
 // Init the package
 export default function(plugin: IPlugin): void {
@@ -12,5 +13,6 @@ export default function(plugin: IPlugin): void {
   plugin.metadata = require('./package.json');
 
   plugin.addRoutes(routes);
+  plugin.enableServerSidePagination(PAGINATION_CONFIG);
   addHeaderMenu(plugin);
 }
