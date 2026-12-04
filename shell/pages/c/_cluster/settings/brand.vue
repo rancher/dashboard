@@ -10,6 +10,7 @@ import SimpleBox from '@shell/components/SimpleBox';
 import Loading from '@shell/components/Loading';
 import AsyncButton from '@shell/components/AsyncButton';
 import { Banner } from '@components/Banner';
+import { mapGetters } from 'vuex';
 import { allHash } from '@shell/utils/promise';
 import { MANAGEMENT } from '@shell/config/types';
 import { getVendor, setVendor } from '@shell/config/private-label';
@@ -45,6 +46,7 @@ export default {
 
     Object.assign(this, hash);
 
+    // uiBrandSetting and initialExtensionBrand are only read on save, so they're instance fields rather than data
     this.extensionBrand = parseBrandSetting(hash.uiBrandSetting.value).extensionBrand;
     this.initialExtensionBrand = this.extensionBrand;
 
@@ -109,9 +111,7 @@ export default {
       vendor:      getVendor(),
       uiPLSetting: {},
 
-      uiBrandSetting:        {},
-      extensionBrand:        '',
-      initialExtensionBrand: '',
+      extensionBrand: '',
 
       uiLogoDarkSetting:  {},
       uiLogoDark:         '',
@@ -148,6 +148,8 @@ export default {
   },
 
   computed: {
+    ...mapGetters({ extensionThemes: 'uiplugins/themes' }),
+
     mode() {
       const schema = this.$store.getters[`management/schemaFor`](MANAGEMENT.SETTING);
 
@@ -157,13 +159,12 @@ export default {
       return { color: this.uiLinkColor };
     },
     themeOptions() {
-      const themes = this.$store.getters['uiplugins/themes'];
       const options = [
         { label: this.t('branding.theme.default'), value: '' },
-        ...themes.map(({ key, label }) => ({ label, value: key }))
+        ...this.extensionThemes.map(({ key, label }) => ({ label, value: key }))
       ];
 
-      if (this.extensionBrand && !themes.find(({ key }) => key === this.extensionBrand)) {
+      if (this.extensionBrand && !this.extensionThemes.find(({ key }) => key === this.extensionBrand)) {
         options.push({
           label: this.t('branding.theme.notInstalled', { key: this.extensionBrand }), value: this.extensionBrand, disabled: true
         });

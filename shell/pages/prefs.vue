@@ -43,6 +43,7 @@ export default {
     extensionBrand:    mapPref(EXTENSION_BRAND),
 
     ...mapGetters(['isSingleProduct']),
+    ...mapGetters({ extensionThemes: 'uiplugins/themes' }),
     ...mapGetters({ hasMultipleLocales: 'i18n/hasMultipleLocales' }),
 
     isHarvester() {
@@ -68,20 +69,18 @@ export default {
     },
 
     hasExtensionThemes() {
-      return this.$store.getters['uiplugins/themes'].length > 0;
+      return this.extensionThemes.length > 0;
     },
 
     extensionBrandOptions() {
-      const t = this.$store.getters['i18n/t'];
-      const themes = this.$store.getters['uiplugins/themes'];
       const options = [
-        { label: t('prefs.extensionBrand.system'), value: '' },
-        ...themes.map(({ key, label }) => ({ label, value: key }))
+        { label: this.t('prefs.extensionBrand.system'), value: '' },
+        ...this.extensionThemes.map(({ key, label }) => ({ label, value: key }))
       ];
 
-      if (this.extensionBrand && !themes.find(({ key }) => key === this.extensionBrand)) {
+      if (this.extensionBrand && !this.extensionThemes.find(({ key }) => key === this.extensionBrand)) {
         options.push({
-          label: t('prefs.extensionBrand.notInstalled', { key: this.extensionBrand }), value: this.extensionBrand, disabled: true
+          label: this.t('prefs.extensionBrand.notInstalled', { key: this.extensionBrand }), value: this.extensionBrand, disabled: true
         });
       }
 

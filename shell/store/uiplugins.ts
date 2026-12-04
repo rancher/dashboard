@@ -4,15 +4,25 @@
 
 // import { addObject, removeObject } from '@shell/utils/array';
 
-import { Plugin } from '@shell/core/plugin';
+import { ActionContext } from 'vuex';
+import { EXT_IDS, Plugin } from '@shell/core/plugin';
 import { ExtensionTheme } from '@shell/core/types';
 import { SETTING } from '@shell/config/settings';
 import { MANAGEMENT } from '@shell/config/types';
 import { EXTENSION_BRAND } from '@shell/store/prefs';
 import { parseBrandSetting } from '@shell/utils/brand';
 import { VuexStoreGetters } from '@shell/types/store/vuex';
+import { ExtensionManager } from '@shell/types/extension-manager';
 
-type ThemeLoad = 'loading' | 'loaded' | 'failed';
+/**
+ * How far loading an extension theme's stylesheet has got
+ */
+export const THEME_LOAD = {
+  LOADING: 'loading',
+  LOADED:  'loaded',
+  FAILED:  'failed',
+} as const;
+export type ThemeLoad = typeof THEME_LOAD[keyof typeof THEME_LOAD];
 
 interface UIPluginState {
   plugins: Plugin[],
@@ -77,7 +87,7 @@ export const getters = {
     const userTheme = rootGetters['prefs/get'](EXTENSION_BRAND);
     const { extensionBrand: adminTheme } = parseBrandSetting(rootGetters['management/byId'](MANAGEMENT.SETTING, SETTING.BRAND)?.value);
 
-    return [userTheme, adminTheme].find((key) => key && state.themeLoads[key] !== 'failed' && getters.themes.some((t: ExtensionTheme) => t.key === key)) || '';
+    return [userTheme, adminTheme].find((key) => key && state.themeLoads[key] !== THEME_LOAD.FAILED && getters.themes.some((t: ExtensionTheme) => t.key === key)) || '';
   },
 };
 
@@ -128,25 +138,25 @@ export const actions = {
   /**
    * Load an extension theme's stylesheet, once per key. A failure is logged and marks the theme as failed
    */
-  async loadTheme({ state, commit, rootState }: any, key: string) {
+  async loadTheme({ state, commit, rootState }: ActionContext<UIPluginState, { $extension?: Pick<ExtensionManager, 'getDynamic'> }>, key: string) {
     if (state.themeLoads[key]) {
       return;
     }
 
-    commit('setThemeLoad', { key, load: 'loading' });
+    commit('setThemeLoad', { key, load: THEME_LOAD.LOADING });
 
     try {
-      const load = rootState.$extension?.getDynamic('theme', key);
+      const load = rootState.$extension?.getDynamic(EXT_IDS.THEME, key);
 
       if (!load) {
         throw new Error('no load function registered');
       }
 
       await load();
-      commit('setThemeLoad', { key, load: 'loaded' });
+      commit('setThemeLoad', { key, load: THEME_LOAD.LOADED });
     } catch (e) {
       console.error(`Failed to load extension theme "${ key }"`, e); // eslint-disable-line no-console
-      commit('setThemeLoad', { key, load: 'failed' });
+      commit('setThemeLoad', { key, load: THEME_LOAD.FAILED });
     }
   },
 };
