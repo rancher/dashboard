@@ -303,9 +303,10 @@ if (props.operation === OPERATION.CREATE) {
 // They're the page schema's references: a create type or an action input with its own schema has none
 const formReferences = computed(() => (bodySchema.value !== props.schema ? {} : Object.fromEntries(Object.entries(props.references || {}).map(([field, url]) => [field, apiPathOf(url)]))));
 
-// The editor's JSON fills the page and scrolls inside; its form, and the later stages, grow and the page scrolls
+// The editor's JSON and the request preview fill the page and scroll inside; the form and the response grow and the page
+// scrolls
 const editorView = ref<'form' | 'json'>();
-const fill = computed(() => stage.value === STAGE.EDIT && editorView.value === 'json');
+const fill = computed(() => (stage.value === STAGE.EDIT && editorView.value === 'json') || stage.value === STAGE.PREVIEW);
 
 const createTypeOptions = computed(() => createTypes.value.map((type) => ({ label: type, value: type })));
 
@@ -477,7 +478,7 @@ async function send() {
 
 <style lang="scss" scoped>
 // As tall as it needs, the page scrolling, with space below its buttons at the page's end. Filling the page's height
-// instead for the JSON editor, which scrolls itself
+// instead for the JSON editor and the request preview, which scroll themselves
 .write-flow {
   display: flex;
   flex-direction: column;
