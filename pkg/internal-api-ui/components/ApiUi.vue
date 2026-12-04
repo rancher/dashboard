@@ -91,18 +91,23 @@ const steveCluster = computed(() => (!apiRoot.value || apiRoot.value === '/v3' ?
 
 // Whether each downstream cluster's steve has its SQL cache (vai), asked once per cluster
 const vaiClusters = ref<Record<string, boolean>>({});
+const vaiChecks: Record<string, Promise<void>> = {};
 
-async function checkVai() {
+function checkVai(): Promise<void> {
   const cluster = steveCluster.value;
 
-  if (!cluster || cluster === 'local' || cluster in vaiClusters.value) {
-    return;
+  if (!cluster || cluster === 'local') {
+    return Promise.resolve();
   }
 
   // No `ui-sql-cache` feature (a 404) is a steve where it was removed because the cache is always on
-  const vai = await paginationUtils.isDownstreamSteveCacheEnabled({ dispatch: store.dispatch }, cluster).catch((e: any) => e?._status === 404);
+  vaiChecks[cluster] = vaiChecks[cluster] || paginationUtils.isDownstreamSteveCacheEnabled({ dispatch: store.dispatch }, cluster)
+    .catch((e: any) => e?._status === 404)
+    .then((vai: boolean) => {
+      vaiClusters.value = { ...vaiClusters.value, [cluster]: !!vai };
+    });
 
-  vaiClusters.value = { ...vaiClusters.value, [cluster]: !!vai };
+  return vaiChecks[cluster];
 }
 
 /**
@@ -308,6 +313,12 @@ async function load() {
 
     // A collection the path didn't show (a steve list in one namespace) is paged once its response says what it is
     if (response?.type === 'collection' && pathView.value?.view !== RESOURCE_VIEW.ROOT) {
+      await checkVai();
+
+      if (requestId !== latestRequest) {
+        return;
+      }
+
       const paged = pagedUrl();
 
       if (paged) {
@@ -588,10 +599,17 @@ watch([apiUrl, enabled], async() => {
     return;
   }
 
-  await checkVai();
+  loading.value = true;
 
-  if (watchId !== latestRequest) {
-    return;
+  // Only a type's collection needs the paging mode before it's requested: any other url goes now, the check alongside
+  if (typeCollectionPath.value) {
+    await checkVai();
+
+    if (watchId !== latestRequest) {
+      return;
+    }
+  } else {
+    checkVai();
   }
 
   const url = excludedUrl((typeCollectionPath.value && pagedUrl()) || apiUrl.value);
