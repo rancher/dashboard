@@ -143,19 +143,21 @@ watch(() => (view.value === EDITOR_VIEW.JSON ? !jsonError.value : formValid.valu
 </template>
 
 <style lang="scss" scoped>
-// Fills the height its parent gives it (the write flow's, in JSON), the JSON scrolling inside
+// Fills the height its parent gives it (the write flow's, in JSON), the JSON scrolling inside. Never shorter than its
+// banners and the JSON box's minimum, so the buttons after it stay below it and the page scrolls instead
 .body-editor {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
   flex: 1;
-  min-height: 0;
 
   .json {
     flex: 1;
     border: 1px solid var(--border);
     border-radius: var(--border-radius);
     min-height: 200px;
+    // Its minimum is the 200px, not the length of the JSON in it
+    contain: size;
   }
 }
 </style>
