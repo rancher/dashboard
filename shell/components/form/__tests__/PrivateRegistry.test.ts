@@ -247,6 +247,16 @@ describe('privateRegistry', () => {
       expect(selector.props('noneLabel')).toBe('Custom none label');
     });
 
+    it.each([
+      PRIVATE_REGISTRY_CONTEXT.PROVISIONING,
+      PRIVATE_REGISTRY_CONTEXT.IMPORTING,
+    ])('should not offer SSH key secrets in the %p context', (context) => {
+      const wrapper = mountPrivateRegistry({ value: 'registry.example.com', context });
+      const selector = wrapper.findComponent(SelectOrCreateAuthSecret);
+
+      expect(selector.props('allowSsh')).toBe(false);
+    });
+
     it('should emit update:pullSecret when SelectOrCreateAuthSecret emits update:value', async() => {
       const wrapper = mountPrivateRegistry({
         value:           'registry.example.com',
