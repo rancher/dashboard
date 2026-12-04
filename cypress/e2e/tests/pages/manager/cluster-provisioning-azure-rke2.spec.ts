@@ -252,7 +252,10 @@ describe('Deploy RKE2 cluster using node driver on Azure', { testIsolation: fals
     cy.wait('@deleteRke2Cluster').its('response.statusCode').should('eq', 200);
 
     clusterList.waitForPage();
-    clusterList.list().state(this.rke2AzureClusterName).should('contain.text', 'Removing');
+    // state can still read 'Reconciling' briefly before it flips to 'Removing'
+    clusterList.list().state(this.rke2AzureClusterName).should(($el) => {
+      expect(['Reconciling', 'Removing']).to.include($el.text().trim());
+    });
     clusterList.sortableTable().rowElements(VERY_LONG_TIMEOUT_OPT).should(($rows) => {
       const tableText = Cypress.$.makeArray<any>($rows).map((row) => row.innerText).join(' ');
 
@@ -265,6 +268,8 @@ describe('Deploy RKE2 cluster using node driver on Azure', { testIsolation: fals
     cy.deleteRancherResource('v1', 'provisioning.cattle.io.clusters', clusterId, false);
     if (removeCloudCred) {
       //  delete cloud cred
+      // the cluster delete is async: wait until it is gone, otherwise the cloud credential is still "referenced" and delete returns 422
+      cy.waitForRancherResource('v1', 'provisioning.cattle.io.clusters', clusterId, (resp) => resp.status === 404, 200, { failOnStatusCode: false });
       cy.deleteRancherResource('v3', 'cloudCredentials', cloudcredentialId, false);
     }
   });

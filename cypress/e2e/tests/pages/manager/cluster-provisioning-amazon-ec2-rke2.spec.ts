@@ -146,8 +146,10 @@ describe('Deploy RKE2 cluster using node driver on Amazon EC2', { tags: ['@manag
     // testing https://github.com/rancher/dashboard/issues/10831
     clusterList.list().version(this.rke2Ec2ClusterName).should('contain.text', '—').and('not.contain.text', 'Mixed');
 
-    // check states
-    clusterList.list().state(this.rke2Ec2ClusterName).should('contain.text', 'Updating');
+    // check states: the cluster may already be Active by the time we get here
+    clusterList.list().state(this.rke2Ec2ClusterName).should(($el) => {
+      expect(['Updating', 'Active']).to.include($el.text().trim());
+    });
     clusterList.list().state(this.rke2Ec2ClusterName).contains('Active', VERY_LONG_TIMEOUT_OPT);
 
     // check k8s version
@@ -651,6 +653,8 @@ describe('Deploy RKE2 cluster using node driver on Amazon EC2', { tags: ['@manag
     cy.deleteRancherResource('v1', 'provisioning.cattle.io.clusters', clusterId, false);
     if (removeCloudCred) {
       //  delete cloud cred
+      // the cluster delete is async: wait until it is gone, otherwise the cloud credential is still "referenced" and delete returns 422
+      cy.waitForRancherResource('v1', 'provisioning.cattle.io.clusters', clusterId, (resp) => resp.status === 404, 200, { failOnStatusCode: false });
       cy.deleteRancherResource('v3', 'cloudCredentials', cloudcredentialId);
     }
 
