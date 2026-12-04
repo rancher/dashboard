@@ -112,6 +112,8 @@ export const THEME = create('theme', 'auto', {
   mangleRead:  (x) => x.replace(/^ui-/, ''),
   mangleWrite: (x) => `ui-${ x }`,
 });
+// Extension theme the user chose: '' (System) follows the admin's choice, otherwise the theme's key
+export const EXTENSION_BRAND = create('extension-brand', '', { parseJSON, asCookie });
 export const PREFERS_SCHEME = create('pcs', '', { asCookie, asUserPreference: false });
 export const LOCALE = create('locale', 'en-us', { asCookie });
 export const KEYMAP = create('keymap', 'sublime', { options: ['sublime', 'emacs', 'vim'] });

@@ -6296,6 +6296,10 @@ prefs:
     auto: Auto
     dark: Dark
     autoDetail: Auto uses OS preference if available, or dark from {pm} to {am}
+  extensionBrand:
+    label: Extension Theme
+    system: System
+    notInstalled: '{key} (not installed)'
   language: Language
   landing:
     label: Login Landing Page

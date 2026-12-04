@@ -8,7 +8,7 @@ import ButtonGroup from '@shell/components/ButtonGroup';
 import { Checkbox } from '@components/Form/Checkbox';
 import LandingPagePreference from '@shell/components/LandingPagePreference';
 import {
-  mapPref, THEME, KEYMAP, DATE_FORMAT, TIME_FORMAT, ROWS_PER_PAGE, HIDE_DESC, SHOW_PRE_RELEASE,
+  mapPref, THEME, EXTENSION_BRAND, KEYMAP, DATE_FORMAT, TIME_FORMAT, ROWS_PER_PAGE, HIDE_DESC, SHOW_PRE_RELEASE,
   VIEW_IN_API, ALL_NAMESPACES, THEME_SHORTCUT, PLUGIN_DEVELOPER, SCALE_POOL_PROMPT
   , MENU_MAX_CLUSTERS
 } from '@shell/store/prefs';
@@ -40,6 +40,7 @@ export default {
     showPreRelease:    mapPref(SHOW_PRE_RELEASE),
     pluginDeveloper:   mapPref(PLUGIN_DEVELOPER),
     scalingDownPrompt: mapPref(SCALE_POOL_PROMPT),
+    extensionBrand:    mapPref(EXTENSION_BRAND),
 
     ...mapGetters(['isSingleProduct']),
     ...mapGetters({ hasMultipleLocales: 'i18n/hasMultipleLocales' }),
@@ -64,6 +65,27 @@ export default {
           value
         };
       });
+    },
+
+    hasExtensionThemes() {
+      return this.$store.getters['uiplugins/themes'].length > 0;
+    },
+
+    extensionBrandOptions() {
+      const t = this.$store.getters['i18n/t'];
+      const themes = this.$store.getters['uiplugins/themes'];
+      const options = [
+        { label: t('prefs.extensionBrand.system'), value: '' },
+        ...themes.map(({ key, label }) => ({ label, value: key }))
+      ];
+
+      if (this.extensionBrand && !themes.find(({ key }) => key === this.extensionBrand)) {
+        options.push({
+          label: t('prefs.extensionBrand.notInstalled', { key: this.extensionBrand }), value: this.extensionBrand, disabled: true
+        });
+      }
+
+      return options;
     },
 
     keymapOptions() {
@@ -224,6 +246,19 @@ export default {
           :pm="pm"
           :am="am"
         />
+      </div>
+      <div
+        v-if="hasExtensionThemes"
+        class="row mt-20"
+      >
+        <div class="col span-4">
+          <LabeledSelect
+            v-model:value="extensionBrand"
+            data-testid="prefs__extensionBrand"
+            :label="t('prefs.extensionBrand.label')"
+            :options="extensionBrandOptions"
+          />
+        </div>
       </div>
     </div>
     <!-- Login landing page -->
