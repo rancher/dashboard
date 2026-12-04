@@ -88,39 +88,41 @@
     --toggle-off-bg: #{$grey-70};
     --sortable-table-selected-bg: #3f4350;
   }
+}
 
-  // SUSE Theme uses a smaller banner graphic
+// The SUSE brand's images. Outside `.suse` so they still apply when an extension theme replaces its styling
+
+// SUSE Theme uses a smaller banner graphic
+// SUSE Theme positions from right, so ship stays visible as browser width shrinks
+.suse-banner-graphic {
   --banner-graphic-height: 160px;
 
-  // SUSE Theme positions from right, so ship stays visible as browser width shrinks
-  .suse-banner-graphic {
-    > img {
-      object-position: right;
-    }
+  > img {
+    object-position: right;
   }
+}
 
-  // SUSE Theme aligns graphic to left so that the container ship stays visible
-  .suse-login-banner-graphic {
-    object-position: left;
-  }
+// SUSE Theme aligns graphic to left so that the container ship stays visible
+.suse-login-banner-graphic {
+  object-position: left;
+}
 
-  // Styling for logo image on the login screen
-  .suse-logo-login {
-    $suse-logo-width: 280px;
+// Styling for logo image on the login screen
+.suse-logo-login {
+  $suse-logo-width: 280px;
 
-    width: $suse-logo-width;
-    max-width: $suse-logo-width;
-    align-self: center;
-    margin-bottom: 30px;
-  }  
+  width: $suse-logo-width;
+  max-width: $suse-logo-width;
+  align-self: center;
+  margin-bottom: 30px;
 }
 
 // Ensure that with a small window size, the banner centers, so that the text does not overlay
 // directly on the heavier part of the graphic
 @media (max-width: 860px) {
-  .suse .suse-banner-graphic > img {
+  .suse-banner-graphic > img {
     object-position: center;
-  }  
+  }
 }
 
 // SUSE Rancher Prime marketing theme: pine surface, persimmon calls to action and jungle accents.

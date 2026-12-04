@@ -1,5 +1,6 @@
 <script>
 import { LabeledInput } from '@components/Form/LabeledInput';
+import LabeledSelect from '@shell/components/form/LabeledSelect';
 import ColorInput from '@shell/components/form/ColorInput';
 import TypeDescription from '@shell/components/TypeDescription';
 
@@ -9,6 +10,7 @@ import SimpleBox from '@shell/components/SimpleBox';
 import Loading from '@shell/components/Loading';
 import AsyncButton from '@shell/components/AsyncButton';
 import { Banner } from '@components/Banner';
+import { mapGetters } from 'vuex';
 import { allHash } from '@shell/utils/promise';
 import { MANAGEMENT } from '@shell/config/types';
 import { getVendor, setVendor } from '@shell/config/private-label';
@@ -16,6 +18,7 @@ import { fetchOrCreateSetting } from '@shell/utils/settings';
 import { SETTING } from '@shell/config/settings';
 import { _EDIT, _VIEW } from '@shell/config/query-params';
 import { setFavIcon } from '@shell/utils/favicon';
+import { parseBrandSetting, stringifyBrandSetting } from '@shell/utils/brand';
 import TabTitle from '@shell/components/TabTitle';
 
 import Color from 'color';
@@ -23,12 +26,13 @@ import { RcHeading } from '@components/RcHeading';
 
 export default {
   components: {
-    LabeledInput, Checkbox, FileImageSelector, Loading, SimpleBox, AsyncButton, Banner, ColorInput, TypeDescription, TabTitle, RcHeading
+    LabeledInput, LabeledSelect, Checkbox, FileImageSelector, Loading, SimpleBox, AsyncButton, Banner, ColorInput, TypeDescription, TabTitle, RcHeading
   },
 
   async fetch() {
     const hash = await allHash({
       uiPLSetting:                   this.$store.dispatch('management/find', { type: MANAGEMENT.SETTING, id: SETTING.PL }),
+      uiBrandSetting:                this.$store.dispatch('management/find', { type: MANAGEMENT.SETTING, id: SETTING.BRAND }),
       uiLogoDarkSetting:             fetchOrCreateSetting(this.$store, SETTING.LOGO_DARK, ''),
       uiLogoLightSetting:            fetchOrCreateSetting(this.$store, SETTING.LOGO_LIGHT, ''),
       uiBannerDarkSetting:           fetchOrCreateSetting(this.$store, SETTING.BANNER_DARK, ''),
@@ -41,6 +45,10 @@ export default {
     });
 
     Object.assign(this, hash);
+
+    // uiBrandSetting and initialExtensionBrand are only read on save, so they're instance fields rather than data
+    this.extensionBrand = parseBrandSetting(hash.uiBrandSetting.value).extensionBrand;
+    this.initialExtensionBrand = this.extensionBrand;
 
     if (hash.uiLogoDarkSetting.value) {
       try {
@@ -103,6 +111,8 @@ export default {
       vendor:      getVendor(),
       uiPLSetting: {},
 
+      extensionBrand: '',
+
       uiLogoDarkSetting:  {},
       uiLogoDark:         '',
       uiLogoLightSetting: {},
@@ -138,6 +148,8 @@ export default {
   },
 
   computed: {
+    ...mapGetters({ extensionThemes: 'uiplugins/themes' }),
+
     mode() {
       const schema = this.$store.getters[`management/schemaFor`](MANAGEMENT.SETTING);
 
@@ -145,6 +157,20 @@ export default {
     },
     customLinkColor() {
       return { color: this.uiLinkColor };
+    },
+    themeOptions() {
+      const options = [
+        { label: this.t('branding.theme.default'), value: '' },
+        ...this.extensionThemes.map(({ key, labelKey }) => ({ label: this.t(labelKey), value: key }))
+      ];
+
+      if (this.extensionBrand && !this.extensionThemes.find(({ key }) => key === this.extensionBrand)) {
+        options.push({
+          label: this.t('branding.theme.notInstalled', { key: this.extensionBrand }), value: this.extensionBrand, disabled: true
+        });
+      }
+
+      return options;
     }
   },
 
@@ -218,10 +244,19 @@ export default {
         this.uiLinkColorSetting.value = null;
       }
 
+      const themeChanged = this.extensionBrand !== this.initialExtensionBrand;
+
+      if (themeChanged) {
+        const { brand } = parseBrandSetting(this.uiBrandSetting.value);
+
+        this.uiBrandSetting.value = stringifyBrandSetting({ brand, extensionBrand: this.extensionBrand }, this.uiBrandSetting.default);
+      }
+
       this.errors = [];
 
       try {
         await Promise.all([
+          themeChanged ? this.uiBrandSetting.save() : undefined,
           this.uiPLSetting.save(),
           this.uiLogoDarkSetting.save(),
           this.uiLogoLightSetting.save(),
@@ -238,6 +273,7 @@ export default {
         }
 
         setFavIcon(this.$store);
+        this.initialExtensionBrand = this.extensionBrand;
         btnCB(true);
       } catch (err) {
         this.errors.push(err);
@@ -590,6 +626,27 @@ export default {
             {{ t('branding.linkColor.example') }}
           </a>
         </span>
+      </div>
+
+      <RcHeading
+        :size="3"
+        class="mt-40 mb-5 pb-0"
+      >
+        {{ t('branding.theme.label') }}
+      </RcHeading>
+      <label class="text-label">
+        {{ t('branding.theme.tip', {}, true) }}
+      </label>
+      <div class="row mt-20 mb-20">
+        <div class="col span-6">
+          <LabeledSelect
+            v-model:value="extensionBrand"
+            data-testid="branding-theme"
+            :label="t('branding.theme.select')"
+            :options="themeOptions"
+            :mode="mode"
+          />
+        </div>
       </div>
     </div>
     <template

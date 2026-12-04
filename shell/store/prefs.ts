@@ -3,7 +3,6 @@ import { isEqual } from 'lodash';
 import { SETTING } from '@shell/config/settings';
 import { MANAGEMENT, STEVE } from '@shell/config/types';
 import { clone } from '@shell/utils/object';
-import { getBrandMeta } from '@shell/utils/brand';
 import { VuexStoreGetters } from '@shell/types/store/vuex';
 
 /**
@@ -112,6 +111,8 @@ export const THEME = create('theme', 'auto', {
   mangleRead:  (x) => x.replace(/^ui-/, ''),
   mangleWrite: (x) => `ui-${ x }`,
 });
+// Extension theme the user chose: '' (System) follows the admin's choice, otherwise the theme's key
+export const EXTENSION_BRAND = create('extension-brand', '', { parseJSON, asCookie });
 export const PREFERS_SCHEME = create('pcs', '', { asCookie, asUserPreference: false });
 export const LOCALE = create('locale', 'en-us', { asCookie });
 export const KEYMAP = create('keymap', 'sublime', { options: ['sublime', 'emacs', 'vim'] });
@@ -954,25 +955,4 @@ export const actions = {
 
     return dispatch('set', { key: THEME, value });
   },
-
-  setBrandStyle({ rootState, rootGetters }: PrefsActionContext, dark = false) {
-    if (rootState.managementReady) {
-      try {
-        const brandSetting = rootGetters['management/brand'];
-
-        if (brandSetting !== '') {
-          const brandMeta = getBrandMeta(brandSetting);
-          const hasStylesheet = brandMeta.hasStylesheet === 'true';
-
-          if (hasStylesheet) {
-            // `brandMeta` is an object, so this has always added `[object Object]` and thrown
-            // into the catch below. Spelled out to keep that behaviour while typing the call.
-            document.body.classList.add(String(brandMeta));
-          } else {
-            // TODO option apply color at runtime
-          }
-        }
-      } catch {}
-    }
-  }
 };

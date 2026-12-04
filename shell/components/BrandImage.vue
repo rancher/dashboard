@@ -3,6 +3,7 @@ import { mapGetters } from 'vuex';
 import { MANAGEMENT } from '@shell/config/types';
 import { SETTING } from '@shell/config/settings';
 import { requireAsset } from '@shell/utils/require-asset';
+import { parseBrandSetting } from '@shell/utils/brand';
 
 export default {
   props: {
@@ -42,7 +43,7 @@ export default {
     brandBase() {
       const setting = this.managementSettings.filter((setting) => setting.id === SETTING.BRAND)[0] || {};
 
-      return setting.value;
+      return parseBrandSetting(setting.value).brand || undefined;
     },
 
     uiLogoLight() {
