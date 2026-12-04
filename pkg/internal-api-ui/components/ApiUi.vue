@@ -11,14 +11,14 @@ import { ROWS_PER_PAGE } from '@shell/store/prefs';
 import paginationUtils from '@shell/utils/pagination-utils';
 import { ucFirst } from '@shell/utils/string';
 import { canViewInApi } from '@shell/utils/view-in-api';
-import { apiPathOf, apiRootOf, apiUrlOf } from './api-url';
-import { HTTP_METHOD } from './api-request';
+import { apiPathOf, apiRootOf, apiUrlOf } from '../utils/api-url';
+import { HTTP_METHOD } from '../types/api-request';
 import {
   COLLECTION_MODE, CollectionMode, PAGE_SIZE_PARAM, PAGING_PARAMS, queryParams, withParams
-} from './collection-query';
-import { OPERATION, OfferedOperation, Operation } from './operations';
-import { EXCLUDE_PARAM, readSettings } from './settings';
-import { OfferedView, RESOURCE_VIEW, ResourceView } from './views';
+} from '../utils/collection-query';
+import { OPERATION, OfferedOperation, Operation } from '../types/operations';
+import { EXCLUDE_PARAM, readSettings } from '../utils/settings';
+import { OfferedView, RESOURCE_VIEW, ResourceView } from '../types/views';
 import CollectionControls from './CollectionControls.vue';
 import ExcludePaths from './ExcludePaths.vue';
 import GlobalIntro from './GlobalIntro.vue';

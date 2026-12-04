@@ -3,7 +3,7 @@ import { ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
-import { apiPathOf, apiUrlOf } from './api-url';
+import { apiPathOf, apiUrlOf } from '../utils/api-url';
 import ClusterSwitcher from './ClusterSwitcher.vue';
 
 const props = defineProps<{

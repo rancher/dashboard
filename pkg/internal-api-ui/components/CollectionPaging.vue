@@ -6,7 +6,7 @@ import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import {
   COLLECTION_MODE, CollectionMode, PAGE_SIZE_PARAM, queryParams, withParams
-} from './collection-query';
+} from '../utils/collection-query';
 
 const props = defineProps<{
   mode: CollectionMode,

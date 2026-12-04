@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { useStore } from 'vuex';
 import ButtonGroup from '@shell/components/ButtonGroup.vue';
 import { useI18n } from '@shell/composables/useI18n';
-import { OfferedView, ResourceView } from './views';
+import { OfferedView, ResourceView } from '../types/views';
 
 const props = defineProps<{
   /** The views the user can switch to */

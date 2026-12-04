@@ -4,8 +4,8 @@ import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
-import { ApiRequest, ApiResponse, HTTP_METHOD } from './api-request';
-import { apiRootOf, apiUrlOf } from './api-url';
+import { ApiRequest, ApiResponse, HTTP_METHOD } from '../types/api-request';
+import { apiRootOf, apiUrlOf } from '../utils/api-url';
 import JsonView from './JsonView.vue';
 
 const props = defineProps<{

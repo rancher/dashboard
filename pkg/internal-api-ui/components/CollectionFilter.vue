@@ -8,7 +8,7 @@ import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import {
   buildVaiFilter, COLLECTION_MODE, CollectionMode, normanFilterParam, normanFilters, normanFilterValues, parseVaiFilter, queryParams, VAI_OPERATOR_NAMES, VAI_OPERATORS
-} from './collection-query';
+} from '../utils/collection-query';
 
 const props = defineProps<{
   mode: CollectionMode,

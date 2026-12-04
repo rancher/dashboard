@@ -4,7 +4,7 @@ import { useStore } from 'vuex';
 import { RcButton } from '@components/RcButton';
 import { RcButtonSplit } from '@components/RcButtonSplit';
 import { useI18n } from '@shell/composables/useI18n';
-import { OPERATION, OfferedOperation } from './operations';
+import { OPERATION, OfferedOperation } from '../types/operations';
 
 const props = defineProps<{
   loading: boolean,
