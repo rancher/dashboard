@@ -8,6 +8,7 @@ import { STORE } from '@shell/store/store-types';
 import { PaginationParamFilter } from '@shell/types/store/pagination.types';
 import { ResourceLabeledSelectPaginateSettings, ResourceLabeledSelectSettings } from '@shell/types/components/resourceLabeledSelect';
 import { apiRootOf } from '../utils/api-url';
+import { PAGINATION_CONTEXT } from '../config/pagination';
 
 const props = defineProps<{
   /** A steve api url, local's (`/v1/...`) or another cluster's (`/k8s/clusters/<id>/v1/...`) */
@@ -61,7 +62,7 @@ function choose(id: string) {
     :value="cluster"
     :resource-type="MANAGEMENT.CLUSTER"
     :in-store="STORE.MANAGEMENT"
-    context="internal-api-ui"
+    :context="PAGINATION_CONTEXT"
     :all-resources-settings="allSettings"
     :paginated-resource-settings="paginatedSettings"
     :aria-label="t('internalApiUi.urlBar.cluster', {}, true)"
