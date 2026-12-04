@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
 import { useStore } from 'vuex';
+import { RcDropdownMenu } from '@components/RcDropdown';
 import HeaderPageActionMenu from '@shell/components/nav/HeaderPageActionMenu.vue';
 
 jest.mock('vuex', () => ({
@@ -32,5 +33,53 @@ describe('component: HeaderPageActionMenu', () => {
     // The word "menu" is already conveyed by aria-haspopup and should not
     // appear in the label to avoid redundant announcements by screen readers.
     expect(menu.attributes('buttonarialabel')).not.toContain('menu');
+  });
+
+  describe('with extension options', () => {
+    const page = (label: string) => ({ label, action: label });
+    const extension = (label: string, weight?: number) => ({
+      label, weight, extensionAction: { label, invoke: jest.fn() }
+    });
+    const mountWith = (pageActions: any[], extensionOptions: any[]) => {
+      (useStore as jest.Mock).mockReturnValue({ ...mockStore, getters: { pageActions } });
+
+      return shallowMount(HeaderPageActionMenu, { props: { extensionOptions } });
+    };
+    const optionLabels = (wrapper: any) => wrapper.findComponent(RcDropdownMenu).props('options').map((o: any) => o.label);
+
+    it('should sort by weight, highest first, with the page entries as 0', () => {
+      const wrapper = mountWith([page('p1')], [extension('low', -10), extension('high', 5)]);
+
+      expect(optionLabels(wrapper)).toStrictEqual(['high', 'p1', 'low']);
+    });
+
+    it('should keep page entries first, then extensions in order, for equal weights', () => {
+      const wrapper = mountWith([page('p1'), page('p2')], [extension('e1'), extension('e2', 0)]);
+
+      expect(optionLabels(wrapper)).toStrictEqual(['p1', 'p2', 'e1', 'e2']);
+    });
+
+    it('should dispatch handlePageAction with a selected page entry', () => {
+      const wrapper = mountWith([page('p1')], [extension('e1')]);
+      const option = wrapper.findComponent(RcDropdownMenu).props('options')[0];
+
+      mockStore.dispatch.mockClear();
+      wrapper.findComponent(RcDropdownMenu).vm.$emit('select', new Event('click'), option);
+
+      expect(mockStore.dispatch).toHaveBeenCalledWith('handlePageAction', option);
+      expect(wrapper.emitted('extensionAction')).toBeUndefined();
+    });
+
+    it('should emit extensionAction with the action and event for a selected extension entry', () => {
+      const ext = extension('e1');
+      const wrapper = mountWith([page('p1')], [ext]);
+      const event = new Event('click');
+
+      mockStore.dispatch.mockClear();
+      wrapper.findComponent(RcDropdownMenu).vm.$emit('select', event, ext);
+
+      expect(wrapper.emitted('extensionAction')).toStrictEqual([[ext.extensionAction, event]]);
+      expect(mockStore.dispatch).not.toHaveBeenCalled();
+    });
   });
 });

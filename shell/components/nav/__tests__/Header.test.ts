@@ -1,6 +1,9 @@
 import { shallowMount } from '@vue/test-utils';
-import { isReactive, markRaw, ref } from 'vue';
+import { isReactive, markRaw, reactive, ref } from 'vue';
 import Header from '@shell/components/nav/Header.vue';
+import HeaderPageActionMenu from '@shell/components/nav/HeaderPageActionMenu.vue';
+import * as pluginHelpers from '@shell/core/plugin-helpers';
+import { ActionLocation, ExtensionPoint } from '@shell/core/types';
 import ClusterBadge from '@shell/components/ClusterBadge.vue';
 import ClusterPinControl from '@shell/components/ClusterPinControl.vue';
 import * as releaseWelcome from '@shell/utils/release-welcome';
@@ -44,10 +47,10 @@ describe('component: Header', () => {
   const defaultConfigMock = { rancherEnv: 'web' };
 
   function createWrapper(routeOverride = {}, storeOverride = {}, extensionMock: any = { getDynamic: jest.fn() }, props = {}, stubsOverride: any = {}) {
-    const routeMock = {
+    const routeMock = reactive({
       ...defaultRouteMock,
       ...routeOverride,
-    };
+    });
 
     const storeMock = {
       ...defaultStoreMock,
@@ -490,6 +493,106 @@ describe('component: Header', () => {
       const button = wrapper.find('[data-testid="extension-header-action-Open"]');
 
       expect(button.attributes('aria-expanded')).toBe('true');
+    });
+  });
+
+  describe('extension entries in the three dot menu', () => {
+    const entry = (over: any = {}) => ({
+      label: 'Entry', invoke: jest.fn(), ...over
+    });
+    const withEntries = (entries: any[], storeOverride: any = {}) => {
+      // The menu is auto stubbed, which keeps its props and emits
+      const wrapper = createWrapper({}, storeOverride, { getDynamic: jest.fn() }, {}, { HeaderPageActionMenu: true });
+
+      (wrapper.vm as any).extensionMenuActions = entries;
+
+      return wrapper;
+    };
+
+    it.each([
+      ['only extension entries', [], [entry()], true],
+      ['neither', [], [], false],
+      ['only page entries', [{ label: 'Page' }], [], true],
+    ])('shows the menu with %s: %p', async(_, pageActions, entries, expected) => {
+      const wrapper = withEntries(entries, { pageActions });
+
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.findComponent(HeaderPageActionMenu).exists()).toStrictEqual(expected);
+    });
+
+    it('gives the menu the extension options', async() => {
+      const wrapper = withEntries([entry()]);
+
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.findComponent(HeaderPageActionMenu).props('extensionOptions')).toStrictEqual((wrapper.vm as any).extensionMenuOptions);
+    });
+
+    it('translates labelKey over label and carries icon, svg, weight and the action', () => {
+      const svg = () => 'svg';
+      const action = entry({
+        labelKey: 'some.key', icon: 'icon-code', svg, weight: -10
+      });
+      const wrapper = withEntries([action]);
+
+      expect((wrapper.vm as any).extensionMenuOptions).toStrictEqual([{
+        label:           '%some.key%',
+        icon:            'icon-code',
+        svg,
+        weight:          -10,
+        enabled:         true,
+        action:          'extension-menu-action-0',
+        extensionAction: action,
+      }]);
+    });
+
+    it('uses label when there is no labelKey', () => {
+      const wrapper = withEntries([entry({ label: 'Plain' })]);
+
+      expect((wrapper.vm as any).extensionMenuOptions[0].label).toBe('Plain');
+    });
+
+    it.each([
+      ['enabled undefined', undefined, true],
+      ['enabled true', true, true],
+      ['a function returning true', () => true, true],
+      ['enabled false', false, false],
+      ['a function returning false', () => false, false],
+      ['a function returning a promise', () => Promise.resolve(true), false],
+    ])('lists an entry with %s: %p', (_, enabled, listed) => {
+      const wrapper = withEntries([entry({ enabled })]);
+
+      expect((wrapper.vm as any).extensionMenuOptions).toHaveLength(listed ? 1 : 0);
+    });
+
+    it('resolves the entries again on a route change', async() => {
+      const spy = jest.spyOn(pluginHelpers, 'getApplicableExtensionEnhancements');
+      const wrapper = createWrapper();
+
+      spy.mockClear();
+
+      (wrapper.vm as any).$route.path = '/somewhere/else';
+      await wrapper.vm.$nextTick();
+
+      expect(spy).toHaveBeenCalledWith(expect.anything(), ExtensionPoint.ACTION, ActionLocation.HEADER_MENU, expect.objectContaining({ path: '/somewhere/else' }));
+      spy.mockRestore();
+    });
+
+    it('runs the action of a menu extensionAction event with the route', async() => {
+      const wrapper = withEntries([entry()]);
+      const action = entry();
+      const event = new Event('click');
+
+      await wrapper.vm.$nextTick();
+      wrapper.findComponent(HeaderPageActionMenu).vm.$emit('extensionAction', action, event);
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(action.invoke).toHaveBeenCalledWith(
+        expect.objectContaining({ action, event }),
+        [],
+        { $route: (wrapper.vm as any).$route }
+      );
     });
   });
 
