@@ -19,7 +19,7 @@
     - `release-2.13`
     - `release-2.12`
 - Ensure you have the latest of that branch `git pull --rebase`
-- Checkout the branch to commit the changes to `git checkout issue-${issueNumber}`. Replace `${issueNumber}` with the issue number.
+- Checkout the branch to commit the changes to `git checkout -b issue-${issueNumber}-${description}`. Replace `${issueNumber}` with the issue number and `${description}` with one or two lowercase, hyphenated words saying what the change does, e.g. `issue-1234-node-drivers`.
 
 
 
