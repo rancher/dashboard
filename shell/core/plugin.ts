@@ -222,9 +222,9 @@ export class Plugin implements IPlugin {
     this.register('l10n', locale, fn);
   }
 
-  addTheme({ key, label, load }: ExtensionTheme & { load: Function }): void {
+  addTheme({ key, labelKey, load }: ExtensionTheme & { load: Function }): void {
     this.themes = this.themes.filter((t) => t.key !== key);
-    this.themes.push({ key, label });
+    this.themes.push({ key, labelKey });
     this.register(EXT_IDS.THEME, key, load);
   }
 

@@ -65,9 +65,9 @@ export const getters = {
     const themes: { [key: string]: ExtensionTheme & { extension: string } } = {};
 
     state.plugins.forEach((plugin) => {
-      plugin.themes.forEach(({ key, label }) => {
+      plugin.themes.forEach(({ key, labelKey }) => {
         themes[key] = {
-          key, label, extension: plugin.name
+          key, labelKey, extension: plugin.name
         };
       });
     });
