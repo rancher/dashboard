@@ -66,6 +66,7 @@ export default {
 
         <button
           class="btn role-primary"
+          :disabled="!bindings.length"
           @click="apply"
         >
           {{ t('generic.add') }}

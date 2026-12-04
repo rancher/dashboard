@@ -76,7 +76,7 @@ export default {
     :subtypes="[]"
     :can-yaml="false"
     :cancel-event="true"
-    :validation-passed="!!binding.principalId && !!binding.projectId"
+    :validation-passed="!!binding.principalId && !!binding.projectId && !!binding.roleTemplateIds?.length"
     @error="e=>errors = e"
     @finish="saveOverride"
     @cancel="done"
