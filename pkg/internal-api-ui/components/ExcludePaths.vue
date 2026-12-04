@@ -35,6 +35,7 @@ function update(value: string[]) {
     :value="paths"
     :options="paths"
     :label="t('internalApiUi.exclude.label', {}, true)"
+    :aria-label="t('internalApiUi.exclude.label', {}, true)"
     :placeholder="t('internalApiUi.exclude.placeholder', {}, true)"
     :tooltip="t('internalApiUi.exclude.tooltip', {}, true)"
     :multiple="true"

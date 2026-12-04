@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
@@ -12,7 +12,7 @@ import { ROWS_PER_PAGE } from '@shell/store/prefs';
 import paginationUtils from '@shell/utils/pagination-utils';
 import { ucFirst } from '@shell/utils/string';
 import { canViewInApi } from '../utils/view-in-api';
-import { apiPathOf, apiRootOf, apiUrlOf } from '../utils/api-url';
+import { apiPathOf, apiRootOf, apiUrlOf, clusterOfRoot } from '../utils/api-url';
 import { ApiBody, HTTP_METHOD } from '../types/api-request';
 import { ApiSchema } from '../types/api-schema';
 import {
@@ -64,8 +64,14 @@ const apiPath = computed(() => props.url.split('?')[0].replace(/^\/+/, ''));
 
 const apiRoot = computed(() => apiRootOf(`/${ apiPath.value }`));
 
+// The path after the API root, e.g. `['configmaps', 'kube-system']` for `/v1/configmaps/kube-system`
+const segments = computed(() => (apiRoot.value ? `/${ apiPath.value }`.slice(apiRoot.value.length).split('/').filter(Boolean) : []));
+
+// The cluster a steve path is on: `local` for /v1
+const steveCluster = computed(() => clusterOfRoot(apiRoot.value));
+
 // The downstream (or `local`) cluster a `/k8s/clusters/<id>/v1` url is on
-const urlCluster = computed(() => apiPath.value.match(/^k8s\/clusters\/([^/]+)\//)?.[1]);
+const urlCluster = computed(() => (apiRoot.value?.startsWith('/k8s/') ? steveCluster.value : undefined));
 
 const loading = ref(false);
 const body = ref<ApiBody>();
@@ -82,6 +88,7 @@ const operation = ref<OfferedOperation>();
 const jsonView = ref<InstanceType<typeof JsonView>>();
 // The heading's place for a write flow's own controls
 const toolbar = ref<HTMLElement>();
+const side = ref<HTMLElement>();
 
 // Responses that arrive after the user has moved on are dropped
 let latestRequest = 0;
@@ -104,9 +111,6 @@ function requestSchema(type: string): Promise<ApiSchema | undefined> {
     return undefined;
   });
 }
-
-// The cluster a steve path is on: `local` for /v1
-const steveCluster = computed(() => (!apiRoot.value || apiRoot.value === '/v3' ? undefined : apiRoot.value.match(/^\/k8s\/clusters\/([^/]+)\/v1$/)?.[1] || LOCAL_CLUSTER));
 
 // Whether each downstream cluster's steve has its SQL cache (vai), asked once per cluster
 const vaiClusters = ref<Record<string, boolean>>({});
@@ -158,7 +162,19 @@ const collectionMode = computed<CollectionMode | undefined>(() => {
 const pageSizeOptions = computed<number[]>(() => (store.getters['prefs/options'](ROWS_PER_PAGE) || []).map((size: any) => parseInt(size, 10)).filter((size: number) => size > 0));
 
 // One segment after the root (`/v1/pods`, `/v3/users`) is always a collection
-const typeCollectionPath = computed(() => !!apiRoot.value && `/${ apiPath.value }`.slice(apiRoot.value.length).split('/').filter(Boolean).length === 1);
+const typeCollectionPath = computed(() => segments.value.length === 1);
+
+/**
+ * Whether this is a steve list in one namespace (`/v1/<type>/<namespace>`): two segments, of a namespaced type. A
+ * cluster-scoped type's two segments are a resource
+ */
+async function isNamespaceList(): Promise<boolean> {
+  if (!steveCluster.value || segments.value.length !== 2 || pathView.value) {
+    return false;
+  }
+
+  return !!(await requestSchema(segments.value[0]))?.attributes?.namespaced;
+}
 
 /**
  * This url with the user's page size added, when it isn't paged yet. A collection is never asked for unbounded
@@ -187,7 +203,7 @@ const excludable = computed(() => {
     return false;
   }
 
-  const [kind] = `/${ apiPath.value }`.slice(apiRoot.value.length).split('/').filter(Boolean);
+  const [kind] = segments.value;
 
   return !!kind && kind !== 'schemas' && kind !== 'schemaDefinitions';
 });
@@ -292,7 +308,7 @@ const pathView = computed<{ view: ResourceView, type?: string } | undefined>(() 
     return undefined;
   }
 
-  const [kind, type, ...rest] = `/${ apiPath.value }`.slice(apiRoot.value.length).split('/').filter(Boolean);
+  const [kind, type, ...rest] = segments.value;
 
   if (!kind) {
     return { view: RESOURCE_VIEW.ROOT };
@@ -338,7 +354,8 @@ async function load() {
       return;
     }
 
-    // A collection the path didn't show (a steve list in one namespace) is paged once its response says what it is
+    // A collection the path didn't show (norman's nested ones, e.g. a cluster's nodes, which norman caps at 1000) is paged
+    // once its response says what it is
     if (response?.type === 'collection' && pathView.value?.view !== RESOURCE_VIEW.ROOT) {
       await checkVai();
 
@@ -394,7 +411,7 @@ async function load() {
  * The type's label from the dashboard's type map, when the store for this API knows the type
  */
 function typeLabel(type: string, count: number): string {
-  const inStore = apiRoot.value === '/v3' ? 'rancher' : 'management';
+  const inStore = apiRoot.value === '/v3' ? STORE.RANCHER : STORE.MANAGEMENT;
   const storeSchema = store.getters[`${ inStore }/schemaFor`](type);
 
   return ucFirst(storeSchema ? store.getters['type-map/labelFor'](storeSchema, count) : type);
@@ -406,7 +423,7 @@ const listNamespace = computed(() => {
     return undefined;
   }
 
-  return `/${ apiPath.value }`.slice(apiRoot.value.length).split('/')[2] || undefined;
+  return segments.value[1];
 });
 
 /**
@@ -592,12 +609,16 @@ function go(url: string) {
   }
 }
 
-function closeOperation(changed: boolean) {
+// Focus goes back to the operations the flow replaced, once a refresh has finished: the side is inert while it runs
+async function closeOperation(changed: boolean) {
   operation.value = undefined;
 
   if (changed) {
-    load();
+    await load();
   }
+
+  await nextTick();
+  side.value?.querySelector<HTMLElement>('[data-testid="api-ui-actions"] button, [data-testid="api-ui-operation"]')?.focus();
 }
 
 // After the url watcher has cleared the old response: before it, a new url's title is made from the old response
@@ -631,18 +652,20 @@ watch([apiUrl, enabled], async() => {
 
   loading.value = true;
 
-  // Only a type's collection needs the paging mode before it's requested: any other url goes now, the check alongside
-  if (typeCollectionPath.value) {
-    await checkVai();
+  // A collection the path shows is paged before it's requested, so needs the paging mode first. Any other url goes now,
+  // the check alongside
+  const vaiChecked = checkVai();
+  const collectionPath = typeCollectionPath.value || await isNamespaceList();
 
-    if (watchId !== latestRequest) {
-      return;
-    }
-  } else {
-    checkVai();
+  if (collectionPath) {
+    await vaiChecked;
   }
 
-  const url = excludedUrl((typeCollectionPath.value && pagedUrl()) || apiUrl.value);
+  if (watchId !== latestRequest) {
+    return;
+  }
+
+  const url = excludedUrl((collectionPath && pagedUrl()) || apiUrl.value);
 
   if (url !== apiUrl.value) {
     emit('replace', url);
@@ -814,6 +837,7 @@ watch([apiUrl, enabled], async() => {
         <!-- What can be done with the view. Once the first response is in, so Refresh doesn't show before what goes with it -->
         <aside
           v-if="(body || error || rawText) && !operation"
+          ref="side"
           class="side"
           :class="{ refreshing }"
           :inert="refreshing || undefined"

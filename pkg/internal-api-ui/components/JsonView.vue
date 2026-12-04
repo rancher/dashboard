@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
 import { useStore } from 'vuex';
-import { ensureSyntaxTree, foldEffect, unfoldAll } from '@codemirror/language';
-import { StateEffect, StateField, type Extension } from '@codemirror/state';
+import { ensureSyntaxTree, foldEffect, foldedRanges, unfoldAll } from '@codemirror/language';
+import { Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import { Decoration, EditorView, keymap, type DecorationSet } from '@codemirror/view';
 import { RcButton } from '@components/RcButton';
 import { RcCodeMirror } from '@components/RcCodeMirror';
 import { useI18n } from '@shell/composables/useI18n';
+import { randomStr } from '@shell/utils/string';
 import { apiUrlOf } from '../utils/api-url';
 import { ApiBody } from '../types/api-request';
 
@@ -159,12 +160,17 @@ const json = computed(() => {
   return { text, links };
 });
 
+// Each link's id, for the viewer's `aria-activedescendant`
+const linkIdPrefix = `api-ui-link-${ randomStr(8) }`;
+
 // Links go to an api url in the page's tabs rather than a page of their own, so none has an href: its `data-link` is
 // its index in the links
 const buildLinks = (): DecorationSet => Decoration.set(json.value.links.map(({ from, to, url }, index) => Decoration.mark({
   tagName:    'a',
   class:      'api-ui-link',
-  attributes: { role: url ? 'link' : 'button', 'data-link': String(index) },
+  attributes: {
+    id: `${ linkIdPrefix }-${ index }`, role: url ? 'link' : 'button', 'data-link': String(index)
+  },
 }).range(from, to)));
 
 const refreshLinks = StateEffect.define<null>();
@@ -189,8 +195,21 @@ const linkAt = (event: MouseEvent): Link | undefined => {
 };
 
 /**
- * A plain click follows a link in this tab, or runs an action. A ctrl, meta or shift click, or a middle click, opens a
- * link's url in a new tab (an action has nowhere else to open)
+ * Follows a link in this tab, or runs an action. Apart, a link's url opens in a new tab (an action has nowhere else to
+ * open)
+ */
+function follow(link: Link, apart: boolean) {
+  if (link.action) {
+    if (!apart) {
+      emit('action', link.action.name, link.action.target);
+    }
+  } else if (link.url) {
+    emit(apart ? 'open' : 'navigate', link.url);
+  }
+}
+
+/**
+ * A plain click follows a link. A ctrl, meta or shift click, or a middle click, opens it apart
  */
 const followLinks = EditorView.domEventHandlers({
   click(event) {
@@ -201,16 +220,16 @@ const followLinks = EditorView.domEventHandlers({
     }
 
     event.preventDefault();
-
-    if (link.action) {
-      if (!event.metaKey && !event.ctrlKey && !event.shiftKey) {
-        emit('action', link.action.name, link.action.target);
-      }
-    } else if (link.url) {
-      emit(event.metaKey || event.ctrlKey || event.shiftKey ? 'open' : 'navigate', link.url);
-    }
+    follow(link, event.metaKey || event.ctrlKey || event.shiftKey);
 
     return true;
+  },
+  blur(_event, view) {
+    if (view.state.field(activeLinkField) !== undefined) {
+      view.dispatch({ effects: setActiveLink.of(undefined) });
+    }
+
+    return false;
   },
   auxclick(event) {
     const link = linkAt(event);
@@ -226,19 +245,108 @@ const followLinks = EditorView.domEventHandlers({
   }
 });
 
+// The keyboard's link: the viewer is one tab stop, and Tab / Shift+Tab then move through its links as a page's would
+const setActiveLink = StateEffect.define<number | undefined>();
+
+const activeLinkField = StateField.define<number | undefined>({
+  create:  () => undefined,
+  update:  (active, tr) => tr.effects.reduce((value, e) => (e.is(setActiveLink) ? e.value : value), tr.docChanged || tr.effects.some((e) => e.is(refreshLinks)) ? undefined : active),
+  provide: (field) => [
+    EditorView.contentAttributes.from(field, (active): Record<string, string> => (active === undefined ? {} : { 'aria-activedescendant': `${ linkIdPrefix }-${ active }` })),
+    EditorView.decorations.compute([field], (state) => {
+      const active = state.field(field);
+      const link = active === undefined ? undefined : json.value.links[active];
+
+      return link ? Decoration.set([Decoration.mark({ class: 'api-ui-link-active' }).range(link.from, link.to)]) : Decoration.none;
+    }),
+  ],
+});
+
+/**
+ * Moves the keyboard's link to the next (or previous) one that isn't folded away
+ *
+ * @returns false past the last (or first), clearing it, so the Tab leaves the viewer
+ */
+function stepLink(view: EditorView, by: 1 | -1): boolean {
+  const { links } = json.value;
+  const folded = foldedRanges(view.state);
+  const shown = ({ from, to }: Link) => {
+    let hidden = false;
+
+    // Stops at the first fold over the link
+    folded.between(from, to, (foldFrom, foldTo) => {
+      hidden = foldFrom < to && foldTo > from;
+
+      return hidden ? false : undefined;
+    });
+
+    return !hidden;
+  };
+  const active = view.state.field(activeLinkField);
+
+  for (let i = active === undefined ? (by > 0 ? 0 : links.length - 1) : active + by; i >= 0 && i < links.length; i += by) {
+    if (shown(links[i])) {
+      view.dispatch({ effects: [setActiveLink.of(i), EditorView.scrollIntoView(links[i].from, { y: 'nearest' })] });
+
+      return true;
+    }
+  }
+
+  view.dispatch({ effects: setActiveLink.of(undefined) });
+
+  return false;
+}
+
+function followActive(view: EditorView, apart: boolean): boolean {
+  const active = view.state.field(activeLinkField);
+
+  if (active === undefined) {
+    return false;
+  }
+
+  follow(json.value.links[active], apart);
+
+  return true;
+}
+
+const linkKeys = Prec.highest(keymap.of([
+  { key: 'Tab', run: (view) => stepLink(view, 1) },
+  { key: 'Shift-Tab', run: (view) => stepLink(view, -1) },
+  {
+    key: 'Enter', run: (view) => followActive(view, false), shift: (view) => followActive(view, true)
+  },
+  { key: 'Mod-Enter', run: (view) => followActive(view, true) },
+  {
+    key: 'Escape',
+    run: (view) => {
+      if (view.state.field(activeLinkField) === undefined) {
+        return false;
+      }
+      view.dispatch({ effects: setActiveLink.of(undefined) });
+
+      return true;
+    }
+  },
+]));
+
 // The marks are rendered by CodeMirror, outside this component's scoped styles
 const linkTheme = EditorView.theme({
   '.api-ui-link': {
     color:          'var(--link)',
     textDecoration: 'underline',
     cursor:         'pointer',
-  }
+  },
+  '.api-ui-link-active': {
+    outline:       '2px solid var(--primary-keyboard-focus)',
+    outlineOffset: '1px',
+    borderRadius:  '2px',
+  },
 });
 
 // Filling a box of a set height, the editor scrolls itself rather than growing
 const fillTheme = EditorView.theme({ '.cm-scroller': { overflow: 'auto' } });
 
-const extensions = computed<Extension[]>(() => [linkField, followLinks, linkTheme, ...(props.fill ? [fillTheme] : [])]);
+const extensions = computed<Extension[]>(() => [linkField, activeLinkField, linkKeys, followLinks, linkTheme, ...(props.fill ? [fillTheme] : [])]);
 
 /**
  * Folds the object or array value of each of the root's fields but `except`, leaving the root open. A field left open
