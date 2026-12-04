@@ -9,7 +9,12 @@ import { BLANK_CLUSTER } from '@shell/store/store-types';
  * @param getters the root store's getters
  */
 export function canViewInApi(getters: any): boolean {
-  return !!getters['prefs/get'](VIEW_IN_API);
+  // `prefs/get` throws for a preference that isn't defined (e.g. under Harvester)
+  try {
+    return !!getters['prefs/get'](VIEW_IN_API);
+  } catch {
+    return false;
+  }
 }
 
 // The API page (`pkg/internal-api-ui/routing`): the api url it shows is its `api` query param
