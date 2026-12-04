@@ -43,7 +43,7 @@ export default class NodeDriver extends Driver {
       {
         action:  'viewInApi',
         enabled: this.canViewInApi,
-        icon:    'icon icon-code',
+        icon:    'icon icon-external-link',
         label:   this.t('action.viewInApi'),
       },
       { divider: true },

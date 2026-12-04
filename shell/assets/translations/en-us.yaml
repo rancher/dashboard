@@ -6322,7 +6322,6 @@ prefs:
   advFeatures:
     title: Advanced Features
     viewInApi: Enable "View in API"
-    viewInApiDescription: Adds View in Internal API to resources and View Internal API to the header menu, to browse and call Rancher's APIs.
     allNamespaces: Show dynamic Namespaces managed by Rancher (not intended for editing or deletion)
     themeShortcut: Enable Dark/Light Theme keyboard shortcut toggle (shift+T)
     pluginDeveloper: Enable Extension developer features
@@ -9657,7 +9656,7 @@ action:
   refresh: Refresh
   remove: Delete
   view: View Config
-  viewInApi: View in Internal API
+  viewInApi: View in API
   viewYaml: View YAML
   activate: Activate
   deactivate: Deactivate

@@ -10,7 +10,7 @@ import { MANAGEMENT } from '@shell/config/types';
 import { ROWS_PER_PAGE } from '@shell/store/prefs';
 import paginationUtils from '@shell/utils/pagination-utils';
 import { ucFirst } from '@shell/utils/string';
-import { canViewInApi } from '@shell/utils/view-in-api';
+import { canViewInApi } from '../utils/view-in-api';
 import { apiPathOf, apiRootOf, apiUrlOf } from '../utils/api-url';
 import { HTTP_METHOD } from '../types/api-request';
 import {

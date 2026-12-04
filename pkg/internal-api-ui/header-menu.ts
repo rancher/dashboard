@@ -1,5 +1,5 @@
 import { ActionLocation, HeaderMenuAction, IPlugin } from '@shell/core/types';
-import { canViewInApi } from '@shell/utils/view-in-api';
+import { canViewInApi } from './utils/view-in-api';
 import { GLOBAL_PATH } from './routing';
 
 const viewInternalApi: HeaderMenuAction = {
