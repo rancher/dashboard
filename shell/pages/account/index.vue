@@ -1,7 +1,6 @@
 <script>
 import BackLink from '@shell/components/BackLink';
 import { MANAGEMENT, NORMAN, EXT } from '@shell/config/types';
-import { SETTING } from '@shell/config/settings';
 import Loading from '@shell/components/Loading';
 import Principal from '@shell/components/auth/Principal';
 import BackRoute from '@shell/mixins/back-link';
@@ -9,16 +8,13 @@ import { mapGetters } from 'vuex';
 
 import { Banner } from '@components/Banner';
 import ResourceTable from '@shell/components/ResourceTable';
-import CopyToClipboardText from '@shell/components/CopyToClipboardText';
 import TabTitle from '@shell/components/TabTitle';
 import { RcSeparator } from '@components/RcSeparator';
 import { RcHeading } from '@components/RcHeading';
 
-const API_ENDPOINT = '/v3';
-
 export default {
   components: {
-    CopyToClipboardText, BackLink, Banner, Loading, ResourceTable, Principal, TabTitle, RcSeparator, RcHeading
+    BackLink, Banner, Loading, ResourceTable, Principal, TabTitle, RcSeparator, RcHeading
   },
   mixins: [BackRoute],
   async fetch() {
@@ -27,14 +23,6 @@ export default {
     if (this.apiKeySchema) {
       this.rows = await this.$store.dispatch('rancher/findAll', { type: NORMAN.TOKEN });
     }
-
-    // Get all settings - the API host setting may not be set, so this avoids a 404 request if we look for the specific setting
-    const allSettings = await this.$store.dispatch('management/findAll', { type: MANAGEMENT.SETTING });
-    const apiHostSetting = allSettings.find((i) => i.id === SETTING.API_HOST);
-    const serverUrlSetting = allSettings.find((i) => i.id === SETTING.SERVER_URL);
-
-    this.apiHostSetting = apiHostSetting?.value;
-    this.serverUrlSetting = serverUrlSetting?.value;
 
     const selfUser = await this.$store.dispatch('auth/getSelfUser');
 
@@ -50,8 +38,6 @@ export default {
   },
   data() {
     return {
-      apiHostSetting:    null,
-      serverUrlSetting:  null,
       rows:              null,
       canChangePassword: false,
       user:              null
@@ -62,35 +48,6 @@ export default {
 
     apiKeyheaders() {
       return this.apiKeySchema ? this.$store.getters['type-map/headersFor'](this.apiKeySchema) : [];
-    },
-
-    // Port of Ember code for API Url - see: https://github.com/rancher/ui/blob/8e07c492673171731f3b26af14c978bc103d1828/lib/shared/addon/endpoint/service.js#L58
-    apiUrlBase() {
-      let setting = this.apiHostSetting;
-
-      if (setting && setting.indexOf('http') !== 0) {
-        setting = `http://${ setting }`;
-      }
-
-      // Use Server Setting URL if the api host setting is not set
-      let url = setting || this.serverUrlSetting;
-
-      // If the URL is relative, add on the current base URL from the browser
-      if ( url.indexOf('http') !== 0 ) {
-        url = `${ window.location.origin }/${ url.replace(/^\/+/, '') }`;
-      }
-
-      // URL must end in a single slash
-      url = `${ url.replace(/\/+$/, '') }/`;
-
-      return url;
-    },
-
-    apiUrl() {
-      const base = this.apiUrlBase;
-      const path = API_ENDPOINT.replace(/^\/+/, '');
-
-      return `${ base }${ path }`;
     },
 
     apiKeySchema() {
@@ -199,13 +156,6 @@ export default {
           v-t="'accountAndKeys.apiKeys.title'"
           :size="2"
         />
-        <div class="api-url">
-          <span>{{ t("accountAndKeys.apiKeys.apiEndpoint") }}</span>
-          <CopyToClipboardText
-            :aria-label="t('accountAndKeys.apiKeys.copyApiEnpoint')"
-            :text="apiUrl"
-          />
-        </div>
       </div>
       <button
         v-if="apiKeySchema"
@@ -264,14 +214,6 @@ export default {
     flex-direction: column;
     .add {
       align-self: flex-end;
-    }
-  }
-
-  .api-url {
-    display: flex;
-
-    > span {
-      margin-right: 6px;
     }
   }
 </style>

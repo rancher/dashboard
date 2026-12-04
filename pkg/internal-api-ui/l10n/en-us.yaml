@@ -1,0 +1,144 @@
+internalApiUi:
+  headerMenu:
+    global: View Internal API
+  resourceAction: View in Internal API
+  tabs:
+    label: API views
+    new: New tab
+    close: "Close {name}"
+    closeAll: Close all
+  urlBar:
+    label: API url
+    placeholder: "/v3, /v1 or /k8s/clusters/<cluster>/v1"
+    back: Back
+    forward: Forward
+    go: Go
+    cluster: Cluster
+    invalid: "Only Rancher's API urls can be shown: under /v3, /v1 or /k8s/clusters/<cluster>/v1, and not their subscribe sockets."
+  disabled: View in API is disabled. Turn it on in <prefsLink>Preferences</prefsLink>, under Advanced Features.
+  title:
+    resource: "{type} {name}"
+    resourceInNamespace: "{type} {name} in {namespace}"
+    collectionInNamespace: "{types} in {namespace}"
+    inCluster: "{title} ({cluster})"
+    operation: "{operation}: {title}"
+  error:
+    status: "The API responded {status} {statusText}"
+    transport: "The request didn't reach the API: {message}"
+  header:
+    refresh: Refresh
+    operations: More actions
+  view:
+    schemas: Schemas
+    resource: Resource
+    list: Collection
+    schema: Schema
+    schemaDefinition: Schema Definition
+  exclude:
+    label: Excluded paths
+    placeholder: Type a path, e.g. metadata.managedFields
+    tooltip: Fields steve leaves out of the response (its exclude param). Your choice is kept for later requests.
+  collection:
+    unavailable: "This cluster's steve API has no SQL cache, so there are no filter, sort or page controls. Params typed into the url are still sent."
+    pageSize: Page size
+    page: "{page} / {pages}"
+    total: |-
+      {total, plural,
+      one {1 item}
+      other {# items}
+      }
+    apply: Apply
+    sort:
+      title: Sort
+      add: Add sort field
+      vaiFields: Steve supports sorting on only a subset of properties
+      ascending: Ascending
+      descending: Descending
+    filter:
+      title: Filter
+      field: Field
+      path: Field path
+      value: Value
+      add: Add filter
+      vaiFields: Steve supports filtering on only a subset of properties
+      remove: Remove
+      operator:
+        label: Operator
+        equals: equals
+        notEquals: doesn't equal
+        contains: contains
+        notContains: doesn't contain
+        in: one of
+        notIn: none of
+        lessThan: less than
+        greaterThan: greater than
+        exists: has the field
+        notExists: doesn't have the field
+  operation:
+    create: Create
+    edit: Put
+    patch: Patch
+    delete: Delete
+    action: "Action: {action}"
+  editor:
+    form: Form
+    json: JSON
+    jsonLabel: Request body
+    next: Preview request
+    createType: Type to create
+    schemaError: "The schema for {type} couldn't be fetched, so there's no form ({message}). Use the JSON view."
+    patchTypeLabel: Patch type
+    patchType:
+      merge: Merge patch (application/merge-patch+json)
+      strategicMerge: Strategic merge patch (application/strategic-merge-patch+json)
+      json: JSON patch (application/json-patch+json)
+    seedError: "The schemaDefinition for {type} couldn't be fetched ({message}), so the body only has apiVersion, kind and metadata. Add the fields {type} requires in the JSON view."
+    invalidJson: "The JSON isn't valid, so it can't be sent or shown as a form: {message}"
+    notAnObject: The body isn't a JSON object, so it can't be shown as a form.
+  form:
+    null: "NULL"
+    required: Required
+    invalidInt: Must be a whole number
+    invalidNumber: Must be a number
+    invalidJson: "Isn't valid JSON: {message}"
+    referencePartial: "Only the first {count} are listed. Type the id of any other."
+    noFields: This type has no fields this request can set. Use the JSON view.
+    noSchema: "This type's schema doesn't describe its fields (Kubernetes types in steve), so there's no form. Use the JSON view."
+    tab:
+      labels: Labels
+      annotations: Annotations
+  request:
+    title: Request
+    http: HTTP
+    curl: cURL
+    curlKeyHint: "{accessKey} and {secretKey} are shell variables: export them as the access and secret key of an API key from <accountLink>Account & API Keys</accountLink>. <createKeyLink>Create an API key</createKeyLink>."
+    send: Send
+    cancel: Cancel
+  response:
+    title: Response
+    status: "{method} responded {status} {statusText}"
+    headers: Headers
+    body: Body
+    noBody: No body
+    back: Back
+    backTo: "Back to {title}"
+    followOn:
+      retry: Retry
+      followLocation: Follow Location
+      followSelf: Follow Self Link
+      editRetry: Edit & Retry
+      list: Go to the list
+      reload: Reload
+  json:
+    label: API response
+    collapseAll: Collapse all
+    expandAll: Expand all
+  intro:
+    title: Rancher API
+    description: Browse and call the APIs the dashboard uses. Every resource links to the resources, schemas and collections it refers to.
+    norman:
+      label: Norman
+      description: Rancher's v3 API, for Rancher resources such as clusters, projects, users and tokens.
+    steve:
+      label: Steve
+      description: The v1 API, for every Kubernetes resource in the local cluster and Rancher's resources stored as Kubernetes resources.
