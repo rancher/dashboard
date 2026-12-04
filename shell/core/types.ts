@@ -638,6 +638,20 @@ export type ModelExtensionContext = {
 export type ModelExtensionConstructor = new (context: ModelExtensionContext) => Object;
 
 /**
+ * A theme an extension provides, shown in the theme choosers
+ */
+export type ExtensionTheme = {
+  /**
+   * Unique key for the theme. The theme's stylesheet is scoped under `.theme-ext-<key>`
+   */
+  key: string;
+  /**
+   * Label shown in the theme choosers
+   */
+  label: string;
+};
+
+/**
  * Interface for a UI Extension
  */
 export interface IExtension extends IExtensionProducts {
@@ -663,6 +677,21 @@ export interface IExtension extends IExtensionProducts {
    * Add a module containing localisations for a specific locale
    */
   addL10n(locale: string, fn: Function): void;
+
+  /**
+   * Add a theme that admins and users can choose. Its stylesheet is scoped under `.theme-ext-<key>`
+   * and should define both `&.theme-light` and `&.theme-dark`.
+   *
+   * The extension must be marked to load before login (`plugin.noAuth`).
+   *
+   * Warning: themes can style anything and are not covered by a stable contract.
+   * Validate them against every Rancher major and minor release.
+   *
+   * @param theme.key Unique key for the theme. Must not contain `/`
+   * @param theme.label Label shown in the theme choosers
+   * @param theme.load Function that dynamically loads the theme's stylesheet, e.g. () => import('./theme.scss')
+   */
+  addTheme(theme: ExtensionTheme & { load: Function }): void;
 
   /**
    * Add a route to the Vue Router

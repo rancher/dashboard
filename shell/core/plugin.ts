@@ -20,6 +20,7 @@ import {
   ExtensionEnvironment,
   ServerSidePaginationExtensionConfig,
   TableAction,
+  ExtensionTheme,
 } from './types';
 import { RouteRecordRawWithParams } from './plugin-types';
 import coreStore, { coreStoreModule, coreStoreState } from '@shell/plugins/dashboard-store';
@@ -54,6 +55,10 @@ export const EXT_IDS = {
    * params (telemetry) to be included in the dynamic content request
    */
   TELEMETRY:                        'telemetry',
+  /**
+   * Extensions can provide themes. Registered by theme key, the value is a function that loads the theme's stylesheet
+   */
+  THEME:                            'theme',
 } as const;
 export type EXT_IDS_VALUES = (typeof EXT_IDS)[keyof typeof EXT_IDS];
 
@@ -68,6 +73,7 @@ export class Plugin implements IPlugin {
   public l10n: { [key: string]: Function[] } = {};
   public modelExtensions: { [key: string]: Function[] } = {};
   public locales: { locale: string, label: string}[] = [];
+  public themes: ExtensionTheme[] = [];
   public products: ProductFunction[] = [];
   public productNames: string[] = [];
   public routes: { parent?: string, route: RouteRecordRaw | RouteRecordRawWithParams }[] = [];
@@ -214,6 +220,12 @@ export class Plugin implements IPlugin {
 
   addL10n(locale: string, fn: Function) {
     this.register('l10n', locale, fn);
+  }
+
+  addTheme({ key, label, load }: ExtensionTheme & { load: Function }): void {
+    this.themes = this.themes.filter((t) => t.key !== key);
+    this.themes.push({ key, label });
+    this.register(EXT_IDS.THEME, key, load);
   }
 
   addRoutes(routes: PluginRouteRecordRaw[] | RouteRecordRawWithParams[] | RouteRecordRaw[]) {
