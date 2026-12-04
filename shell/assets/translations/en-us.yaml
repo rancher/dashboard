@@ -6062,6 +6062,154 @@ inactivity:
   cta: Resume Session
 
 # Rancher Extensions
+primeExtensions:
+  # Value copy for the Rancher Prime extensions: a PROPOSAL from the design pipeline (rancher/ux#589), to be confirmed by each extension team
+  title: Rancher Prime extensions
+  tab: Prime Extensions
+  intro: Included in your Rancher Prime subscription. Recommended ones fit your environment and come first; nothing is installed unless you choose it.
+  introNoneRecommended: Included in your Rancher Prime subscription. Nothing is installed unless you choose it.
+  introStandardUser: Included in your Rancher Prime subscription. Only administrators can install them, so ask yours for the ones that would help you.
+  readOnlyInstalled: Only administrators can update or remove extensions. Select one to ask yours.
+  readOnlyAvailable: Only administrators can install extensions. Select one to ask yours.
+  dismissed:
+    title: '{name} won''t be recommended anymore'
+    undo: Undo
+  labels:
+    recommended: Recommended
+    recommendedTooltip: 'Recommended for your environment: {reason}'
+    installed: Installed
+    experimental: Experimental
+    incompatible: Needs a newer Rancher
+    dismissed: Not recommended
+  actions:
+    viewDetails: View details
+    install: Install
+    askAdmin: Ask your admin
+    dismiss: Not for us
+    dismissTooltip: Stop recommending it. It stays in the list.
+    restore: Recommend again
+    viewAll: View all Prime Extensions
+  home:
+    title: Recommended for your environment
+  welcome:
+    intro: Included in your Rancher Prime subscription and picked for your environment. Nothing is installed unless you choose it.
+    introStandardUser: Included in your Rancher Prime subscription and picked for your environment. Only administrators can install them, so ask yours.
+  reasons:
+    any: Works on any Rancher installation
+    aws: You manage Amazon clusters
+    alibaba: You manage Alibaba Cloud clusters
+    harvester: You manage SUSE Virtualization (Harvester) clusters
+    edge: You manage edge machines with SUSE OS Management
+    neuvector: SUSE Security (NeuVector) runs on your clusters
+    kubewarden: Kubewarden runs on your clusters
+    observability: The SUSE Observability agent runs on your clusters
+    tenancy: Several teams share your clusters
+    language: Your browser isn't set to English
+  install:
+    title: 'Install {name}'
+    everyone: Extensions are installed for everyone who uses this Rancher. Some need a page reload afterwards.
+    devMock: 'Prototype (dev mock): nothing was installed.'
+  devMockInstalled: 'Prototype (dev mock): this extension only looks installed, so nothing was changed.'
+  details:
+    needs: 'Needs:'
+    devMock: 'Prototype (dev mock): versions and details are placeholders.'
+  notification:
+    title: Try the Rancher Prime extensions
+    message: 'Recommended for your environment: {names}{more, plural, =0 {} one { and 1 more} other { and # more}}. Included in your subscription; nothing is installed unless you choose it.'
+    action: View extensions
+  askAdmin:
+    title: Ask your admin
+    lead: 'Only Rancher administrators can install extensions. Copy this message and send it to yours by email, chat or your usual ticket tool.'
+    reasonLabel: Why it would help you (optional)
+    reasonPlaceholder: e.g. to troubleshoot our workloads faster
+    messageLabel: Message
+    copy: Copy message
+    copied: Copied
+    whoIsAdmin: Not sure who your administrator is? Ask whoever gave you access to Rancher.
+    message: |-
+      Hi, could you install the "{name}" extension in our Rancher ({url})?
+      It's included in our Rancher Prime subscription (Extensions > Prime Extensions).
+      What it gives: {gives}
+      What it needs: {needs}
+    messageReason: 'Why it would help me: {reason}'
+    leadInstalled: 'Only Rancher administrators can update or remove extensions. Copy this message and send it to yours by email, chat or your usual ticket tool.'
+    reasonLabelInstalled: What you need (optional)
+    messageReasonInstalled: 'What I need: {reason}'
+    reasonPlaceholderInstalled: e.g. update it to the latest version
+    messageInstall: |-
+      Hi, could you install the "{name}" extension in our Rancher ({url})?
+      It's listed under Extensions > Available.
+      What it does: {gives}
+    messageInstalled: |-
+      Hi, could you help me with the "{name}" extension installed in our Rancher ({url})?
+      It's listed under Extensions > Installed.
+  items:
+    rancher-ai-ui:
+      label: SUSE AI Assistant
+      gives: Ask Liz, the AI assistant, to explain errors, summarise resources and help troubleshoot, right where you work.
+      needs: An AI model provider (local Ollama, OpenAI or Gemini), set up once by an administrator.
+      description: Ask Liz, the AI assistant, to explain errors, summarise resources and help you troubleshoot, right where you work. For everyone who runs workloads; an administrator connects an AI model provider once.
+    observability:
+      label: SUSE Observability
+      gives: Health, topology and AI-assisted insights for your clusters, shown inside Rancher.
+      needs: A SUSE Observability server, and its agent on the clusters you want to observe.
+      description: See the health, topology and AI-assisted insights of your clusters inside Rancher, so platform and SRE teams resolve incidents faster. Needs a SUSE Observability server and its agent on each cluster.
+    neuvector-ui-ext:
+      label: NeuVector
+      gives: Security dashboards for vulnerabilities, compliance and risk on each cluster, inside Rancher.
+      needs: NeuVector (SUSE Security) installed on the cluster.
+      description: Security dashboards for vulnerabilities, compliance and risk on each cluster, inside Rancher. For security and platform teams; needs NeuVector (SUSE Security) on the cluster.
+    vulnerability-scanner:
+      label: SUSE Security Vulnerability Scanner
+      gives: Scan images, hosts and pipelines for known vulnerabilities, from build to runtime.
+      needs: The SUSE Security scanner on the cluster.
+      description: Scan images, hosts and pipelines for known vulnerabilities, from build to runtime, and help developers fix what it finds. Needs the SUSE Security scanner on the cluster.
+    runtime-enforcer:
+      label: SUSE Security Runtime Enforcer
+      gives: See which processes your workloads run, and enforce allow-lists at the kernel level.
+      needs: The SUSE Security runtime enforcer on the cluster.
+      description: See which processes your workloads run and enforce allow-lists at the kernel level, to harden production. Needs the SUSE Security runtime enforcer on the cluster.
+    kubewarden:
+      label: SUSE Security Admission Controller
+      gives: Enforce policies on every request to your clusters, with a library of ready-made policies.
+      needs: Kubewarden on the cluster.
+      description: Enforce policies on every request to your clusters, starting from a library of ready-made ones. For platform and compliance teams; needs Kubewarden on the cluster.
+    harvester:
+      label: SUSE Virtualization
+      gives: Manage SUSE Virtualization (Harvester) clusters and their virtual machines from Rancher.
+      needs: A Harvester cluster, v1.3.0 or later.
+      description: Manage SUSE Virtualization (Harvester) clusters and their virtual machines from Rancher, next to your containers. Needs Harvester v1.3.0 or later.
+    elemental:
+      label: SUSE OS Management
+      gives: Install, register and update the operating system of edge and bare-metal machines, as Kubernetes resources.
+      needs: The Elemental operator on the Rancher cluster.
+      description: Install, register and update the operating system of edge and bare-metal machines as Kubernetes resources. For edge teams; needs the Elemental operator on the Rancher cluster.
+    virtual-clusters:
+      label: SUSE Virtual Clusters
+      gives: Give each team its own lightweight K3s cluster inside a shared one, isolated and self-service.
+      needs: A host cluster with room for the virtual clusters.
+      description: Give each team its own lightweight, isolated K3s cluster inside a shared one, on demand. For platform teams; needs a host cluster with room for the virtual clusters.
+    capa:
+      label: SUSE CAPI CAPA UI
+      gives: Create and manage Amazon EKS clusters through Cluster API (CAPA).
+      needs: Cluster API (Rancher Turtles) and AWS credentials.
+      description: Create and manage Amazon EKS clusters through Cluster API, to automate your infrastructure on AWS. Needs Cluster API (Rancher Turtles) and AWS credentials.
+    ali:
+      label: Alibaba Cloud (ACK) Provisioning
+      gives: Create and manage Alibaba Cloud ACK clusters from Rancher.
+      needs: An Alibaba Cloud account and credentials.
+      description: Create and manage Alibaba Cloud ACK clusters from Rancher, next to your other clusters. Needs an Alibaba Cloud account and its credentials.
+    supportability-review-app:
+      label: SUSE Supportability Review
+      gives: Check your clusters against SUSE's supportability guidelines, and share the report with SUSE Support.
+      needs: Nothing else; it runs from Rancher.
+      description: Check your clusters against SUSE's supportability guidelines and share the report with SUSE Support, before an upgrade or a support case. Runs from Rancher, nothing else to set up.
+    locales:
+      label: SUSE Localization Pack
+      gives: Use Rancher in more languages.
+      needs: Nothing else.
+      description: Use Rancher in more languages, for teams who prefer to work in their own. Nothing else to set up.
+
 plugins:
   altIcon: Icon for {extension} extension card
   conflict:

@@ -7,7 +7,7 @@ export function init(store) {
 
   // Add a product for UI Plugins - will appear in the top-level menu
   product({
-    ifHave:              IF_HAVE.ADMIN, // Only admins can see the UI Plugin Custom Resource by default
+    ifHave:              IF_HAVE.ADMIN_OR_PRIME, // rancher/ux#589: admins, and everyone on Prime (read-only Prime extensions)
     inStore:             'management',
     icon:                'extension',
     removable:           false,

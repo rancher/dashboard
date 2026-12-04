@@ -43,6 +43,7 @@ import { addReleaseNotesNotification } from '@shell/utils/release-notes';
 import sideNavService from '@shell/components/nav/TopLevelMenu.helper';
 import { fetchAndProcessDynamicContent } from '@shell/utils/dynamic-content';
 import { showReleaseWelcomeIfNew } from '@shell/utils/release-welcome';
+import { notifyPrimeExtensions } from '@shell/utils/prime-extensions-notify';
 import { PROMETHEUS_FEDERATOR_SYSTEM_NAMESPACES_CONFIG_MAP } from '@shell/utils/monitoring';
 import { resumePendingRepoDownloads } from '@shell/utils/uiplugins-repos';
 
@@ -894,6 +895,9 @@ export const actions = {
 
       // Welcome users to a new minor release, once
       showReleaseWelcomeIfNew(commit, getters);
+
+      // rancher/ux#589: announce the Prime extensions in the Notification Center
+      notifyPrimeExtensions(this);
     }
 
     if (systemNamespaces) {

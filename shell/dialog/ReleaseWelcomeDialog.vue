@@ -7,6 +7,7 @@ import { RcButton } from '@components/RcButton';
 import { RcModal } from '@components/RcModal';
 import BrandImage from '@shell/components/BrandImage.vue';
 import PrimePromoCard from '@shell/components/ReleaseWelcome/PrimePromoCard.vue';
+import PrimeExtensionsCard from '@shell/components/ReleaseWelcome/PrimeExtensionsCard.vue';
 import PrimeRegistrationCard from '@shell/components/ReleaseWelcome/PrimeRegistrationCard.vue';
 import WhatsNewCard from '@shell/components/ReleaseWelcome/WhatsNewCard.vue';
 import { useI18n } from '@shell/composables/useI18n';
@@ -19,6 +20,7 @@ import { fetchFirstRunContent } from '@shell/utils/dynamic-content/first-run';
 import { FirstRunReleaseContent } from '@shell/utils/dynamic-content/types';
 import { releaseWelcomeVersion, runningVersion } from '@shell/utils/release-welcome';
 import { markReleaseNotesRead } from '@shell/utils/release-notes';
+import { devMock } from '@shell/utils/prime-extensions-dev-mock';
 
 const props = defineProps({
   /**
@@ -33,6 +35,15 @@ const props = defineProps({
   resources: {
     type:    Array,
     default: () => []
+  },
+
+  /**
+   * rancher/ux#589: the Prime extension whose details drawer the user just closed without installing; the modal comes
+   * back (without scrolling) with focus on that row's "View details" button
+   */
+  returnTo: {
+    type:    String,
+    default: ''
   }
 });
 
@@ -104,6 +115,11 @@ onMounted(async() => {
 let markedRead = false;
 
 const markRead = () => {
+  // DEV-ONLY MOCK (design-pipeline rancher/ux#589): never write the "read" preference while mocking
+  if (devMock()) {
+    return;
+  }
+
   if (!markedRead) {
     markedRead = true;
     markReleaseNotesRead(store.dispatch, store.getters);
@@ -222,6 +238,11 @@ const close = () => {
           <PrimePromoCard
             v-else-if="!isPrime"
             :promo="content.primePromo"
+          />
+          <PrimeExtensionsCard
+            v-if="isPrime"
+            :return-to="returnTo"
+            @navigate="close"
           />
         </div>
       </Transition>
