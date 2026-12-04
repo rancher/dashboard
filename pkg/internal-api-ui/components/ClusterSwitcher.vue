@@ -7,7 +7,7 @@ import { useI18n } from '@shell/composables/useI18n';
 import { STORE } from '@shell/store/store-types';
 import { PaginationParamFilter } from '@shell/types/store/pagination.types';
 import { ResourceLabeledSelectPaginateSettings, ResourceLabeledSelectSettings } from '@shell/types/components/resourceLabeledSelect';
-import { apiRootOf } from '../utils/api-url';
+import { apiRootOf, clusterOfRoot } from '../utils/api-url';
 import { PAGINATION_CONTEXT } from '../config/pagination';
 
 const props = defineProps<{
@@ -23,7 +23,7 @@ const emit = defineEmits<{
 const { t } = useI18n(useStore());
 
 const root = computed(() => apiRootOf(props.url) || '');
-const cluster = computed(() => (root.value === '/v1' ? LOCAL_CLUSTER : root.value.match(/^\/k8s\/clusters\/([^/]+)\/v1$/)?.[1]));
+const cluster = computed(() => clusterOfRoot(root.value));
 
 // Every cluster, as an api browser can reach any of them: none hidden for being local or harvester
 const allSettings: ResourceLabeledSelectSettings = { updateResources: (clusters) => clusters.map((c) => ({ value: c.id, label: c.nameDisplay })) };

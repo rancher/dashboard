@@ -1,3 +1,5 @@
+import { LOCAL_CLUSTER } from '@shell/config/types';
+
 const API_ROOT = /^(\/v1|\/v3|\/k8s\/clusters\/[^/]+\/v1)(\/|$)/;
 // The websocket isn't a resource the page can show. The raw kube api passthrough (`/apis`) never matches API_ROOT
 const SUBSCRIBE = /\/subscribe$/;
@@ -10,6 +12,16 @@ const SUBSCRIBE = /\/subscribe$/;
  */
 export function apiRootOf(apiPath: string): string | undefined {
   return apiPath.match(API_ROOT)?.[1];
+}
+
+/**
+ * The cluster a steve API root is on
+ *
+ * @param root an API root, e.g. `/v1` or `/k8s/clusters/c-123/v1`
+ * @returns `local` for `/v1`, the id for `/k8s/clusters/<id>/v1`, else undefined (norman's `/v3`, no root)
+ */
+export function clusterOfRoot(root?: string): string | undefined {
+  return root === '/v1' ? LOCAL_CLUSTER : root?.match(/^\/k8s\/clusters\/([^/]+)\/v1$/)?.[1];
 }
 
 /**

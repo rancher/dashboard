@@ -209,6 +209,7 @@ const rules = computed(() => [() => error.value]);
       <template v-if="usesSelect">
         <LabeledSelect
           :label="name"
+          :aria-label="name"
           :tooltip="field.description"
           :required="!!field.required"
           :options="selectOptions"

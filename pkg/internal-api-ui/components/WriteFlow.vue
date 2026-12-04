@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
@@ -310,6 +310,14 @@ const formReferences = computed(() => (bodySchema.value !== props.schema ? {} : 
 const editorView = ref<'form' | 'json'>();
 const fill = computed(() => (stage.value === STAGE.EDIT && editorView.value === 'json') || stage.value === STAGE.PREVIEW);
 
+const root = ref<HTMLElement>();
+
+// The control that moved the flow on goes with its stage, so focus moves to the new stage's first control rather than
+// dropping to the page. The editor's is there once it's prepared
+watch([stage, preparing], () => nextTick(() => {
+  root.value?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea, [contenteditable="true"], [tabindex="0"]')?.focus();
+}), { immediate: true, flush: 'post' });
+
 const createTypeOptions = computed(() => createTypes.value.map((type) => ({ label: type, value: type })));
 
 const request = computed<ApiRequest>(() => {
@@ -383,6 +391,7 @@ async function send() {
 
 <template>
   <div
+    ref="root"
     class="write-flow"
     :class="{ fill }"
     data-testid="api-ui-write-flow"

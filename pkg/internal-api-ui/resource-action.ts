@@ -1,11 +1,12 @@
 import { ActionLocation, IExtension, TableRowAction } from '@shell/core/types';
 import { STORE } from '@shell/store/store-types';
-import { apiPagePath, canViewInApi } from './utils/view-in-api';
+import { apiPagePath } from './utils/view-in-api';
 
 const viewInInternalApi: TableRowAction = {
   labelKey: 'internalApiUi.resourceAction',
   icon:     'icon-code',
-  enabled:  (resource: any) => resource.hasLink?.('self') && canViewInApi(resource.$rootGetters),
+  // The resource's own check: a self link and the preference, and the models that hide View in API hide this too
+  enabled:  (resource: any) => !!resource.canViewInApi,
   invoke(_opts, [resource]) {
     // `isClusterStore` is only set on an extension's own stores, not the core `cluster` store
     const isClusterStore = resource.$getters['storeName'] === STORE.CLUSTER || !!resource.$getters['isClusterStore'];
