@@ -9,9 +9,10 @@ import { RcButton } from '@components/RcButton';
 import { RcCodeMirror } from '@components/RcCodeMirror';
 import { useI18n } from '@shell/composables/useI18n';
 import { apiUrlOf } from '../utils/api-url';
+import { ApiBody } from '../types/api-request';
 
 const props = defineProps<{
-  data: any,
+  data: ApiBody,
   /** The API root the response came from, e.g. `/v3` */
   apiRoot?: string,
   /** The schema of the response's type, to link its `reference[...]` fields */

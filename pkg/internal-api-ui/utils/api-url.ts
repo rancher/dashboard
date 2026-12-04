@@ -4,6 +4,9 @@ const SUBSCRIBE = /\/subscribe$/;
 
 /**
  * The API root of a path, e.g. `/v3`, `/v1` or `/k8s/clusters/c-123/v1`
+ *
+ * @param apiPath an API path, e.g. `/v1/configmaps`
+ * @returns the root, or undefined for a path under none
  */
 export function apiRootOf(apiPath: string): string | undefined {
   return apiPath.match(API_ROOT)?.[1];
@@ -12,6 +15,9 @@ export function apiRootOf(apiPath: string): string | undefined {
 /**
  * The path and query an API link is requested by from this page (the request goes through the dashboard, whatever host
  * the API put in its links)
+ *
+ * @param url an absolute or relative API url
+ * @returns its path and query
  */
 export function apiPathOf(url: string): string {
   const { pathname, search } = new URL(url, window.location.origin);
@@ -24,6 +30,11 @@ export function apiPathOf(url: string): string {
  *
  * `origins` are the hosts the API answers on besides the page's own: the API builds its links from the host it was
  * asked on, which isn't the page's behind a proxy (e.g. the dev server)
+ *
+ * @param url a link from a response, or a url the user typed
+ * @param origins other hosts whose urls are the API's
+ * @returns the path and query, or undefined when the page can't show it (another host, outside the API roots, a
+ * subscribe socket, not a url)
  */
 export function apiUrlOf(url: string, origins: string[] = []): string | undefined {
   let parsed: URL;

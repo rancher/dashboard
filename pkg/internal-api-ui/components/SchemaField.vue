@@ -7,11 +7,12 @@ import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import ArrayList from '@shell/components/form/ArrayList.vue';
 import KeyValue from '@shell/components/form/KeyValue.vue';
 import { useI18n } from '@shell/composables/useI18n';
+import { ApiSchemaField } from '../types/api-schema';
 
 const props = withDefaults(defineProps<{
   name: string,
   /** The field's definition from the schema's `resourceFields` */
-  field: any,
+  field: ApiSchemaField,
   value: unknown,
   /** Whether a list or key / value field shows the name as its title (not when something around it already does) */
   titled?: boolean,

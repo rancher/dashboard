@@ -17,6 +17,8 @@ const isPaths = (paths: unknown): paths is string[] => Array.isArray(paths) && p
 
 /**
  * The stored settings, each one that's missing or isn't valid taken from the defaults
+ *
+ * @returns the settings
  */
 export function readSettings(): ApiUiSettings {
   try {
@@ -24,12 +26,21 @@ export function readSettings(): ApiUiSettings {
 
     return { exclude: isPaths(stored?.exclude) ? stored.exclude : [...DEFAULT_SETTINGS.exclude] };
   } catch (e) {
+    console.info('internal-api-ui: the stored settings couldn\'t be read, using the defaults', e); // eslint-disable-line no-console
+
     return { exclude: [...DEFAULT_SETTINGS.exclude] };
   }
 }
 
+/**
+ * Stores settings, kept with the ones already stored
+ *
+ * @param changes the settings to change
+ */
 export function writeSettings(changes: Partial<ApiUiSettings>) {
   try {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...readSettings(), ...changes }));
-  } catch (e) {}
+  } catch (e) {
+    console.info('internal-api-ui: the settings couldn\'t be stored', e); // eslint-disable-line no-console
+  }
 }

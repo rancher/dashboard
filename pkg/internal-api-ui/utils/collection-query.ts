@@ -41,6 +41,9 @@ const encode = (part: string): string => encodeURIComponent(part).replace(/%(5B|
 
 /**
  * An API url's query params, in order and decoded. A param that's repeated (steve's `filter`) appears once per value
+ *
+ * @param url an API url
+ * @returns each param's name and value
  */
 export function queryParams(url: string): [string, string][] {
   const query = url.split('?').slice(1).join('?');
@@ -55,6 +58,10 @@ export function queryParams(url: string): [string, string][] {
 /**
  * The url with the named params replaced. Each named param's values replace all of its own (undefined or `[]` drops
  * it), added at the end. Every other param keeps its place and encoding
+ *
+ * @param url an API url
+ * @param changes each param to replace, and its new value or values
+ * @returns the url with them replaced
  */
 export function withParams(url: string, changes: Record<string, string | number | (string | number)[] | undefined>): string {
   const [path, ...rest] = url.split('?');
@@ -110,6 +117,9 @@ const VAI_PLAIN_VALUE = /^[\w.-]*$/;
 /**
  * One `filter` param as a row, or undefined when a row can't show it: several requirements ORed with commas, or
  * anything else typed into the url
+ *
+ * @param param a `filter` param's value
+ * @returns the row, or undefined
  */
 export function parseVaiFilter(param: string): VaiFilter | undefined {
   const text = param.trim();
@@ -150,6 +160,9 @@ export function parseVaiFilter(param: string): VaiFilter | undefined {
 
 /**
  * A row as a `filter` param. A value with more than letters, digits, `_`, `.` and `-` is quoted, as the dashboard does
+ *
+ * @param filter the row
+ * @returns the `filter` param's value
  */
 export function buildVaiFilter({ field, operator, value }: VaiFilter): string {
   switch (operator) {
@@ -178,6 +191,10 @@ const NORMAN_LIST_MODIFIERS = ['in', 'notin'];
  * norman's filter params: `<field>=<value>` (`eq`) or `<field>_<modifier>=<value>`, for the fields its schema's
  * `collectionFilters` lists. Each comes with the param it was read from. An `in` / `notin` param's repeats are one
  * filter, its values joined with commas
+ *
+ * @param url an API url
+ * @param collectionFilters the type schema's `collectionFilters`
+ * @returns the filters, in the url's order
  */
 export function normanFilters(url: string, collectionFilters: Record<string, { modifiers?: string[] }> = {}): (NormanFilter & { param: string })[] {
   const filters = queryParams(url).flatMap(([param, value]) => {
@@ -213,6 +230,9 @@ export function normanFilters(url: string, collectionFilters: Record<string, { m
 
 /**
  * A norman filter's values, one per param: an `in` / `notin` filter's comma separated list split up
+ *
+ * @param filter the filter
+ * @returns its values
  */
 export const normanFilterValues = ({ modifier, value }: NormanFilter): string[] => (NORMAN_LIST_MODIFIERS.includes(modifier) ? value.split(',').map((one) => one.trim()).filter(Boolean) : [value]);
 
@@ -223,6 +243,9 @@ export interface VaiSort {
 
 /**
  * vai's `sort` param (`a.b,-c.d`: a `-` sorts that field descending) as rows
+ *
+ * @param param the `sort` param's value
+ * @returns the rows
  */
 export function parseVaiSort(param = ''): VaiSort[] {
   return param.split(',').map((field) => field.trim()).filter(Boolean).map((field) => (field.startsWith('-') ? { field: field.slice(1), ascending: false } : { field, ascending: true }));
@@ -230,6 +253,9 @@ export function parseVaiSort(param = ''): VaiSort[] {
 
 /**
  * Rows as vai's `sort` param, or undefined when there are none
+ *
+ * @param rows the rows
+ * @returns the `sort` param's value, or undefined
  */
 export function buildVaiSort(rows: VaiSort[]): string | undefined {
   const fields = rows.filter((row) => row.field.trim()).map((row) => `${ row.ascending ? '' : '-' }${ row.field.trim() }`);
@@ -239,5 +265,8 @@ export function buildVaiSort(rows: VaiSort[]): string | undefined {
 
 /**
  * A norman filter row's param name
+ *
+ * @param filter the row
+ * @returns `<field>` for `eq`, else `<field>_<modifier>`
  */
 export const normanFilterParam = ({ field, modifier }: NormanFilter): string => (modifier === 'eq' ? field : `${ field }_${ modifier }`);

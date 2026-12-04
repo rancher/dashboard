@@ -9,13 +9,14 @@ import { useI18n } from '@shell/composables/useI18n';
 import {
   buildVaiSort, COLLECTION_MODE, CollectionMode, parseVaiSort, queryParams, VaiSort
 } from '../utils/collection-query';
+import { ApiBody } from '../types/api-request';
 
 const props = defineProps<{
   mode: CollectionMode,
   /** The API url the page requested */
   apiUrl: string,
   /** The collection response: norman's `sort` links */
-  response?: any,
+  response?: ApiBody,
 }>();
 
 const emit = defineEmits<{

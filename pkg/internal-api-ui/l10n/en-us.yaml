@@ -42,7 +42,11 @@ internalApiUi:
     unavailable: "This cluster's steve API has no SQL cache, so there are no filter, sort or page controls. Params typed into the url are still sent."
     pageSize: Page size
     page: "{page} / {pages}"
-    total: "{total} items"
+    total: |-
+      {total, plural,
+      one {1 item}
+      other {# items}
+      }
     apply: Apply
     sort:
       title: Sort

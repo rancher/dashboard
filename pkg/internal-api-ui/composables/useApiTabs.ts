@@ -43,7 +43,9 @@ function read(): TabsState {
     if (Array.isArray(stored?.tabs) && stored.tabs.length && stored.tabs.every(isTab)) {
       return { tabs: stored.tabs, active: stored.tabs.some((tab: ApiTab) => tab.id === stored.active) ? stored.active : stored.tabs[0].id };
     }
-  } catch (e) {}
+  } catch (e) {
+    console.info('internal-api-ui: the stored tabs couldn\'t be read, starting afresh', e); // eslint-disable-line no-console
+  }
 
   return fresh();
 }
@@ -51,12 +53,16 @@ function read(): TabsState {
 function write(state: TabsState) {
   try {
     sessionStorage.setItem(TABS_STORAGE_KEY, JSON.stringify(state));
-  } catch (e) {}
+  } catch (e) {
+    console.info('internal-api-ui: the tabs couldn\'t be stored', e); // eslint-disable-line no-console
+  }
 }
 
 /**
  * The api views open in this browser tab, kept in `sessionStorage` so they last until it's closed. Each keeps only its
  * urls, not what they showed
+ *
+ * @returns the tabs, the active one, and what moves between and within them (add, select, close, navigate, back, ...)
  */
 export function useApiTabs() {
   const state = ref<TabsState>(read());
