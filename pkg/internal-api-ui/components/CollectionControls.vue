@@ -5,6 +5,7 @@ import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
 import { COLLECTION_MODE, CollectionMode, withParams } from '../utils/collection-query';
+import { ApiBody } from '../types/api-request';
 import CollectionFilter from './CollectionFilter.vue';
 import CollectionPaging from './CollectionPaging.vue';
 import CollectionSort from './CollectionSort.vue';
@@ -12,7 +13,7 @@ import CollectionSort from './CollectionSort.vue';
 const props = defineProps<{
   mode: CollectionMode,
   /** The collection response. None when the request failed: there's nothing to page */
-  response?: any,
+  response?: ApiBody,
   /** The API url the page requested */
   apiUrl: string,
   /** The page sizes to offer */

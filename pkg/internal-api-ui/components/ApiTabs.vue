@@ -69,6 +69,12 @@ function moveFocus(by: number | 'first' | 'last') {
   select(tabs.value[to].id);
   nextTick(() => tabButton(tabs.value[to].id)?.focus());
 }
+
+// The close button goes with its tab, so focus moves to the tab that's active now rather than dropping to the page
+function closeTab(id: string) {
+  close(id);
+  nextTick(() => tabButton(active.value.id)?.focus());
+}
 </script>
 
 <template>
@@ -112,7 +118,7 @@ function moveFocus(by: number | 'first' | 'last') {
             tabindex="-1"
             :aria-label="t('internalApiUi.tabs.close', { name: label(tab) }, true)"
             data-testid="api-ui-tab-close"
-            @click="close(tab.id)"
+            @click="closeTab(tab.id)"
           >
             <i
               class="icon icon-close"

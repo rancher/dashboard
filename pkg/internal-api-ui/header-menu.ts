@@ -1,4 +1,4 @@
-import { ActionLocation, HeaderMenuAction, IPlugin } from '@shell/core/types';
+import { ActionLocation, HeaderMenuAction, IExtension } from '@shell/core/types';
 import { canViewInApi } from './utils/view-in-api';
 import { GLOBAL_PATH } from './routing';
 
@@ -14,7 +14,9 @@ const viewInternalApi: HeaderMenuAction = {
 
 /**
  * The header three dot menu's entry: View Internal API, the API page with no context, on every page
+ *
+ * @param extension the extension to add it to
  */
-export function addHeaderMenu(plugin: IPlugin): void {
-  plugin.addAction(ActionLocation.HEADER_MENU, {}, viewInternalApi);
+export function addHeaderMenu(extension: IExtension): void {
+  extension.addAction(ActionLocation.HEADER_MENU, {}, viewInternalApi);
 }

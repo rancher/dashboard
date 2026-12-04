@@ -7,7 +7,9 @@ import Loading from '@shell/components/Loading.vue';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { PATCH_CONTENT_TYPE } from '@shell/apis/resources/patch-content-type';
 import { useI18n } from '@shell/composables/useI18n';
-import { ApiRequest, ApiResponse, HTTP_METHOD } from '../types/api-request';
+import { STORE } from '@shell/store/store-types';
+import { ApiBody, ApiRequest, ApiResponse, HTTP_METHOD } from '../types/api-request';
+import { ApiSchema, ApiSchemaField } from '../types/api-schema';
 import { apiPathOf } from '../utils/api-url';
 import { OPERATION, Operation } from '../types/operations';
 import BodyEditor from './BodyEditor.vue';
@@ -19,9 +21,9 @@ const props = defineProps<{
   /** For an action, which of the target's `actions` it runs */
   action?: string,
   /** The response the operation acts on: the resource, or the collection for a create */
-  target: any,
+  target: ApiBody,
   /** The schema of the target's type */
-  schema: any,
+  schema?: ApiSchema,
   /** The api url the page shows */
   currentUrl: string,
   /** What the page shows, which closing the flow goes back to */
@@ -109,7 +111,7 @@ function editSeed(): Record<string, unknown> {
   return copy;
 }
 
-const body = ref<any>(props.operation === OPERATION.EDIT ? editSeed() : undefined);
+const body = ref<ApiBody>(props.operation === OPERATION.EDIT ? editSeed() : undefined);
 
 const patchType = ref<PatchType>(PATCH_TYPE.MERGE);
 const patchTypeOptions = [
@@ -140,23 +142,23 @@ function changePatchType(type: PatchType) {
 const editorKey = computed(() => (props.operation === OPERATION.PATCH && patchType.value === PATCH_TYPE.JSON ? 'json-patch' : 'body'));
 
 const createTypes = computed<string[]>(() => Object.keys(props.target?.createTypes || {}));
-const createType = ref<string>(createTypes.value.includes(props.schema?.id) ? props.schema.id : createTypes.value[0]);
+const createType = ref<string>(props.schema && createTypes.value.includes(props.schema.id) ? props.schema.id : createTypes.value[0]);
 // The schema whose fields make the form: the target's, the type being created (a createTypes choice can change it) or
 // the action's input type
-const bodySchema = ref<any>(props.operation === OPERATION.ACTION ? undefined : props.schema);
+const bodySchema = ref<ApiSchema | undefined>(props.operation === OPERATION.ACTION ? undefined : props.schema);
 const schemaError = ref<{ type: string, message: string }>();
 const seedError = ref<string>();
 const preparing = ref(false);
 
-const get = (url: string) => store.dispatch('management/request', { url, redirectUnauthorized: false });
+const get = (url: string) => store.dispatch(`${ STORE.MANAGEMENT }/request`, { url, redirectUnauthorized: false });
 
 const describeError = (e: any): string => (e?._status ? `${ e._status } ${ e._statusText || '' }`.trim() : e?.message || String(e));
 
 /**
  * The non-null defaults of the fields `include` lets in
  */
-function defaultsOf(fields: Record<string, any> = {}, include: (field: any) => boolean = () => true): Record<string, unknown> {
-  return Object.fromEntries(Object.entries<any>(fields)
+function defaultsOf(fields: Record<string, ApiSchemaField> | null = {}, include: (field: ApiSchemaField) => boolean = () => true): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields || {})
     .filter(([, field]) => include(field) && field?.default !== undefined && field.default !== null)
     .map(([name, field]) => [name, field.default]));
 }
@@ -164,7 +166,7 @@ function defaultsOf(fields: Record<string, any> = {}, include: (field: any) => b
 /**
  * An empty value of a schemaDefinition field's type, filled with what its own definition requires
  */
-function emptyValue(field: any, definitions: Record<string, any>, seen: Set<string>): unknown {
+function emptyValue(field: ApiSchemaField, definitions: Record<string, ApiSchema>, seen: Set<string>): unknown {
   switch (field?.type) {
   case 'string':
     return '';
@@ -177,21 +179,21 @@ function emptyValue(field: any, definitions: Record<string, any>, seen: Set<stri
   case 'map':
     return {};
   default:
-    return definitions[field?.type] ? requiredOf(field.type, definitions, seen) : {};
+    return field?.type && definitions[field.type] ? requiredOf(field.type, definitions, seen) : {};
   }
 }
 
 /**
  * The fields a schemaDefinition marks required, recursively. `seen` stops a definition that contains itself
  */
-function requiredOf(definitionId: string, definitions: Record<string, any>, seen: Set<string>): Record<string, unknown> {
+function requiredOf(definitionId: string, definitions: Record<string, ApiSchema>, seen: Set<string>): Record<string, unknown> {
   if (seen.has(definitionId)) {
     return {};
   }
 
   const next = new Set(seen).add(definitionId);
 
-  return Object.fromEntries(Object.entries<any>(definitions[definitionId]?.resourceFields || {})
+  return Object.fromEntries(Object.entries(definitions[definitionId]?.resourceFields || {})
     .filter(([, field]) => field?.required)
     .map(([name, field]) => [name, emptyValue(field, definitions, next)]));
 }
@@ -202,9 +204,9 @@ function requiredOf(definitionId: string, definitions: Record<string, any>, seen
  * `metadata.namespace`: openapi doesn't mark them required (`generateName` is the alternative), but most creates fail
  * without them
  */
-async function createSeed(type: string, typeSchema: any): Promise<Record<string, unknown>> {
+async function createSeed(type: string, typeSchema?: ApiSchema): Promise<Record<string, unknown>> {
   if (props.apiRoot === '/v3') {
-    return { ...defaultsOf(typeSchema?.resourceFields, (field) => field?.create), ...props.target?.createDefaults };
+    return { ...defaultsOf(typeSchema?.resourceFields, (field) => !!field?.create), ...props.target?.createDefaults };
   }
 
   seedError.value = undefined;
@@ -362,7 +364,7 @@ async function send() {
     const {
       method, url, headers, body
     } = request.value;
-    const res = await store.dispatch('management/request', {
+    const res = await store.dispatch(`${ STORE.MANAGEMENT }/request`, {
       url, method, headers, data: body, redirectUnauthorized: false
     });
 

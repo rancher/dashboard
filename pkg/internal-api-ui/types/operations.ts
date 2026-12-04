@@ -1,3 +1,5 @@
+import { ApiBody } from './api-request';
+
 export const OPERATION = {
   CREATE: 'create',
   EDIT:   'edit',
@@ -15,5 +17,5 @@ export interface OfferedOperation {
   operation: Operation,
   action?: string,
   /** What it runs on when that isn't the response itself: an action on one of a collection's items */
-  target?: any,
+  target?: ApiBody,
 }

@@ -7,14 +7,16 @@ import { Banner } from '@components/Banner';
 import { RcCodeMirror } from '@components/RcCodeMirror';
 import ButtonGroup from '@shell/components/ButtonGroup.vue';
 import { useI18n } from '@shell/composables/useI18n';
+import { ApiBody } from '../types/api-request';
+import { ApiSchemaField } from '../types/api-schema';
 import { Operation } from '../types/operations';
 import SchemaForm from './SchemaForm.vue';
 
 const props = defineProps<{
   /** The request body */
-  value: any,
+  value: ApiBody,
   /** The schema's `resourceFields`, for the form */
-  fields?: Record<string, any> | null,
+  fields?: Record<string, ApiSchemaField> | null,
   operation: Operation,
   /** Only the JSON view, for a body the schema's fields don't describe (a patch) */
   jsonOnly?: boolean,
@@ -25,7 +27,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  'update:value': [value: any],
+  'update:value': [value: ApiBody],
   /** Whether the body can be sent: the JSON parses and the form has no errors */
   'update:valid': [valid: boolean],
   /** Whether the form or the JSON is shown */

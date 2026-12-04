@@ -1,20 +1,20 @@
 import { importTypes } from '@rancher/auto-import';
-import { IPlugin } from '@shell/core/types';
+import { IExtension } from '@shell/core/types';
 import routes from './routing';
 import { addHeaderMenu } from './header-menu';
 import { addResourceAction } from './resource-action';
 import { PAGINATION_CONFIG } from './config/pagination';
 
 // Init the package
-export default function(plugin: IPlugin): void {
+export default function(extension: IExtension): void {
   // Auto-import model, detail, edit from the folders
-  importTypes(plugin);
+  importTypes(extension);
 
-  // Provide plugin metadata from package.json
-  plugin.metadata = require('./package.json');
+  // Provide extension metadata from package.json
+  extension.metadata = require('./package.json');
 
-  plugin.addRoutes(routes);
-  plugin.enableServerSidePagination(PAGINATION_CONFIG);
-  addHeaderMenu(plugin);
-  addResourceAction(plugin);
+  extension.addRoutes(routes);
+  extension.enableServerSidePagination(PAGINATION_CONFIG);
+  addHeaderMenu(extension);
+  addResourceAction(extension);
 }

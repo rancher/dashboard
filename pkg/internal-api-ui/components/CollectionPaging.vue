@@ -7,11 +7,12 @@ import { useI18n } from '@shell/composables/useI18n';
 import {
   COLLECTION_MODE, CollectionMode, PAGE_SIZE_PARAM, queryParams, withParams
 } from '../utils/collection-query';
+import { ApiBody } from '../types/api-request';
 
 const props = defineProps<{
   mode: CollectionMode,
   /** The collection response */
-  response: any,
+  response: ApiBody,
   /** The API url the page requested */
   apiUrl: string,
   /** The page sizes to offer */

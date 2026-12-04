@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useStore } from 'vuex';
 import ResourceLabeledSelect from '@shell/components/form/ResourceLabeledSelect.vue';
-import { MANAGEMENT } from '@shell/config/types';
+import { LOCAL_CLUSTER, MANAGEMENT } from '@shell/config/types';
 import { useI18n } from '@shell/composables/useI18n';
 import { STORE } from '@shell/store/store-types';
 import { PaginationParamFilter } from '@shell/types/store/pagination.types';
@@ -23,7 +23,7 @@ const emit = defineEmits<{
 const { t } = useI18n(useStore());
 
 const root = computed(() => apiRootOf(props.url) || '');
-const cluster = computed(() => (root.value === '/v1' ? 'local' : root.value.match(/^\/k8s\/clusters\/([^/]+)\/v1$/)?.[1]));
+const cluster = computed(() => (root.value === '/v1' ? LOCAL_CLUSTER : root.value.match(/^\/k8s\/clusters\/([^/]+)\/v1$/)?.[1]));
 
 // Every cluster, as an api browser can reach any of them: none hidden for being local or harvester
 const allSettings: ResourceLabeledSelectSettings = { updateResources: (clusters) => clusters.map((c) => ({ value: c.id, label: c.nameDisplay })) };
@@ -51,7 +51,7 @@ function choose(id: string) {
 
   const rest = props.url.slice(root.value.length);
 
-  emit('go', `${ id === 'local' ? '/v1' : `/k8s/clusters/${ id }/v1` }${ rest }`);
+  emit('go', `${ id === LOCAL_CLUSTER ? '/v1' : `/k8s/clusters/${ id }/v1` }${ rest }`);
 }
 </script>
 

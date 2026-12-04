@@ -6,13 +6,15 @@ import { RcButton } from '@components/RcButton';
 import Loading from '@shell/components/Loading.vue';
 import RichTranslation from '@shell/components/RichTranslation.vue';
 import { useI18n } from '@shell/composables/useI18n';
-import { MANAGEMENT } from '@shell/config/types';
+import { LOCAL_CLUSTER, MANAGEMENT } from '@shell/config/types';
+import { STORE } from '@shell/store/store-types';
 import { ROWS_PER_PAGE } from '@shell/store/prefs';
 import paginationUtils from '@shell/utils/pagination-utils';
 import { ucFirst } from '@shell/utils/string';
 import { canViewInApi } from '../utils/view-in-api';
 import { apiPathOf, apiRootOf, apiUrlOf } from '../utils/api-url';
-import { HTTP_METHOD } from '../types/api-request';
+import { ApiBody, HTTP_METHOD } from '../types/api-request';
+import { ApiSchema } from '../types/api-schema';
 import {
   COLLECTION_MODE, CollectionMode, PAGE_SIZE_PARAM, PAGING_PARAMS, queryParams, withParams
 } from '../utils/collection-query';
@@ -66,14 +68,14 @@ const apiRoot = computed(() => apiRootOf(`/${ apiPath.value }`));
 const urlCluster = computed(() => apiPath.value.match(/^k8s\/clusters\/([^/]+)\//)?.[1]);
 
 const loading = ref(false);
-const body = ref<any>();
+const body = ref<ApiBody>();
 const rawText = ref<string>();
 // Loading again what's already shown (a Refresh, or a write flow's changes), rather than a new url
 const refreshing = computed(() => loading.value && !!(body.value || rawText.value));
 const error = ref<{ status?: number, statusText?: string, message?: string }>();
-const schema = ref<any>();
+const schema = ref<ApiSchema>();
 // On a schemaDefinition page, the schema of the type it defines
-const definedSchema = ref<any>();
+const definedSchema = ref<ApiSchema>();
 const references = ref<Record<string, string>>({});
 const operation = ref<OfferedOperation>();
 // Its Collapse all / Expand all are in the heading
@@ -84,10 +86,27 @@ const toolbar = ref<HTMLElement>();
 // Responses that arrive after the user has moved on are dropped
 let latestRequest = 0;
 
-const request = (url: string) => store.dispatch('management/request', { url, redirectUnauthorized: false });
+const request = (url: string) => store.dispatch(`${ STORE.MANAGEMENT }/request`, { url, redirectUnauthorized: false });
+
+/**
+ * A type's schema, or undefined: a type without one (404) or that the user can't read (403) is shown without it.
+ * Any other failure is logged too
+ *
+ * @param type the schema's id
+ * @returns the schema, or undefined
+ */
+function requestSchema(type: string): Promise<ApiSchema | undefined> {
+  return request(`${ apiRoot.value }/schemas/${ type }`).catch((e: any) => {
+    if (![403, 404].includes(e?._status)) {
+      console.info(`internal-api-ui: the schema for ${ type } couldn't be fetched`, e); // eslint-disable-line no-console
+    }
+
+    return undefined;
+  });
+}
 
 // The cluster a steve path is on: `local` for /v1
-const steveCluster = computed(() => (!apiRoot.value || apiRoot.value === '/v3' ? undefined : apiRoot.value.match(/^\/k8s\/clusters\/([^/]+)\/v1$/)?.[1] || 'local'));
+const steveCluster = computed(() => (!apiRoot.value || apiRoot.value === '/v3' ? undefined : apiRoot.value.match(/^\/k8s\/clusters\/([^/]+)\/v1$/)?.[1] || LOCAL_CLUSTER));
 
 // Whether each downstream cluster's steve has its SQL cache (vai), asked once per cluster
 const vaiClusters = ref<Record<string, boolean>>({});
@@ -96,13 +115,21 @@ const vaiChecks: Record<string, Promise<void>> = {};
 function checkVai(): Promise<void> {
   const cluster = steveCluster.value;
 
-  if (!cluster || cluster === 'local') {
+  if (!cluster || cluster === LOCAL_CLUSTER) {
     return Promise.resolve();
   }
 
   // No `ui-sql-cache` feature (a 404) is a steve where it was removed because the cache is always on
   vaiChecks[cluster] = vaiChecks[cluster] || paginationUtils.isDownstreamSteveCacheEnabled({ dispatch: store.dispatch }, cluster)
-    .catch((e: any) => e?._status === 404)
+    .catch((e: any) => {
+      if (e?._status === 404) {
+        return true;
+      }
+
+      console.info(`internal-api-ui: cluster ${ cluster }'s SQL cache couldn't be checked, so its collections get no filter, sort or page controls`, e); // eslint-disable-line no-console
+
+      return false;
+    })
     .then((vai: boolean) => {
       vaiClusters.value = { ...vaiClusters.value, [cluster]: !!vai };
     });
@@ -123,7 +150,7 @@ const collectionMode = computed<CollectionMode | undefined>(() => {
     return COLLECTION_MODE.NORMAN;
   }
 
-  const vai = steveCluster.value === 'local' ? true : vaiClusters.value[steveCluster.value as string];
+  const vai = steveCluster.value === LOCAL_CLUSTER ? true : vaiClusters.value[steveCluster.value as string];
 
   return vai === undefined ? undefined : (vai ? COLLECTION_MODE.STEVE_VAI : COLLECTION_MODE.STEVE_NO_VAI);
 });
@@ -213,24 +240,24 @@ function navigate(url: string) {
 /**
  * The schema of the response's type: what can be done with it
  */
-function loadTypeSchema(response: any): Promise<any> {
+function loadTypeSchema(response: ApiBody): Promise<ApiSchema | undefined> {
   const type = response?.type === 'collection' ? response.resourceType : response?.type;
 
   if (!type || !apiRoot.value) {
     return Promise.resolve(undefined);
   }
 
-  return request(`${ apiRoot.value }/schemas/${ type }`).catch(() => undefined);
+  return requestSchema(type);
 }
 
 /**
  * The collection urls of the types the type's schema references (`reference[cluster]`), to link those values. They only
  * add links, so the response is shown without waiting for them
  */
-async function loadReferences(typeSchema: any, requestId: number) {
+async function loadReferences(typeSchema: ApiSchema | undefined, requestId: number) {
   const referenced: Record<string, string> = {};
 
-  for (const [field, def] of Object.entries<any>(typeSchema?.resourceFields || {})) {
+  for (const [field, def] of Object.entries(typeSchema?.resourceFields || {})) {
     const refType = def?.type?.match(/^(?:array\[)?reference\[(?:.*\/)?([^\]/]+)\]/)?.[1];
 
     if (refType) {
@@ -241,7 +268,7 @@ async function loadReferences(typeSchema: any, requestId: number) {
   const collections: Record<string, string> = {};
 
   await Promise.all([...new Set(Object.values(referenced))].map(async(refType) => {
-    const refSchema = await request(`${ apiRoot.value }/schemas/${ refType }`).catch(() => undefined);
+    const refSchema = await requestSchema(refType);
 
     if (refSchema?.links?.collection) {
       collections[refType] = refSchema.links.collection;
@@ -288,7 +315,7 @@ const pathView = computed<{ view: ResourceView, type?: string } | undefined>(() 
 /**
  * `request` wraps a body that isn't JSON as `{ data: <text> }`, so show that as the text it was
  */
-function showBody(response: any) {
+function showBody(response: ApiBody) {
   if (/json/.test(response?._headers?.['content-type'] || '')) {
     body.value = response;
     rawText.value = undefined;
@@ -333,7 +360,7 @@ async function load() {
     const definedType = pathView.value?.view === RESOURCE_VIEW.SCHEMA_DEFINITION ? pathView.value.type : undefined;
     const [typeSchema, defined] = await Promise.all([
       loadTypeSchema(response),
-      definedType ? request(`${ apiRoot.value }/schemas/${ definedType }`).catch(() => undefined) : undefined,
+      definedType ? requestSchema(definedType) : undefined,
     ]);
 
     if (requestId !== latestRequest) {
@@ -442,7 +469,7 @@ const title = computed(() => {
   }
 
   if (urlCluster.value) {
-    const cluster = store.getters['management/byId'](MANAGEMENT.CLUSTER, urlCluster.value)?.nameDisplay || urlCluster.value;
+    const cluster = store.getters[`${ STORE.MANAGEMENT }/byId`](MANAGEMENT.CLUSTER, urlCluster.value)?.nameDisplay || urlCluster.value;
 
     out = t('internalApiUi.title.inCluster', { title: out, cluster }, true);
   }
@@ -578,8 +605,11 @@ watch(title, (neu) => emit('title', neu), { immediate: true, flush: 'post' });
 
 // The title's cluster name, as only a page of clusters may be in the store
 watch(urlCluster, (id) => {
-  if (id && !store.getters['management/byId'](MANAGEMENT.CLUSTER, id)) {
-    store.dispatch('management/find', { type: MANAGEMENT.CLUSTER, id }).catch(() => {});
+  if (id && !store.getters[`${ STORE.MANAGEMENT }/byId`](MANAGEMENT.CLUSTER, id)) {
+    store.dispatch(`${ STORE.MANAGEMENT }/find`, { type: MANAGEMENT.CLUSTER, id }).catch((e: any) => {
+      // The title then shows the cluster's id
+      console.info(`internal-api-ui: cluster ${ id } couldn't be fetched for its name`, e); // eslint-disable-line no-console
+    });
   }
 }, { immediate: true });
 
