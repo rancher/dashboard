@@ -61,7 +61,7 @@ The dashboard's Internal API page (the built-in extension `pkg/internal-api-ui`)
 
 It's turned on per user by the `View in API` preference (Preferences, Advanced Features). The page is `/c/_/internal-api-global`. It holds several API views as tabs, kept for the browser tab's session (`sessionStorage`); the active one's API url is the page's `api` query param, e.g. `/c/_/internal-api-global?api=/v3/clusters` or `?api=/k8s/clusters/<id>/v1/pods`, so the address bar can be shared. A url arriving there that isn't the active tab's opens a new tab.
 
-The ways in are the header's three dot menu (View Internal API), a resource's action menu (View in Internal API) and the API Endpoints on Account & API Keys.
+The ways in are the header's three dot menu (View Internal API) and a resource's action menu (View in Internal API, added by the extension). The shell's own View in API, beside it, still opens the resource's `links.self` in a new tab.
 
 Until it's removed from the server, Rancher also serves its older [api-ui](https://github.com/rancher/api-ui) when a browser requests `/v3` or `/v1` directly. The dashboard dev server proxies those paths (and `/api-ui`) to the Rancher install, so it shows there too.
 
