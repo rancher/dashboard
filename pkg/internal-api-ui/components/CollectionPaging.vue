@@ -95,7 +95,7 @@ const position = computed(() => (norman.value ? '' : t('internalApiUi.collection
 
 const total = computed<number | undefined>(() => (norman.value ? props.response?.pagination?.total : count.value));
 
-const sizeOptions = computed(() => [...new Set([...props.pageSizeOptions, ...(pageSize.value ? [pageSize.value] : [])])]
+const sizeOptions = computed(() => Array.from(new Set([...props.pageSizeOptions, ...(pageSize.value ? [pageSize.value] : [])]))
   .sort((a, b) => a - b)
   .map((size) => ({ label: String(size), value: size })));
 

@@ -283,7 +283,7 @@ async function loadReferences(typeSchema: ApiSchema | undefined, requestId: numb
 
   const collections: Record<string, string> = {};
 
-  await Promise.all([...new Set(Object.values(referenced))].map(async(refType) => {
+  await Promise.all(Array.from(new Set(Object.values(referenced))).map(async(refType) => {
     const refSchema = await requestSchema(refType);
 
     if (refSchema?.links?.collection) {

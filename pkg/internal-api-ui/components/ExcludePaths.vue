@@ -22,7 +22,7 @@ const paths = computed(() => queryParams(props.apiUrl).filter(([key]) => key ===
 
 // The paths chosen here are also the ones later urls start with
 function update(value: string[]) {
-  const chosen = [...new Set((value || []).map((path) => path.trim()).filter(Boolean))];
+  const chosen = Array.from(new Set((value || []).map((path) => path.trim()).filter(Boolean)));
 
   writeSettings({ exclude: chosen });
   emit('navigate', withParams(props.apiUrl, { [EXCLUDE_PARAM]: chosen }));

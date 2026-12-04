@@ -152,7 +152,7 @@ function setNull(checked: boolean) {
     emit('update:value', null);
   } else {
     raw.value = '';
-    emit('update:value', kind.value === FIELD_KIND.BOOLEAN ? false : parsed.value.value);
+    emit('update:value', parsed.value.value);
   }
 }
 
