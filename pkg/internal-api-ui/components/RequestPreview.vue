@@ -147,10 +147,13 @@ const preview = computed(() => (format.value === PREVIEW_FORMAT.CURL ? curl.valu
 </template>
 
 <style lang="scss" scoped>
+// Fills the height its parent gives it, the request scrolling inside. Never shorter than the preview box's minimum, so
+// the buttons stay below it and the page scrolls instead
 .request-preview {
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
+  flex: 1;
 
   .heading {
     display: flex;
@@ -165,8 +168,17 @@ const preview = computed(() => (format.value === PREVIEW_FORMAT.CURL ? curl.valu
 
   .preview {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 200px;
+    // Its minimum is the 200px, not the length of the request in it
+    contain: size;
 
     pre {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
       margin: 0;
       white-space: pre-wrap;
       word-break: break-all;
