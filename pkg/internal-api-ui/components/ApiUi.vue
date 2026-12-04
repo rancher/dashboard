@@ -642,7 +642,10 @@ watch([apiUrl, enabled], async() => {
     />
 
     <template v-else-if="enabled">
-      <div class="view">
+      <div
+        class="view"
+        :class="{ writing: !!operation }"
+      >
         <div class="main">
           <div class="heading">
             <h1
@@ -762,7 +765,7 @@ watch([apiUrl, enabled], async() => {
 
         <!-- What can be done with the view. Once the first response is in, so Refresh doesn't show before what goes with it -->
         <aside
-          v-if="body || error || rawText"
+          v-if="(body || error || rawText) && !operation"
           class="side"
           :class="{ refreshing }"
           :inert="refreshing || undefined"
@@ -770,13 +773,13 @@ watch([apiUrl, enabled], async() => {
         >
           <ViewActions
             :loading="loading"
-            :operations="operation ? [] : operations"
+            :operations="operations"
             @reload="load"
             @operation="chooseOperation"
           />
 
           <ExcludePaths
-            v-if="excludable && !operation"
+            v-if="excludable"
             :api-url="apiUrl"
             @navigate="navigate"
           />
@@ -839,6 +842,10 @@ watch([apiUrl, enabled], async() => {
     grid-template-columns: minmax(0, 1fr) 320px;
     grid-template-rows: minmax(0, 1fr);
     gap: var(--gap-md);
+
+    &.writing {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .main, .side {
