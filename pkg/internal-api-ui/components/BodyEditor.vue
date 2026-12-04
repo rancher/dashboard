@@ -41,7 +41,8 @@ type EditorView = typeof EDITOR_VIEW[keyof typeof EDITOR_VIEW];
 
 const { t } = useI18n(useStore());
 
-const view = ref<EditorView>(props.jsonOnly ? EDITOR_VIEW.JSON : EDITOR_VIEW.FORM);
+// Without fields the form has nothing to show but why, so JSON comes first
+const view = ref<EditorView>(props.jsonOnly || !props.fields ? EDITOR_VIEW.JSON : EDITOR_VIEW.FORM);
 const views = [
   { label: t('internalApiUi.editor.form', {}, true), value: EDITOR_VIEW.FORM },
   { label: t('internalApiUi.editor.json', {}, true), value: EDITOR_VIEW.JSON },
