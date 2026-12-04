@@ -574,3 +574,157 @@ describe('harvester machine config: storage options', () => {
     });
   });
 });
+
+describe('harvester machine config: Windows machines', () => {
+  const QGA_USER_DATA = '#cloud-config\npackage_update: true\npackages:\n  - qemu-guest-agent\nruncmd:\n  - - systemctl\n    - enable\n    - --now\n    - qemu-guest-agent.service\n';
+
+  describe('fetchHasMachineOS', () => {
+    const run = async(pathExists: boolean, fail = false) => {
+      const pathExistsInSchema = jest.fn(() => pathExists);
+      const fetchResourceFields = jest.fn().mockImplementation(() => (fail ? Promise.reject(new Error('no access')) : Promise.resolve()));
+      const ctx = {
+        hasMachineOS: false,
+        $store:       {
+          getters: {
+            'management/schemaFor':          () => ({ fetchResourceFields }),
+            'management/pathExistsInSchema': pathExistsInSchema,
+          }
+        },
+      };
+
+      await harvester.methods.fetchHasMachineOS.call(ctx);
+
+      if (!fail) {
+        expect(pathExistsInSchema).toHaveBeenCalledWith(HCI.HARVESTER_CONFIG, 'guestOs');
+      }
+
+      return ctx.hasMachineOS;
+    };
+
+    it('should show the OS selector when the driver schema has the guestOs field', async() => {
+      expect(await run(true)).toStrictEqual(true);
+    });
+
+    it('should hide the OS selector with a driver that does not support Windows', async() => {
+      expect(await run(false)).toStrictEqual(false);
+    });
+
+    it('should hide the OS selector when the schema cannot be read', async() => {
+      expect(await run(true, true)).toStrictEqual(false);
+    });
+  });
+
+  describe('isWindows', () => {
+    it.each([
+      ['windows', true],
+      ['linux', false],
+      [undefined, false],
+    ])('guestOs=%p -> %p', (guestOs, expected) => {
+      expect(harvester.computed.isWindows.call({ value: { guestOs } })).toBe(expected);
+    });
+  });
+
+  describe('data', () => {
+    const addCloudConfigComment = jest.fn(() => QGA_USER_DATA);
+
+    it('should start a new pool without user data (copied from a Windows pool) with the guest agent', () => {
+      const value: any = {};
+      const data = harvester.data.call({
+        mode: _EDIT, value, addCloudConfigComment, hasInstallAgent: () => false
+      });
+
+      expect(data.installAgent).toBe(true);
+      expect(data.userData).toStrictEqual(QGA_USER_DATA);
+      expect(value.userData).toBeDefined();
+    });
+
+    it('should keep the user data of an existing pool', () => {
+      const data = harvester.data.call({
+        mode: _EDIT, value: { id: 'fleet-default/nc-x', userData: '' }, addCloudConfigComment, hasInstallAgent: () => false
+      });
+
+      expect(data.installAgent).toBe(false);
+      expect(data.userData).toStrictEqual('');
+    });
+  });
+
+  describe('updateAgent', () => {
+    const agentCtx = (userData: string) => {
+      const ctx: any = { userData, $refs: {} };
+
+      ctx.addGuestAgent = harvester.methods.addGuestAgent.bind(ctx);
+      ctx.deleteGuestAgent = harvester.methods.deleteGuestAgent.bind(ctx);
+      ctx.deleteYamlDocProp = harvester.methods.deleteYamlDocProp.bind(ctx);
+      ctx.hasCloudConfigComment = harvester.methods.hasCloudConfigComment.bind(ctx);
+
+      return ctx;
+    };
+
+    it('should remove the guest agent stanza even when the user data editor is not rendered', () => {
+      const ctx = agentCtx(QGA_USER_DATA);
+
+      harvester.methods.updateAgent.call(ctx, false);
+
+      expect(ctx.userData).not.toContain('qemu-guest-agent');
+      expect(ctx.userData.startsWith('#cloud-config')).toBe(true);
+    });
+
+    it('should restore the guest agent stanza even when the user data editor is not rendered', () => {
+      const ctx = agentCtx('#cloud-config\npackage_update: true\n');
+
+      harvester.methods.updateAgent.call(ctx, true);
+
+      expect(ctx.userData).toContain('qemu-guest-agent');
+      expect(ctx.userData).toContain('systemctl');
+    });
+  });
+
+  describe('watch isWindows', () => {
+    const { handler } = harvester.watch.isWindows;
+
+    it('should run on init, so a pool that starts as Windows loses the guest agent stanza', () => {
+      expect(harvester.watch.isWindows.immediate).toBe(true);
+
+      const ctx = {
+        installAgent: true, disabledEdit: false, updateAgent: jest.fn()
+      };
+
+      handler.call(ctx, true, undefined);
+
+      expect(ctx.installAgent).toBe(false);
+      expect(ctx.updateAgent).toHaveBeenCalledWith(false);
+    });
+
+    it('should restore the guest agent when switching back to Linux', () => {
+      const ctx = {
+        installAgent: false, disabledEdit: false, updateAgent: jest.fn()
+      };
+
+      handler.call(ctx, false, true);
+
+      expect(ctx.installAgent).toBe(true);
+      expect(ctx.updateAgent).toHaveBeenCalledWith(true);
+    });
+
+    it('should not touch the user data of a Linux pool on init', () => {
+      const ctx = {
+        installAgent: false, disabledEdit: false, updateAgent: jest.fn()
+      };
+
+      handler.call(ctx, false, undefined);
+
+      expect(ctx.updateAgent).not.toHaveBeenCalled();
+    });
+
+    it('should not rewrite the user data of an existing pool', () => {
+      const ctx = {
+        installAgent: true, disabledEdit: true, updateAgent: jest.fn()
+      };
+
+      handler.call(ctx, true, undefined);
+
+      expect(ctx.installAgent).toBe(true);
+      expect(ctx.updateAgent).not.toHaveBeenCalled();
+    });
+  });
+});
