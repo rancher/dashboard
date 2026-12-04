@@ -646,9 +646,9 @@ export type ExtensionTheme = {
    */
   key: string;
   /**
-   * Label shown in the theme choosers
+   * Translation key for the label shown in the theme choosers. Add it to the extension's own translations (`l10n/`)
    */
-  label: string;
+  labelKey: string;
 };
 
 /**
@@ -688,7 +688,7 @@ export interface IExtension extends IExtensionProducts {
    * Validate them against every Rancher major and minor release.
    *
    * @param theme.key Unique key for the theme. Must not contain `/`
-   * @param theme.label Label shown in the theme choosers
+   * @param theme.labelKey Translation key for the label shown in the theme choosers
    * @param theme.load Function that dynamically loads the theme's stylesheet, e.g. () => import('./theme.scss')
    */
   addTheme(theme: ExtensionTheme & { load: Function }): void;

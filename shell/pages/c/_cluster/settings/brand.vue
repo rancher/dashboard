@@ -161,7 +161,7 @@ export default {
     themeOptions() {
       const options = [
         { label: this.t('branding.theme.default'), value: '' },
-        ...this.extensionThemes.map(({ key, label }) => ({ label, value: key }))
+        ...this.extensionThemes.map(({ key, labelKey }) => ({ label: this.t(labelKey), value: key }))
       ];
 
       if (this.extensionBrand && !this.extensionThemes.find(({ key }) => key === this.extensionBrand)) {
