@@ -147,6 +147,10 @@ export function uiPluginAnnotation(chart, name) {
 // as supporting the first three lines of the new scheme rather than refusing them outright.
 export const INFERRED_SHELL_VERSION_RANGE = '>= 217.0.0 < 220.0.0';
 
+// The Shell line that an extension carrying only the retired annotation must claim before we
+// infer anything for it. Every extension published since Rancher 2.10 was built against 3.x.
+export const LEGACY_SHELL_RANGE = '>= 3.0.0 < 4.0.0';
+
 /**
  * The Shell range an extension requires.
  *
@@ -164,7 +168,22 @@ export function requiredShellVersion(annotations) {
     return declared;
   }
 
-  return annotations?.[UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION] ? INFERRED_SHELL_VERSION_RANGE : undefined;
+  const retired = annotations?.[UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION];
+
+  if (!retired) {
+    return undefined;
+  }
+
+  // The inference says "this was built against the 3.x Shell line", so only honour it when the
+  // extension actually claims 3.x. An older chart declaring `< 3.0.0` or `>= 2.0.0 < 3.0.0` is
+  // from the Vue 2 era and never ran on a 3.x Shell, let alone a 2NN one — inferring on the
+  // annotation's presence alone would mark those installable on 2.17-2.19 and fail at runtime.
+  try {
+    return semver.intersects(retired, LEGACY_SHELL_RANGE) ? INFERRED_SHELL_VERSION_RANGE : undefined;
+  } catch (e) {
+    // An unparseable range tells us nothing about what the extension supports
+    return undefined;
+  }
 }
 
 /**

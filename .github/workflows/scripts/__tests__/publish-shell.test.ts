@@ -1,0 +1,222 @@
+/* eslint-disable @typescript-eslint/no-var-requires */
+// Unit tests for shell/scripts/publish-shell.sh, covering which npm dist-tag a publish lands on
+// and when `latest` is allowed to follow it. They live here rather than beside the script because
+// Jest ignores shell/scripts/ (see modulePathIgnorePatterns in jest.config.js).
+//
+// The script runs for real against a throwaway checkout, with `npm` and `curl` replaced by shims
+// on PATH: `npm` records what it was asked to do instead of doing it, and `curl` returns the
+// branches-metadata.json that is_ga_line would otherwise fetch from GitHub.
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const SCRIPTS = path.resolve(__dirname, '../../../../shell/scripts');
+
+interface Fixture {
+  shellVersion?: string;
+  creatorsVersion?: string;
+  /** the topmost non-eol release branch in the metadata the script reads, i.e. the GA line */
+  gaBranch?: string;
+}
+
+interface Run {
+  code: number;
+  output: string;
+  /** every command the npm shim was asked to run, in order */
+  npm: string[];
+}
+
+const fixtures: string[] = [];
+
+const makeFixture = (fixture: Fixture = {}): string => {
+  const { shellVersion = '217.0.0', creatorsVersion = '217.0.0', gaBranch = 'release-2.17' } = fixture;
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-shell-'));
+
+  fixtures.push(root);
+
+  const write = (rel: string, contents: string, mode?: number) => {
+    const target = path.join(root, rel);
+
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, contents, mode === undefined ? undefined : { mode });
+  };
+
+  // the script refuses to run without an install, and copies the components into the Shell
+  fs.mkdirSync(path.join(root, 'node_modules'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'pkg/rancher-components/src/components'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'shell/scripts'), { recursive: true });
+
+  ['publish-shell.sh', 'release-line.sh', 'record-deps.js'].forEach((file) => {
+    fs.copyFileSync(path.join(SCRIPTS, file), path.join(root, 'shell/scripts', file));
+  });
+
+  // typegen runs a real build of the Shell types, which has no bearing on the tag a publish lands on
+  write('shell/scripts/typegen.sh', '#!/usr/bin/env bash\nexit 0\n', 0o755);
+
+  write('package.json', JSON.stringify({ name: 'dashboard', version: '0.0.0' }));
+  write('shell/package.json', JSON.stringify({ name: '@rancher/shell', version: shellVersion }));
+  write('creators/extension/package.json', JSON.stringify({ name: '@rancher/create-extension', version: creatorsVersion }));
+
+  write('metadata.json', JSON.stringify({
+    branches: {
+      master:          { milestone: { version: 'v2.18.0' } },
+      [gaBranch]:      {},
+      'release-2.10':  { eol: true },
+    }
+  }));
+
+  write('bin/npm', '#!/usr/bin/env bash\necho "$*" >> "$NPM_LOG"\n', 0o755);
+  write('bin/curl', `#!/usr/bin/env bash\ncat "${ path.join(root, 'metadata.json') }"\n`, 0o755);
+
+  return root;
+};
+
+const publish = (root: string, tag: string, { toNpm = true, dryRun = false } = {}): Run => {
+  const npmLog = path.join(root, 'npm.log');
+
+  fs.writeFileSync(npmLog, '');
+
+  const options = {
+    cwd:      root,
+    encoding: 'utf8',
+    env:      {
+      ...process.env,
+      PATH:         `${ path.join(root, 'bin') }${ path.delimiter }${ process.env.PATH }`,
+      NPM_LOG:      npmLog,
+      NPM_REGISTRY: 'http://127.0.0.1:4873',
+      TAG:          tag,
+      DRY_RUN:      dryRun ? 'true' : '',
+    },
+  };
+  const args = [path.join(root, 'shell/scripts/publish-shell.sh'), ...toNpm ? ['--npm'] : []];
+
+  let code = 0;
+  let output = '';
+
+  try {
+    output = execFileSync('bash', args, options);
+  } catch (e: any) {
+    code = e.status;
+    output = `${ e.stdout ?? '' }${ e.stderr ?? '' }`;
+  }
+
+  return {
+    code, output, npm: fs.readFileSync(npmLog, 'utf8').split('\n').filter(Boolean)
+  };
+};
+
+const publishCall = (run: Run): string => run.npm.find((call) => call.startsWith('publish')) ?? '';
+const latestMoves = (run: Run): string[] => run.npm.filter((call) => call.startsWith('dist-tag add'));
+
+afterAll(() => fixtures.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
+
+describe('publish-shell.sh', () => {
+  describe('the tag a publish lands on', () => {
+    it('publishes a Shell release under its own line', () => {
+      const run = publish(makeFixture(), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--tag rancher-2.17');
+    });
+
+    it('publishes the creators package the same way', () => {
+      const run = publish(makeFixture(), 'creators-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--tag rancher-2.17');
+    });
+
+    it('publishes a pre-release under latest-pre-release', () => {
+      const run = publish(makeFixture({ shellVersion: '218.0.0-rc.1' }), 'shell-pkg-v218.0.0-rc.1');
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--tag latest-pre-release');
+    });
+  });
+
+  describe('pointing `latest` at the GA line', () => {
+    it('moves latest when a release is published from the GA line', () => {
+      const run = publish(makeFixture(), 'shell-pkg-v217.0.0');
+
+      expect(run.output).toContain('2.17 is the GA line');
+      expect(latestMoves(run)).toStrictEqual(['dist-tag add @rancher/shell@217.0.0 latest --registry https://registry.npmjs.org']);
+    });
+
+    it('does not move latest for a pre-release, even on the GA line', () => {
+      // A release branch is allowed to publish a release candidate — only master is stopped from
+      // doing so — and `latest` is what a plain `yarn add @rancher/shell` resolves to.
+      const run = publish(makeFixture({ shellVersion: '217.1.0-rc.1' }), 'shell-pkg-v217.1.0-rc.1');
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--tag latest-pre-release');
+      expect(latestMoves(run)).toStrictEqual([]);
+    });
+
+    it('does not move latest from a line that is not the GA one', () => {
+      const run = publish(makeFixture({ gaBranch: 'release-2.18' }), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--tag rancher-2.17');
+      expect(latestMoves(run)).toStrictEqual([]);
+    });
+
+    it('does not move latest on a dry run', () => {
+      const run = publish(makeFixture(), 'shell-pkg-v217.0.0', { dryRun: true });
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--dry-run');
+      expect(latestMoves(run)).toStrictEqual([]);
+    });
+
+    it('does not move latest when publishing to a local registry', () => {
+      const run = publish(makeFixture(), 'shell-pkg-v217.0.0', { toNpm: false });
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--registry http://127.0.0.1:4873');
+      expect(latestMoves(run)).toStrictEqual([]);
+    });
+  });
+
+  describe('versions that name no release line', () => {
+    it.each([
+      // the legacy 3.x Shell, a pre-scheme pre-release, and the throwaway version the workflows
+      // use when publishing to a local registry
+      ['3.0.17'],
+      ['3.0.17-rc.1'],
+      ['99.99.99'],
+    ])('refuses to publish %p to the public registry', (version) => {
+      const run = publish(makeFixture({ shellVersion: version }), `shell-pkg-v${ version }`);
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('it names no release line');
+      expect(run.npm).toStrictEqual([]);
+    });
+
+    it('still publishes them to a local registry, which is what the workflow tests do', () => {
+      const run = publish(makeFixture({ shellVersion: '99.99.99' }), 'shell-pkg-v99.99.99', { toNpm: false });
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--registry http://127.0.0.1:4873');
+      expect(latestMoves(run)).toStrictEqual([]);
+    });
+  });
+
+  describe('the tag it is given', () => {
+    it('refuses to run without a TAG', () => {
+      const run = publish(makeFixture(), '');
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('You need to set the TAG variable first');
+    });
+
+    it('refuses a tag naming a package it does not publish', () => {
+      const run = publish(makeFixture(), 'rancher-components-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('something went wrong with the tagging name');
+      expect(run.npm).toStrictEqual([]);
+    });
+  });
+});
