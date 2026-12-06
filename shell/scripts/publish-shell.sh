@@ -69,11 +69,15 @@ function publish() {
 
   # Always pass --tag explicitly so a publish can never fall through to npm's implicit `latest`
   DIST_TAG=$(npm_dist_tag "$PKG_VERSION")
+  RELEASE_LINE=$(release_line_from_version "$PKG_VERSION")
 
-  # A release-line version never resolves to `latest`, so reaching here means a version that
-  # names no line at all — which would take `latest` by accident rather than because it is GA.
-  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ "$DIST_TAG" == "latest" ]; then
-    echo "Refusing to publish ${PKG_VERSION} to ${NPM_REGISTRY} as 'latest': it names no release line. Shell and creators publish to their line (rancher-2.NN), and 'latest' is pointed at the GA line after the publish."
+  # Everything published to the public registry belongs to a release line, and its tag comes from
+  # that line. A version naming no line lands on a global tag — `latest` for a stable one,
+  # `pre-release` for a pre-scheme pre-release like 3.0.17-rc.1 — by accident rather than because
+  # it is GA. check-package-tag-version.sh refuses these too, but this script can be run by hand
+  # with --npm, so it does not rely on that.
+  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ -z "$RELEASE_LINE" ]; then
+    echo "Refusing to publish ${PKG_VERSION} to ${NPM_REGISTRY} under '${DIST_TAG}': it names no release line. Shell and creators are versioned 2NN.x.y from Rancher 2.17 onwards and publish to their own line (rancher-2.NN); 'latest' is pointed at the GA line after the publish."
     exit 1
   fi
 
@@ -115,12 +119,14 @@ function publish() {
   # cutting a release branch makes it the topmost line, so its first publish takes `latest` on
   # its own. The line tag is written every time, so a line that stops being GA keeps a line tag
   # that is current rather than one frozen at its first release.
-  LINE=$(release_line_from_version "$PKG_VERSION")
-
-  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ "${DRY_RUN}" != "true" ] && [ -n "$LINE" ] && is_ga_line "$LINE"; then
+  #
+  # Pre-releases are excluded. A release branch is allowed to publish one — the line tag check
+  # only stops that on master — and it belongs on `latest-pre-release`, not on the tag every
+  # plain `yarn add @rancher/shell` resolves to.
+  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ "${DRY_RUN}" != "true" ] && [[ $PKG_VERSION != *"-"* ]] && is_ga_line "$RELEASE_LINE"; then
     NPM_PKG_NAME=$(jq -r .name "${FOLDER}/package.json")
 
-    echo "${LINE} is the GA line, pointing 'latest' at ${NPM_PKG_NAME}@${PKG_VERSION}"
+    echo "${RELEASE_LINE} is the GA line, pointing 'latest' at ${NPM_PKG_NAME}@${PKG_VERSION}"
     npm dist-tag add "${NPM_PKG_NAME}@${PKG_VERSION}" latest --registry "$NPM_REGISTRY"
   fi
 }

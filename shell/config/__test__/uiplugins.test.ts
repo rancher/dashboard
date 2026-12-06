@@ -162,14 +162,28 @@ describe('uiPlugins Config methods', () => {
     it('should ignore the value of the retired ui-extensions-version annotation', () => {
       const { shouldNotLoadPlugin } = require('./../uiplugins');
 
-      // `>=4.0.0` would have blocked this under the old gate. Only its presence matters now,
-      // and it stands in for the inferred range, which this Shell is inside.
+      // This is the regression guard for the retired gate. `>= 3.0.0 < 4.0.0` is what every
+      // extension in the catalogue declares, and the running Shell is 217 — so if the old
+      // comparison were ever restored this extension would be refused and the test would fail.
       const legacyPlugin = {
         ...basePluginResource,
-        metadata: { [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '>=4.0.0' }
+        metadata: { [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '>= 3.0.0 < 4.0.0' }
       };
 
       expect(shouldNotLoadPlugin(legacyPlugin, compatibleEnv, [])).toBe(false);
+    });
+
+    it('should refuse an extension whose retired annotation never claimed a 3.x Shell', () => {
+      const { shouldNotLoadPlugin } = require('./../uiplugins');
+
+      // A Vue 2 era chart. Inferring on the annotation's presence alone would mark it
+      // installable on 2.17-2.19 and let it fail at runtime.
+      const vue2Plugin = {
+        ...basePluginResource,
+        metadata: { [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '< 3.0.0' }
+      };
+
+      expect(shouldNotLoadPlugin(vue2Plugin, compatibleEnv, [])).toBe('plugins.error.shellVersionMissing');
     });
 
     it('should stop loading inferred extensions once the Shell moves past the inferred range', () => {
