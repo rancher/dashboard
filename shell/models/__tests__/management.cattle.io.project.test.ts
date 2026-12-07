@@ -58,4 +58,68 @@ describe('class Project', () => {
       });
     });
   });
+
+  describe('normanNewProject resource quota cleanup', () => {
+    const createProjectWithQuotas = (spec: Record<string, any>) => {
+      const setResourceQuotas = jest.fn();
+      const normanProject = {
+        setAnnotations: jest.fn(),
+        setLabels:      jest.fn(),
+        setResourceQuotas,
+      };
+      const ctx = {
+        getters:     { schemaFor: () => ({ attributes: { namespaced: true } }) },
+        rootGetters: {
+          currentCluster:     { id: 'local' },
+          'auth/principalId': 'local://user',
+        },
+        dispatch: jest.fn().mockResolvedValue(normanProject),
+      };
+
+      const project = new Project({
+        type:     MANAGEMENT.PROJECT,
+        metadata: { annotations: {}, labels: {} },
+        spec:     { displayName: 'test-proj', ...spec },
+      }, ctx);
+
+      return { project, setResourceQuotas };
+    };
+
+    it('should strip empty extended quota limits and remove empty extended objects while preserving valid and zero limits', async() => {
+      const { project, setResourceQuotas } = createProjectWithQuotas({
+        resourceQuota: {
+          limit: {
+            configMaps: '10',
+            pods:       '',
+            secrets:    0,
+            extended:   {
+              'count/deployments.apps': '5',
+              'count/jobs.batch':       '',
+              'count/cronjobs.batch':   null,
+              'count/zero':             '0',
+            },
+          },
+          usedLimit: { extended: { 'count/deployments.apps': '' } },
+        },
+        namespaceDefaultResourceQuota: { limit: { extended: { 'count/deployments.apps': '   ' } } },
+      });
+
+      await project.normanNewProject;
+
+      expect(setResourceQuotas).toHaveBeenCalledWith(expect.objectContaining({
+        resourceQuota: {
+          limit: {
+            configMaps: '10',
+            secrets:    0,
+            extended:   {
+              'count/deployments.apps': '5',
+              'count/zero':             '0',
+            },
+          },
+          usedLimit: null,
+        },
+        namespaceDefaultResourceQuota: null,
+      }));
+    });
+  });
 });

@@ -95,6 +95,50 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
         .expectToBeEnabled();
     }));
 
+    it('disables Create until all required Project Resource Quota fields are filled', () => {
+      projectsNamespacesPage.baseResourceList().masthead().create();
+
+      createProjectPage.resourceDetail().createEditView().nameNsDescription()
+        .name()
+        .set('test-quota-16799');
+      createProjectPage.resourceDetail().createEditView()
+        .createButton()
+        .expectToBeEnabled();
+
+      createProjectPage.tabResourceQuotas().click();
+      createProjectPage.btnAddResource().click();
+
+      createProjectPage.resourceDetail().createEditView()
+        .createButton()
+        .expectToBeDisabled();
+
+      createProjectPage.inputResourceIdentifier().set('count/deployments.apps');
+      createProjectPage.inputProjectLimit().set('10');
+      createProjectPage.resourceDetail().createEditView()
+        .createButton()
+        .expectToBeDisabled();
+
+      createProjectPage.inputNamespaceDefaultLimit().set('5');
+      createProjectPage.resourceDetail().createEditView()
+        .createButton()
+        .expectToBeEnabled();
+
+      createProjectPage.inputProjectLimit().clear();
+      createProjectPage.resourceDetail().createEditView()
+        .createButton()
+        .expectToBeDisabled();
+
+      createProjectPage.selectResourceType(1);
+      createProjectPage.resourceDetail().createEditView()
+        .createButton()
+        .expectToBeDisabled();
+
+      createProjectPage.inputProjectLimit().set('10');
+      createProjectPage.resourceDetail().createEditView()
+        .createButton()
+        .expectToBeEnabled();
+    });
+
     qase(5528, it('displays an error message when submitting a form with errors', () => {
       projectsNamespacesPage.baseResourceList().masthead().create();
 
@@ -104,11 +148,12 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
       createProjectPage.tabResourceQuotas().click();
       createProjectPage.btnAddResource().click();
       createProjectPage.selectResourceType(1);
-      createProjectPage.inputProjectLimit().set('50');
+      createProjectPage.inputProjectLimit().set('10');
+      createProjectPage.inputNamespaceDefaultLimit().set('50');
       createProjectPage.resourceDetail().createEditView()
         .create();
 
-      createProjectPage.bannerError(0).should('be.visible').contains('does not have all fields defined on a resourceQuota');
+      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds resourceQuota');
       createProjectPage.bannerError(0).should('have.length', 1);
     }));
 
@@ -121,17 +166,18 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
       createProjectPage.tabResourceQuotas().click();
       createProjectPage.btnAddResource().click();
       createProjectPage.selectResourceType(1);
-      createProjectPage.inputProjectLimit().set('50');
+      createProjectPage.inputProjectLimit().set('10');
+      createProjectPage.inputNamespaceDefaultLimit().set('50');
       createProjectPage.resourceDetail().createEditView()
         .create();
 
-      createProjectPage.bannerError(0).should('be.visible').contains('does not have all fields defined on a resourceQuota');
+      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds resourceQuota');
       createProjectPage.bannerError(0).should('have.length', 1);
 
       createProjectPage.resourceDetail().createEditView()
         .create();
 
-      createProjectPage.bannerError(0).should('be.visible').contains('does not have all fields defined on a resourceQuota');
+      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds resourceQuota');
       createProjectPage.bannerError(0).should('have.length', 1);
       createProjectPage.bannerError(1).should('have.length', 0);
     }));
@@ -147,7 +193,8 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
       createProjectPage.tabResourceQuotas().click();
       createProjectPage.btnAddResource().click();
       createProjectPage.selectResourceType(1);
-      createProjectPage.inputProjectLimit().set('50');
+      createProjectPage.inputProjectLimit().set('10');
+      createProjectPage.inputNamespaceDefaultLimit().set('50');
       createProjectPage.resourceDetail().createEditView()
         .create();
 
@@ -161,13 +208,13 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
         .create();
 
       // Assert that there is only a single error message
-      createProjectPage.bannerError(0).should('be.visible').contains('does not have all fields defined on a resourceQuota');
+      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds resourceQuota');
       createProjectPage.bannerError(0).should('have.length', 1);
       createProjectPage.bannerError(1).should('have.length', 0);
 
       // resolve the first error
       createProjectPage.tabResourceQuotas().click();
-      createProjectPage.inputNamespaceDefaultLimit().set('50');
+      createProjectPage.inputNamespaceDefaultLimit().set('10');
       createProjectPage.resourceDetail().createEditView()
         .create();
 

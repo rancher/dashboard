@@ -52,6 +52,10 @@ export class ProjectCreateEditPagePo extends BaseDetailPagePo {
     return this.self().getId('btn-add-resource');
   }
 
+  inputResourceIdentifier() {
+    return new LabeledInputPo(cy.get('[data-testid="projectrow-custom-type-input"]'));
+  }
+
   inputProjectLimit() {
     return new LabeledInputPo(cy.get('[data-testid="projectrow-project-quota-input"]'));
   }

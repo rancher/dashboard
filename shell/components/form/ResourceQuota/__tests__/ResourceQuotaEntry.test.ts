@@ -3,7 +3,7 @@ import { createStore } from 'vuex';
 import ResourceQuotaEntry from '@shell/components/form/ResourceQuota/ResourceQuotaEntry.vue';
 import { LabeledInput } from '@components/Form/LabeledInput';
 import { RcButton } from '@components/RcButton';
-import { TYPES } from '@shell/components/form/ResourceQuota/shared';
+import { TYPES, isEmptyLimit } from '@shell/components/form/ResourceQuota/shared';
 
 describe('component: ResourceQuotaEntry', () => {
   const store = createStore({});
@@ -131,9 +131,10 @@ describe('component: ResourceQuotaEntry', () => {
     describe('validation rule behavior for custom type', () => {
       it.each([
         ['', 'resourceQuota.errors.customTypeRequired'],
+        ['   ', 'resourceQuota.errors.customTypeRequired'],
         [null, 'resourceQuota.errors.customTypeRequired'],
         [undefined, 'resourceQuota.errors.customTypeRequired'],
-      ])('should return an error message for falsy value "%s"', (value, expectedError) => {
+      ])('should return an error message for empty value %p', (value, expectedError) => {
         const wrapper = createWrapper({ resourceType: TYPES.EXTENDED });
         const [rule] = (wrapper.vm as any).customTypeRules;
 
@@ -150,6 +151,70 @@ describe('component: ResourceQuotaEntry', () => {
 
         expect(rule(value)).toBeUndefined();
       });
+
+      it('should return an empty array in view mode even for custom type', () => {
+        const wrapper = createWrapper({ resourceType: TYPES.EXTENDED, mode: 'view' });
+
+        expect((wrapper.vm as any).customTypeRules).toStrictEqual([]);
+      });
+    });
+  });
+
+  describe('computed: projectLimitRules and namespaceDefaultLimitRules', () => {
+    it.each([
+      ['projectLimitRules', 'resourceQuota.errors.projectLimitRequired'],
+      ['namespaceDefaultLimitRules', 'resourceQuota.errors.namespaceDefaultLimitRequired'],
+    ])('%s should return an empty array in view mode', (computedName) => {
+      const wrapper = createWrapper({ mode: 'view' });
+
+      expect((wrapper.vm as any)[computedName]).toStrictEqual([]);
+    });
+
+    it.each([
+      ['projectLimitRules', '', 'resourceQuota.errors.projectLimitRequired'],
+      ['projectLimitRules', '   ', 'resourceQuota.errors.projectLimitRequired'],
+      ['projectLimitRules', null, 'resourceQuota.errors.projectLimitRequired'],
+      ['projectLimitRules', undefined, 'resourceQuota.errors.projectLimitRequired'],
+      ['namespaceDefaultLimitRules', '', 'resourceQuota.errors.namespaceDefaultLimitRequired'],
+      ['namespaceDefaultLimitRules', '   ', 'resourceQuota.errors.namespaceDefaultLimitRequired'],
+      ['namespaceDefaultLimitRules', null, 'resourceQuota.errors.namespaceDefaultLimitRequired'],
+      ['namespaceDefaultLimitRules', undefined, 'resourceQuota.errors.namespaceDefaultLimitRequired'],
+    ])('%s should return error for empty value %p', (computedName, value, expectedError) => {
+      const wrapper = createWrapper({ mode: 'edit' });
+      const [rule] = (wrapper.vm as any)[computedName];
+
+      expect(rule(value)).toBe(expectedError);
+    });
+
+    it.each([
+      ['projectLimitRules', '10'],
+      ['projectLimitRules', '0'],
+      ['projectLimitRules', '0m'],
+      ['projectLimitRules', 0],
+      ['namespaceDefaultLimitRules', '5'],
+      ['namespaceDefaultLimitRules', '0'],
+      ['namespaceDefaultLimitRules', '0Mi'],
+      ['namespaceDefaultLimitRules', 0],
+    ])('%s should return undefined for valid value %p', (computedName, value) => {
+      const wrapper = createWrapper({ mode: 'edit' });
+      const [rule] = (wrapper.vm as any)[computedName];
+
+      expect(rule(value)).toBeUndefined();
+    });
+  });
+
+  describe('helper: isEmptyLimit', () => {
+    it.each([
+      ['', true],
+      ['   ', true],
+      [null, true],
+      [undefined, true],
+      ['0', false],
+      [0, false],
+      ['10', false],
+      ['100m', false],
+    ])('should classify %p as empty=%p', (value, expected) => {
+      expect(isEmptyLimit(value)).toStrictEqual(expected);
     });
   });
 
@@ -223,6 +288,29 @@ describe('component: ResourceQuotaEntry', () => {
       const input = wrapper.findComponent(LabeledInput as any);
 
       expect(input.props('required')).toBe(false);
+    });
+    it('should not have the identifier input required in view mode', () => {
+      const wrapper = createWrapper({ resourceType: TYPES.EXTENDED, mode: 'view' });
+      const input = wrapper.findComponent(LabeledInput as any);
+
+      expect(input.props('required')).toBe(false);
+    });
+  });
+
+  describe('template: UnitInput required and validation props', () => {
+    it.each([
+      ['edit', true],
+      ['create', true],
+      ['view', false],
+    ])('in %s mode, should bind required=%s and require-dirty=false on both limit inputs', (mode, expectedRequired) => {
+      const wrapper = createWrapper({ mode });
+      const projectInput = wrapper.find('[data-testid="projectrow-project-quota-input"]');
+      const nsInput = wrapper.find('[data-testid="projectrow-namespace-quota-input"]');
+
+      expect(projectInput.attributes('required')).toBe(String(expectedRequired));
+      expect(nsInput.attributes('required')).toBe(String(expectedRequired));
+      expect(projectInput.attributes('require-dirty')).toBe('false');
+      expect(nsInput.attributes('require-dirty')).toBe('false');
     });
   });
 });

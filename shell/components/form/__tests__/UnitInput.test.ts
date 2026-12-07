@@ -274,4 +274,31 @@ describe('component: UnitInput', () => {
       expect(input.element.value).toBe('123');
     });
   });
+
+  describe('validation tooltip spacing', () => {
+    it('should add with-tooltip class to unit suffix when validation fails and remove it when valid', async() => {
+      const wrapper = mount(UnitInput, {
+        props: {
+          value:         '',
+          inputExponent: -1,
+          baseUnit:      'CPUs',
+          requireDirty:  false,
+          rules:         [(v: string) => (!v ? 'Required' : undefined)],
+        }
+      });
+
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.addon').classes()).toContain('with-tooltip');
+      expect(wrapper.emitted('update:validation')?.[0]).toStrictEqual([false]);
+
+      await wrapper.setProps({ value: '100m' });
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.addon').classes()).not.toContain('with-tooltip');
+      const validationEvents = wrapper.emitted('update:validation');
+
+      expect(validationEvents?.[validationEvents.length - 1]).toStrictEqual([true]);
+    });
+  });
 });

@@ -37,6 +37,16 @@ describe('project', () => {
 
       expect(wrapper.find('.headers').classes('headers-view')).toBe(expected);
     });
+
+    it.each([
+      ['view', 0],
+      ['edit', 4],
+      ['create', 4],
+    ])('in %s mode, should render %d required asterisks in column headers', (mode, expectedCount) => {
+      const wrapper: any = shallowMount(Project, { props: { ...defaultProps, mode } });
+
+      expect(wrapper.findAll('.headers .required')).toHaveLength(expectedCount);
+    });
   });
 
   describe('created() spec parser', () => {
@@ -313,7 +323,7 @@ describe('project', () => {
       expect(emitted[emitted.length - 1]).toStrictEqual([true]);
     });
 
-    it('should emit validationChanged with true when resourceQuotas has no extended entries', async() => {
+    it('should emit validationChanged with true when resourceQuotas has no extended entries and both limits are set', async() => {
       const wrapper: any = shallowMount(Project, { props: defaultProps });
 
       await wrapper.setData({
@@ -330,6 +340,98 @@ describe('project', () => {
 
       expect(emitted).toBeTruthy();
       expect(emitted[emitted.length - 1]).toStrictEqual([true]);
+    });
+
+    it.each([
+      ['extended with whitespace-only identifier', {
+        resourceType: TYPES.EXTENDED, resourceIdentifier: '   ', projectLimit: '10', namespaceDefaultLimit: '5'
+      }],
+      ['extended with blank projectLimit', {
+        resourceType: TYPES.EXTENDED, resourceIdentifier: 'count/deployments.apps', projectLimit: '', namespaceDefaultLimit: '5'
+      }],
+      ['extended with null projectLimit', {
+        resourceType: TYPES.EXTENDED, resourceIdentifier: 'count/deployments.apps', projectLimit: null, namespaceDefaultLimit: '5'
+      }],
+      ['extended with blank namespaceDefaultLimit', {
+        resourceType: TYPES.EXTENDED, resourceIdentifier: 'count/deployments.apps', projectLimit: '10', namespaceDefaultLimit: ''
+      }],
+      ['extended with null namespaceDefaultLimit', {
+        resourceType: TYPES.EXTENDED, resourceIdentifier: 'count/deployments.apps', projectLimit: '10', namespaceDefaultLimit: null
+      }],
+      ['standard with blank projectLimit', {
+        resourceType: 'configMaps', resourceIdentifier: 'configMaps', projectLimit: '', namespaceDefaultLimit: '5'
+      }],
+      ['standard with blank namespaceDefaultLimit', {
+        resourceType: 'configMaps', resourceIdentifier: 'configMaps', projectLimit: '10', namespaceDefaultLimit: ''
+      }],
+    ])('should emit validationChanged with false for %s', async(_, quota) => {
+      const wrapper: any = shallowMount(Project, { props: defaultProps });
+
+      await wrapper.setData({ resourceQuotas: [{ id: '1', ...quota }] });
+
+      const emitted = wrapper.emitted('validationChanged');
+
+      expect(emitted).toBeTruthy();
+      expect(emitted[emitted.length - 1]).toStrictEqual([false]);
+    });
+
+    it('should emit validationChanged with true when limits are zero', async() => {
+      const wrapper: any = shallowMount(Project, { props: defaultProps });
+
+      await wrapper.setData({
+        resourceQuotas: [{
+          id:                    '1',
+          resourceType:          TYPES.EXTENDED,
+          resourceIdentifier:    'count/deployments.apps',
+          projectLimit:          '0',
+          namespaceDefaultLimit: '0',
+        }]
+      });
+
+      const emitted = wrapper.emitted('validationChanged');
+
+      expect(emitted).toBeTruthy();
+      expect(emitted[emitted.length - 1]).toStrictEqual([true]);
+    });
+
+    it('should emit validationChanged with false on mount in edit mode when existing project has missing namespace default limit', () => {
+      const wrapper: any = shallowMount(Project, {
+        props: {
+          ...defaultProps,
+          mode:  'edit',
+          value: {
+            spec: {
+              resourceQuota:                 { limit: { configMaps: '20' } },
+              namespaceDefaultResourceQuota: { limit: {} }
+            }
+          }
+        }
+      });
+
+      const emitted = wrapper.emitted('validationChanged');
+
+      expect(emitted).toBeTruthy();
+      expect(emitted[0]).toStrictEqual([false]);
+    });
+
+    it('should emit validationChanged with true on mount in view mode even when existing project has missing namespace default limit', () => {
+      const wrapper: any = shallowMount(Project, {
+        props: {
+          ...defaultProps,
+          mode:  'view',
+          value: {
+            spec: {
+              resourceQuota:                 { limit: { configMaps: '20' } },
+              namespaceDefaultResourceQuota: { limit: {} }
+            }
+          }
+        }
+      });
+
+      const emitted = wrapper.emitted('validationChanged');
+
+      expect(emitted).toBeTruthy();
+      expect(emitted[0]).toStrictEqual([true]);
     });
   });
 });
