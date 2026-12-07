@@ -67,7 +67,7 @@ shell/assets/styles/base/_color.scss:14: #DFE6F2
 shell/assets/styles/base/_color.scss:15: #297DB4
 shell/assets/styles/base/_color.scss:17: #007032
 shell/assets/styles/base/_color.scss:18: #DCE7E1
-shell/assets/styles/base/_color.scss:20: #FFE47A
+shell/assets/styles/base/_color.scss:20: #EEE2B0
 shell/assets/styles/base/_color.scss:21: #473900
 shell/assets/styles/base/_color.scss:23: #B13333
 shell/assets/styles/base/_color.scss:24: #F2E0E0
