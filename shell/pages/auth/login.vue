@@ -40,7 +40,7 @@ import loadPlugins from '@shell/plugins/plugin';
 import Loading from '@shell/components/Loading';
 import { HARVESTER_NAME as HARVESTER } from '@shell/config/features';
 import TabTitle from '@shell/components/TabTitle.vue';
-import { getBrandMeta } from '@shell/utils/brand';
+import { getBrandMeta, parseBrandSetting } from '@shell/utils/brand';
 
 export default {
   name:       'Login',
@@ -313,8 +313,10 @@ export default {
         setVendor(plSetting.value);
       }
 
-      if (brand?.value?.length && brand.value !== getBrand()) {
-        setBrand(brand.value);
+      const { brand: brandValue } = parseBrandSetting(brand?.value);
+
+      if (brandValue && brandValue !== getBrand()) {
+        setBrand(brandValue);
       }
 
       return {
