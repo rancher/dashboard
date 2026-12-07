@@ -224,17 +224,17 @@ describe('Registries for RKE2', { tags: ['@manager', '@adminUser'] }, () => {
 
     const mirrors = createCustomClusterPage.registries().registryMirrors();
 
-    createCustomClusterPage.resourceDetail().cruResource().saveOrCreate().expectToBeEnabled();
+    createCustomClusterPage.resourceDetail().createEditView().createButton().expectToBeEnabled();
 
     mirrors.addRegistryMirrorEndpoints(0, 'https://mirror.example.com:5000');
 
     mirrors.registryMirrorHost(0).getAttributeValue('aria-required').should('eq', 'true');
     mirrors.registryMirrorHost(0).getAttributeValue('aria-invalid').should('eq', 'true');
-    createCustomClusterPage.resourceDetail().cruResource().saveOrCreate().expectToBeDisabled();
+    createCustomClusterPage.resourceDetail().createEditView().createButton().expectToBeDisabled();
 
     mirrors.addRegistryMirrorHost(0, registryHost);
 
     mirrors.registryMirrorHost(0).getAttributeValue('aria-invalid').should('be.undefined');
-    createCustomClusterPage.resourceDetail().cruResource().saveOrCreate().expectToBeEnabled();
+    createCustomClusterPage.resourceDetail().createEditView().createButton().expectToBeEnabled();
   });
 });
