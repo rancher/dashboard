@@ -2,6 +2,7 @@
 
 | Date | Version | Description |
 |---|---|---|
+| 07&#160;December&#160;2026 | **3.0.16** | **[BREAKING]** Removed the Classic theme, so a `ui-brand` of `classic` now gets the Modern theme. The `@shell/assets/styles/themes/_light.scss`, `themes/_dark.scss` and `base/_variables-classic.scss` stylesheets are gone, and `base/_color-classic.scss` is kept but deprecated. |
 | 12&#160;October&#160;2026 | **3.0.14** | Dialogs opened with `promptModal` or `shell.modal.open()` can now render their own `RcModal`, see [dialog](./folder-structure.md#dialogs-that-render-their-own-modal). |
 | 18&#160;September&#160;2026 | **3.0.14** | **[BREAKING]** Removed the "Only Namespaced Resources" and "Only Cluster Resources" namespace filter options, along with the `namespaceMode` argument to the `type-map/getTree` getter and the related `@shell/store/type-map` and `@shell/utils/namespace-filter` exports. |
 | 08&#160;April&#160;2026 | [**3.0.11**](https://github.com/rancher/dashboard/releases/tag/shell-pkg-v3.0.11) | Fixed a silent error that swallowed the real failure message when an extension failed to initialize — errors are now properly surfaced. Fixed a compatibility issue where certain extension points were not available when running against older Rancher versions. Updated creators package to v3.0.10. |

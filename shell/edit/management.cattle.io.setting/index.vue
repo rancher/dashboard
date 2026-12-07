@@ -11,6 +11,7 @@ import { ALLOWED_SETTINGS, SETTING } from '@shell/config/settings';
 import { RadioGroup } from '@components/Form/Radio';
 import FormValidation from '@shell/mixins/form-validation';
 import { setBrand } from '@shell/config/private-label';
+import { updateClassicThemeRemovedNotification } from '@shell/utils/classic-theme-removed';
 import { keyBy, mapValues } from 'lodash';
 import { isLocalhost, isServerUrl } from '@shell/utils/validators/setting';
 
@@ -63,6 +64,10 @@ export default {
     // helps to ensure that a value is always set
     if (isServerUrl(this.value.id) && !this.value.default) {
       this.canReset = false;
+    }
+
+    if (this.value.id === SETTING.BRAND) {
+      this.registerAfterHook(() => updateClassicThemeRemovedNotification(this.$store.dispatch, this.$store.getters, this.value), 'updateClassicThemeRemovedNotification');
     }
 
     let component;

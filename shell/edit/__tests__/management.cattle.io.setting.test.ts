@@ -1,7 +1,11 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import Settings from '@shell/edit/management.cattle.io.setting/index.vue';
 import { SETTING } from '@shell/config/settings';
 import { RadioGroup } from '@components/Form/Radio';
+import { _EDIT } from '@shell/config/query-params';
+import { updateClassicThemeRemovedNotification } from '@shell/utils/classic-theme-removed';
+
+jest.mock('@shell/utils/classic-theme-removed', () => ({ updateClassicThemeRemovedNotification: jest.fn() }));
 
 const requiredSetup = () => ({
   // Remove all these mocks after migration to Vue 2.7/3 due mixin logic
@@ -160,5 +164,51 @@ describe('edit: management.cattle.io.setting with radio enum display', () => {
     await wrapper.findComponent(RadioGroup).vm.$emit('update:value', option);
 
     expect((wrapper.props('value') as any).value).toBe(expected);
+  });
+});
+
+describe('edit: management.cattle.io.setting saving', () => {
+  const saveSetting = async(id: string, save: jest.Mock) => {
+    const setup = requiredSetup();
+    const store = setup.global.mocks.$store as any;
+
+    store.getters['type-map/isSpoofed'] = () => false;
+
+    const wrapper = mount(Settings, {
+      props: {
+        value: {
+          id, value: 'suse', save
+        },
+        mode: _EDIT
+      },
+      ...setup
+    });
+
+    (wrapper.vm as any).saveSettings(jest.fn());
+    await flushPromises();
+
+    return { wrapper, store };
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('updates the classic theme notification once ui-brand is saved', async() => {
+    const { wrapper, store } = await saveSetting(SETTING.BRAND, jest.fn().mockResolvedValue({}));
+
+    expect(updateClassicThemeRemovedNotification).toHaveBeenCalledWith(store.dispatch, store.getters, wrapper.props('value'));
+  });
+
+  it('leaves the classic theme notification alone when ui-brand fails to save', async() => {
+    await saveSetting(SETTING.BRAND, jest.fn().mockRejectedValue({ status: 403, message: 'denied' }));
+
+    expect(updateClassicThemeRemovedNotification).not.toHaveBeenCalled();
+  });
+
+  it('leaves the classic theme notification alone when another setting is saved', async() => {
+    await saveSetting(SETTING.PASSWORD_MIN_LENGTH, jest.fn().mockResolvedValue({}));
+
+    expect(updateClassicThemeRemovedNotification).not.toHaveBeenCalled();
   });
 });
