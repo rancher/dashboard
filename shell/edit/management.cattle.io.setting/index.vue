@@ -67,7 +67,11 @@ export default {
     }
 
     if (this.value.id === SETTING.BRAND) {
-      this.registerAfterHook(() => updateClassicThemeRemovedNotification(this.$store.dispatch, this.$store.getters, this.value), 'updateClassicThemeRemovedNotification');
+      this.registerAfterHook(
+        () => updateClassicThemeRemovedNotification(this.$store.dispatch, this.$store.getters, this.value)
+          .catch((e) => console.warn('Unable to update the Classic theme notification', e)), // eslint-disable-line no-console
+        'updateClassicThemeRemovedNotification'
+      );
     }
 
     let component;

@@ -5,7 +5,7 @@ import { RadioGroup } from '@components/Form/Radio';
 import { _EDIT } from '@shell/config/query-params';
 import { updateClassicThemeRemovedNotification } from '@shell/utils/classic-theme-removed';
 
-jest.mock('@shell/utils/classic-theme-removed', () => ({ updateClassicThemeRemovedNotification: jest.fn() }));
+jest.mock('@shell/utils/classic-theme-removed', () => ({ updateClassicThemeRemovedNotification: jest.fn(() => Promise.resolve()) }));
 
 const requiredSetup = () => ({
   // Remove all these mocks after migration to Vue 2.7/3 due mixin logic
@@ -184,10 +184,14 @@ describe('edit: management.cattle.io.setting saving', () => {
       ...setup
     });
 
-    (wrapper.vm as any).saveSettings(jest.fn());
+    const done = jest.fn();
+
+    (wrapper.vm as any).saveSettings(done);
     await flushPromises();
 
-    return { wrapper, store };
+    return {
+      wrapper, store, done
+    };
   };
 
   beforeEach(() => {
@@ -198,6 +202,17 @@ describe('edit: management.cattle.io.setting saving', () => {
     const { wrapper, store } = await saveSetting(SETTING.BRAND, jest.fn().mockResolvedValue({}));
 
     expect(updateClassicThemeRemovedNotification).toHaveBeenCalledWith(store.dispatch, store.getters, wrapper.props('value'));
+  });
+
+  it('keeps ui-brand saved when the classic theme notification fails to update', async() => {
+    jest.mocked(updateClassicThemeRemovedNotification).mockRejectedValueOnce(new Error('notifications unavailable'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const { done } = await saveSetting(SETTING.BRAND, jest.fn().mockResolvedValue({}));
+
+    expect(done).toHaveBeenCalledWith(true);
+
+    warn.mockRestore();
   });
 
   it('leaves the classic theme notification alone when ui-brand fails to save', async() => {
