@@ -5,7 +5,7 @@ import ResourceTable from '@shell/components/ResourceTable.vue';
 import {
   AGE, NAME, NAMESPACE, STATE, HTTP_ROUTE_HOSTNAMES, HTTP_ROUTE_GATEWAYS
 } from '@shell/config/table-headers';
-import { PVC, WORKLOAD_TYPES } from '@shell/config/types';
+import { POD, PVC, WORKLOAD_TYPES } from '@shell/config/types';
 
 jest.mock('@shell/utils/grafana', () => ({ allDashboardsExist: jest.fn().mockResolvedValue(false) }));
 
@@ -58,6 +58,50 @@ describe('workload detail page', () => {
 
       expect(col.value({ endpointsForServices })).toStrictEqual(endpoints);
       expect(endpointsForServices).toHaveBeenCalledWith(relatedServices);
+    });
+  });
+
+  describe('podHeaders', () => {
+    const stub = (paginationEnabled: jest.Mock) => ({
+      $store: {
+        getters: {
+          'type-map/headersFor':       () => [STATE, NAME, NAMESPACE, AGE],
+          'cluster/paginationEnabled': paginationEnabled,
+        }
+      },
+      podSchema: {},
+    });
+
+    const headers = (paginationEnabled: jest.Mock) => (Workload as any).computed.podHeaders.call(stub(paginationEnabled));
+
+    it('should sort the name column by metadata.name when pagination is enabled for pods', () => {
+      const name = headers(jest.fn().mockReturnValue(true)).find((h: any) => h.name === NAME.name);
+
+      expect(name.sort).toStrictEqual(['metadata.name']);
+    });
+
+    it('should keep the name column sorted by nameSort when pagination is disabled', () => {
+      const name = headers(jest.fn().mockReturnValue(false)).find((h: any) => h.name === NAME.name);
+
+      expect(name.sort).toStrictEqual(['nameSort']);
+    });
+
+    it.each([true, false])('should drop the namespace column when pagination enabled is %s', (enabled) => {
+      expect(headers(jest.fn().mockReturnValue(enabled)).map((h: any) => h.name)).not.toContain(NAMESPACE.name);
+    });
+
+    it('should not mutate the shared name header', () => {
+      headers(jest.fn().mockReturnValue(true));
+
+      expect(NAME.sort).toStrictEqual(['nameSort']);
+    });
+
+    it('should ask whether pagination is enabled for the pod type', () => {
+      const paginationEnabled = jest.fn().mockReturnValue(true);
+
+      headers(paginationEnabled);
+
+      expect(paginationEnabled).toHaveBeenCalledWith({ id: POD });
     });
   });
 
