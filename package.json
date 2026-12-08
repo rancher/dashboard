@@ -255,7 +255,7 @@
     "qs": "6.16.1",
     "fast-xml-parser": "5.11.1",
     "postcss-selector-parser": "7.1.6",
-    "basic-ftp": "6.2.2",
+    "basic-ftp": "6.2.4",
     "**/nyc/glob": "14.0.6",
     "**/nyc/test-exclude/glob": "14.0.6",
     "**/js-beautify/glob": "14.0.6",
