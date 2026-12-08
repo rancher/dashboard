@@ -508,8 +508,6 @@ accountAndKeys:
   apiKeys:
     title: API Keys
     notAllowed: You do not have permission to manage API Keys
-    apiEndpoint: "API Endpoint:"
-    copyApiEnpoint: Copy API Endpoint to clipboard
     add:
       description:
         label: Description

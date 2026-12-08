@@ -68,6 +68,8 @@ export enum ExtensionPoint {
 /** Enum regarding action locations that are extensible in the UI */
 export enum ActionLocation {
   HEADER = 'header-action', // eslint-disable-line no-unused-vars
+  /** An entry in the header's three dot menu */
+  HEADER_MENU = 'header-menu-action', // eslint-disable-line no-unused-vars
   TABLE = 'table-action', // eslint-disable-line no-unused-vars
 }
 
@@ -125,36 +127,60 @@ export type ActionOpts = {
   action: any;
 };
 
-/** Definition of an extension action (options that can be passed when setting an extension action) */
-export type Action = {
+/** Options every extension action takes, whichever `ActionLocation` it's added to */
+export type BaseAction = {
   label?: string;
   labelKey?: string;
-  tooltipKey?: string;
-  tooltip?: string;
-  /** Header actions: the tooltip while the action is disabled, saying why. */
-  disabledTooltipKey?: string;
-  disabledTooltip?: string;
-  shortcut?: string | ShortCutKey;
   svg?: Function;
   icon?: string;
-  multiple?: boolean;
   /**
    * Whether the action can be used. For a header action, a function returning a boolean is asked
    * again whenever the reactive state it reads changes; one returning a promise, on navigation.
+   * A header menu entry that isn't enabled is left out of the menu.
    */
   enabled?: Function | boolean;
+  invoke: (opts: ActionOpts, resources: any[], globals?: any) => void | boolean | Promise<boolean>;
+};
+
+/** Options for an `ActionLocation.HEADER` action: a button in the header */
+export type HeaderAction = BaseAction & {
+  tooltipKey?: string;
+  tooltip?: string;
+  /** The tooltip while the action is disabled, saying why. */
+  disabledTooltipKey?: string;
+  disabledTooltip?: string;
+  shortcut?: string | ShortCutKey;
   ariaExpanded?: boolean | (() => boolean);
   /**
-   * Header actions: no button, only the `shortcut` - for an action that is a keyboard shortcut and
+   * No button, only the `shortcut` - for an action that is a keyboard shortcut and
    * nothing else. Defaults to false: the action is a button.
    */
   hidden?: boolean;
   /**
-   * Header actions: it shows a notification indicator (a small dot) on the button when the function returns true
+   * It shows a notification indicator (a small dot) on the button when the function returns true
    */
   showNotificationIndicator?: () => boolean;
-  invoke: (opts: ActionOpts, resources: any[], globals?: any) => void | boolean | Promise<boolean>;
 };
+
+/** Options for an `ActionLocation.HEADER_MENU` action: an entry in the header's three dot menu */
+export type HeaderMenuAction = BaseAction & {
+  /**
+   * The order in the menu, highest first, with the page's own entries at 0. Defaults to 0; ties keep the order added
+   */
+  weight?: number;
+};
+
+/** Options for an `ActionLocation.TABLE` action: an action on a list's rows */
+export type TableRowAction = BaseAction & {
+  /** Whether the action can be run on several selected rows at once */
+  multiple?: boolean;
+};
+
+/**
+ * Options for an extension action at any location: every location's options together. Prefer the location's own type
+ * (`HeaderAction`, `HeaderMenuAction`, `TableRowAction`)
+ */
+export type Action = HeaderAction & HeaderMenuAction & TableRowAction;
 
 /** Definition of a panel (options that can be passed when defining an extension panel enhancement) */
 export type Panel = {
@@ -673,6 +699,9 @@ export interface IExtension extends IExtensionProducts {
   /**
    * Adds an action/button to the UI
    */
+  addAction(where: ActionLocation.HEADER, when: LocationConfig | string, action: HeaderAction): void;
+  addAction(where: ActionLocation.HEADER_MENU, when: LocationConfig | string, action: HeaderMenuAction): void;
+  addAction(where: ActionLocation.TABLE, when: LocationConfig | string, action: TableRowAction): void;
   addAction(where: ActionLocation | string, when: LocationConfig | string, action: Action): void;
 
   /**

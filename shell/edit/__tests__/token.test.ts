@@ -3,7 +3,8 @@ import Token from '@shell/edit/token.vue';
 import { SETTING } from '@shell/config/settings';
 import { PaginationParamFilter } from '@shell/types/store/pagination.types';
 import { CAPI } from '@shell/config/labels-annotations';
-import { VIRTUAL_HARVESTER_PROVIDER } from '@shell/config/types';
+import { MANAGEMENT, VIRTUAL_HARVESTER_PROVIDER } from '@shell/config/types';
+import ResourceLabeledSelect from '@shell/components/form/ResourceLabeledSelect.vue';
 import { LABEL_SELECT_KINDS } from '@shell/types/components/labeledSelect';
 
 // DetailText -> CopyToClipboard pulls in the ESM-only clipboard-polyfill, which jest can't transform
@@ -94,6 +95,38 @@ describe('view: token.vue', () => {
       wrapper.vm.clusterScope = 'c-xyz';
 
       expect(wrapper.vm.value.clusterId).toStrictEqual('c-xyz');
+    });
+  });
+
+  describe('scope select pagination', () => {
+    it.each([true, false])('follows management/paginationEnabled for the cluster type with context token (%p)', async(enabled) => {
+      const store = makeStore();
+      const paginationEnabled = jest.fn(() => enabled);
+
+      store.getters = {
+        ...store.getters,
+        'management/paginationEnabled': paginationEnabled,
+        'management/all':               () => [],
+      } as any;
+
+      const wrapper = shallowMount(Token, {
+        props:  { value: { type: 'management.cattle.io.token' }, mode: 'create' },
+        global: {
+          mocks: {
+            $fetchState: { pending: false },
+            $route:      { name: 'account', query: {} },
+            $store:      store,
+          },
+          // The real select, to run its pagination check; its own children stay stubbed
+          stubs: { ResourceLabeledSelect: false },
+        },
+      });
+      const select = wrapper.findComponent(ResourceLabeledSelect);
+
+      await (select.vm.$options as any).fetch.call(select.vm);
+
+      expect(paginationEnabled).toHaveBeenCalledWith({ id: MANAGEMENT.CLUSTER, context: 'token' });
+      expect((select.vm as any).paginate).toStrictEqual(enabled);
     });
   });
 

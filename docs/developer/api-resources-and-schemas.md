@@ -12,7 +12,7 @@ Norman is older and mainly used by the [Ember UI](https://github.com/rancher/ui)
 
 Steve is newer, and the primary API used here.  It works in the opposite direction, starting with a completely unopinionated view of every resource available in a cluster, and then adding custom logic only where needed.  Every type and every namespace are directly addressable.  This still adds some critical functionality over directly talking to the k8s API, such as:
 
-- It's presented following our [api-spec](https://github.com/rancher/api-spec), so the same client libraries work for any of our APIs, including the in-browser generic [api-ui](https://github.com/rancher/api-ui).
+- It's presented following our [api-spec](https://github.com/rancher/api-spec), so the same client libraries work for any of our APIs, including the dashboard's Internal API pages (see [Exploring the API](#exploring-the-api)).
 - "Watches" to find out when a resource changes are aggregated into a single websocket which keeps track of what's connected and can resume the stream, rather than many independent calls to the native k8s implementation
 - The "counts" resource internally watches everything to keep track of how many of every type of resource there are in every namespace and state, which allows us to show all the types that are "in use" and how many there are in the left nav.
 - Schemas and links on each resource efficiently identify what permissions the user making the request has, so that actions in the UI can be hidden or disabled if not allowed for the current user instead of letting them try and having the server reject it.
@@ -57,9 +57,13 @@ There are other factors that assist in this, namely values from the `type-map`.
 
 ## Exploring the API
 
-The API serves up an interface to [browse both Norman and Steve APIs](https://github.com/rancher/api-ui). Both will list supported schemas and allow the user to fetch individual or collections of resources. The schemas will describe the actions executable against individual or collections of resource. For Norman it will also show fields that can be filtered on.
+The dashboard's Internal API page (the built-in extension `pkg/internal-api-ui`) browses both Norman and Steve APIs, for Rancher and for any downstream cluster. It shows any API response as JSON with its links followable, switches between a resource, its list, its schema and its schemaDefinition, filters, sorts and pages collections, and previews then sends creates, edits, patches, deletes and actions.
 
-The dashboard will proxy requests to the API, so the interfaces are available via `<Dashboard URL>/v3` (Norman) and `<Dashboard URL>/v1` (Steve)
+It's turned on per user by the `View in API` preference (Preferences, Advanced Features). The page is `/c/_/internal-api-global`. It holds several API views as tabs, kept for the browser tab's session (`sessionStorage`); the active one's API url is the page's `api` query param, e.g. `/c/_/internal-api-global?api=/v3/clusters` or `?api=/k8s/clusters/<id>/v1/pods`, so the address bar can be shared. A url arriving there that isn't the active tab's opens a new tab.
+
+The ways in are the header's three dot menu (View Internal API) and a resource's action menu (View in Internal API, added by the extension). The shell's own View in API, beside it, still opens the resource's `links.self` in a new tab.
+
+Until it's removed from the server, Rancher also serves its older [api-ui](https://github.com/rancher/api-ui) when a browser requests `/v3` or `/v1` directly. The dashboard dev server proxies those paths (and `/api-ui`) to the Rancher install, so it shows there too.
 
 ## Synching State
 
