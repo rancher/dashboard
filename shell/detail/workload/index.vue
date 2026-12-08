@@ -1,6 +1,6 @@
 <script>
 import CreateEditView from '@shell/mixins/create-edit-view';
-import { NAMESPACE as NAMESPACE_COL, HTTP_ROUTE_ENDPOINTS } from '@shell/config/table-headers';
+import { NAME as NAME_COL, NAMESPACE as NAMESPACE_COL, HTTP_ROUTE_ENDPOINTS } from '@shell/config/table-headers';
 import {
   POD, WORKLOAD_TYPES, SERVICE, INGRESS, NAMESPACE, WORKLOAD_TYPE_TO_KIND_MAPPING, METRICS_SUPPORTED_KINDS, GATEWAY_API, PVC
 } from '@shell/config/types';
@@ -230,7 +230,14 @@ export default {
     },
 
     podHeaders() {
-      return this.$store.getters['type-map/headersFor'](this.podSchema).filter((h) => !h.name || h.name !== NAMESPACE_COL.name);
+      const headers = this.$store.getters['type-map/headersFor'](this.podSchema).filter((h) => !h.name || h.name !== NAMESPACE_COL.name);
+
+      // Match the order of the server-side paginated Pods list, which sorts by metadata.name rather than nameSort
+      if (this.$store.getters['cluster/paginationEnabled']?.({ id: POD })) {
+        return headers.map((h) => (h.name === NAME_COL.name ? { ...h, sort: ['metadata.name'] } : h));
+      }
+
+      return headers;
     },
 
     graphVarsWorkload() {
