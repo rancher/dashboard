@@ -9,10 +9,10 @@ describe('component: AddClusterMemberDialog', () => {
     const onAdd = jest.fn();
     const wrapper = shallowMount(AddClusterMemberDialog, {
       props:  { onAdd },
-      global: { stubs: { Card: CardStub } },
+      global: { stubs: { Card: CardStub, RcButton: false } },
     });
 
-    const addButton = wrapper.find('button.role-primary');
+    const addButton = wrapper.find('button.variant-primary');
 
     expect(addButton.attributes('disabled')).toStrictEqual('');
 
