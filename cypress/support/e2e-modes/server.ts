@@ -212,6 +212,8 @@ class Scope {
   mutations = 0;
   closed = false;
   clock = 0;
+  /** The recorded scope's writes, in the order they were made, as `HarWebSocketMessage._after` names them */
+  anchors: string[] = [];
 
   constructor(public readonly name: string, public readonly isTest = false, servedEarly?: Map<string, number>) {
     servedEarly?.forEach((count, counter) => this.served.set(counter, count));
@@ -243,6 +245,15 @@ class Scope {
     this.closed = true;
     this.listeners.clear();
   }
+
+  /**
+   * Whether the test has made a write that was recorded after `anchor`, so `anchor` itself was skipped
+   */
+  passed(anchor: string): boolean {
+    const at = this.anchors.indexOf(anchor);
+
+    return at >= 0 && this.anchors.slice(at + 1).some((later) => this.writtenAt.has(later));
+  }
 }
 
 class Spec {
@@ -259,6 +270,7 @@ class Spec {
   readonly writtenTypes = new Map<string, Set<string>>();
   readonly clocks = new Map<string, number>();
   readonly pageStarts = new Map<string, number>();
+  readonly anchors = new Map<string, string[]>();
   replayed = 0;
   missed = 0;
 
@@ -373,6 +385,10 @@ class SocketReplay {
       const now = Date.now();
       let after = frame._after ? this.scope.writtenAt.get(frame._after) : this.openedAt;
 
+      if (after === undefined && frame._after && this.scope.passed(frame._after)) {
+        after = now;
+      }
+
       if (after === undefined) {
         const giveUp = this.nextSince + FRAME_ANCHOR_TIMEOUT;
 
@@ -381,6 +397,7 @@ class SocketReplay {
 
           return;
         }
+        replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } sent without its write ${ frame._after } after waiting ${ now - this.nextSince }ms`);
         after = now;
       }
 
@@ -572,6 +589,19 @@ export class RecordReplayServer {
 
       spec.byScope.forEach((scoped, scope) => {
         const entries = Array.from(scoped.values()).flat();
+        const counts = new Map<string, number>();
+
+        spec.anchors.set(scope, entries
+          .filter((e) => !SAFE_METHODS.includes(e.request.method) && e._resourceType !== 'websocket')
+          .sort((a, b) => startOf(a) - startOf(b))
+          .map((e) => {
+            const key = keyFor(e.request.method, pathOf(e.request.url));
+            const count = (counts.get(key) || 0) + 1;
+
+            counts.set(key, count);
+
+            return `${ key }#${ count }`;
+          }));
         const writes = entries.filter((e) => !SAFE_METHODS.includes(e.request.method) && resourceType(new URL(e.request.url).pathname));
         const types = new Set(writes.map((w) => resourceType(new URL(w.request.url).pathname) as string));
 
@@ -640,6 +670,7 @@ export class RecordReplayServer {
     const previous = this.scope;
 
     scope.clock = this.clockFor(scope.name);
+    scope.anchors = this.spec?.anchors.get(scope.name) || [];
     if (this.options.mode === 'generate' && !scope.isTest && scope.name !== UNSCOPED) {
       this.spec?.clocks.set(scope.name, scope.clock);
     }
