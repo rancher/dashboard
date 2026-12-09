@@ -51,7 +51,7 @@ mkdir $OUTPUT_EMBER_DIR
 EMBER_URL=https://releases.rancher.com/ui/latest2/index.html
 
 # Target branch of PR
-BRANCH_DATA=$(./scripts/get-branch-metadata.sh ${GITHUB_BASE_REF:-${GITHUB_REF_NAME}} || true)
+BRANCH_DATA=$(./scripts/get-branch-metadata.sh ${GITHUB_BASE_REF:-${GITHUB_REF_NAME}})
 
 if [ -n "$BRANCH_DATA" ]; then
     UI_INDEX=$(echo "$BRANCH_DATA" | jq -r '.["rancher-rancher-repo"]."ui-index" // ""')
