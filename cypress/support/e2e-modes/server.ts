@@ -131,6 +131,12 @@ const resourceType = (pathname: string) => /^(.*?\/v[13]\/[^/]+)/.exec(pathname)
 const startOf = (entry: HarEntry) => Date.parse(entry.startedDateTime);
 const dynamicTokens = (text: string) => Array.from(text.matchAll(DYNAMIC_TOKEN)).map((m) => m[0]);
 const toBuffer = (data: RawData): Buffer => (Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as Buffer));
+const replayLog = (scope: Scope, message: string) => console.log(`[e2e integration] +${ Date.now() - scope.startedAt }ms ${ message } (${ scope.name })`);
+const frameSummary = (frame: HarWebSocketMessage) => {
+  const json = frameJson(frame);
+
+  return json ? [json.name, json.resourceType, json.data?.id].filter((v) => typeof v === 'string').join(' ') : `opcode ${ frame.opcode }`;
+};
 const CLOSE_OPCODE = 8;
 const closeCode = (code: number) => ((!code || code === 1005 || code === 1006) ? 1000 : code);
 
@@ -252,6 +258,7 @@ class Spec {
   readonly priorWrite = new Map<HarEntry, HarEntry | undefined>();
   readonly writtenTypes = new Map<string, Set<string>>();
   readonly clocks = new Map<string, number>();
+  readonly pageStarts = new Map<string, number>();
   replayed = 0;
   missed = 0;
 
@@ -397,6 +404,9 @@ class SocketReplay {
       const type = this.steve ? frameJson(frame)?.resourceType : undefined;
 
       if (!type || this.watched.has(type)) {
+        if (REPLAY_LOG) {
+          replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } [after ${ frame._after || 'open' } +${ frame._since }ms]`);
+        }
         this.send(frame.opcode === 2 ? Buffer.from(frame.data, 'base64') : this.rewrite(frame.data, this.entry));
       }
     }
@@ -479,6 +489,10 @@ export class RecordReplayServer {
   }
 
   private control(action: E2EModeControlAction, { spec, title = '', passed }: E2EModeControl): E2EModeTestEndResult | E2EModeControlResult {
+    if (REPLAY_LOG && this.options.mode === 'integration') {
+      replayLog(this.scope, `control ${ action }${ title ? ` '${ title }'` : '' }${ passed === undefined ? '' : ` passed=${ passed }` }`);
+    }
+
     switch (action) {
     case 'spec-load': {
       const recorded = this.options.mode === 'integration' ? this.options.store.read(this.options.set, spec)?.log._clocks?.[SPEC_LOAD_SCOPE] : undefined;
@@ -579,6 +593,8 @@ export class RecordReplayServer {
       });
 
       const pages = [...(own?.log.pages || [])].sort((a, b) => (a.startedDateTime < b.startedDateTime ? -1 : 1));
+
+      pages.forEach((page) => spec.pageStarts.set(page.id, Date.parse(page.startedDateTime)));
 
       pages.forEach((page, i) => {
         const next = pages[i + 1];
@@ -1016,7 +1032,9 @@ export class RecordReplayServer {
       }
       this.learnAliases(pathAndQuery, body, entry);
       if (REPLAY_LOG) {
-        console.log(`[e2e integration] ${ method } ${ pathAndQuery.substring(0, 120) } -> ${ entry.response.status } from '${ entry.pageref }' (${ scope.name })`);
+        const recordedAt = startOf(entry) - (this.spec?.pageStarts.get(entry.pageref) ?? startOf(entry));
+
+        replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } -> ${ entry.response.status } from '${ entry.pageref }' +${ recordedAt }ms`);
       }
 
       const headers: { [name: string]: string | string[] } = {};
