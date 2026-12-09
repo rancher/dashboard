@@ -56,6 +56,7 @@ const NOT_RECORDED = [
 const TEXT = /json|javascript|text|html|xml|yaml|svg/;
 const MAX_TEXT = 1024 * 1024;
 const MAX_FRAME_DELAY = 1500;
+const MAX_HELD = 3;
 const MAX_ATTEMPTS = 5;
 const PING_INTERVAL = 10000;
 const ANSWERED_FRAMES = ['ping', 'resource.start', 'resource.stop', 'resource.error'];
@@ -213,6 +214,8 @@ class Scope {
   readonly lastWrites = new Map<string, HarEntry>();
   /** The recorded time of the latest frame sent about each resource type */
   readonly frameTimes = new Map<string, number>();
+  /** The recorded start of the latest of the scope's own requests it has answered */
+  lastServed = -Infinity;
   readonly listeners = new Set<() => void>();
   readonly writes = new Map<string, number>();
   readonly writtenAt = new Map<string, number>();
@@ -283,6 +286,8 @@ class Spec {
   readonly clocks = new Map<string, number>();
   readonly pageStarts = new Map<string, number>();
   readonly anchors = new Map<string, string[]>();
+  /** The recorded start of each scope's last request */
+  readonly lastRequests = new Map<string, number>();
   replayed = 0;
   missed = 0;
 
@@ -488,6 +493,7 @@ export class RecordReplayServer {
   private readonly origins = new WeakMap<HarEntry, string>();
   private readonly recordedSockets = new Set<RecordedSocket>();
   private readonly replayedSockets = new Set<SocketReplay>();
+  private readonly held = new Set<http.ServerResponse>();
   private globalIndex?: Map<string, HarEntry>;
   private lastClock = 0;
   private loaded?: { spec: string, clock: number };
@@ -527,6 +533,7 @@ export class RecordReplayServer {
   }
 
   stop() {
+    this.held.forEach((res) => res.destroy());
     this.server?.close();
     this.wss.close();
   }
@@ -631,6 +638,7 @@ export class RecordReplayServer {
 
             return `${ key }#${ count }`;
           }));
+        spec.lastRequests.set(scope, Math.max(...entries.filter((e) => e._resourceType !== 'websocket').map(startOf)));
         const writes = entries.filter((e) => !SAFE_METHODS.includes(e.request.method) && resourceType(new URL(e.request.url).pathname));
         const types = new Set(writes.map((w) => resourceType(new URL(w.request.url).pathname) as string));
 
@@ -1102,11 +1110,24 @@ export class RecordReplayServer {
 
     if (!entry) {
       const miss = `${ method } ${ pathAndQuery }`;
+      const lastRequest = this.spec?.lastRequests.get(scope.name);
 
       scope.misses.push(miss);
       if (this.spec) {
         this.spec.missed++;
       }
+
+      // Asked for after everything the recorded test asked for, so it was still unanswered when that test ended. A
+      // 404 would instead reject a promise the app may not catch. A few are held at most, leaving the browser
+      // connections to the server for the rest
+      if (method === 'GET' && lastRequest !== undefined && scope.lastServed >= lastRequest && this.held.size < MAX_HELD) {
+        console.log(`[e2e integration] no recording, left unanswered as it was asked for after the recorded test's last request: ${ miss } (${ scope.name })`);
+        this.held.add(res);
+        res.on('close', () => this.held.delete(res));
+
+        return;
+      }
+
       console.log(`[e2e integration] no recording: ${ miss } (${ scope.name })`);
       res.writeHead(404, { 'content-type': 'application/json' });
       res.end(JSON.stringify({
@@ -1117,6 +1138,9 @@ export class RecordReplayServer {
         this.spec.replayed++;
       }
       scope.servedEntries.add(entry);
+      if (entry.pageref === scope.name) {
+        scope.lastServed = Math.max(scope.lastServed, startOf(entry));
+      }
       this.learnAliases(pathAndQuery, body, entry);
       if (REPLAY_LOG) {
         const recordedAt = startOf(entry) - (this.spec?.pageStarts.get(entry.pageref) ?? startOf(entry));
