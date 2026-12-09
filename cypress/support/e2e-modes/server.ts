@@ -206,6 +206,8 @@ class Scope {
   readonly misses: string[] = [];
   readonly served = new Map<string, number>();
   readonly writesReplayed = new Set<HarEntry>();
+  readonly servedEntries = new Set<HarEntry>();
+  readonly unsentFrames: string[] = [];
   readonly lastWrites = new Map<string, HarEntry>();
   readonly listeners = new Set<() => void>();
   readonly writes = new Map<string, number>();
@@ -327,6 +329,7 @@ class SocketReplay {
   switchScope(scope: Scope, entry: HarEntry | undefined) {
     const messages = (entry?._webSocketMessages || []).filter((m) => m.type === 'receive');
 
+    this.frames.slice(this.next).forEach((frame) => this.scope.unsentFrames.push(`WS ${ this.url.pathname } ${ frameSummary(frame) } [after ${ frame._after || 'open' }]`));
     this.stop();
     this.scope = scope;
     this.entry = entry;
@@ -541,6 +544,9 @@ export class RecordReplayServer {
         }
       }
       this.startScope(new Scope(`${ AFTER_PREFIX }${ title }`));
+      if (this.options.mode === 'integration' && !passed) {
+        this.logUnreplayed(scope);
+      }
 
       return { misses: scope.misses, clock: this.scope.clock };
     }
@@ -697,6 +703,28 @@ export class RecordReplayServer {
 
       socket.switchScope(scope, continued?.length ? this.pick(continued, scope, SOCKET_CONTINUED) : undefined);
     });
+  }
+
+  /**
+   * What a failed test's recording has that the replay did not get to: a sign of where it went another way
+   */
+  private logUnreplayed(scope: Scope) {
+    const left = new Map<string, number>();
+    const recorded = Array.from(this.spec?.byScope.get(scope.name)?.values() || []).flat();
+
+    recorded.filter((e) => e._resourceType !== 'websocket' && !scope.servedEntries.has(e)).forEach((e) => {
+      const key = `${ e.request.method } ${ pathOf(e.request.url).substring(0, 140) }`;
+
+      left.set(key, (left.get(key) || 0) + 1);
+    });
+
+    const lines = [
+      ...Array.from(left.entries()).map(([key, count]) => `${ key }${ count > 1 ? ` (x${ count })` : '' }`),
+      ...scope.unsentFrames,
+    ];
+
+    console.log(`[e2e integration] '${ scope.name }' failed; ${ recorded.length ? `${ lines.length } recorded requests and frames were not replayed${ lines.length ? ':' : '' }` : 'it has no recording' }`);
+    lines.slice(0, 30).forEach((line) => console.log(`[e2e integration]   ${ line }`));
   }
 
   private endSpec() {
@@ -1066,6 +1094,7 @@ export class RecordReplayServer {
       if (this.spec) {
         this.spec.replayed++;
       }
+      scope.servedEntries.add(entry);
       this.learnAliases(pathAndQuery, body, entry);
       if (REPLAY_LOG) {
         const recordedAt = startOf(entry) - (this.spec?.pageStarts.get(entry.pageref) ?? startOf(entry));
