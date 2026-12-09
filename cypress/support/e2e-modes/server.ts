@@ -6,7 +6,7 @@ import * as path from 'path';
 import { Duplex } from 'stream';
 import { RawData, WebSocket, WebSocketServer } from 'ws';
 import {
-  BEFORE_ALL_SCOPE, E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeTestEndResult
+  BEFORE_ALL_SCOPE, E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeControlResult, E2EModeTestEndResult, SPEC_LOAD_SCOPE
 } from './modes';
 import {
   emptyHar, HarEntry, HarNameValue, HarWebSocketMessage, RecordingStore
@@ -66,6 +66,7 @@ const SOCKET = 'WS';
 const UNSCOPED = 'unscoped';
 const AFTER_PREFIX = 'after: ';
 const SOCKET_CONTINUED = 'WS+';
+const CLOCK_GAP = 1000;
 
 const ASSET_TYPES: { [ext: string]: string } = {
   '.html':  'text/html; charset=utf-8',
@@ -204,6 +205,7 @@ class Scope {
   lastWrite?: { anchor: string, at: number };
   mutations = 0;
   closed = false;
+  clock = 0;
 
   constructor(public readonly name: string, public readonly isTest = false, servedEarly?: Map<string, number>) {
     servedEarly?.forEach((count, counter) => this.served.set(counter, count));
@@ -249,6 +251,7 @@ class Spec {
   readonly servedEarly = new Map<string, Map<string, number>>();
   readonly priorWrite = new Map<HarEntry, HarEntry | undefined>();
   readonly writtenTypes = new Map<string, Set<string>>();
+  readonly clocks = new Map<string, number>();
   replayed = 0;
   missed = 0;
 
@@ -433,6 +436,8 @@ export class RecordReplayServer {
   private readonly recordedSockets = new Set<RecordedSocket>();
   private readonly replayedSockets = new Set<SocketReplay>();
   private globalIndex?: Map<string, HarEntry>;
+  private lastClock = 0;
+  private loaded?: { spec: string, clock: number };
 
   constructor(private readonly options: RecordReplayServerOptions) {}
 
@@ -473,26 +478,38 @@ export class RecordReplayServer {
     this.wss.close();
   }
 
-  private control(action: E2EModeControlAction, { spec, title = '', passed }: E2EModeControl): E2EModeTestEndResult | {} {
+  private control(action: E2EModeControlAction, { spec, title = '', passed }: E2EModeControl): E2EModeTestEndResult | E2EModeControlResult {
     switch (action) {
+    case 'spec-load': {
+      const recorded = this.options.mode === 'integration' ? this.options.store.read(this.options.set, spec)?.log._clocks?.[SPEC_LOAD_SCOPE] : undefined;
+
+      this.loaded = { spec, clock: recorded ?? this.nextClock() };
+
+      return { clock: this.loaded.clock };
+    }
     case 'spec-start':
       this.startSpec(spec);
-      break;
+
+      return { clock: this.scope.clock };
     case 'test-start':
       if (this.spec?.name !== spec) {
         this.startSpec(spec);
       }
       this.startScope(new Scope(title, true, this.spec?.servedEarly.get(title)));
-      break;
+
+      return { clock: this.scope.clock };
     case 'test-end': {
       const scope = this.scope;
 
       if (passed && scope.name === title) {
         this.spec?.committed.set(scope.name, scope);
+        if (this.options.mode === 'generate') {
+          this.spec?.clocks.set(scope.name, scope.clock);
+        }
       }
       this.startScope(new Scope(`${ AFTER_PREFIX }${ title }`));
 
-      return { misses: scope.misses };
+      return { misses: scope.misses, clock: this.scope.clock };
     }
     case 'spec-end':
       this.afterSpec(spec);
@@ -518,9 +535,15 @@ export class RecordReplayServer {
 
     const spec = new Spec(name);
 
+    if (this.loaded?.spec === name && this.options.mode === 'generate') {
+      spec.clocks.set(SPEC_LOAD_SCOPE, this.loaded.clock);
+    }
+
     if (this.options.mode === 'integration') {
       const { store, set } = this.options;
       const own = store.read(set, name);
+
+      Object.entries(own?.log._clocks || {}).forEach(([scope, clock]) => spec.clocks.set(scope, clock));
 
       own?.log.entries.forEach((entry) => {
         const key = this.entryKey(entry);
@@ -583,8 +606,27 @@ export class RecordReplayServer {
     this.startScope(new Scope(BEFORE_ALL_SCOPE));
   }
 
+  /**
+   * The clock a scope starts at: the recorded one when replaying, else now, kept far enough from the last that the
+   * values a spec reads from one scope's clock do not run into the next's
+   */
+  private clockFor(name: string): number {
+    return (this.options.mode === 'integration' ? this.spec?.clocks.get(name) : undefined) ?? this.nextClock();
+  }
+
+  private nextClock(): number {
+    this.lastClock = Math.max(Date.now(), this.lastClock + CLOCK_GAP);
+
+    return this.lastClock;
+  }
+
   private startScope(scope: Scope) {
     const previous = this.scope;
+
+    scope.clock = this.clockFor(scope.name);
+    if (this.options.mode === 'generate' && !scope.isTest && scope.name !== UNSCOPED) {
+      this.spec?.clocks.set(scope.name, scope.clock);
+    }
 
     previous.close();
     if (!previous.isTest && previous.name !== UNSCOPED && previous.recorded.length) {
@@ -634,6 +676,7 @@ export class RecordReplayServer {
     let count = 0;
 
     har.log._origin = this.origin;
+    har.log._clocks = { ...har.log._clocks, ...Object.fromEntries(spec.clocks) };
     har.log.pages = har.log.pages.filter((p) => !ids.has(p.id));
     har.log.entries = har.log.entries.filter((e) => !ids.has(e.pageref));
 

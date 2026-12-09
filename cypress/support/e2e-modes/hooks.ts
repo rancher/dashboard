@@ -1,13 +1,37 @@
-import { E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeTestEndResult } from './modes';
+import { SpecClock } from './clock';
+import {
+  E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeControlResult, E2EModeTestEndResult
+} from './modes';
 
 if (['generate', 'integration'].includes(Cypress.env('e2eMode'))) {
+  const clock = new SpecClock(window, Cypress.env('e2eMode') === 'integration');
+  const url = (action: E2EModeControlAction) => `${ Cypress.env('api') }/${ E2E_MODE_CONTROL_PATH }/${ action }`;
   const titleOf = (test?: { titlePath(): string[] }) => (test ? test.titlePath().join(' > ') : '');
   const control = (action: E2EModeControlAction, body: Omit<E2EModeControl, 'spec'> = {}) => cy.request({
     method: 'POST',
-    url:    `${ Cypress.env('api') }/${ E2E_MODE_CONTROL_PATH }/${ action }`,
+    url:    url(action),
     body:   { spec: Cypress.spec.relative, ...body },
     log:    false,
+  }).then((res) => {
+    clock.set((res.body as E2EModeControlResult)?.clock);
+
+    return res;
   });
+
+  // The spec's module code runs before a hook can make a request, so the clock it reads is asked for synchronously
+  try {
+    const xhr = new XMLHttpRequest();
+
+    xhr.open('POST', url('spec-load'), false);
+    xhr.setRequestHeader('content-type', 'application/json');
+    xhr.send(JSON.stringify({ spec: Cypress.spec.relative }));
+    clock.set(JSON.parse(xhr.responseText)?.clock);
+  } catch (e) {
+    // eslint-disable-next-line no-console
+    console.warn('[e2e mode] no clock for the spec load, it reads the real time', e);
+  }
+
+  Cypress.on('window:before:load', (win) => clock.app(win));
 
   before(() => {
     control('spec-start');
