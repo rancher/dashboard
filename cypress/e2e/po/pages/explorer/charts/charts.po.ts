@@ -1,6 +1,7 @@
 import PagePo from '@/cypress/e2e/po/pages/page.po';
 import BurgerMenuPo from '@/cypress/e2e/po/side-bars/burger-side-menu.po';
 import ProductNavPo from '@/cypress/e2e/po/side-bars/product-side-nav.po';
+import ClusterDashboardPagePo from '@/cypress/e2e/po/pages/explorer/cluster-dashboard.po';
 import RcItemCardPo from '@/cypress/e2e/po/components/rc-item-card.po';
 import FilterPanelPo from '@/cypress/e2e/po/components/filter-panel.po';
 import { MEDIUM_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
@@ -23,6 +24,8 @@ export class ChartsPage extends PagePo {
     const sideNav = new ProductNavPo();
 
     burgerMenu.goToCluster(clusterId);
+    // A click on Apps is ignored while an Apps page is still showing, so let the cluster dashboard open first
+    new ClusterDashboardPagePo(clusterId).waitForPage();
     sideNav.navToSideMenuGroupByLabel('Apps');
   }
 
