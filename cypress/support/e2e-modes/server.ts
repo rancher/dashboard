@@ -131,6 +131,7 @@ const {
 } = require('./mocks');
 const writeBody = (text: string) => withoutDisplayKeys(scrubRequestBody(text)).replace(DYNAMIC_TOKEN, '{ts}');
 const resourceType = (pathname: string) => /^(.*?\/v[13]\/[^/]+)/.exec(pathname)?.[1];
+const isCollectionOf = (segment: string, type: string) => [type, `${ type }s`, `${ type }es`, type.replace(/y$/, 'ies')].includes(segment);
 const startOf = (entry: HarEntry) => Date.parse(entry.startedDateTime);
 const dynamicTokens = (text: string) => Array.from(text.matchAll(DYNAMIC_TOKEN)).map((m) => m[0]);
 const toBuffer = (data: RawData): Buffer => (Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as Buffer));
@@ -210,6 +211,8 @@ class Scope {
   readonly servedEntries = new Set<HarEntry>();
   readonly unsentFrames: string[] = [];
   readonly lastWrites = new Map<string, HarEntry>();
+  /** The recorded time of the latest frame sent about each resource type */
+  readonly frameTimes = new Map<string, number>();
   readonly listeners = new Set<() => void>();
   readonly writes = new Map<string, number>();
   readonly writtenAt = new Map<string, number>();
@@ -439,6 +442,9 @@ class SocketReplay {
       const type = this.steve ? frameJson(frame)?.resourceType : undefined;
 
       if (!type || this.watched.has(type)) {
+        if (type) {
+          this.scope.frameTimes.set(type, Math.max(this.scope.frameTimes.get(type) || 0, frame.time * 1000));
+        }
         if (REPLAY_LOG) {
           replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } [after ${ frame._after || 'open' } +${ frame._since }ms]`);
         }
@@ -1268,10 +1274,15 @@ export class RecordReplayServer {
     const group = candidates.filter((e) => e._mutations === target);
     const counter = `${ key }#${ target }${ state }`;
     const served = scope.served.get(counter) || 0;
+    const segment = type?.split('/').pop() || '';
+    const seen = Math.max(0, ...Array.from(scope.frameTimes.entries()).filter(([t]) => isCollectionOf(segment, t)).map(([, at]) => at));
+    // The app has been sent a change recorded at `seen`, so Rancher would answer with what it held after that
+    const fresh = seen ? group.findIndex((e) => startOf(e) >= seen) : 0;
+    const index = Math.min(Math.max(served, fresh === -1 ? group.length - 1 : fresh), group.length - 1);
 
-    scope.served.set(counter, served + 1);
+    scope.served.set(counter, index + 1);
 
-    return group[Math.min(served, group.length - 1)];
+    return group[index];
   }
 
   private global(): Map<string, HarEntry> {
