@@ -2,6 +2,7 @@ import { defineComponent, nextTick, provide, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { useForm } from 'vee-validate';
 import { LabeledInput } from './index';
+import { ONE_LINE_TEXTAREA_HEIGHT } from './LabeledInput.vue';
 import TextAreaAutoGrow from '@components/Form/TextArea/TextAreaAutoGrow.vue';
 
 describe('component: LabeledInput', () => {
@@ -277,7 +278,7 @@ describe('component: LabeledInput', () => {
     it.each(['multiline', 'multiline-password'])('for type %p with a label should use a one line minimum height', (type) => {
       const wrapper = mountMultiline({ type, label: 'Public Key' });
 
-      expect(wrapper.findComponent(TextAreaAutoGrow).props('minHeight')).toBe(19);
+      expect(wrapper.findComponent(TextAreaAutoGrow).props('minHeight')).toBe(ONE_LINE_TEXTAREA_HEIGHT);
     });
 
     it('without a label should keep the TextAreaAutoGrow default minimum height', () => {
