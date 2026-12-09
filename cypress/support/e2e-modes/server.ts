@@ -396,6 +396,10 @@ class SocketReplay {
     const watch = JSON.stringify(WATCH_IDENTITY.map((field) => msg[field] ?? null));
     const watches = this.watched.get(msg.resourceType) || new Set<string>();
 
+    if (REPLAY_LOG) {
+      replayLog(this.scope, `WS ${ this.url.pathname } -> ${ msg.stop ? 'stop' : 'watch' } ${ msg.resourceType }${ watch === '[null,null,null,null]' ? '' : ` ${ watch }` }`);
+    }
+
     if (msg.stop) {
       watches.delete(watch);
       if (!watches.size) {
@@ -454,6 +458,8 @@ class SocketReplay {
           replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } [after ${ frame._after || 'open' } +${ frame._since }ms]`);
         }
         this.send(frame.opcode === 2 ? Buffer.from(frame.data, 'base64') : this.rewrite(frame.data, this.entry));
+      } else if (REPLAY_LOG) {
+        replayLog(this.scope, `WS ${ this.url.pathname } dropped, as ${ type } is not watched: ${ frameSummary(frame) }`);
       }
     }
   };
@@ -464,6 +470,9 @@ class SocketReplay {
   }
 
   close() {
+    if (REPLAY_LOG) {
+      replayLog(this.scope, `WS ${ this.url.pathname } closed`);
+    }
     this.scope.unsentFrames.push(...this.unsent(this.scope));
     this.next = this.frames.length;
     this.stop();
@@ -1573,6 +1582,9 @@ export class RecordReplayServer {
 
     if (!entry) {
       scope.misses.push(`${ SOCKET } ${ url.pathname }${ url.search }`);
+    }
+    if (REPLAY_LOG) {
+      replayLog(scope, `WS ${ url.pathname }${ url.search } opened, replaying ${ entry ? `'${ entry.pageref }'` : 'nothing' }`);
     }
 
     this.wss.handleUpgrade(req, socket, head, (client) => {
