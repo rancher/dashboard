@@ -392,7 +392,7 @@ jobs:
 
   e2e-timings:
     if: "!cancelled() && !contains( github.event.pull_request.labels.*.name, 'ci/skip-e2e')"
-    needs: [e2e-test, e2e-test-integration]
+    needs: [e2e-test, e2e-test-integration, a11y-test]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -401,6 +401,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 1
+          sparse-checkout: .github/workflows/scripts
       - name: Summarize e2e timings
         env:
           GH_TOKEN: ${{ github.token }}
