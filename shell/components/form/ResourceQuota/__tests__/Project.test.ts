@@ -433,5 +433,89 @@ describe('project', () => {
       expect(emitted).toBeTruthy();
       expect(emitted[0]).toStrictEqual([true]);
     });
+
+    it('should emit validationChanged with true when the only invalid row is removed', async() => {
+      const wrapper: any = shallowMount(Project, { props: defaultProps });
+
+      wrapper.vm.addResource();
+      await wrapper.vm.$nextTick();
+
+      const invalidId = wrapper.vm.resourceQuotas[0].id;
+      let emitted = wrapper.emitted('validationChanged');
+
+      expect(emitted[emitted.length - 1]).toStrictEqual([false]);
+
+      wrapper.vm.removeResource(invalidId);
+      await wrapper.vm.$nextTick();
+
+      emitted = wrapper.emitted('validationChanged');
+      expect(emitted[emitted.length - 1]).toStrictEqual([true]);
+      const inputEmitted = wrapper.emitted('input');
+
+      expect(inputEmitted[inputEmitted.length - 1]).toStrictEqual([{ projectLimit: {}, nsLimit: {} }]);
+    });
+
+    it('should emit validationChanged with true when an invalid row is removed while a valid row remains', async() => {
+      const wrapper: any = shallowMount(Project, { props: defaultProps });
+
+      await wrapper.setData({
+        resourceQuotas: [
+          {
+            id:                    '1',
+            resourceType:          'configMaps',
+            resourceIdentifier:    'configMaps',
+            projectLimit:          '20',
+            namespaceDefaultLimit: '10',
+          },
+          {
+            id:                    '2',
+            resourceType:          TYPES.EXTENDED,
+            resourceIdentifier:    'count/deployments.apps',
+            projectLimit:          '10',
+            namespaceDefaultLimit: '',
+          },
+        ]
+      });
+
+      let emitted = wrapper.emitted('validationChanged');
+
+      expect(emitted[emitted.length - 1]).toStrictEqual([false]);
+
+      wrapper.vm.removeResource('2');
+      await wrapper.vm.$nextTick();
+
+      emitted = wrapper.emitted('validationChanged');
+      expect(emitted[emitted.length - 1]).toStrictEqual([true]);
+    });
+
+    it('should keep validationChanged false when a valid row is removed while another invalid row remains', async() => {
+      const wrapper: any = shallowMount(Project, { props: defaultProps });
+
+      await wrapper.setData({
+        resourceQuotas: [
+          {
+            id:                    '1',
+            resourceType:          'configMaps',
+            resourceIdentifier:    'configMaps',
+            projectLimit:          '20',
+            namespaceDefaultLimit: '10',
+          },
+          {
+            id:                    '2',
+            resourceType:          TYPES.EXTENDED,
+            resourceIdentifier:    'count/deployments.apps',
+            projectLimit:          '10',
+            namespaceDefaultLimit: '',
+          },
+        ]
+      });
+
+      wrapper.vm.removeResource('1');
+      await wrapper.vm.$nextTick();
+
+      const emitted = wrapper.emitted('validationChanged');
+
+      expect(emitted[emitted.length - 1]).toStrictEqual([false]);
+    });
   });
 });
