@@ -329,7 +329,7 @@ class SocketReplay {
   switchScope(scope: Scope, entry: HarEntry | undefined) {
     const messages = (entry?._webSocketMessages || []).filter((m) => m.type === 'receive');
 
-    this.frames.slice(this.next).forEach((frame) => this.scope.unsentFrames.push(`WS ${ this.url.pathname } ${ frameSummary(frame) } [after ${ frame._after || 'open' }]`));
+    this.scope.unsentFrames.push(...this.unsent(this.scope));
     this.stop();
     this.scope = scope;
     this.entry = entry;
@@ -339,6 +339,13 @@ class SocketReplay {
     this.released.clear();
     scope.listeners.add(this.pump);
     this.pump();
+  }
+
+  /**
+   * The frames recorded for `scope` that this socket has not sent yet
+   */
+  unsent(scope: Scope): string[] {
+    return scope === this.scope ? this.frames.slice(this.next).map((frame) => `WS ${ this.url.pathname } ${ frameSummary(frame) } [after ${ frame._after || 'open' }]`) : [];
   }
 
   private send(data: string | Buffer) {
@@ -434,6 +441,8 @@ class SocketReplay {
   }
 
   close() {
+    this.scope.unsentFrames.push(...this.unsent(this.scope));
+    this.next = this.frames.length;
     this.stop();
     clearInterval(this.ping);
   }
@@ -715,6 +724,7 @@ export class RecordReplayServer {
     const lines = [
       ...Array.from(left.entries()).map(([key, count]) => `${ key }${ count > 1 ? ` (x${ count })` : '' }`),
       ...scope.unsentFrames,
+      ...Array.from(this.replayedSockets).flatMap((socket) => socket.unsent(scope)),
     ];
 
     console.log(`[e2e integration] '${ scope.name }' failed; ${ recorded.length ? `${ lines.length } recorded requests and frames were not replayed${ lines.length ? ':' : '' }` : 'it has no recording' }`);
