@@ -46,6 +46,9 @@ jobs:
           fetch-depth: 1
       - name: Setup env
         uses: ./.github/actions/setup
+        with:
+          # e2e-plan saves it in a pull request; a push saves it here so that pull requests can restore it
+          save-node-modules: ${{ github.event_name != 'pull_request' }}
       - name: Build with bundle analyzer
         run: ANALYZE_LICENSES=true yarn build
       - name: Verify licenses.json is up to date
@@ -131,26 +134,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 1
-      - name: Restore node_modules
-        id: node-modules
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            node_modules
-            pkg/*/node_modules
-            ~/.cache/Cypress
-          key: e2e-node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc', 'yarn.lock', 'package.json', 'pkg/rancher-components/package.json') }}
       - name: Setup env
         uses: ./.github/actions/setup
-      - name: Save node_modules
-        if: ${{ steps.node-modules.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            node_modules
-            pkg/*/node_modules
-            ~/.cache/Cypress
-          key: ${{ steps.node-modules.outputs.cache-primary-key }}
+          save-node-modules: true
       - name: Fetch integration mocks from release
         if: ${{ hashFiles('cypress/integration-mocks/*.json.br') == '' }}
         env:
@@ -348,14 +335,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 1
-      - name: Restore node_modules
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            node_modules
-            pkg/*/node_modules
-            ~/.cache/Cypress
-          key: e2e-node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc', 'yarn.lock', 'package.json', 'pkg/rancher-components/package.json') }}
       - name: Setup env
         uses: ./.github/actions/setup
 
@@ -602,12 +581,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
-        with:
-          node-version-file: '.nvmrc'
-      
-      - name: Install packages
-        run: yarn install:ci
+      - name: Setup env
+        uses: ./.github/actions/setup
       
       - name: Run i18n string check
         run: |
@@ -620,12 +595,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
-        with:
-          node-version-file: '.nvmrc'
-      
-      - name: Install packages
-        run: yarn install:ci
+      - name: Setup env
+        uses: ./.github/actions/setup
       
       - name: Run check of all http links in the i18n files (broken link check)
         run: |

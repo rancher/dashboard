@@ -1,14 +1,39 @@
 name: Setup UI Env
-description: Setup node, python and call bootstrap script
+description: Setup node and install packages, restoring node_modules from the cache when the dependencies have not changed
+
+inputs:
+  save-node-modules:
+    description: Save node_modules to the cache when it was not restored from it. Give it to one job per run, since every job uses the same cache.
+    default: 'false'
 
 runs:
   using: 'composite'
   steps:
+    - name: Restore node_modules
+      id: node-modules
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          node_modules
+          pkg/*/node_modules
+          ~/.cache/Cypress
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc', 'yarn.lock', 'package.json', 'pkg/rancher-components/package.json') }}
+
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with:
         node-version-file: '.nvmrc'
-        cache: 'yarn'
+        cache: ${{ steps.node-modules.outputs.cache-hit != 'true' && 'yarn' || '' }}
 
     - name: Install packages
       shell: bash
       run: yarn install:ci
+
+    - name: Save node_modules
+      if: ${{ inputs.save-node-modules == 'true' && steps.node-modules.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          node_modules
+          pkg/*/node_modules
+          ~/.cache/Cypress
+        key: ${{ steps.node-modules.outputs.cache-primary-key }}
