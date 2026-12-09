@@ -302,15 +302,17 @@ describe('component: ResourceQuotaEntry', () => {
       ['edit', true],
       ['create', true],
       ['view', false],
-    ])('in %s mode, should bind required=%s and require-dirty=false on both limit inputs', (mode, expectedRequired) => {
+    ])('in %s mode, should bind required=%s and use default requireDirty on quota inputs', (mode, expectedRequired) => {
       const wrapper = createWrapper({ mode });
+      const identifierInput = wrapper.find('[data-testid="projectrow-custom-type-input"]');
       const projectInput = wrapper.find('[data-testid="projectrow-project-quota-input"]');
       const nsInput = wrapper.find('[data-testid="projectrow-namespace-quota-input"]');
 
       expect(projectInput.attributes('required')).toBe(String(expectedRequired));
       expect(nsInput.attributes('required')).toBe(String(expectedRequired));
-      expect(projectInput.attributes('require-dirty')).toBe('false');
-      expect(nsInput.attributes('require-dirty')).toBe('false');
+      expect(identifierInput.attributes('require-dirty')).toBeUndefined();
+      expect(projectInput.attributes('require-dirty')).toBeUndefined();
+      expect(nsInput.attributes('require-dirty')).toBeUndefined();
     });
   });
 });
