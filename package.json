@@ -257,10 +257,10 @@
     "**/nyc/glob": "14.0.6",
     "**/nyc/test-exclude/glob": "14.0.6",
     "**/js-beautify/glob": "14.0.6",
-    "**/nyc/test-exclude/minimatch": "11.0.9",
-    "**/editorconfig/minimatch": "11.0.9",
-    "**/@percy/cli-doctor/minimatch": "11.0.9",
-    "**/@vue/language-core/minimatch": "11.0.9",
+    "**/nyc/test-exclude/minimatch": "11.0.10",
+    "**/editorconfig/minimatch": "11.0.10",
+    "**/@percy/cli-doctor/minimatch": "11.0.10",
+    "**/@vue/language-core/minimatch": "11.0.10",
     "websocket-driver": "0.8.3"
   }
 }
