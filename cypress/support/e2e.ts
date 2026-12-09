@@ -50,7 +50,8 @@ const hideReleaseWelcome = () => {
         return;
       }
 
-      req.continue((res) => {
+      // Unlike req.continue(callback), a response handler does not fail the test when navigation aborts the request
+      req.on('before:response', (res) => {
         const prefs = res.body?.data?.[0]?.data;
         const running = minorOf(Version);
 
