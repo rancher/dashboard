@@ -39,6 +39,10 @@ export class FleetApplicationListPagePo extends BaseListPagePo {
   create() {
     return this.self().get('.rc-button').contains('Create App Bundle').click();
   }
+
+  unreadyCount(name: string, options?: Partial<Cypress.Timeoutable>): Cypress.Chainable {
+    return this.baseResourceList().rowWithName(name).self().find('.text-warning', options);
+  }
 }
 
 export class FleetApplicationCreatePo extends BaseDetailPagePo {
