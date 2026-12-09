@@ -104,10 +104,7 @@ jobs:
     if: >-
       github.event_name != 'merge_group' &&
       !contains(github.event.pull_request.labels.*.name, 'ci/skip-e2e')
-    needs: extract-e2e-runtime-rancher-version
     runs-on: ubuntu-latest
-    outputs:
-      runtime-rancher-version: ${{ needs.extract-e2e-runtime-rancher-version.outputs.runtime-rancher-version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -193,7 +190,7 @@ jobs:
       github.event_name != 'merge_group' &&
       !contains(github.event.pull_request.labels.*.name, 'ci/skip-e2e') &&
       (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci/full-e2e') || contains(github.event.pull_request.labels.*.name, 'ci/generate-mocks'))
-    needs: e2e-ui-build
+    needs: [extract-e2e-runtime-rancher-version, e2e-ui-build]
     # The @explorer2 shards are not required checks today, so a failure there is
     # reported on the leg but kept out of `needs.e2e-test.result` and `ci-gate`.
     continue-on-error: ${{ contains(matrix.features, '@explorer2') }}
@@ -255,7 +252,7 @@ jobs:
         run: |
           yarn e2e:prod
         env:
-          RANCHER_VERSION: ${{ needs.e2e-ui-build.outputs.runtime-rancher-version }}
+          RANCHER_VERSION: ${{ needs.extract-e2e-runtime-rancher-version.outputs.runtime-rancher-version }}
           GREP_TAGS: ${{ matrix.role.tag }}Setup+${{ matrix.features[0] }} --@jenkins ${{ matrix.role.tag }}Setup+${{ matrix.features[1] || matrix.features[0] }} --@jenkins
           TEST_USERNAME: admin
           TEST_ONLY: setup
@@ -275,7 +272,7 @@ jobs:
         env:
           TEST_MODE: generate
           TEST_RECORDINGS_DIR: e2e-recordings
-          RANCHER_VERSION: ${{ needs.e2e-ui-build.outputs.runtime-rancher-version }}
+          RANCHER_VERSION: ${{ needs.extract-e2e-runtime-rancher-version.outputs.runtime-rancher-version }}
           TEST_SKIP: setup
           GREP_TAGS: ${{ matrix.role.tag }}+${{ matrix.features[0] }} --@jenkins${{ steps.detect-prime.outputs.is-prime == 'true' && ' --@noPrime' || '' }} ${{ matrix.role.tag }}+${{ matrix.features[1] || matrix.features[0] }} --@jenkins${{ steps.detect-prime.outputs.is-prime == 'true' && ' --@noPrime' || '' }}
           TEST_USERNAME: ${{ matrix.role.username }}
@@ -356,8 +353,8 @@ jobs:
           fi
 
   e2e-test-integration:
-    if: "!cancelled() && github.event_name == 'pull_request' && needs.e2e-ui-build.result == 'success' && needs.e2e-plan.outputs.mocks != '' && !contains( github.event.pull_request.labels.*.name, 'ci/skip-e2e') && !contains( github.event.pull_request.labels.*.name, 'ci/full-e2e') && !contains( github.event.pull_request.labels.*.name, 'ci/generate-mocks')"
-    needs: [e2e-ui-build, e2e-plan]
+    if: "!cancelled() && github.event_name == 'pull_request' && needs.extract-e2e-runtime-rancher-version.result == 'success' && needs.e2e-ui-build.result == 'success' && needs.e2e-plan.outputs.mocks != '' && !contains( github.event.pull_request.labels.*.name, 'ci/skip-e2e') && !contains( github.event.pull_request.labels.*.name, 'ci/full-e2e') && !contains( github.event.pull_request.labels.*.name, 'ci/generate-mocks')"
+    needs: [extract-e2e-runtime-rancher-version, e2e-ui-build, e2e-plan]
     name: e2e-test-integration (${{ matrix.username }}, ${{ matrix.tag }}, ${{ join(matrix.features, ', ') }}, ${{ matrix.shard }}/${{ matrix.shards }})
     strategy:
       fail-fast: false
@@ -398,7 +395,7 @@ jobs:
         env:
           TEST_MODE: integration
           TEST_NO_VIDEOS: true
-          RANCHER_VERSION: ${{ needs.e2e-ui-build.outputs.runtime-rancher-version }}
+          RANCHER_VERSION: ${{ needs.extract-e2e-runtime-rancher-version.outputs.runtime-rancher-version }}
           TEST_RECORDINGS_DIR: ${{ matrix.recordings || 'cypress/recordings' }}
           TEST_DIST_DIR: ${{ env.E2E_BUILD_DIST_DIR }}
           TEST_SKIP: setup
