@@ -2,7 +2,8 @@
  * Clocks that make a spec's own time and randomness reproducible between generate and integration modes.
  *
  * - The spec window's `Date` stands still at the clock the record/replay server gives each scope (the spec's load, its
- *   hooks and each test), moving 1ms per read so values stay unique. `Math.random` is seeded from the same clock.
+ *   hooks and each test), moving 1ms after each run of code that read it. Reads in one run agree, as they would on a
+ *   real clock, and later runs read later values. `Math.random` is seeded from the same clock.
  *   Names a spec builds from either (`e2e-test-${ Date.now() }`) are then the same when replayed as when recorded.
  * - In integration mode the app's `Date` runs on the recorded timeline, the scope's recorded clock plus the time since
  *   the scope started, so what the app works out from recorded timestamps matches what it worked out when recorded.
@@ -52,6 +53,7 @@ const replaceDate = (win: Window & typeof globalThis, now: () => number) => {
 
 export class SpecClock {
   private next?: number;
+  private ticking = false;
   private random?: () => number;
   private offset = 0;
   private readonly realNow: () => number;
@@ -82,7 +84,19 @@ export class SpecClock {
       return this.realNow();
     }
 
-    return this.next++;
+    if (!this.ticking) {
+      const read = this.next;
+
+      this.ticking = true;
+      this.win.queueMicrotask(() => {
+        this.ticking = false;
+        if (this.next === read) {
+          this.next++;
+        }
+      });
+    }
+
+    return this.next;
   }
 
   /**
