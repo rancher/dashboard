@@ -31,6 +31,8 @@ env:
   E2E_BUILD_DIST_DIR: dist
   E2E_BUILD_DIST_EMBER_NAME: dist_ember
   E2E_BUILD_DIST_EMBER_DIR: dist_ember
+  # scripts/get-branch-metadata.sh falls back to master's metadata on a branch without its own (a dispatch from a feature branch)
+  BRANCH_METADATA_FALLBACK: master
 
 jobs:
   # Verify licenses.json is up to date with the packages that end up in the
@@ -62,8 +64,7 @@ jobs:
       - name: Extract Rancher version
         id: extract
         run: |
-          # A branch without metadata of its own (a dispatch from a feature branch) uses master's
-          BRANCH_DATA=$(./scripts/get-branch-metadata.sh ${{ github.base_ref || github.ref_name }} --local 2>/dev/null || ./scripts/get-branch-metadata.sh master --local 2>/dev/null)
+          BRANCH_DATA=$(./scripts/get-branch-metadata.sh ${{ github.base_ref || github.ref_name }} --local 2>/dev/null)
           VERSION=$(echo "$BRANCH_DATA" | jq -r '.e2e["runtime-rancher-version"]')
           if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
             echo "Warning: Rancher version not found for branch '${{ github.base_ref || github.ref_name }}', 'runtime-rancher-version' will be empty."
