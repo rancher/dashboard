@@ -419,12 +419,25 @@ jobs:
 
   a11y-test:
     if: "!contains( github.event.pull_request.labels.*.name, 'ci/skip-e2e')"
-    needs: e2e-ui-build
+    # Rancher boots while e2e-ui-build builds the UI, so this waits for that job instead of needing it
+    needs: extract-e2e-runtime-rancher-version
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    env:
+      E2E_UI_READY_FILE: ${{ github.workspace }}/e2e-ui-ready
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 1
+
+      # Runs the script yarn e2e:k3s runs without yarn, which refuses the runner's node before setup-node
+      - name: Start Rancher
+        run: |
+          nohup bash -c './scripts/e2e-k3s-start.sh; echo $? > "$RUNNER_TEMP/k3s.exit"' > "$RUNNER_TEMP/k3s.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/k3s.pid"
+
       - name: Setup env
         uses: ./.github/actions/setup
 
@@ -435,6 +448,13 @@ jobs:
           chrome-version: '157.0.8103.78-1'
           chrome-version-checksum: '4d740636b5c96f687798602c5aad6a5a270f44dd02e48db0638ae77aa4867b1b'
 
+      - name: Verify Cypress
+        run: yarn cypress verify
+
+      - name: Wait for e2e build
+        run: .github/workflows/scripts/wait-for-job.sh e2e-ui-build
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Download e2e build
         uses:  actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -445,15 +465,19 @@ jobs:
         with:
           name: ${{ env.E2E_BUILD_DIST_EMBER_NAME }}
           path: ${{ env.E2E_BUILD_DIST_EMBER_DIR }}
-      
+      - name: Hand the e2e build to Rancher
+        run: touch "$E2E_UI_READY_FILE"
+
       - name: Run Rancher
-        run: yarn e2e:k3s
-      
+        run: |
+          tail -n +1 -f --pid="$(cat "$RUNNER_TEMP/k3s.pid")" "$RUNNER_TEMP/k3s.log"
+          exit "$(cat "$RUNNER_TEMP/k3s.exit" 2>/dev/null || echo 1)"
+
       - name: Setup Rancher and user
         run: |
           yarn e2e:prod
         env: 
-          RANCHER_VERSION: ${{ needs.e2e-ui-build.outputs.runtime-rancher-version }}
+          RANCHER_VERSION: ${{ needs.extract-e2e-runtime-rancher-version.outputs.runtime-rancher-version }}
           GREP_TAGS: "@adminUserSetup+@accessibility --@jenkins"
           TEST_USERNAME: admin
           TEST_ONLY: setup
@@ -462,7 +486,7 @@ jobs:
           yarn e2e:prod
           [ "$BUILD_DASHBOARD" != "false" ] || exit 0
         env: 
-          RANCHER_VERSION: ${{ needs.e2e-ui-build.outputs.runtime-rancher-version }}
+          RANCHER_VERSION: ${{ needs.extract-e2e-runtime-rancher-version.outputs.runtime-rancher-version }}
           TEST_SKIP: setup
           GREP_TAGS: "@adminUser+@accessibility --@jenkins"
           TEST_USERNAME: admin
