@@ -300,6 +300,7 @@ class SocketReplay {
   private timer?: NodeJS.Timeout;
   private next = 0;
   private nextSince = Date.now();
+  private readonly released = new Map<string, number>();
 
   constructor(
     private readonly client: WebSocket,
@@ -337,6 +338,7 @@ class SocketReplay {
     this.next = 0;
     this.openedAt = Date.now();
     this.nextSince = this.openedAt;
+    this.released.clear();
     scope.listeners.add(this.pump);
     this.pump();
   }
@@ -388,10 +390,11 @@ class SocketReplay {
     while (this.next < this.frames.length) {
       const frame = this.frames[this.next];
       const now = Date.now();
-      let after = frame._after ? this.scope.writtenAt.get(frame._after) : this.openedAt;
+      let after = frame._after ? this.scope.writtenAt.get(frame._after) ?? this.released.get(frame._after) : this.openedAt;
 
       if (after === undefined && frame._after && this.scope.passed(frame._after)) {
         after = now;
+        this.released.set(frame._after, now);
       }
 
       if (after === undefined) {
@@ -402,8 +405,9 @@ class SocketReplay {
 
           return;
         }
-        replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } sent without its write ${ frame._after } after waiting ${ now - this.nextSince }ms`);
+        replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } released without its write ${ frame._after } after waiting ${ now - this.nextSince }ms`);
         after = now;
+        this.released.set(frame._after as string, now);
       }
 
       const wait = Math.max(after, this.openedAt) + Math.min(frame._since, MAX_FRAME_DELAY) - now;
