@@ -246,12 +246,13 @@ export default {
               :count="allowedTargetNamespaces.length"
               :raw="true"
             />
-            <a
+            <router-link
               v-if="!!allowedTargetNamespaces.length"
-              @click="workSpaceRestriction.goToDetail()"
+              :to="workSpaceRestriction.detailLocation"
+              data-testid="fleet-workspace-restriction-detail-link"
             >
               {{ t('generic.here') }}
-            </a>
+            </router-link>
           </div>
         </Banner>
 

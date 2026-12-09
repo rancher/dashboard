@@ -612,12 +612,12 @@ $spacer: 10px;
         }
 
         &.active .controls{
-          color: var(--primary);
+          color: var(--active, var(--primary));
         }
 
         &:not(.disabled){
           & .controls:hover>*{
-              color: var(--primary) !important;
+              color: var(--active, var(--primary)) !important;
               cursor: pointer;
           }
         }

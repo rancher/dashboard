@@ -312,6 +312,17 @@ export default {
       this.cardsCount[workspace][state] = val;
     },
 
+    keepCardsActionFocus(event: MouseEvent) {
+      const button = event.currentTarget as HTMLElement;
+      const actions = button.parentElement as HTMLElement;
+
+      this.$nextTick(() => {
+        if (!button.isConnected) {
+          actions.querySelector('button')?.focus();
+        }
+      });
+    },
+
     createResource(workspace) {
       this.$store.dispatch('showWorkspaceSwitcher', true);
 
@@ -733,19 +744,27 @@ export default {
                     </div>
                   </div>
                   <div class="resource-cards-action">
-                    <p
+                    <RcButton
                       v-if="(cardsCount[workspace.id]?.[state.stateDisplay] || 0) > CARDS_MIN"
-                      @click="loadLess(workspace.id, state.stateDisplay)"
+                      variant="ghost"
+                      size="inherit"
+                      class="text-action"
+                      data-testid="fleet-dashboard-show-less"
+                      @click="loadLess(workspace.id, state.stateDisplay); keepCardsActionFocus($event)"
                     >
                       {{ t('generic.showLess') }}
-                    </p>
+                    </RcButton>
                     <div />
-                    <p
+                    <RcButton
                       v-if="cardResources[workspace.id][state.stateDisplay]?.length > (cardsCount[workspace.id]?.[state.stateDisplay] || CARDS_MIN)"
-                      @click="loadMore(workspace.id, state.stateDisplay)"
+                      variant="ghost"
+                      size="inherit"
+                      class="text-action"
+                      data-testid="fleet-dashboard-show-more"
+                      @click="loadMore(workspace.id, state.stateDisplay); keepCardsActionFocus($event)"
                     >
                       {{ t('generic.showMore') }}
-                    </p>
+                    </RcButton>
                   </div>
                 </div>
               </div>
@@ -801,7 +820,7 @@ export default {
     align-items: center;
 
     i {
-      color: var(--primary);
+      color: var(--on-secondary);
     }
   }
 }
@@ -996,10 +1015,14 @@ export default {
           .resource-cards-action {
             display: flex;
             justify-content: space-between;
+            color: var(--on-secondary);
 
-            p {
-              width: fit-content;
+            .text-action {
               margin-left: 15px;
+
+              &:hover {
+                text-decoration: underline;
+              }
             }
           }
         }
@@ -1013,7 +1036,7 @@ export default {
 }
 
 p {
-  color: var(--primary);
+  color: var(--on-secondary);
   margin-right: 2px;
 
   &:hover {

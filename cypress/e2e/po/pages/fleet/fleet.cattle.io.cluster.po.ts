@@ -32,6 +32,19 @@ export class FleetClusterListPagePo extends BaseListPagePo {
     return this.header().selectWorkspace(workspaceName);
   }
 
+  unreadyCount(clusterName: string, options?: Partial<Cypress.Timeoutable>): Cypress.Chainable {
+    return this.baseResourceList().rowWithName(clusterName).self().find('.text-warning', options)
+      .first();
+  }
+
+  resourcesSummary(index = 0): Cypress.Chainable {
+    return this.self().find('[data-testid="fleet-summary-graph-trigger"]').eq(index);
+  }
+
+  resourcesSummaryPopover(): Cypress.Chainable {
+    return cy.get('.v-popper--theme-dropdown.v-popper__popper--shown');
+  }
+
   editFleetCluster(workspace: string, clusterName: string): FleetClusterEditPo {
     return new FleetClusterEditPo(workspace, clusterName);
   }

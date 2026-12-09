@@ -24,6 +24,18 @@ function blockTokens(css: string, selector: RegExp): Tokens {
   return tokens;
 }
 
+function compileStylesheet(): string {
+  return sass.compileString(
+    // `base/functions` supplies contrast-color(), which several tokens are built from
+    `@import "base/functions"; @import "base/color"; @import "themes/modern"; @import "themes/suse";`,
+    {
+      loadPaths:           [STYLES_DIR],
+      quietDeps:           true,
+      silenceDeprecations: ['import', 'global-builtin', 'color-functions'],
+    }
+  ).css;
+}
+
 /**
  * Compile the modern theme plus the Rancher Prime (suse) overrides that sit on top
  * of it, and work out the tokens each theme actually resolves to on BODY.
@@ -39,17 +51,7 @@ function blockTokens(css: string, selector: RegExp): Tokens {
  * Prime's blocks are compound (`.suse.theme-light`, 0,2,0), so they never leak into
  * the other theme and always beat the modern theme.
  */
-function compileThemes(): Record<'light' | 'dark' | 'primeLight' | 'primeDark', Tokens> {
-  const { css } = sass.compileString(
-    // `base/functions` supplies contrast-color(), which several tokens are built from
-    `@import "base/functions"; @import "base/color"; @import "themes/modern"; @import "themes/suse";`,
-    {
-      loadPaths:           [STYLES_DIR],
-      quietDeps:           true,
-      silenceDeprecations: ['import', 'global-builtin', 'color-functions'],
-    }
-  );
-
+function compileThemes(css: string): Record<'light' | 'dark' | 'primeLight' | 'primeDark', Tokens> {
   const modernLight = blockTokens(css, /BODY, \.theme-light\s*\{([^{}]*)\}/g);
   const modernDark = blockTokens(css, /BODY, \.theme-dark\s*\{([^{}]*)\}/g);
   const suseCommon = blockTokens(css, /^\.suse\s*\{([^{}]*)\}/gm);
@@ -143,13 +145,29 @@ const SHARED_PAIRS: [string, string, number][] = [
   ['--primary-hover-text', '--primary-hover-bg', TEXT],
   ['--primary-active-text', '--primary-active-bg', TEXT],
   ['--rc-info', '--rc-info-secondary', TEXT],
+  ['--link', '--body-bg', TEXT],
+  ['--link', '--box-bg', TEXT],
+  ['--link', '--tabbed-sidebar-bg', TEXT],
+  ['--active', '--body-bg', TEXT],
 ];
 
+function utilityColorToken(css: string, className: string): string {
+  const rule = css.match(new RegExp(`\\.theme-light \\.${ className }\\s*\\{\\s*color:\\s*var\\((--[\\w-]+)\\)`));
+
+  if (!rule) {
+    throw new Error(`Could not find the .${ className } rule in the compiled stylesheet`);
+  }
+
+  return rule[1];
+}
+
 describe('theme colour contrast (WCAG 2.1 AA)', () => {
+  let css: string;
   let themes: ReturnType<typeof compileThemes>;
 
   beforeAll(() => {
-    themes = compileThemes();
+    css = compileStylesheet();
+    themes = compileThemes(css);
   });
 
   describe.each([
@@ -160,6 +178,10 @@ describe('theme colour contrast (WCAG 2.1 AA)', () => {
   ] as const)('%s', (_label, key) => {
     it.each(SHARED_PAIRS)('%s on %s meets %s:1', (foreground, background, min) => {
       expect(ratio(themes[key], foreground, background)).toBeGreaterThanOrEqual(min);
+    });
+
+    it.each(['--body-bg', '--box-bg'])('paints .text-warning legibly on %s', (background) => {
+      expect(ratio(themes[key], utilityColorToken(css, 'text-warning'), background)).toBeGreaterThanOrEqual(TEXT);
     });
 
     // The selected nav item borrows the CTA's hover fill rather than its rest fill, so it
@@ -188,6 +210,10 @@ describe('theme colour contrast (WCAG 2.1 AA)', () => {
   });
 
   describe('prime light', () => {
+    it('keeps links distinguishable from body text without an underline', () => {
+      expect(ratio(themes.primeLight, '--link', '--body-text')).toBeGreaterThanOrEqual(NON_TEXT);
+    });
+
     // Prime's selection used to be a solid $green-140, off the jungle ramp the buttons are
     // built from. Pointing it at the CTA's hover and pressed fills keeps it in that family.
     it('paints selection with the primary button family', () => {
