@@ -252,12 +252,16 @@ class Scope {
   }
 
   /**
-   * Whether the test has made a write that was recorded after `anchor`, so `anchor` itself was skipped
+   * Whether the test has made a write that was only recorded after `anchor`, so `anchor` itself was skipped. A write
+   * that was also recorded before `anchor`, like a preference the app saves again, can be made again at any time, so
+   * it says nothing about where the test is
    */
   passed(anchor: string): boolean {
     const at = this.anchors.indexOf(anchor);
+    const unnumbered = (write: string) => write.replace(/#\d+$/, '');
+    const before = new Set(this.anchors.slice(0, at + 1).map(unnumbered));
 
-    return at >= 0 && this.anchors.slice(at + 1).some((later) => this.writtenAt.has(later));
+    return at >= 0 && this.anchors.slice(at + 1).some((later) => this.writtenAt.has(later) && !before.has(unnumbered(later)));
   }
 }
 
