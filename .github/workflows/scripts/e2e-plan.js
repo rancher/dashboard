@@ -7,8 +7,8 @@
  *
  * `e2e-plan.js integration` prints the GitHub outputs of the integration jobs:
  * - `mocks`: the committed mock bundles the jobs replay, empty when there are none
- * - `matrix`: one entry per shard of each feature group with tests, its specs balanced by how long they took to record,
- *   and the group's bundle in `recordings`
+ * - `matrix`: one entry per shard of each feature group with tests, its specs balanced by how long they should take to
+ *   replay, and the group's bundle in `recordings`
  *
  * It reads `E2E_GROUPS` (`{ "roles": [{ "username", "tag" }], "features": [["@tag", ...]] }`).
  */
@@ -21,9 +21,14 @@ const { durations } = require('../../../cypress/support/e2e-modes/mocks');
 const TESTS_DIR = 'cypress/e2e/tests';
 const MOCKS_DIR = 'cypress/integration-mocks';
 const SKIPPED_DIRS = ['setup'];
-const SHARD_SECONDS = 4 * 60;
-const MAX_SHARDS = 4;
+const SHARD_SECONDS = 150;
+const MAX_SHARDS = 8;
 const UNRECORDED_SPEC_SECONDS = 60;
+// Replaying a spec takes about this long plus a third of the time it took to record, fitted to the integration jobs of a run
+const REPLAY_SPEC_SECONDS = 13;
+const REPLAY_SPEEDUP = 3;
+
+const replaySeconds = (recordedSeconds) => REPLAY_SPEC_SECONDS + recordedSeconds / REPLAY_SPEEDUP;
 
 const groupTags = (tag, features) => `${ tag }+${ features[0] } --@jenkins ${ tag }+${ features[1] || features[0] } --@jenkins`;
 
@@ -68,12 +73,12 @@ const planIntegration = (env) => {
     const specs = matchingSpecs(groupTags(tag, groupFeatures));
     const bundle = `${ MOCKS_DIR }/${ username }${ groupFeatures.join('') }.json.br`;
     const recorded = specs.length && fs.existsSync(bundle) ? durations(bundle) : {};
-    const timed = specs.map((spec) => ({ spec, seconds: recorded[spec] ?? UNRECORDED_SPEC_SECONDS }));
+    const timed = specs.map((spec) => ({ spec, seconds: replaySeconds(recorded[spec] ?? UNRECORDED_SPEC_SECONDS) }));
     const seconds = timed.reduce((sum, s) => sum + s.seconds, 0);
     const count = Math.min(MAX_SHARDS, timed.length, Math.max(1, Math.ceil(seconds / SHARD_SECONDS)));
     const hasBundle = specs.length && fs.existsSync(bundle);
 
-    console.error(`${ username } ${ groupFeatures.join(' ') }: ${ timed.length } specs, ${ (seconds / 60).toFixed(1) } min recorded${ hasBundle ? '' : ', no mocks' }, ${ timed.length ? count : 0 } shards`);
+    console.error(`${ username } ${ groupFeatures.join(' ') }: ${ timed.length } specs, ${ (seconds / 60).toFixed(1) } min to replay${ hasBundle ? '' : ', no mocks' }, ${ timed.length ? count : 0 } shards`);
     if (!timed.length) {
       return;
     }
