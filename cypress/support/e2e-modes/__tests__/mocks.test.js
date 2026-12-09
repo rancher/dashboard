@@ -13,6 +13,7 @@ const {
   readBundle,
   scrub,
   scrubEntry,
+  sourceHash,
   writeBundle,
 } = require('../mocks');
 
@@ -221,6 +222,32 @@ describe('e2e-modes mocks Scrubber', () => {
       assert.strictEqual(findings.length, 0);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('hashes a spec with the repository files it imports, directly or not', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-source-'));
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    };
+
+    try {
+      write('cypress/e2e/tests/a.spec.ts', "import Page from '@/cypress/e2e/po/page.po';\nimport x from 'lodash';\n");
+      write('cypress/e2e/po/page.po.ts', "export { y } from './util';\n");
+      write('cypress/e2e/po/util.ts', 'export const y = 1;\n');
+      write('cypress/e2e/po/unused.ts', 'export const z = 1;\n');
+
+      const before = sourceHash('cypress/e2e/tests/a.spec.ts', root);
+
+      write('cypress/e2e/po/unused.ts', 'export const z = 2;\n');
+      assert.strictEqual(sourceHash('cypress/e2e/tests/a.spec.ts', root), before);
+
+      write('cypress/e2e/po/util.ts', 'export const y = 2;\n');
+      assert.notStrictEqual(sourceHash('cypress/e2e/tests/a.spec.ts', root), before);
+      assert.strictEqual(sourceHash('cypress/e2e/tests/missing.spec.ts', root), undefined);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 });
