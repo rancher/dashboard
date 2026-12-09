@@ -50,7 +50,6 @@ const deprecatedVariants: Record<DeprecatedButtonVariant, { className: string, r
 
 const deprecatedVariantProps: (keyof ButtonVariantProps)[] = ['primary', 'secondary', 'tertiary', 'link', 'multiAction', 'ghost'];
 
-
 const buttonSizes: { size: keyof ButtonSizeProps, className: string }[] = [
   { size: 'small', className: 'btn-sm' },
 ];
@@ -84,7 +83,7 @@ const props = withDefaults(
 );
 
 const canInherit = computed(() => {
-  const variant = buttonVariants.find(({ variant }) => props[variant])?.variant || props.variant;
+  const variant = deprecatedVariantProps.find((prop) => props[prop]) || props.variant;
 
   return inheritVariants.includes(variant as ButtonInheritVariant);
 });
@@ -295,7 +294,7 @@ defineExpose({ focus });
       color: var(--primary-text);
     }
 
-    &:focus, &.focused {
+    &:focus-visible, &.focused {
       background-color: var(--primary-hover-bg);
       color: var(--primary-text);
     }
@@ -325,7 +324,7 @@ defineExpose({ focus });
       color: var(--on-secondary, var(--lightest));
     }
 
-    &:focus, &.focused {
+    &:focus-visible, &.focused {
       background-color: var(--secondary-hover, var(--primary-hover-bg));
       color: var(--on-secondary, var(--primary-text));
     }
@@ -355,7 +354,7 @@ defineExpose({ focus });
       color: var(--on-tertiary-hover, var(--lightest));
     }
 
-    &:focus, &.focused {
+    &:focus-visible, &.focused {
       background-color: var(--tertiary-hover, var(--primary-hover-bg));
       color: var(--on-tertiary, var(--primary-text));
     }
@@ -417,7 +416,7 @@ defineExpose({ focus });
       color: var(--buttons-on-destructive);
     }
 
-    &:focus, &.focused {
+    &:focus-visible, &.focused {
       background-color: var(--buttons-destructive-hover);
       color: var(--buttons-on-destructive);
     }
@@ -448,7 +447,7 @@ defineExpose({ focus });
       border-color: var(--buttons-destructive);
     }
 
-    &:focus, &.focused {
+    &:focus-visible, &.focused {
       background: var(--buttons-destructive);
       color: var(--buttons-on-destructive);
       border-color: var(--buttons-destructive);
