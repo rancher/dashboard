@@ -62,7 +62,8 @@ jobs:
       - name: Extract Rancher version
         id: extract
         run: |
-          BRANCH_DATA=$(./scripts/get-branch-metadata.sh ${{ github.base_ref || github.ref_name }} --local 2>/dev/null)
+          # A branch without metadata of its own (a dispatch from a feature branch) uses master's
+          BRANCH_DATA=$(./scripts/get-branch-metadata.sh ${{ github.base_ref || github.ref_name }} --local 2>/dev/null || ./scripts/get-branch-metadata.sh master --local 2>/dev/null)
           VERSION=$(echo "$BRANCH_DATA" | jq -r '.e2e["runtime-rancher-version"]')
           if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
             echo "Warning: Rancher version not found for branch '${{ github.base_ref || github.ref_name }}', 'runtime-rancher-version' will be empty."
