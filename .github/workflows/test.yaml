@@ -507,15 +507,65 @@ jobs:
         env:
           A11Y_RATCHET_ENFORCE: ${{ vars.A11Y_RATCHET_ENFORCE || 'true' }}
 
+  unit-test-shard:
+    name: unit-test (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ strategy.job-total }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 1
+      - name: Setup env
+        uses: ./.github/actions/setup
+
+      # unit-test-coverage merges the json coverage of every shard and writes the other reports
+      - name: Run tests
+        run: yarn test:ci --shard=${{ matrix.shard }}/${{ strategy.job-total }} --coverageReporters=json
+
+      - name: Upload reports
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: unit-test-shard-${{ matrix.shard }}
+          path: |
+            coverage/unit/coverage-final.json
+            unit-test-reports/unit-tests.xml
+          if-no-files-found: error
+          retention-days: 1
+
+  # The required check for the unit tests, which pass when every shard does
   unit-test:
+    if: ${{ !cancelled() }}
+    needs: unit-test-shard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the unit test shards
+        run: |
+          echo "Unit test shards: ${{ needs.unit-test-shard.result }}"
+          [ "${{ needs.unit-test-shard.result }}" = "success" ]
+
+  unit-test-coverage:
+    needs: unit-test-shard
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 1
-      
-      - name: Run tests
-        uses: ./.github/actions/unit-tests
+      - name: Setup env
+        uses: ./.github/actions/setup
+
+      - name: Download shard reports
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: unit-test-shard-*
+          path: unit-test-shards
+
+      - name: Merge shard reports
+        run: node .github/workflows/scripts/unit-test-merge.js unit-test-shards ${{ needs.unit-test-shard.outputs.shards }} coverage/unit unit-test-reports/unit-tests.xml
 
       - name: Collect Coverage
         run: |
