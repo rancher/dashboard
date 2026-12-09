@@ -60,6 +60,7 @@ const MAX_ATTEMPTS = 5;
 const PING_INTERVAL = 10000;
 const ANSWERED_FRAMES = ['ping', 'resource.start', 'resource.stop', 'resource.error'];
 const WATCH_FIELDS = ['resourceType', 'id', 'namespace', 'selector', 'mode', 'debounceMs'];
+const WATCH_IDENTITY = ['id', 'namespace', 'selector', 'mode'];
 const REPLAY_LOG = process.env.TEST_REPLAY_LOG === 'true';
 const SOCKET = 'WS';
 const UNSCOPED = 'unscoped';
@@ -292,7 +293,7 @@ const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
 };
 
 class SocketReplay {
-  private readonly watched = new Set<string>();
+  private readonly watched = new Map<string, Set<string>>();
   private readonly ping?: NodeJS.Timeout;
   private frames: HarWebSocketMessage[] = [];
   private entry?: HarEntry;
@@ -379,11 +380,18 @@ class SocketReplay {
       }
     });
 
+    // A type can have several watches (the list's and one resource's), and stopping one leaves the others running
+    const watch = JSON.stringify(WATCH_IDENTITY.map((field) => msg[field] ?? null));
+    const watches = this.watched.get(msg.resourceType) || new Set<string>();
+
     if (msg.stop) {
-      this.watched.delete(msg.resourceType);
+      watches.delete(watch);
+      if (!watches.size) {
+        this.watched.delete(msg.resourceType);
+      }
       this.send(JSON.stringify({ name: 'resource.stop', ...echo }));
     } else {
-      this.watched.add(msg.resourceType);
+      this.watched.set(msg.resourceType, watches.add(watch));
       this.send(JSON.stringify({ name: 'resource.start', ...echo }));
       this.pump();
     }
