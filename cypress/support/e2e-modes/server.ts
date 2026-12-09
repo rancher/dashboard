@@ -57,7 +57,6 @@ const TEXT = /json|javascript|text|html|xml|yaml|svg/;
 const MAX_TEXT = 1024 * 1024;
 const MAX_FRAME_DELAY = 1500;
 const MAX_ATTEMPTS = 5;
-const FRAME_ANCHOR_TIMEOUT = 5000;
 const PING_INTERVAL = 10000;
 const ANSWERED_FRAMES = ['ping', 'resource.start', 'resource.stop', 'resource.error'];
 const WATCH_FIELDS = ['resourceType', 'id', 'namespace', 'selector', 'mode', 'debounceMs'];
@@ -299,7 +298,6 @@ class SocketReplay {
   private openedAt = Date.now();
   private timer?: NodeJS.Timeout;
   private next = 0;
-  private nextSince = Date.now();
   private readonly released = new Map<string, number>();
 
   constructor(
@@ -337,7 +335,6 @@ class SocketReplay {
     this.frames = this.subscribe ? messages.filter((m) => !ANSWERED_FRAMES.includes(frameJson(m)?.name)) : messages;
     this.next = 0;
     this.openedAt = Date.now();
-    this.nextSince = this.openedAt;
     this.released.clear();
     scope.listeners.add(this.pump);
     this.pump();
@@ -397,17 +394,10 @@ class SocketReplay {
         this.released.set(frame._after, now);
       }
 
+      // A frame that followed a write is held until the test makes that write or a later one: sent without it, it
+      // would apply a change the replayed test never asked for
       if (after === undefined) {
-        const giveUp = this.nextSince + FRAME_ANCHOR_TIMEOUT;
-
-        if (now < giveUp) {
-          this.timer = setTimeout(this.pump, giveUp - now);
-
-          return;
-        }
-        replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } released without its write ${ frame._after } after waiting ${ now - this.nextSince }ms`);
-        after = now;
-        this.released.set(frame._after as string, now);
+        return;
       }
 
       const wait = Math.max(after, this.openedAt) + Math.min(frame._since, MAX_FRAME_DELAY) - now;
@@ -419,7 +409,6 @@ class SocketReplay {
       }
 
       this.next++;
-      this.nextSince = now;
 
       if (frame.opcode === CLOSE_OPCODE) {
         this.client.close(Number(frame.data) || 1000);
