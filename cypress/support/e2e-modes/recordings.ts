@@ -105,6 +105,8 @@ export interface Har {
     _origin: string;
     /** The clock each scope (a page's id, or `SPEC_LOAD_SCOPE`) started at, see `E2EModeControlResult.clock` */
     _clocks?: { [scope: string]: number };
+    /** `sourceHash` of the spec when it was recorded */
+    _source?: string;
   };
 }
 
