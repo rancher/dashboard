@@ -714,6 +714,48 @@ const recordedSeconds = (har) => {
   return entries.length ? Math.round((end - start) / 1000) : undefined;
 };
 
+const IMPORTS = /\bfrom\s+['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\brequire\(\s*['"]([^'"]+)['"]\s*\)|^\s*import\s+['"]([^'"]+)['"]/gm;
+const RESOLVED_SUFFIXES = ['', '.ts', '.js', '.json', '/index.ts', '/index.js'];
+
+/**
+ * A hash of a spec's source and of the repository files it imports, directly or not, so a recording can tell whether
+ * the spec has changed since it was made
+ */
+function sourceHash(spec, root = ROOT) {
+  const files = new Set();
+  const visit = (file) => {
+    if (files.has(file)) {
+      return;
+    }
+    files.add(file);
+    if (!/\.[jt]s$/.test(file)) {
+      return;
+    }
+
+    for (const match of fs.readFileSync(file, 'utf8').matchAll(IMPORTS)) {
+      const name = match.slice(1).find((m) => m);
+      const base = /^[@~]\//.test(name) ? path.join(root, name.substring(2)) : (name.startsWith('.') ? path.resolve(path.dirname(file), name) : undefined);
+      const found = base && RESOLVED_SUFFIXES.map((suffix) => `${ base }${ suffix }`).find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+
+      if (found) {
+        visit(found);
+      }
+    }
+  };
+  const start = path.resolve(root, spec);
+
+  if (!fs.existsSync(start)) {
+    return undefined;
+  }
+  visit(start);
+
+  const hash = crypto.createHash('sha1');
+
+  [...files].sort().forEach((file) => hash.update(`${ path.relative(root, file) }\n`).update(fs.readFileSync(file)));
+
+  return hash.digest('hex');
+}
+
 /**
  * How long each spec in a bundle took to record, in seconds, by spec path
  */
@@ -726,7 +768,7 @@ function durations(file) {
 }
 
 module.exports = {
-  PLACEHOLDER, PLACEHOLDER_B64, NEUTRAL_ORIGIN, Scrubber, scrubEntry, scrub, writeBundle, readBundle, unpack, scrubRequestBody, check, durations
+  PLACEHOLDER, PLACEHOLDER_B64, NEUTRAL_ORIGIN, Scrubber, scrubEntry, scrub, writeBundle, readBundle, unpack, scrubRequestBody, check, durations, sourceHash
 };
 
 if (require.main === module) {

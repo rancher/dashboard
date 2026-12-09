@@ -125,7 +125,9 @@ const withoutDisplayKeys = (text: string): string => {
     return text;
   }
 };
-const { PLACEHOLDER, PLACEHOLDER_B64, scrubRequestBody } = require('./mocks');
+const {
+  PLACEHOLDER, PLACEHOLDER_B64, scrubRequestBody, sourceHash
+} = require('./mocks');
 const writeBody = (text: string) => withoutDisplayKeys(scrubRequestBody(text)).replace(DYNAMIC_TOKEN, '{ts}');
 const resourceType = (pathname: string) => /^(.*?\/v[13]\/[^/]+)/.exec(pathname)?.[1];
 const startOf = (entry: HarEntry) => Date.parse(entry.startedDateTime);
@@ -645,6 +647,8 @@ export class RecordReplayServer {
 
       if (!own) {
         console.log(`[e2e integration] ${ name }: no recordings in set '${ set }'`);
+      } else if (own.log._source && own.log._source !== sourceHash(name)) {
+        console.log(`[e2e integration] ${ name }: the spec or a file it imports has changed since it was recorded`);
       }
     }
 
@@ -724,6 +728,7 @@ export class RecordReplayServer {
 
     har.log._origin = this.origin;
     har.log._clocks = { ...har.log._clocks, ...Object.fromEntries(spec.clocks) };
+    har.log._source = sourceHash(spec.name);
     har.log.pages = har.log.pages.filter((p) => !ids.has(p.id));
     har.log.entries = har.log.entries.filter((e) => !ids.has(e.pageref));
 
