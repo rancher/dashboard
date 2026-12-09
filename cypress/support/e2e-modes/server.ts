@@ -97,7 +97,8 @@ const decode = (text: string) => {
     return text;
   }
 };
-const keyFor = (method: string, pathAndQuery: string) => `${ method } ${ decode(pathAndQuery).replace(EPOCH_MS, '{ts}').replace(/[?&]revision=\d+/, '') }`;
+// `sockId` counts the sockets a page has opened, so it changes with the order they open in
+const keyFor = (method: string, pathAndQuery: string) => `${ method } ${ decode(pathAndQuery).replace(EPOCH_MS, '{ts}').replace(/[?&]revision=\d+/, '').replace(/[?&]sockId=\d+/, '') }`;
 const pathKey = (method: string, pathAndQuery: string) => keyFor(method, pathAndQuery.split('?')[0]);
 const queryOf = (pathAndQuery: string) => (pathAndQuery.split('?')[1] || '').split('&').filter((p) => !!p).map((p) => decode(p).replace(EPOCH_MS, '{ts}'));
 const pathOf = (url: string) => {
