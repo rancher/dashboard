@@ -103,6 +103,10 @@ export default {
         inStoreType: 'management',
         type:        FLEET.CLUSTER_GROUP
       },
+      bundleNamespaceMappings: {
+        inStoreType: 'management',
+        type:        FLEET.BUNDLE_NAMESPACE_MAPPING
+      },
     }, this.$store) as { allClusters: FleetResource[], allClusterGroups: FleetResource[] };
 
     this.allClusters = hash.allClusters || [];

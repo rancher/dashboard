@@ -1,5 +1,6 @@
 import { shallowMount, mount } from '@vue/test-utils';
 import BundleDetail from '@shell/detail/fleet.cattle.io.bundle.vue';
+import { FLEET } from '@shell/config/types';
 
 describe('view: fleet.cattle.io.bundle', () => {
   const mockStore = {
@@ -167,5 +168,43 @@ describe('view: fleet.cattle.io.bundle', () => {
     expect((wrapper.vm as any).bundleResources).toHaveLength(2);
     expect((wrapper.vm as any).bundleResources[0].name).toBe('nginx');
     expect((wrapper.vm as any).bundleResources[1].name).toBe('nginx-svc');
+  });
+
+  describe('fetch', () => {
+    const fetchWithSchemas = async(schemaFor: (type: string) => object | undefined) => {
+      const dispatch = jest.fn().mockResolvedValue([]);
+      const wrapper = shallowMount(BundleDetail, {
+        props:  { value: mockValue },
+        global: {
+          mocks: {
+            $store: {
+              ...mockStore,
+              getters: { ...mockStore.getters, 'management/schemaFor': schemaFor },
+              dispatch,
+            },
+            $fetchState: { pending: false },
+            $route:      { query: {} },
+            $router:     { applyQuery: jest.fn() },
+          },
+        },
+      });
+
+      await (BundleDetail as any).fetch.call(wrapper.vm);
+
+      return dispatch;
+    };
+
+    it('should load the BundleNamespaceMappings that targetClusters resolves mapped workspaces from', async() => {
+      const dispatch = await fetchWithSchemas(() => ({}));
+
+      expect(dispatch).toHaveBeenCalledWith('management/findAll', { type: FLEET.BUNDLE_NAMESPACE_MAPPING, opt: undefined });
+    });
+
+    it('should not request BundleNamespaceMappings when the user has no schema for them', async() => {
+      const dispatch = await fetchWithSchemas((type) => (type === FLEET.BUNDLE_NAMESPACE_MAPPING ? undefined : {}));
+
+      expect(dispatch).not.toHaveBeenCalledWith('management/findAll', expect.objectContaining({ type: FLEET.BUNDLE_NAMESPACE_MAPPING }));
+      expect(dispatch).toHaveBeenCalledWith('management/findAll', { type: FLEET.CLUSTER, opt: undefined });
+    });
   });
 });
