@@ -323,10 +323,10 @@ describe('component: MachinePool - hostname truncation banner', () => {
   });
 
   it.each([
-    ['a Linux pool', { isWindows: false }],
-    ['a vSphere Windows pool', { provider: 'vmwarevsphere' }],
-    ['a different limit', { hostnameLengthLimit: 12 }],
-  ])('should keep the manually configured message for %s', (_, opts) => {
-    expect(truncationPoolMessage.call(ctx(opts))).toStrictEqual(`cluster.machinePool.truncationPool:${ opts.hostnameLengthLimit || 15 }`);
+    ['a Linux pool', { isWindows: false }, 15],
+    ['a vSphere Windows pool', { provider: 'vmwarevsphere' }, 15],
+    ['a different limit', { hostnameLengthLimit: 12 }, 12],
+  ])('should keep the manually configured message for %s', (_, opts, limit) => {
+    expect(truncationPoolMessage.call(ctx(opts))).toStrictEqual(`cluster.machinePool.truncationPool:${ limit }`);
   });
 });
