@@ -245,8 +245,12 @@ class Scope {
     this.listeners.forEach((listener) => listener());
   }
 
-  complete(method: string, pathname: string) {
-    if (isMutation(method, pathname)) {
+  /**
+   * A write has been answered. `counted` is false for one the recorded scope did not make, which says nothing about
+   * how far through its recording the replay is
+   */
+  complete(method: string, pathname: string, counted = true) {
+    if (counted && isMutation(method, pathname)) {
       this.mutations++;
       this.listeners.forEach((listener) => listener());
     }
@@ -1183,7 +1187,7 @@ export class RecordReplayServer {
       res.end(this.responseBody(entry));
     }
 
-    scope.complete(method, url.pathname);
+    scope.complete(method, url.pathname, entry?.pageref === scope.name);
   }
 
   private lookup(key: string, scope: Scope, written?: string): HarEntry | undefined {
