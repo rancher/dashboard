@@ -260,6 +260,7 @@
     "**/nyc/test-exclude/minimatch": "11.0.9",
     "**/editorconfig/minimatch": "11.0.9",
     "**/@percy/cli-doctor/minimatch": "11.0.9",
-    "**/@vue/language-core/minimatch": "11.0.9"
+    "**/@vue/language-core/minimatch": "11.0.9",
+    "websocket-driver": "0.8.3"
   }
 }
