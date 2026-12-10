@@ -73,6 +73,7 @@
     "webpack-dev-server": "5.2.6",
     "qs": "6.16.0",
     "fast-xml-parser": "5.11.1",
-    "basic-ftp": "6.2.2"
+    "basic-ftp": "6.2.2",
+    "websocket-driver": "0.8.3"
   }
 }
