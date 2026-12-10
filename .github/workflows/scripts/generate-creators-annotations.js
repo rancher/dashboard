@@ -32,6 +32,9 @@ const CREATORS_PKG = path.join(CREATORS_DIR, 'package.json');
 const TEMPLATE = path.join(CREATORS_DIR, 'pkg', 'pkg.package.json');
 const WORKFLOWS_DIR = path.join(CREATORS_DIR, 'app', 'files', '.github', 'workflows');
 
+// The same rule the creators package itself uses at scaffold time, rather than a fourth copy
+const { releaseLine } = require(path.join(CREATORS_DIR, 'release-line'));
+
 // The annotations this script owns. Anything else in the template is left alone.
 const RANCHER_VERSION = 'catalog.cattle.io/rancher-version';
 const SHELL_VERSION = 'catalog.cattle.io/ui-shell-version';
@@ -43,13 +46,6 @@ const REUSABLE_WORKFLOW = /(uses:\s*rancher\/dashboard\/\.github\/workflows\/\S+
 function fail(message) {
   console.error(`generate-creators-annotations: ${ message }`);
   process.exit(1);
-}
-
-// 217.0.0 -> '2.17'. Mirrors release_line_from_version in shell/scripts/release-line.sh.
-function releaseLine(version) {
-  const match = String(version).match(/^2(\d{2,})\./);
-
-  return match ? `2.${ match[1] }` : null;
 }
 
 // 'v2.17.0' -> '2.17'

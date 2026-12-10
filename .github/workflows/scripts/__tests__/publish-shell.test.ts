@@ -74,8 +74,11 @@ const makeFixture = (fixture: Fixture = {}): string => {
     fs.copyFileSync(path.join(SCRIPTS, file), path.join(root, 'shell/scripts', file));
   });
 
-  // typegen runs a real build of the Shell types, which has no bearing on the tag a publish lands on
+  // typegen runs a real build of the Shell types, and the annotations generator rewrites the
+  // scaffolding template. Neither has any bearing on the tag a publish lands on, and the
+  // generator has tests of its own.
   write('shell/scripts/typegen.sh', '#!/usr/bin/env bash\nexit 0\n', 0o755);
+  write('.github/workflows/scripts/generate-creators-annotations.js', '');
 
   write('package.json', JSON.stringify({ name: 'dashboard', version: '0.0.0' }));
   write('shell/package.json', JSON.stringify({ name: '@rancher/shell', version: shellVersion }));

@@ -100,6 +100,24 @@ describe('fx: shiftShellRange', () => {
   it('handles an open ended range', () => {
     expect(shiftShellRange('>= 217.0.0', 1)).toStrictEqual('>= 218.0.0');
   });
+
+  it.each([
+    // only the major names a release line; a minor or patch of 200 or more must not be shifted
+    ['>= 217.0.205', '>= 218.0.205'],
+    ['>= 217.200.0', '>= 218.200.0'],
+    ['>= 217.0.0 < 220.0.300', '>= 218.0.0 < 221.0.300'],
+  ])('leaves a large minor or patch alone: %p -> %p', (range, expected) => {
+    expect(shiftShellRange(range, 1)).toStrictEqual(expected);
+  });
+
+  it.each([
+    ['^217.0.0', '^218.0.0'],
+    ['~217.0.0', '~218.0.0'],
+    ['217.0.0', '218.0.0'],
+    ['>=217.0.0', '>=218.0.0'],
+  ])('recognises the major after any operator: %p -> %p', (range, expected) => {
+    expect(shiftShellRange(range, 1)).toStrictEqual(expected);
+  });
 });
 
 describe('fx: shiftRancherRange', () => {
