@@ -291,11 +291,15 @@ class Scope {
 
   /**
    * A write has been answered. `counted` is false for one the recorded scope did not make, which says nothing about
-   * how far through its recording the replay is
+   * how far through its recording the replay is. `recorded` is how many writes the recording had made before it
    */
-  complete(method: string, pathname: string, counted = true) {
+  complete(method: string, pathname: string, counted = true, recorded = 0) {
     if (counted && isMutation(method, pathname)) {
-      this.mutations++;
+      // A write the recording made before this one, that the replay did not, has not stopped the replay getting here
+      if (recorded > this.mutations) {
+        replayLog(this, `${ method } ${ pathname } was recorded after ${ recorded } writes, the replay made ${ this.mutations }`);
+      }
+      this.mutations = Math.max(this.mutations, recorded) + 1;
       this.listeners.forEach((listener) => listener());
     }
     this.waiting.forEach((release, ready) => ready() && release());
@@ -1460,7 +1464,7 @@ export class RecordReplayServer {
       }
     }
 
-    scope.complete(method, url.pathname, entry?.pageref === scope.name);
+    scope.complete(method, url.pathname, entry?.pageref === scope.name, entry?._mutations);
   }
 
   private lookup(key: string, scope: Scope, written?: string): HarEntry | undefined {
