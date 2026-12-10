@@ -21,7 +21,7 @@ const { durations } = require('../../../cypress/support/e2e-modes/mocks');
 const TESTS_DIR = 'cypress/e2e/tests';
 const MOCKS_DIR = 'cypress/integration-mocks';
 const SKIPPED_DIRS = ['setup'];
-const SHARD_SECONDS = 150;
+const SHARD_SECONDS = 240;
 const MAX_SHARDS = 8;
 const UNRECORDED_SPEC_SECONDS = 60;
 // Replaying a spec takes about this long plus a third of the time it took to record, fitted to the integration jobs of a run
