@@ -1,6 +1,6 @@
 import { SpecClock } from './clock';
 import {
-  E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeControlResult, E2EModeTestEndResult
+  E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeControlResult, E2EModeTestEndResult, NO_RECORDING
 } from './modes';
 
 if (['generate', 'integration'].includes(Cypress.env('e2eMode'))) {
@@ -32,6 +32,16 @@ if (['generate', 'integration'].includes(Cypress.env('e2eMode'))) {
   }
 
   Cypress.on('window:before:load', (win) => clock.app(win));
+
+  // A page can get further than the recorded one did before the test moved on, and read what the recording never
+  // read. Failing that read is the replay's doing, not the app's, so it fails no test when nothing catches it
+  if (Cypress.env('e2eMode') === 'integration') {
+    Cypress.on('uncaught:exception', (err) => {
+      if (err.message.includes(`${ NO_RECORDING } GET `)) {
+        return false;
+      }
+    });
+  }
 
   before(() => {
     control('spec-start');

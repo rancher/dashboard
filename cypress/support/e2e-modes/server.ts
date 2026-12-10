@@ -6,7 +6,8 @@ import * as path from 'path';
 import { Duplex } from 'stream';
 import { RawData, WebSocket, WebSocketServer } from 'ws';
 import {
-  BEFORE_ALL_SCOPE, E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeControlResult, E2EModeTestEndResult, SPEC_LOAD_SCOPE
+  BEFORE_ALL_SCOPE, E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeControlResult, E2EModeTestEndResult, NO_RECORDING,
+  SPEC_LOAD_SCOPE
 } from './modes';
 import {
   emptyHar, Har, HAR_VERSION, HarEntry, HarNameValue, HarWebSocketMessage, RecordingStore
@@ -1385,7 +1386,7 @@ export class RecordReplayServer {
       console.log(`[e2e integration] no recording: ${ miss } (${ scope.name })`);
       res.writeHead(404, { 'content-type': 'application/json' });
       res.end(JSON.stringify({
-        type: 'error', status: 404, code: 'NotFound', message: `e2e integration mode has no recording of ${ miss }`
+        type: 'error', status: 404, code: 'NotFound', message: `${ NO_RECORDING } ${ miss }`
       }));
     } else {
       if (this.spec) {
