@@ -89,7 +89,42 @@ describe('fx: detectCut', () => {
       line:          '2.17',
       branch:        'release-2.17',
       releaseBranch: { shellVersion: '217.0.0', creatorsVersion: '217.0.0' },
-      master:        { line: '2.18', shellVersion: '218.0.0-rc.1', creatorsVersion: '218.0.0-rc.1' }
+      master:        {
+        line:            '2.18',
+        shellVersion:    '218.0.0-rc.1',
+        creatorsVersion: '218.0.0-rc.1',
+        shellBlock:      {
+          from: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' },
+          to:   { supportedRancher: '>= 2.18.0-0', supportedShell: '>= 218.0.0 < 221.0.0' }
+        }
+      }
+    });
+  });
+
+  describe('the shell block roll it describes', () => {
+    it('shifts by the number of lines moved, keeping the support window', () => {
+      const after = metadata({
+        master: { ...masterOn('v2.20.0'), shell: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' } },
+        'release-2.17': { eol: false, ...schemeShell(217) }
+      });
+
+      expect(detectCut(before, after).master.shellBlock.to).toStrictEqual({
+        supportedRancher: '>= 2.20.0-0',
+        supportedShell:   '>= 220.0.0 < 223.0.0'
+      });
+    });
+
+    it.each([
+      // nothing to describe: no block at all, one already on the target line, and a pre-scheme one
+      ['no shell block', { shell: undefined }],
+      ['a block already on the target line', { shell: { supportedShell: '>= 218.0.0 < 221.0.0' } }],
+      ['a pre-scheme block', { shell: { supportedShell: '>= 3.0.0 < 4.0.0' } }],
+    ])('says nothing for %s', (_label, masterExtra) => {
+      const after = metadata({
+        master: { ...masterOn('v2.18.0'), ...masterExtra }, 'release-2.17': { eol: false, ...schemeShell(217) }
+      });
+
+      expect(detectCut(before, after).master.shellBlock).toBeNull();
     });
   });
 
@@ -159,7 +194,7 @@ describe('fx: detectEol', () => {
     const before = metadata({ 'release-2.17': { eol: false, ...schemeShell(217) }, 'release-2.18': { eol: false, ...schemeShell(218) } });
     const after = metadata({ 'release-2.17': { eol: true, ...schemeShell(217) }, 'release-2.18': { eol: true, ...schemeShell(218) } });
 
-    expect(detectEol(before, after).map((r) => r.deprecateRange)).toStrictEqual(['217.x', '218.x']);
+    expect(detectEol(before, after).map((r: { deprecateRange: string }) => r.deprecateRange)).toStrictEqual(['217.x', '218.x']);
   });
 });
 

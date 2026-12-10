@@ -86,11 +86,25 @@ function prBody(plan, issueNumber, side, files) {
     fail(`no pull request template at ${ PR_TEMPLATE }`);
   }
 
+  const block = cut.master.shellBlock;
+  // The ranges are the one thing in this pull request worth reading carefully: they decide what
+  // a newly scaffolded extension declares, and what the extension gate lets load
+  const shellBlockBullet = block
+    ? `
+- \`branches-metadata.json\` → master's \`shell\` block rolled on to ${ cut.master.line }. **Check these two:**
+  - \`supportedShell\`: \`${ block.from.supportedShell }\` → \`${ block.to.supportedShell }\`${ block.from.supportedRancher ? `
+  - \`supportedRancher\`: \`${ block.from.supportedRancher }\` → \`${ block.to.supportedRancher }\`` : '' }
+
+  The window is shifted by the number of lines moved rather than recalculated, so whatever
+  support window master was carrying comes with it. If that window was wrong before, it is still
+  wrong now — this is the moment to notice.`
+    : '';
+
   const changes = side === 'master'
     ? `Moves \`master\` on to the **${ cut.master.line }** line, now that \`${ cut.branch }\` has been cut.
 
 - \`shell/package.json\` → \`${ cut.master.shellVersion }\`
-- \`creators/extension/package.json\` → \`${ cut.master.creatorsVersion }\`
+- \`creators/extension/package.json\` → \`${ cut.master.creatorsVersion }\`${ shellBlockBullet }
 
 If master stayed on ${ cut.line }, two branches would produce the same major and the publish guard
 would reject master's publishes outright, leaving master with no valid version to publish.`
