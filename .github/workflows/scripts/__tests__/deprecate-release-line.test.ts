@@ -94,3 +94,175 @@ describe('fx: latestIsInRange', () => {
     expect(latestIsInRange(undefined, '217')).toBe(false);
   });
 });
+
+// The paths that reach the registry, driven end to end against a shimmed `npm` on PATH. The
+// script is run as a subprocess so the shim is the only npm it can see — nothing here can touch
+// the real registry even if a refusal were removed.
+describe('the registry paths, with npm shimmed', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const { execFileSync } = require('child_process');
+
+  const SCRIPT = path.resolve(__dirname, '../deprecate-release-line.js');
+  const dirs: string[] = [];
+
+  interface Registry {
+    /** every version the package has published */
+    versions?: string[];
+    /** what `npm view pkg@<range> version` resolves to — npm excludes prereleases here */
+    rangeResolves?: string[];
+    distTags?: Record<string, string> | null;
+    /** npm 12 wraps every --json result in an array */
+    wrapInArray?: boolean;
+  }
+
+  const run = (args: string[], registry: Registry = {}) => {
+    const {
+      versions = ['3.0.14', '217.0.0-rc.1', '217.0.0', '217.1.0'],
+      rangeResolves = ['217.0.0', '217.1.0'],
+      distTags = { latest: '218.0.0', 'rancher-2.17': '217.1.0' },
+      wrapInArray = false,
+    } = registry;
+
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deprecate-'));
+
+    dirs.push(root);
+
+    const body = (value: unknown) => JSON.stringify(wrapInArray ? [value] : value);
+
+    fs.writeFileSync(path.join(root, 'versions.json'), JSON.stringify(wrapInArray ? [versions] : versions));
+    fs.writeFileSync(path.join(root, 'range.json'), JSON.stringify(wrapInArray ? [rangeResolves] : rangeResolves));
+    fs.writeFileSync(path.join(root, 'dist-tags.json'), distTags === null ? 'null' : body(distTags));
+    fs.mkdirSync(path.join(root, 'bin'));
+    fs.writeFileSync(path.join(root, 'bin/npm'), [
+      '#!/usr/bin/env bash',
+      'echo "npm $*" >> "$NPM_LOG"',
+      'case "$1 $3" in',
+      `  "view versions") cat "${ path.join(root, 'versions.json') }" ;;`,
+      `  "view dist-tags") cat "${ path.join(root, 'dist-tags.json') }" ;;`,
+      // `npm view pkg@range version`, which is the only call carrying an @range
+      `  "view version") cat "${ path.join(root, 'range.json') }" ;;`,
+      'esac',
+      'exit 0',
+    ].join('\n'), { mode: 0o755 });
+
+    const npmLog = path.join(root, 'npm.log');
+
+    fs.writeFileSync(npmLog, '');
+
+    let code = 0;
+    let output = '';
+
+    try {
+      output = execFileSync('node', [SCRIPT, ...args], {
+        encoding: 'utf8',
+        env:      { ...process.env, PATH: `${ path.join(root, 'bin') }${ path.delimiter }${ process.env.PATH }`, NPM_LOG: npmLog },
+      });
+    } catch (e: any) {
+      code = e.status;
+      output = `${ e.stdout ?? '' }${ e.stderr ?? '' }`;
+    }
+
+    const calls = fs.readFileSync(npmLog, 'utf8').split('\n').filter(Boolean);
+
+    return {
+      code, output, calls, deprecations: calls.filter((c: string) => c.startsWith('npm deprecate'))
+    };
+  };
+
+  afterAll(() => dirs.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
+
+  describe('--execute and --dry-run wiring', () => {
+    it('passes --dry-run to npm when --execute is not given', () => {
+      const result = run(['2.17', '217.x']);
+
+      expect(result.code).toStrictEqual(0);
+      expect(result.output).toContain('Dry run — would deprecate');
+      expect(result.deprecations).toHaveLength(2);
+      result.deprecations.forEach((call: string) => expect(call).toContain('--dry-run'));
+    });
+
+    it('drops --dry-run only when --execute is given', () => {
+      const result = run(['2.17', '217.x', '--execute']);
+
+      expect(result.code).toStrictEqual(0);
+      expect(result.output).toContain('Deprecating 2.17');
+      expect(result.deprecations).toHaveLength(2);
+      result.deprecations.forEach((call: string) => expect(call).not.toContain('--dry-run'));
+    });
+
+    it('covers both published packages', () => {
+      const result = run(['2.17', '217.x', '--execute']);
+
+      expect(result.deprecations.some((c: string) => c.includes('@rancher/shell@217.x'))).toBe(true);
+      expect(result.deprecations.some((c: string) => c.includes('@rancher/create-extension@217.x'))).toBe(true);
+    });
+  });
+
+  describe('what it reports it will deprecate', () => {
+    it('lists the release candidates too, because deprecate matches them and npm view does not', () => {
+      const result = run(['2.17', '217.x']);
+
+      expect(result.output).toContain('217.0.0-rc.1');
+      expect(result.output).toContain('3 version(s) on 2.17');
+    });
+
+    it('leaves other lines out of the list', () => {
+      const result = run(['2.17', '217.x']);
+
+      expect(result.output).not.toContain('3.0.14');
+    });
+  });
+
+  describe('refusals that need the registry', () => {
+    it('refuses when the line has published nothing', () => {
+      const result = run(['2.17', '217.x'], { versions: ['3.0.14'] });
+
+      expect(result.code).toStrictEqual(1);
+      expect(result.output).toContain('matched no published version');
+      expect(result.deprecations).toStrictEqual([]);
+    });
+
+    it('refuses when npm resolves the range outside the line', () => {
+      const result = run(['2.17', '217.x'], { rangeResolves: ['217.0.0', '218.0.0'] });
+
+      expect(result.code).toStrictEqual(1);
+      expect(result.output).toContain('resolved to versions outside 2.17');
+      expect(result.deprecations).toStrictEqual([]);
+    });
+
+    it('refuses when latest is still on the line being retired', () => {
+      const result = run(['2.17', '217.x'], { distTags: { latest: '217.1.0' } });
+
+      expect(result.code).toStrictEqual(1);
+      expect(result.output).toContain('still looks like the GA line');
+      expect(result.deprecations).toStrictEqual([]);
+    });
+
+    it('refuses when latest cannot be read at all, rather than treating it as out of range', () => {
+      const result = run(['2.17', '217.x'], { distTags: null });
+
+      expect(result.code).toStrictEqual(1);
+      expect(result.output).toContain('could not read @rancher/shell@latest');
+      expect(result.deprecations).toStrictEqual([]);
+    });
+  });
+
+  describe('on npm 12, where every --json result is wrapped in an array', () => {
+    it('still reads latest, so the GA refusal keeps working', () => {
+      const result = run(['2.17', '217.x'], { distTags: { latest: '217.1.0' }, wrapInArray: true });
+
+      expect(result.code).toStrictEqual(1);
+      expect(result.output).toContain('still looks like the GA line');
+      expect(result.deprecations).toStrictEqual([]);
+    });
+
+    it('still deprecates normally when the refusals pass', () => {
+      const result = run(['2.17', '217.x', '--execute'], { wrapInArray: true });
+
+      expect(result.code).toStrictEqual(0);
+      expect(result.deprecations).toHaveLength(2);
+    });
+  });
+});

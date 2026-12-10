@@ -21,6 +21,8 @@
 // act on the plan being empty rather than on an exit code.
 
 const fs = require('fs');
+// The same shifts that perform the roll, so the plan describes what will actually happen
+const { shiftShellRange, shiftRancherRange } = require('./apply-release-line-changes');
 
 // '2.16' -> 216. The Shell major carries the Rancher version with the dot removed.
 function majorForLine(line) {
@@ -104,7 +106,39 @@ function detectCut(before, after) {
     branch:        branchName,
     // The release branch is cut already stable — the release candidates happened on master
     releaseBranch: { shellVersion: `${ major }.0.0`, creatorsVersion: `${ major }.0.0` },
-    master:        { line: masterLine, shellVersion: `${ masterMajor }.0.0-rc.1`, creatorsVersion: `${ masterMajor }.0.0-rc.1` }
+    master:        {
+      line:            masterLine,
+      shellVersion:    `${ masterMajor }.0.0-rc.1`,
+      creatorsVersion: `${ masterMajor }.0.0-rc.1`,
+      // What rolling master's shell block will do to it. Carried in the plan so the pull
+      // request body can state it, because it is the one change in that pull request a
+      // reviewer has to think about rather than just scan.
+      shellBlock:      rolledShellBlock(after.branches?.master?.shell, masterLine)
+    }
+  };
+}
+
+/**
+ * The master `shell` block before and after the roll, or null when there is nothing to say —
+ * no block, a pre-scheme one, or one already describing the target line.
+ */
+function rolledShellBlock(shell, toLine) {
+  const fromMinor = String(shell?.supportedShell).match(/^\D*2(\d{2,})\./)?.[1];
+  const toMinor = toLine.split('.')[1];
+
+  if (!fromMinor || fromMinor === toMinor) {
+    return null;
+  }
+
+  const delta = Number(toMinor) - Number(fromMinor);
+
+  return {
+    from: { ...shell },
+    to:   {
+      ...shell,
+      supportedShell:   shiftShellRange(shell.supportedShell, delta),
+      ...shell.supportedRancher ? { supportedRancher: shiftRancherRange(shell.supportedRancher, delta) } : {}
+    }
   };
 }
 

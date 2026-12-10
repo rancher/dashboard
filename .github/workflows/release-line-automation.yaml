@@ -222,16 +222,30 @@ jobs:
           echo "::error::${{ steps.target.outputs.branch }} does not exist yet. Create it, then re-run this workflow with workflow_dispatch."
           exit 1
 
+      # The automation itself always comes from master, never from the branch being prepared.
+      # A release branch carries whatever version of these scripts it was cut with — on a re-run
+      # that is a stale copy, and on an older branch they do not exist at all. The same goes for
+      # branches-metadata.json and the pull request templates read below. Checked out second so
+      # that the target checkout above, which cleans the workspace root, cannot remove it.
+      - name: Check out the automation from master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: master
+          path: automation
+
       - name: Apply the changes this side needs
         id: apply
         shell: bash
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
           SIDE: ${{ matrix.side }}
+          AUTOMATION: ${{ github.workspace }}/automation
+          # the scripts run from master's checkout but edit the branch being prepared
+          RELEASE_LINE_BASE_DIR: ${{ github.workspace }}
         run: |
           echo "$PLAN" > /tmp/plan.json
 
-          node .github/workflows/scripts/apply-release-line-changes.js "$SIDE" /tmp/plan.json > /tmp/files.txt
+          node "${AUTOMATION}/.github/workflows/scripts/apply-release-line-changes.js" "$SIDE" /tmp/plan.json > /tmp/files.txt
           cat /tmp/files.txt
 
           # An empty list means this side is already in the state the plan wants — un-rc'd by
@@ -251,10 +265,12 @@ jobs:
         env:
           SIDE: ${{ matrix.side }}
           ISSUE: ${{ needs.tracking-issue.outputs.number }}
+          AUTOMATION: ${{ github.workspace }}/automation
         run: |
           # Built from .github/pull_request_template.md, so it follows the repo's own template and
-          # the "Fixes #" the Linked Issue check looks for lands where a human would have put it
-          node .github/workflows/scripts/release-line-bodies.js \
+          # the "Fixes #" the Linked Issue check looks for lands where a human would have put it.
+          # No RELEASE_LINE_BASE_DIR here: the template should be master's, like the script.
+          node "${AUTOMATION}/.github/workflows/scripts/release-line-bodies.js" \
             pr /tmp/plan.json "$ISSUE" "$SIDE" $(cat /tmp/files.txt) > /tmp/body.md
 
           cat /tmp/body.md
@@ -266,10 +282,22 @@ jobs:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
           SIDE: ${{ matrix.side }}
           TARGET: ${{ steps.target.outputs.branch }}
+          AUTOMATION: ${{ github.workspace }}/automation
         run: |
           LINE=$(jq -r .cut.line /tmp/plan.json)
-          MILESTONE=$(jq -r '.branches.master.milestone.version' branches-metadata.json)
           HEAD_BRANCH="release-line/${LINE}-${SIDE}"
+
+          # The milestone has to be the one the target branch claims, not master's. The Branch
+          # Milestone check reads branches-metadata.json and compares the pull request's
+          # milestone against the entry for the branch it targets — so putting master's rolled
+          # milestone on the release-2.x pull request would fail its own CI. Read from the
+          # metadata checked out from master, which is the authoritative copy.
+          MILESTONE=$(jq -r --arg branch "$TARGET" '.branches[$branch].milestone.version // ""' "${AUTOMATION}/branches-metadata.json")
+
+          if [ -z "$MILESTONE" ]; then
+            echo "::error::branches-metadata.json on master has no milestone for ${TARGET}. Add one in the same change that adds the branch."
+            exit 1
+          fi
 
           git config user.name "rancher-ui-bot"
           git config user.email "rancher-ui-bot@users.noreply.github.com"
@@ -329,11 +357,26 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
           scope: '@rancher'
 
+      # npm's OIDC trusted publishing covers `npm publish` and `npm dist-tag`, but not
+      # `npm deprecate` — the docs list deprecate among the commands that "still require
+      # traditional authentication methods". Without a token the deprecation fails partway
+      # through the job, so it is checked before anything touches the registry.
+      - name: Check the registry credentials are present
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_DEPRECATE_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::NPM_DEPRECATE_TOKEN is not set. npm deprecate cannot use OIDC trusted publishing, so this job needs a granular npm token with write access to @rancher/shell and @rancher/create-extension. Add it to the npm-publish environment."
+            exit 1
+          fi
+
       - name: Deprecate the retired lines
         shell: bash
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
           DRY_RUN: ${{ inputs.dry_run }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_DEPRECATE_TOKEN }}
         run: |
           # Every safeguard lives in the script, not here: it refuses any line before 2.17, any
           # range that is not that line's own, a range matching nothing, versions outside the

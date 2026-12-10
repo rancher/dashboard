@@ -9,9 +9,9 @@
 //   apply-release-line-changes.js release-branch <plan.json>
 //   apply-release-line-changes.js master         <plan.json>
 //
-// Prints one line per file changed, so the workflow can put it in the PR body, and exits 1 if a
-// side of the plan would change nothing — that means the branch is not in the state the plan
-// expects, and opening an empty pull request would hide it.
+// Prints one line per file changed, so the workflow can put it in the PR body. A side that would
+// change nothing prints nothing and still succeeds: the branch is already in the state the plan
+// wants, and the workflow skips opening a pull request for it. That is what makes a re-run safe.
 
 const fs = require('fs');
 const path = require('path');
@@ -133,39 +133,45 @@ function pointCheckPluginsAt(branch) {
   ));
 }
 
-const [side, planPath] = process.argv.slice(2);
+// The shifts are exported so release-line-actions.js can describe the roll in the plan using
+// the same rule that performs it, rather than a second copy that can drift from this one.
+module.exports = { shiftShellRange, shiftRancherRange };
 
-if (!side || !planPath) {
-  fail('Usage: apply-release-line-changes.js <release-branch|master> <plan.json>');
+if (require.main === module) {
+  const [side, planPath] = process.argv.slice(2);
+
+  if (!side || !planPath) {
+    fail('Usage: apply-release-line-changes.js <release-branch|master> <plan.json>');
+  }
+
+  const { cut } = JSON.parse(fs.readFileSync(planPath, 'utf8'));
+
+  if (!cut) {
+    fail('the plan contains no branch cut, so there is nothing to apply');
+  }
+
+  if (side === 'release-branch') {
+    // The release branch is cut already stable — the release candidates happened on master
+    setPackageVersion('shell/package.json', cut.releaseBranch.shellVersion);
+    setPackageVersion('creators/extension/package.json', cut.releaseBranch.creatorsVersion);
+    repinReusableWorkflows(cut.branch);
+    pointCheckPluginsAt(cut.branch);
+  } else if (side === 'master') {
+    // Master moves on to the next line's first release candidate. If it stayed on the line that
+    // just branched, two branches would produce the same major and the publish guard would reject
+    // master's publishes outright, leaving master with no valid version to publish.
+    setPackageVersion('shell/package.json', cut.master.shellVersion);
+    setPackageVersion('creators/extension/package.json', cut.master.creatorsVersion);
+    rollMasterShellBlock(cut.master.line);
+  } else {
+    fail(`unknown side "${ side }" — expected "release-branch" or "master"`);
+  }
+
+  // Nothing to change is a success, not a failure. The branch may already have been un-rc'd by
+  // hand, or the workflow may be a re-run of one that got this far last time. Either way the
+  // branch is in the state the plan wants, which is the point. The caller sees an empty list and
+  // skips opening a pull request for this side.
+  changed.forEach((file) => console.log(file));
 }
-
-const { cut } = JSON.parse(fs.readFileSync(planPath, 'utf8'));
-
-if (!cut) {
-  fail('the plan contains no branch cut, so there is nothing to apply');
-}
-
-if (side === 'release-branch') {
-  // The release branch is cut already stable — the release candidates happened on master
-  setPackageVersion('shell/package.json', cut.releaseBranch.shellVersion);
-  setPackageVersion('creators/extension/package.json', cut.releaseBranch.creatorsVersion);
-  repinReusableWorkflows(cut.branch);
-  pointCheckPluginsAt(cut.branch);
-} else if (side === 'master') {
-  // Master moves on to the next line's first release candidate. If it stayed on the line that
-  // just branched, two branches would produce the same major and the publish guard would reject
-  // master's publishes outright, leaving master with no valid version to publish.
-  setPackageVersion('shell/package.json', cut.master.shellVersion);
-  setPackageVersion('creators/extension/package.json', cut.master.creatorsVersion);
-  rollMasterShellBlock(cut.master.line);
-} else {
-  fail(`unknown side "${ side }" — expected "release-branch" or "master"`);
-}
-
-// Nothing to change is a success, not a failure. The branch may already have been un-rc'd by
-// hand, or the workflow may be a re-run of one that got this far last time. Either way the
-// branch is in the state the plan wants, which is the point. The caller sees an empty list and
-// skips opening a pull request for this side.
-changed.forEach((file) => console.log(file));
 
 /* eslint-enable no-console */

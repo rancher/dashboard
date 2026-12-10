@@ -19,8 +19,11 @@
 //   5. `latest` must not resolve into the range. Deprecating whatever is currently GA would warn
 //      every single install.
 //
-// Note on prereleases: npm reads ranges here as *including* prereleases, so `217.x` also covers
+// Note on prereleases: `npm deprecate` matches with `includePrerelease`, so `217.x` also covers
 // `217.0.0-rc.1`. That is what we want when a line retires — its release candidates go with it.
+// `npm view` does *not*, so the list this script prints is built from the full version list
+// filtered on the major rather than from what `npm view pkg@217.x` resolves to. Otherwise the
+// log would name the releases while the command quietly took the release candidates as well.
 //
 // Undo, should it ever be needed, is `npm deprecate <pkg>@<range> ""` with an empty message.
 //
@@ -69,6 +72,11 @@ function validateTarget(line, range) {
   return major;
 }
 
+/** Everything on this line, release candidates included — what `npm deprecate` will reach. */
+function versionsOnLine(versions, major) {
+  return versions.filter((v) => String(v).split('.')[0] === major);
+}
+
 /** Refusal 4 — everything the registry resolved has to be on this line. */
 function versionsOutsideLine(versions, major) {
   return versions.filter((v) => String(v).split('.')[0] !== major);
@@ -88,10 +96,37 @@ function npmJson(args) {
   }).trim() || 'null');
 }
 
-// `npm view pkg@range version` exits non-zero with E404 when the range matches nothing, rather
-// than returning an empty list. A lookup that cannot answer is treated the same as no match:
-// either way we do not know what we would be deprecating, so we refuse.
-function publishedVersions(pkg, range) {
+// npm 12 wraps a `--json` result in an array where npm 10 and 11 return the value itself. Only
+// unwrap a single-element array, so a genuine list of versions is left alone.
+function npmJsonValue(args) {
+  const parsed = npmJson(args);
+
+  return Array.isArray(parsed) && parsed.length === 1 ? parsed[0] : parsed;
+}
+
+/**
+ * Everything the package has published, newest last. Empty when the lookup cannot answer —
+ * which the caller treats the same as no match, since either way we do not know what we would
+ * be deprecating.
+ */
+function publishedVersions(pkg) {
+  let result;
+
+  try {
+    result = npmJson(['view', pkg, 'versions']);
+  } catch (e) {
+    return [];
+  }
+
+  return Array.isArray(result) ? result.flat() : [result].filter(Boolean);
+}
+
+/**
+ * What npm itself resolves the range to. Used only to cross-check our own filtering, because
+ * `npm view` resolves a range *without* `includePrerelease` while `npm deprecate` matches with
+ * it — so this list is the releases on the line and never its release candidates.
+ */
+function rangeResolvesTo(pkg, range) {
   let result;
 
   try {
@@ -100,25 +135,31 @@ function publishedVersions(pkg, range) {
     return [];
   }
 
-  return Array.isArray(result) ? result : [result].filter(Boolean);
+  return Array.isArray(result) ? result.flat() : [result].filter(Boolean);
 }
 
 function deprecatePackage(pkg, line, range, major, execute) {
   const message = `Rancher ${ line } has reached end of life. Use a supported line, for example ${ pkg }@latest.`;
 
-  const versions = publishedVersions(pkg, range);
+  // What deprecate will actually touch: everything on the line, release candidates included
+  const versions = versionsOnLine(publishedVersions(pkg), major);
 
   if (!versions.length) {
     fail(`${ pkg }@${ range } matched no published version, or the registry could not be reached. Nothing to deprecate — check the line really published under this scheme before retiring it.`);
   }
 
-  const strays = versionsOutsideLine(versions, major);
+  const strays = versionsOutsideLine(rangeResolvesTo(pkg, range), major);
 
   if (strays.length) {
     fail(`${ pkg }@${ range } resolved to versions outside ${ line }: ${ strays.join(', ') }`);
   }
 
-  const latest = npmJson(['view', pkg, 'dist-tags'])?.latest;
+  const latest = npmJsonValue(['view', pkg, 'dist-tags'])?.latest;
+
+  // A missing `latest` means the refusal below cannot be evaluated, not that it passed
+  if (!latest) {
+    fail(`could not read ${ pkg }@latest from the registry, so there is no way to tell whether ${ line } is still the GA line.`);
+  }
 
   if (latestIsInRange(latest, major)) {
     fail(`${ pkg }@latest is ${ latest }, which is inside ${ range }. ${ line } still looks like the GA line — deprecating it would warn every install.`);
@@ -138,7 +179,7 @@ function deprecatePackage(pkg, line, range, major, execute) {
 }
 
 module.exports = {
-  SCHEME_FROM_MINOR, validateTarget, versionsOutsideLine, latestIsInRange
+  SCHEME_FROM_MINOR, validateTarget, versionsOnLine, versionsOutsideLine, latestIsInRange, deprecatePackage, publishedVersions, rangeResolvesTo
 };
 
 if (require.main === module) {

@@ -97,4 +97,37 @@ describe('fx: check-milestone-uniqueness', () => {
 
     expect(result.ok).toBe(true);
   });
+
+  // valid-pr.yaml runs the script with no argument on every pull request, so the path it
+  // resolves for itself is the one that actually matters. Driven from a copy of the script in a
+  // throwaway checkout, since the default is relative to where the script sits.
+  describe('with no file argument, as valid-pr.yaml runs it', () => {
+    const checkoutWith = (branches: Record<string, unknown>) => {
+      const scriptDir = path.join(workDir, 'checkout/.github/workflows/scripts');
+
+      fs.mkdirSync(scriptDir, { recursive: true });
+      fs.copyFileSync(SCRIPT, path.join(scriptDir, 'check-milestone-uniqueness.js'));
+      fs.writeFileSync(path.join(workDir, 'checkout/branches-metadata.json'), JSON.stringify({ branches }, null, 2));
+
+      try {
+        return { ok: true, output: execFileSync('node', [path.join(scriptDir, 'check-milestone-uniqueness.js')], { encoding: 'utf8' }) };
+      } catch (e: any) {
+        return { ok: false, output: String(e.stderr || e.stdout || e.message) };
+      }
+    };
+
+    it('finds the metadata at the root of the checkout', () => {
+      const result = checkoutWith({ master: on('v2.18.0'), 'release-2.17': on('v2.17.0') });
+
+      expect(result.ok).toBe(true);
+      expect(result.output).toContain('2 branches, every milestone unique');
+    });
+
+    it('fails on a clash it finds there', () => {
+      const result = checkoutWith({ master: on('v2.17.0'), 'release-2.17': on('v2.17.0') });
+
+      expect(result.ok).toBe(false);
+      expect(result.output).toContain('milestone v2.17.0 is claimed by master and release-2.17');
+    });
+  });
 });
