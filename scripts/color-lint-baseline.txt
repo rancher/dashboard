@@ -401,7 +401,7 @@ shell/assets/styles/themes/_suse.scss:6: #008657
 shell/assets/styles/themes/_suse.scss:7: #006B46
 shell/assets/styles/themes/_suse.scss:9: #2A4F3C
 shell/assets/styles/themes/_suse.scss:15: #FFFFFF
-shell/assets/styles/themes/_suse.scss:22: #4871C7
+shell/assets/styles/themes/_suse.scss:22: #1D61CE
 shell/assets/styles/themes/_suse.scss:48: darken($disabled, 40%)
 shell/assets/styles/themes/_suse.scss:54: #9BBFFD
 shell/assets/styles/themes/_suse.scss:66: #1E372B
