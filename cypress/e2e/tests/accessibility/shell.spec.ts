@@ -219,13 +219,13 @@ describe('Shell a11y testing', { tags: ['@adminUser', '@accessibility'], viewpor
         fleetClustersPage.resourcesSummary().trigger('keyup', { key: 'Enter' });
         fleetClustersPage.resourcesSummaryPopover().should('be.visible');
         fleetClustersPage.resourcesSummary().should('have.attr', 'aria-expanded', 'true');
-        cy.injectAxe();
-
-        cy.checkPageAccessibility();
 
         fleetClustersPage.resourcesSummary().trigger('keyup', { key: 'Escape' });
         fleetClustersPage.resourcesSummaryPopover().should('not.exist');
         fleetClustersPage.resourcesSummary().should('have.attr', 'aria-expanded', 'false');
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
       });
 
       it('Fleet Cluster detail page', () => {
