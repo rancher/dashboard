@@ -214,6 +214,14 @@ describe('theme colour contrast (WCAG 2.1 AA)', () => {
       expect(ratio(themes.primeLight, '--link', '--body-text')).toBeGreaterThanOrEqual(NON_TEXT);
     });
 
+    it.each(['--info-banner-bg', '--warning-banner-bg', '--success-banner-bg', '--error-banner-bg'])('keeps links legible on %s', (banner) => {
+      const tokens = themes.primeLight;
+      const tint = parseColor(resolve(tokens, banner));
+      const bannerOnPage = parseColor(resolve(tokens, '--body-bg')).mix(tint.alpha(1), tint.alpha());
+
+      expect(parseColor(resolve(tokens, '--link')).contrast(bannerOnPage)).toBeGreaterThanOrEqual(TEXT);
+    });
+
     // Prime's selection used to be a solid $green-140, off the jungle ramp the buttons are
     // built from. Pointing it at the CTA's hover and pressed fills keeps it in that family.
     it('paints selection with the primary button family', () => {
