@@ -62,66 +62,57 @@ describe('workload detail page', () => {
   });
 
   describe('podHeaders', () => {
-    const UNSORTABLE = {
-      name: 'unsortable', labelKey: 'tableHeaders.unsortable', value: 'unsortable'
-    };
+    const PAGINATED_NAME = { ...NAME, sort: ['metadata.name'] };
+    const CLIENT_HEADERS = [STATE, NAME, NAMESPACE, AGE];
+    const PAGINATED_HEADERS = [STATE, PAGINATED_NAME, NAMESPACE, AGE];
 
-    const stub = (paginationEnabled: jest.Mock) => ({
+    const stub = (paginationEnabled: jest.Mock, headersFor = jest.fn((schema: any, paginated?: boolean) => (paginated ? PAGINATED_HEADERS : CLIENT_HEADERS))) => ({
       $store: {
         getters: {
-          'type-map/headersFor':       () => [STATE, NAME, NAMESPACE, AGE, UNSORTABLE],
+          'type-map/headersFor':       headersFor,
           'cluster/paginationEnabled': paginationEnabled,
         }
       },
       podSchema: {},
     });
 
-    const headers = (paginationEnabled: jest.Mock) => (Workload as any).computed.podHeaders.call(stub(paginationEnabled));
+    const headers = (paginationEnabled: jest.Mock, headersFor?: jest.Mock) => (Workload as any).computed.podHeaders.call(stub(paginationEnabled, headersFor));
 
-    it('should sort the name column by metadata.name when pagination is enabled for pods', () => {
+    it('should use the paginated pod headers when pagination is enabled for pods', () => {
       const name = headers(jest.fn().mockReturnValue(true)).find((h: any) => h.name === NAME.name);
 
       expect(name.sort).toStrictEqual(['metadata.name']);
     });
 
-    it('should keep the name column sorted by nameSort when pagination is disabled', () => {
+    it('should ask for the paginated pod headers when pagination is enabled for pods', () => {
+      const podSchema = {};
+      const headersFor = jest.fn().mockReturnValue([]);
+
+      (Workload as any).computed.podHeaders.call({ ...stub(jest.fn().mockReturnValue(true), headersFor), podSchema });
+
+      expect(headersFor).toHaveBeenCalledWith(podSchema, true);
+    });
+
+    it('should use the client pod headers when pagination is disabled', () => {
       const name = headers(jest.fn().mockReturnValue(false)).find((h: any) => h.name === NAME.name);
 
       expect(name.sort).toStrictEqual(['nameSort']);
     });
 
-    it.each([
-      [STATE.name, ['stateSort', 'metadata.name']],
-      [AGE.name, ['creationTimestamp:desc', 'metadata.name']],
-    ])('should break %s column ties by metadata.name when pagination is enabled for pods', (column, expected) => {
-      const header = headers(jest.fn().mockReturnValue(true)).find((h: any) => h.name === column);
+    it('should not ask for the paginated pod headers when pagination is disabled', () => {
+      const headersFor = jest.fn().mockReturnValue([]);
 
-      expect(header.sort).toStrictEqual(expected);
-    });
+      headers(jest.fn().mockReturnValue(false), headersFor);
 
-    it.each([
-      [STATE.name, ['stateSort', 'nameSort']],
-      [AGE.name, 'creationTimestamp:desc'],
-    ])('should keep the %s column sort unchanged when pagination is disabled', (column, expected) => {
-      const header = headers(jest.fn().mockReturnValue(false)).find((h: any) => h.name === column);
-
-      expect(header.sort).toStrictEqual(expected);
-    });
-
-    it('should leave an unsortable column without a sort when pagination is enabled for pods', () => {
-      const header = headers(jest.fn().mockReturnValue(true)).find((h: any) => h.name === UNSORTABLE.name);
-
-      expect(header).toStrictEqual(UNSORTABLE);
+      expect(headersFor).toHaveBeenCalledWith({});
     });
 
     it.each([true, false])('should drop the namespace column when pagination enabled is %s', (enabled) => {
       expect(headers(jest.fn().mockReturnValue(enabled)).map((h: any) => h.name)).not.toContain(NAMESPACE.name);
     });
 
-    it('should not mutate the shared headers', () => {
-      headers(jest.fn().mockReturnValue(true));
-
-      expect([NAME.sort, STATE.sort, AGE.sort]).toStrictEqual([['nameSort'], ['stateSort', 'nameSort'], 'creationTimestamp:desc']);
+    it.each([true, false])('should keep the other columns in order when pagination enabled is %s', (enabled) => {
+      expect(headers(jest.fn().mockReturnValue(enabled)).map((h: any) => h.name)).toStrictEqual([STATE.name, NAME.name, AGE.name]);
     });
 
     it('should ask whether pagination is enabled for the pod type', () => {

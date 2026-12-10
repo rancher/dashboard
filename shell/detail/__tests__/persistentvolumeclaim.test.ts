@@ -47,6 +47,35 @@ describe('persistentVolumeClaim detail composables', () => {
       expect(mountedPods.value).toStrictEqual(pods);
     });
 
+    it.each([
+      [true, ['metadata.name']],
+      [false, ['nameSort']],
+    ])('takes the headers from the right set of pod headers when pagination enabled for pods is %s', (enabled, expectedSort) => {
+      const paginatedName = { ...NAME, sort: ['metadata.name'] };
+
+      mockGetters['cluster/schemaFor'] = () => ({});
+      mockGetters['cluster/paginationEnabled'] = () => enabled;
+      mockGetters['type-map/headersFor'] = (schema: any, paginated?: boolean) => (paginated ? [STATE, paginatedName, NAMESPACE, AGE] : [STATE, NAME, NAMESPACE, AGE]);
+
+      const pvc = { fetchMountedPods: jest.fn().mockResolvedValue([]) };
+      const { podHeaders } = useMountedPods(pvc);
+
+      expect(podHeaders.value.find((h: any) => h.name === NAME.name).sort).toStrictEqual(expectedSort);
+    });
+
+    it('removes the namespace column from the paginated pod headers', () => {
+      const paginatedName = { ...NAME, sort: ['metadata.name'] };
+
+      mockGetters['cluster/schemaFor'] = () => ({});
+      mockGetters['cluster/paginationEnabled'] = () => true;
+      mockGetters['type-map/headersFor'] = (schema: any, paginated?: boolean) => (paginated ? [STATE, paginatedName, NAMESPACE, AGE] : [STATE, NAME, NAMESPACE, AGE]);
+
+      const pvc = { fetchMountedPods: jest.fn().mockResolvedValue([]) };
+      const { podHeaders } = useMountedPods(pvc);
+
+      expect(podHeaders.value).toStrictEqual([STATE, paginatedName, AGE]);
+    });
+
     it('reports loading until the pod fetch settles', async() => {
       mockGetters['cluster/schemaFor'] = () => ({});
       mockGetters['type-map/headersFor'] = () => [];
