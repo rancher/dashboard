@@ -16,8 +16,12 @@ const SCRIPTS = path.resolve(__dirname, '../../../../shell/scripts');
 interface Fixture {
   shellVersion?: string;
   creatorsVersion?: string;
-  /** the topmost non-eol release branch in the metadata the script reads, i.e. the GA line */
+  /** the highest non-eol release branch in the metadata the script reads, i.e. the GA line */
   gaBranch?: string;
+  /** write the release branches into branches-metadata.json lowest first */
+  lowestLineFirst?: boolean;
+  /** make the metadata fetch fail, the way `curl -f` does on an HTTP error */
+  metadataUnreachable?: boolean;
 }
 
 interface Run {
@@ -30,7 +34,13 @@ interface Run {
 const fixtures: string[] = [];
 
 const makeFixture = (fixture: Fixture = {}): string => {
-  const { shellVersion = '217.0.0', creatorsVersion = '217.0.0', gaBranch = 'release-2.17' } = fixture;
+  const {
+    shellVersion = '217.0.0',
+    creatorsVersion = '217.0.0',
+    gaBranch = 'release-2.17',
+    lowestLineFirst = false,
+    metadataUnreachable = false,
+  } = fixture;
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-shell-'));
 
@@ -59,16 +69,21 @@ const makeFixture = (fixture: Fixture = {}): string => {
   write('shell/package.json', JSON.stringify({ name: '@rancher/shell', version: shellVersion }));
   write('creators/extension/package.json', JSON.stringify({ name: '@rancher/create-extension', version: creatorsVersion }));
 
-  write('metadata.json', JSON.stringify({
-    branches: {
-      master:          { milestone: { version: 'v2.18.0' } },
-      [gaBranch]:      {},
-      'release-2.10':  { eol: true },
-    }
-  }));
+  // stands in for master's branches-metadata.json, which is_ga_line fetches from GitHub. Key
+  // order is the thing under test in one case, so it is built rather than written literally.
+  const branches: Record<string, unknown> = { master: { milestone: { version: 'v2.18.0' } } };
+
+  (lowestLineFirst ? ['release-2.15', gaBranch] : [gaBranch, 'release-2.15']).forEach((line) => {
+    branches[line] = {};
+  });
+  branches['release-2.10'] = { eol: true };
+
+  write('metadata.json', JSON.stringify({ branches }));
 
   write('bin/npm', '#!/usr/bin/env bash\necho "$*" >> "$NPM_LOG"\n', 0o755);
-  write('bin/curl', `#!/usr/bin/env bash\ncat "${ path.join(root, 'metadata.json') }"\n`, 0o755);
+  write('bin/curl', metadataUnreachable
+    ? '#!/usr/bin/env bash\nexit 22\n'
+    : `#!/usr/bin/env bash\ncat "${ path.join(root, 'metadata.json') }"\n`, 0o755);
 
   return root;
 };
@@ -175,6 +190,36 @@ describe('publish-shell.sh', () => {
 
       expect(run.code).toStrictEqual(0);
       expect(publishCall(run)).toContain('--registry http://127.0.0.1:4873');
+      expect(latestMoves(run)).toStrictEqual([]);
+    });
+
+    it('takes the highest line as GA, not the first one written in the metadata', () => {
+      // Entries are added to branches-metadata.json by hand at a branch cut, so `latest` must
+      // not depend on whether the new line was inserted at the top or appended at the bottom.
+      const run = publish(makeFixture({ lowestLineFirst: true }), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.output).toContain('2.17 is the GA line');
+      expect(latestMoves(run)).toHaveLength(1);
+    });
+
+    it('fails loudly when it cannot tell whether the line is GA', () => {
+      // The publish itself has already succeeded at this point, so going green here would leave
+      // `latest` on the previous line with nothing to say so.
+      const run = publish(makeFixture({ metadataUnreachable: true }), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('Could not read master\'s branches-metadata.json');
+      expect(run.output).toContain('npm dist-tag add @rancher/shell@217.0.0 latest');
+      expect(publishCall(run)).toContain('--tag rancher-2.17');
+      expect(latestMoves(run)).toStrictEqual([]);
+    });
+
+    it('stays quiet and green when the metadata is readable and the line is simply not GA', () => {
+      const run = publish(makeFixture({ gaBranch: 'release-2.18' }), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.output).not.toContain('Could not read');
       expect(latestMoves(run)).toStrictEqual([]);
     });
   });

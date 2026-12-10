@@ -7,7 +7,7 @@
 # safe because .github/workflows/scripts/check-package-tag-version.sh enforces that the
 # version and the branch it is published from agree.
 #
-# Mirrors shellRancherLine() in shell/config/shell-version.js; keep the two in step.
+# Mirrors shellRancherLine() in shell/vue.config.js; keep the two in step.
 
 # 217.0.1 -> 2.17. Empty for anything that does not name a release line.
 release_line_from_version() {
