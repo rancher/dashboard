@@ -20,6 +20,7 @@ import { allDashboardsExist } from '@shell/utils/grafana';
 import Loading from '@shell/components/Loading';
 import metricPoller from '@shell/mixins/metric-poller';
 import { FilterArgs, PaginationParamFilter } from '@shell/types/store/pagination.types';
+import { podTableHeaders } from '@shell/utils/pod';
 
 const NODE_METRICS_DETAIL_URL = '/api/v1/namespaces/cattle-monitoring-system/services/http:rancher-monitoring-grafana:80/proxy/d/rancher-node-detail-1/rancher-node-detail?orgId=1';
 const NODE_METRICS_SUMMARY_URL = '/api/v1/namespaces/cattle-monitoring-system/services/http:rancher-monitoring-grafana:80/proxy/d/rancher-node-1/rancher-node?orgId=1';
@@ -100,7 +101,7 @@ export default {
         EFFECT
       ],
       podSchema,
-      podTableHeaders: this.$store.getters['type-map/headersFor'](podSchema),
+      podTableHeaders: podTableHeaders(this.$store.getters, podSchema),
       NODE_METRICS_DETAIL_URL,
       NODE_METRICS_SUMMARY_URL,
       showMetrics:     false,

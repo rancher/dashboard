@@ -2,6 +2,7 @@ import { computed, ref, Ref } from 'vue';
 import { useStore } from 'vuex';
 import { NAMESPACE as NAMESPACE_COL } from '@shell/config/table-headers';
 import { POD } from '@shell/config/types';
+import { podTableHeaders } from '@shell/utils/pod';
 
 /**
  * Remove the namespace column from a set of table headers.
@@ -19,7 +20,7 @@ export const useMountedPods = (pvc: any) => {
   const store = useStore();
 
   const podSchema = computed(() => store.getters['cluster/schemaFor'](POD));
-  const podHeaders = computed(() => (podSchema.value ? withoutNamespaceColumn(store.getters['type-map/headersFor'](podSchema.value)) : []));
+  const podHeaders = computed(() => (podSchema.value ? withoutNamespaceColumn(podTableHeaders(store.getters, podSchema.value)) : []));
   const mountedPods: Ref<any[]> = ref([]);
   const loading = ref(!!podSchema.value);
 
