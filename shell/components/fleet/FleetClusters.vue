@@ -129,6 +129,7 @@ export default {
       <span
         v-else-if="row.repoInfo.unready"
         class="text-warning"
+        data-testid="fleet-clusters-repos-unready"
       >{{ row.repoInfo.ready }}/{{ row.repoInfo.total }}</span>
       <span v-else>{{ row.repoInfo.total }}</span>
     </template>

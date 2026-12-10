@@ -48,6 +48,7 @@ export default {
   <span
     v-else-if="row.clusterInfo.unready"
     class="text-warning"
+    data-testid="fleet-application-clusters-unready"
   >{{ row.clusterInfo.ready }}/{{
     row.clusterInfo.total }}</span>
   <span
