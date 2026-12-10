@@ -25,6 +25,12 @@ export const E2E_MODE_CONTROL_PATH = '__e2e-mode';
  */
 export const SPEC_LOAD_SCOPE = 'spec load';
 
+/**
+ * The start of the error message integration mode sends for a request it has no recording of. The request's method and
+ * path follow
+ */
+export const NO_RECORDING = 'e2e integration mode has no recording of';
+
 export type E2EModeControlAction = 'spec-load' | 'spec-start' | 'test-start' | 'test-end' | 'spec-end';
 
 export interface E2EModeControl {
