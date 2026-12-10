@@ -57,6 +57,7 @@ const TEXT = /json|javascript|text|html|xml|yaml|svg/;
 const MAX_TEXT = 1024 * 1024;
 const MAX_FRAME_DELAY = 1500;
 const MAX_HELD = 3;
+const MAX_ORDER_WAIT = 500;
 const MAX_ATTEMPTS = 5;
 const PING_INTERVAL = 10000;
 const ANSWERED_FRAMES = ['ping', 'resource.start', 'resource.stop', 'resource.error'];
@@ -217,6 +218,8 @@ class Scope {
   /** The recorded start of the latest of the scope's own requests it has answered */
   lastServed = -Infinity;
   readonly listeners = new Set<() => void>();
+  readonly answered = new Set<HarEntry>();
+  private readonly waiting = new Map<() => boolean, () => void>();
   readonly writes = new Map<string, number>();
   readonly writtenAt = new Map<string, number>();
   lastWrite?: { anchor: string, at: number };
@@ -259,6 +262,25 @@ class Scope {
   close() {
     this.closed = true;
     this.listeners.clear();
+    this.waiting.forEach((release) => release());
+  }
+
+  /**
+   * Run `respond` once each of `first` has been answered, or after `ms`, whichever comes sooner
+   */
+  after(first: HarEntry[], ms: number, respond: () => void) {
+    const ready = () => first.every((entry) => this.answered.has(entry));
+
+    this.waiting.set(ready, () => {
+      this.waiting.delete(ready);
+      respond();
+    });
+    setTimeout(() => this.waiting.get(ready)?.(), ms);
+  }
+
+  answer(entry: HarEntry) {
+    this.answered.add(entry);
+    this.waiting.forEach((release, ready) => ready() && release());
   }
 
   /**
@@ -288,6 +310,11 @@ class Spec {
   readonly priorWrite = new Map<HarEntry, HarEntry | undefined>();
   readonly writtenTypes = new Map<string, Set<string>>();
   readonly clocks = new Map<string, number>();
+  /**
+   * Each list read and the reads of the same type that were recorded as answered while it was in flight. The store
+   * keeps one list per type, so the order these land in decides what it holds
+   */
+  readonly answeredFirst = new Map<HarEntry, HarEntry[]>();
   readonly pageStarts = new Map<string, number>();
   readonly anchors = new Map<string, string[]>();
   /** The recorded start of each scope's last request */
@@ -669,6 +696,18 @@ export class RecordReplayServer {
             .pop();
 
           spec.priorWrite.set(read, prior);
+        });
+
+        const lists = entries.filter((e) => e.request.method === 'GET' && e._resourceType !== 'websocket' && new URL(e.request.url).searchParams.has('pagesize'));
+        const endOf = (e: HarEntry) => startOf(e) + e.time;
+
+        lists.forEach((list) => {
+          const type = resourceType(new URL(list.request.url).pathname);
+          const first = lists.filter((o) => o !== list && endOf(o) > startOf(list) && endOf(o) < endOf(list) && resourceType(new URL(o.request.url).pathname) === type);
+
+          if (type && first.length) {
+            spec.answeredFirst.set(list, first);
+          }
         });
       });
 
@@ -1183,8 +1222,22 @@ export class RecordReplayServer {
         }
       }
 
-      res.writeHead(entry.response.status, entry.response.statusText, headers);
-      res.end(this.responseBody(entry));
+      const content = this.responseBody(entry);
+      const respond = () => {
+        res.writeHead(entry.response.status, entry.response.statusText, headers);
+        res.end(content);
+        scope.answer(entry);
+      };
+      const first = entry.pageref === scope.name ? this.spec?.answeredFirst.get(entry)?.filter((e) => !scope.answered.has(e)) : undefined;
+
+      if (first?.length) {
+        if (REPLAY_LOG) {
+          replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } waits for ${ first.length } read(s) of the same type recorded as answered first`);
+        }
+        scope.after(first, Math.min(entry.time, MAX_ORDER_WAIT), respond);
+      } else {
+        respond();
+      }
     }
 
     scope.complete(method, url.pathname, entry?.pageref === scope.name);
