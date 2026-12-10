@@ -137,7 +137,6 @@ describe('Cluster Tools', { tags: ['@explorer2', '@adminUser'] }, () => {
 
   describe('Remove a chart whose CRD app is already gone', () => {
     const CRD_CHART = {
-      name: 'Supportability Review',
       id:   'rancher-supportability-review',
       crd:  'rancher-supportability-review-crd',
       repo: 'rancher-charts'
@@ -158,8 +157,8 @@ describe('Cluster Tools', { tags: ['@explorer2', '@adminUser'] }, () => {
         .should('eq', true);
     };
 
-    const installApp = (chartId: string, chartName: string, version: string) => {
-      cy.installChart(CRD_CHART.repo, chartId, chartName, version, chartNamespace);
+    const installApp = (chartId: string, version: string) => {
+      cy.installChart(CRD_CHART.repo, chartId, chartId, version, chartNamespace);
       cy.waitForResourceState('v1', 'catalog.cattle.io.apps', appId(chartId), 'deployed', 200)
         .should('eq', true);
     };
@@ -194,8 +193,8 @@ describe('Cluster Tools', { tags: ['@explorer2', '@adminUser'] }, () => {
 
             uninstallApp(CRD_CHART.id);
             uninstallApp(CRD_CHART.crd);
-            installApp(CRD_CHART.crd, CRD_CHART.crd, chart.version);
-            installApp(CRD_CHART.id, CRD_CHART.name, chart.version);
+            installApp(CRD_CHART.crd, chart.version);
+            installApp(CRD_CHART.id, chart.version);
             uninstallApp(CRD_CHART.crd);
           });
         });
@@ -213,7 +212,7 @@ describe('Cluster Tools', { tags: ['@explorer2', '@adminUser'] }, () => {
         cy.intercept('POST', `${ CLUSTER_APPS_BASE_URL }/${ appId(CRD_CHART.crd) }?action=uninstall`).as('crdUninstall');
 
         waitForToolsPage();
-        clusterTools.deleteChart(CRD_CHART.name);
+        clusterTools.deleteChartById(CRD_CHART.repo, CRD_CHART.id);
 
         const promptRemove = new PromptRemove();
         const promptCard = new CardPo('[data-testid="card"].prompt-remove');

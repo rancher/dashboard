@@ -21,10 +21,8 @@ export default class ClusterToolsPagePo extends PagePo {
     sideNav.navToSideMenuEntryByLabel('Tools');
   }
 
-  private clickAction(chartName: string, actionLabel: string) {
-    const actionMenu = this.getCardByName(chartName).openActionMenu();
-
-    return actionMenu.getMenuItem(actionLabel).click();
+  private clickAction(card: RcItemCardPo, actionLabel: string) {
+    return card.openActionMenu().getMenuItem(actionLabel).click();
   }
 
   featureChartCards() {
@@ -35,16 +33,28 @@ export default class ClusterToolsPagePo extends PagePo {
     return RcItemCardPo.getCardByTitle(name);
   }
 
+  /**
+   * @param repo cluster repo name, e.g. `rancher-charts`
+   * @param chartName chart name in the repo index, e.g. `rancher-supportability-review`
+   */
+  getCardByChart(repo: string, chartName: string): RcItemCardPo {
+    return RcItemCardPo.getCardById(`cluster/${ repo }/${ chartName }`);
+  }
+
   goToInstall(name: string) {
-    return this.clickAction(name, 'Install');
+    return this.clickAction(this.getCardByName(name), 'Install');
   }
 
   deleteChart(name: string) {
-    return this.clickAction(name, 'Remove');
+    return this.clickAction(this.getCardByName(name), 'Remove');
+  }
+
+  deleteChartById(repo: string, chartName: string) {
+    return this.clickAction(this.getCardByChart(repo, chartName), 'Remove');
   }
 
   editChart(name: string) {
-    return this.clickAction(name, 'Edit current version');
+    return this.clickAction(this.getCardByName(name), 'Edit current version');
   }
 
   getChartVersion(name: string) {
