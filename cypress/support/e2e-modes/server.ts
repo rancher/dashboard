@@ -68,6 +68,10 @@ const MAX_WRITE_WAIT = 1000;
 const MAX_WRITE_HOLDS = 2;
 // The app applies the resource changes a socket brings in a batch once a second
 const CHANGES_APPLIED = 1200;
+// A change a socket brought this soon after a write of the test's may not have been applied by the recorded page when
+// the test looked at what the write's own answer showed, and how long the replay holds such a change back at most
+const WRITE_ECHO = 1000;
+const MAX_ECHO_HOLD = 1200;
 const MAX_ATTEMPTS = 5;
 const PING_INTERVAL = 10000;
 const ANSWERED_FRAMES = ['ping', 'resource.start', 'resource.stop', 'resource.error'];
@@ -172,6 +176,8 @@ const frameSummary = (frame: HarWebSocketMessage) => {
 const CLOSE_OPCODE = 8;
 const closeCode = (code: number) => ((!code || code === 1005 || code === 1006) ? 1000 : code);
 
+type WriteAnswer = { id: string, state?: string };
+const stateOf = (resource: any): string | undefined => resource?.state || resource?.metadata?.state?.name;
 const frameJson = (frame: HarWebSocketMessage): any => {
   if (frame.opcode !== 1) {
     return undefined;
@@ -258,6 +264,8 @@ class Scope {
   clock = 0;
   /** The recorded scope's writes, in the order they were made, as `HarWebSocketMessage._after` names them */
   anchors: string[] = [];
+  /** The resource each of the recorded scope's writes answered with, and the state it was in, by anchor */
+  answers = new Map<string, WriteAnswer>();
 
   constructor(public readonly name: string, public readonly isTest = false, servedEarly?: Map<string, number>) {
     servedEarly?.forEach((count, counter) => this.served.set(counter, count));
@@ -366,6 +374,7 @@ class Spec {
   readonly writeBefore = new Map<HarEntry, string>();
   readonly pageStarts = new Map<string, number>();
   readonly anchors = new Map<string, string[]>();
+  readonly answers = new Map<string, Map<string, WriteAnswer>>();
   /** The recorded start of each scope's last request */
   readonly lastRequests = new Map<string, number>();
   readonly requestStarts = new Map<string, number[]>();
@@ -393,6 +402,8 @@ class SocketReplay {
   private frames: HarWebSocketMessage[] = [];
   /** For each frame, the recorded start of the last of the scope's requests made before it */
   private readsBefore: number[] = [];
+  /** For each frame, the recorded start of the first of the scope's requests made after it */
+  private readsAfter: number[] = [];
   private heldForReads = -1;
   private entry?: HarEntry;
   private openedAt = Date.now();
@@ -436,6 +447,7 @@ class SocketReplay {
     this.entry = entry;
     this.frames = this.subscribe ? messages.filter((m) => !ANSWERED_FRAMES.includes(frameJson(m)?.name)) : messages;
     this.readsBefore = this.frames.map((frame) => scope.requestStarts.filter((start) => start < frame.time * 1000).pop() ?? -Infinity);
+    this.readsAfter = this.frames.map((frame) => scope.requestStarts.find((start) => start > frame.time * 1000) ?? Infinity);
     this.heldForReads = -1;
     this.next = 0;
     this.openedAt = Date.now();
@@ -531,6 +543,21 @@ class SocketReplay {
         if (this.heldForReads !== this.next) {
           this.heldForReads = this.next;
           replayLog(this.scope, `WS ${ this.url.pathname } holds ${ frameSummary(frame) } until the requests recorded before it are made`);
+        }
+      }
+
+      // A change to what the test's write just answered with, to another state, is held until the test's next request:
+      // the page applies changes once a second, so sent as recorded it can replace what the answer showed before the
+      // test has looked at it, which the recorded test did
+      const answer = frame._after && frame._since <= WRITE_ECHO ? this.scope.answers.get(frame._after) : undefined;
+      const changed = answer?.id && answer.state ? frameJson(frame)?.data : undefined;
+      const state = changed?.id === answer?.id ? stateOf(changed) : undefined;
+
+      if (state && state !== answer?.state && this.scope.lastServed < this.readsAfter[this.next]) {
+        due += MAX_ECHO_HOLD;
+        if (this.heldForReads !== this.next) {
+          this.heldForReads = this.next;
+          replayLog(this.scope, `WS ${ this.url.pathname } holds ${ frameSummary(frame) } until the test's next request`);
         }
       }
 
@@ -784,6 +811,15 @@ export class RecordReplayServer {
         });
 
         spec.anchors.set(scope, anchors);
+        spec.answers.set(scope, new Map(ordered.map((write, i): [string, WriteAnswer] => {
+          try {
+            const answer = JSON.parse(this.responseBody(write).toString('utf8'));
+
+            return [anchors[i], { id: answer?.id, state: stateOf(answer) }];
+          } catch (e) {
+            return [anchors[i], { id: '' }];
+          }
+        })));
         const reads = entries.filter((e) => e.request.method === 'GET' && e._resourceType !== 'websocket');
         const pageLoads = reads.filter((e) => new URL(e.request.url).pathname === PAGE_LOAD).map(startOf);
 
@@ -884,6 +920,7 @@ export class RecordReplayServer {
 
     scope.clock = this.clockFor(scope.name);
     scope.anchors = this.spec?.anchors.get(scope.name) || [];
+    scope.answers = this.spec?.answers.get(scope.name) || new Map();
     scope.requestStarts = this.spec?.requestStarts.get(scope.name) || [];
     if (this.options.mode === 'generate' && !scope.isTest && scope.name !== UNSCOPED) {
       this.spec?.clocks.set(scope.name, scope.clock);
