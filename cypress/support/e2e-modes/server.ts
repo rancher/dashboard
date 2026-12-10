@@ -43,6 +43,8 @@ interface RecordedSocket {
 
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 const PREFERENCE_SAVES = [/^\/v1\/userpreferences/, /^\/v3\/preferences/];
+// The first request each page load of the dashboard makes
+const PAGE_LOAD = '/rancherversion';
 const EPOCH_MS = /(?<!\d)1[5-9]\d{11,}(?!\d)/g;
 const DYNAMIC_TOKEN = /(?<!\d)1[5-9]\d{11,}(?!\d)|\bc-m-[a-z0-9]{8}\b/g;
 const HELM_OPERATION_PATH = /^(\/v1\/catalog\.cattle\.io\.operations\/[^/]+\/)(helm-operation-[a-z0-9]+)/;
@@ -58,8 +60,8 @@ const MAX_TEXT = 1024 * 1024;
 const MAX_FRAME_DELAY = 1500;
 const MAX_HELD = 3;
 const MAX_ORDER_WAIT = 500;
-// How long a read waits for the write it was recorded after, and how many reads wait at once: each holds one of the
-// browser's few connections to the server, which the write itself needs
+// How long a read waits for the preference save it was recorded after, and how many reads wait at once: each holds one
+// of the browser's few connections to the server, which the save itself needs
 const MAX_WRITE_WAIT = 1000;
 const MAX_WRITE_HOLDS = 2;
 // The app applies the resource changes a socket brings in a batch once a second
@@ -346,8 +348,9 @@ class Spec {
    */
   readonly answeredFirst = new Map<HarEntry, HarEntry[]>();
   /**
-   * Each read and the last write its scope had answered before it was made. The app may only make the read once it
-   * has acted on that write's answer, so it is not answered before the replayed test makes the write
+   * Each read and the preference save its page load had answered before it was made. Loading the preferences, the app
+   * commits them only once it has saved those an earlier page left unsaved, and goes on loading what may depend on
+   * them meanwhile, so the read is not answered before the replayed page makes the save
    */
   readonly writeBefore = new Map<HarEntry, string>();
   readonly pageStarts = new Map<string, number>();
@@ -723,16 +726,19 @@ export class RecordReplayServer {
         });
 
         spec.anchors.set(scope, anchors);
-        entries.filter((e) => e.request.method === 'GET' && e._resourceType !== 'websocket').forEach((read) => {
+        const reads = entries.filter((e) => e.request.method === 'GET' && e._resourceType !== 'websocket');
+        const pageLoads = reads.filter((e) => new URL(e.request.url).pathname === PAGE_LOAD).map(startOf);
+
+        reads.forEach((read) => {
           let at = -1;
 
           ordered.forEach((write, i) => {
-            if (endOf(write) <= startOf(read) && (at < 0 || endOf(write) >= endOf(ordered[at]))) {
+            if (PREFERENCE_SAVES.some((r) => r.test(new URL(write.request.url).pathname)) && endOf(write) <= startOf(read) && (at < 0 || endOf(write) >= endOf(ordered[at]))) {
               at = i;
             }
           });
 
-          if (at >= 0) {
+          if (at >= 0 && !pageLoads.some((load) => load >= startOf(ordered[at]) && load <= startOf(read))) {
             spec.writeBefore.set(read, anchors[at]);
           }
         });
@@ -1303,7 +1309,7 @@ export class RecordReplayServer {
       }
       if (behind) {
         this.writeHolds++;
-        replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } waits for ${ write }, recorded as answered before it`);
+        replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } waits for ${ write }, recorded as answered before it on the same page`);
       }
       if (first?.length || behind) {
         const ready = () => (!first || first.every((e) => scope.answered.has(e))) && (!behind || scope.made(write));
