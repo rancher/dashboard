@@ -70,7 +70,8 @@ function savedViewsEntry(vm) {
 function globalViewsOf(vm) {
   const getters = vm.$store.getters;
   const type = UI.TABLE_CONFIGURATION;
-  const configs = getters['management/schemaFor']?.(type) && getters['management/haveAll'](type) ? getters['management/all'](type) : [];
+  // Logging out empties the store while the table is still shown, and the store's default lookup throws without schemas
+  const configs = getters['management/schemaFor']?.(type, false, false) && getters['management/haveAll'](type) ? getters['management/all'](type) : [];
 
   return globalViewsFor(configs, globalPageKey(vm.schema?.id || '', vm.tableViewsPage));
 }
