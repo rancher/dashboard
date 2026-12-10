@@ -58,6 +58,8 @@ const MAX_TEXT = 1024 * 1024;
 const MAX_FRAME_DELAY = 1500;
 const MAX_HELD = 3;
 const MAX_ORDER_WAIT = 500;
+// The app applies the resource changes a socket brings in a batch once a second
+const CHANGES_APPLIED = 1200;
 const MAX_ATTEMPTS = 5;
 const PING_INTERVAL = 10000;
 const ANSWERED_FRAMES = ['ping', 'resource.start', 'resource.stop', 'resource.error'];
@@ -344,6 +346,8 @@ class SocketReplay {
   private timer?: NodeJS.Timeout;
   private next = 0;
   private readonly released = new Map<string, number>();
+  /** When the last resource change was sent */
+  changedAt = 0;
 
   constructor(
     private readonly client: WebSocket,
@@ -489,6 +493,9 @@ class SocketReplay {
           replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } [after ${ frame._after || 'open' } +${ frame._since }ms]`);
         }
         this.send(frame.opcode === 2 ? Buffer.from(frame.data, 'base64') : this.rewrite(frame.data, this.entry));
+        if (/^resource\.(create|change|remove)/.test(frameJson(frame)?.name || '')) {
+          this.changedAt = Date.now();
+        }
       } else if (REPLAY_LOG) {
         replayLog(this.scope, `WS ${ this.url.pathname } dropped, as ${ type } is not watched: ${ frameSummary(frame) }`);
       }
@@ -883,11 +890,19 @@ export class RecordReplayServer {
     });
 
     if (url.pathname.startsWith(`/${ E2E_MODE_CONTROL_PATH }/`)) {
-      const result = this.control(url.pathname.split('/').pop() as E2EModeControlAction, JSON.parse(body.toString('utf8') || '{}'));
+      const action = url.pathname.split('/').pop() as E2EModeControlAction;
+      const result = this.control(action, JSON.parse(body.toString('utf8') || '{}'));
+      // A test that ends before the app has applied the changes its sockets brought in would leave them to land in the
+      // next one, where the recorded test never saw them
+      const changedAt = Math.max(0, ...Array.from(this.replayedSockets).map((socket) => socket.changedAt));
+      const settle = action === 'test-end' && this.options.mode === 'integration' ? changedAt + CHANGES_APPLIED - Date.now() : 0;
 
-      res.writeHead(200, { 'content-type': 'application/json' });
+      setTimeout(() => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(result));
+      }, Math.max(0, settle));
 
-      return res.end(JSON.stringify(result));
+      return;
     }
 
     const isDashboardPath = url.pathname === '/dashboard' || url.pathname.startsWith('/dashboard/') || url.pathname.startsWith('/sockjs-node') || url.pathname === '/__webpack_hmr';
