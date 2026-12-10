@@ -33,7 +33,7 @@ export class FleetApplicationListPagePo extends BaseListPagePo {
 
     sideNav.navToSideMenuEntryByLabel('App Bundles');
 
-    this.list().checkVisible();
+    this.baseResourceList().masthead().title().should('contain', 'App Bundles');
   }
 
   create() {
