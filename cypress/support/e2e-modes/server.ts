@@ -1480,7 +1480,10 @@ export class RecordReplayServer {
   }
 
   private pick(entries: HarEntry[], scope: Scope, key: string, written?: string): HarEntry {
-    const sameWrite = written === undefined ? undefined : entries.find((e) => !scope.writesReplayed.has(e) && writeBody(e.request.postData?.text || '') === written);
+    const same = written === undefined ? [] : entries.filter((e) => writeBody(e.request.postData?.text || '') === written);
+    // A write made more often than recorded, like the save each page load makes when the replay loads the page once
+    // more, is answered as that write was: another write's answer says what that one wrote, and the app takes it in
+    const sameWrite = same.find((e) => !scope.writesReplayed.has(e)) || same[same.length - 1];
 
     if (sameWrite) {
       scope.writesReplayed.add(sameWrite);
