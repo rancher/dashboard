@@ -281,8 +281,15 @@ describe('component: MachinePool - Windows machine pools', () => {
     expect(c.value.pool.hostnameLengthLimit).toBeUndefined();
   });
 
+  it('should limit the hostnames of the pool even when the cluster truncates hostnames, so unticking that option later keeps the limit', () => {
+    const c = ctx({ defaultHostnameLengthLimit: 15 });
+
+    handler.call(c, true);
+
+    expect(c.value.pool.hostnameLengthLimit).toBe(15);
+  });
+
   it.each([
-    ['the cluster truncates hostnames to 15 characters', { defaultHostnameLengthLimit: 15 }, undefined],
     ['the pool already has a limit', { hostnameLengthLimit: 12 }, 12],
     ['the pool already exists', { create: false }, undefined],
     ['the provider is not Harvester', { provider: 'vmwarevsphere' }, undefined],
@@ -292,5 +299,34 @@ describe('component: MachinePool - Windows machine pools', () => {
     handler.call(c, true);
 
     expect(c.value.pool.hostnameLengthLimit).toStrictEqual(expected);
+  });
+});
+
+describe('component: MachinePool - hostname truncation banner', () => {
+  const { isWindowsHostnameLengthLimit, truncationPoolMessage } = (MachinePool as any).computed;
+
+  const ctx = ({ isWindows = true, provider = 'harvester', hostnameLengthLimit = 15 }: any = {}) => {
+    const c: any = {
+      isWindows,
+      provider,
+      value: { pool: { hostnameLengthLimit } },
+      t:     (key: string, args: any) => `${ key }:${ args.limit }`,
+    };
+
+    c.isWindowsHostnameLengthLimit = isWindowsHostnameLengthLimit.call(c);
+
+    return c;
+  };
+
+  it('should explain the limit of a Harvester Windows pool instead of reporting it as manually configured', () => {
+    expect(truncationPoolMessage.call(ctx())).toStrictEqual('cluster.machinePool.truncationWindowsPool:15');
+  });
+
+  it.each([
+    ['a Linux pool', { isWindows: false }],
+    ['a vSphere Windows pool', { provider: 'vmwarevsphere' }],
+    ['a different limit', { hostnameLengthLimit: 12 }],
+  ])('should keep the manually configured message for %s', (_, opts) => {
+    expect(truncationPoolMessage.call(ctx(opts))).toStrictEqual(`cluster.machinePool.truncationPool:${ opts.hostnameLengthLimit || 15 }`);
   });
 });

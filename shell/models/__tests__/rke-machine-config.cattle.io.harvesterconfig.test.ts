@@ -25,9 +25,40 @@ describe('class HciMachineConfig', () => {
       config.applyDefaults(0, [pool({ guestOs: 'windows', userData: 'I2Nsb3VkLWNvbmZpZw==' })]);
 
       expect(config.cpuCount).toStrictEqual('4');
-      expect(config.imageName).toStrictEqual('default/image');
       expect(config.guestOs).toBeUndefined();
       expect(config.userData).toBeUndefined();
+    });
+
+    it('should clear the Windows image of a pool added from a Windows pool', () => {
+      const config: any = new HciMachineConfig({});
+      const diskInfo = JSON.stringify({
+        disks: [
+          {
+            imageName: 'default/win2022', bootOrder: 1, size: 60
+          },
+          { storageClassName: 'longhorn', size: 10 },
+        ]
+      });
+
+      config.applyDefaults(0, [pool({ guestOs: 'windows', diskInfo })]);
+
+      expect(config.imageName).toStrictEqual('');
+      expect(JSON.parse(config.diskInfo).disks).toStrictEqual([
+        {
+          imageName: '', bootOrder: 1, size: 60
+        },
+        { storageClassName: 'longhorn', size: 10 },
+      ]);
+    });
+
+    it('should keep the image of a pool added from a Linux pool', () => {
+      const config: any = new HciMachineConfig({});
+      const diskInfo = JSON.stringify({ disks: [{ imageName: 'default/ubuntu', bootOrder: 1 }] });
+
+      config.applyDefaults(0, [pool({ guestOs: 'linux', diskInfo })]);
+
+      expect(config.imageName).toStrictEqual('default/image');
+      expect(JSON.parse(config.diskInfo).disks[0].imageName).toStrictEqual('default/ubuntu');
     });
   });
 });

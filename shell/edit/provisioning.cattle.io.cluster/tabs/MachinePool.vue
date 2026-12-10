@@ -161,6 +161,22 @@ export default {
       return config?.os === 'windows' || config?.guestOs === 'windows';
     },
 
+    /**
+     * The pool's hostname limit is the 15 characters a Harvester Windows pool needs; the form sets it, and the user has
+     * no control for it, so it is not reported as "manually configured".
+     */
+    isWindowsHostnameLengthLimit() {
+      return this.isWindows &&
+        this.provider === VIRTUAL_HARVESTER_PROVIDER &&
+        this.value.pool.hostnameLengthLimit === NETBIOS_HOSTNAME_LENGTH;
+    },
+
+    truncationPoolMessage() {
+      const limit = this.value.pool.hostnameLengthLimit;
+
+      return this.isWindowsHostnameLengthLimit ? this.t('cluster.machinePool.truncationWindowsPool', { limit }) : this.t('cluster.machinePool.truncationPool', { limit });
+    },
+
     isAutoscalerFeatureEnabled() {
       return isAutoscalerFeatureFlagEnabled(this.$store);
     },
@@ -267,8 +283,8 @@ export default {
   methods: {
     /**
      * Windows cuts computer names to 15 characters (NetBIOS), so names of a pool's machines collide unless Rancher
-     * limits the hostnames. The cluster-wide "Truncate hostnames" option does that, but it can only be set when the
-     * cluster is created. For a new Harvester Windows pool without that option, set the limit on the pool itself.
+     * limits the hostnames. A new Harvester Windows pool always gets the limit on the pool itself: the cluster-wide
+     * "Truncate hostnames" option can only be set when the cluster is created, and can be unticked again before saving.
      */
     setWindowsHostnameLengthLimit(isWindows) {
       const pool = this.value.pool;
@@ -278,7 +294,7 @@ export default {
       }
 
       if (isWindows) {
-        if (!pool.hostnameLengthLimit && this.cluster?.defaultHostnameLengthLimit !== NETBIOS_HOSTNAME_LENGTH) {
+        if (!pool.hostnameLengthLimit) {
           pool.hostnameLengthLimit = NETBIOS_HOSTNAME_LENGTH;
           this.windowsHostnameLengthLimitSet = true;
         }
@@ -376,7 +392,7 @@ export default {
       color="info"
     >
       <div class="text">
-        {{ t('cluster.machinePool.truncationPool', { limit: value.pool.hostnameLengthLimit }) }}
+        {{ truncationPoolMessage }}
       </div>
     </Banner>
     <div class="row">

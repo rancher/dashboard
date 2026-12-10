@@ -614,6 +614,39 @@ describe('harvester machine config: Windows machines', () => {
     });
   });
 
+  describe('test: SSH user', () => {
+    const errorsFor = (guestOs?: string) => {
+      const ctx: any = {
+        value: {
+          cpuCount: '2', memorySize: '4', vmNamespace: 'default', sshUser: '', guestOs
+        },
+        isWindows:               guestOs === 'windows',
+        userDataIsBase64:        true,
+        networkDataIsBase64:     true,
+        vmAffinityIsBase64:      true,
+        vmAffinity:              { affinity: {} },
+        $store:                  { getters: {} },
+        t:                       (key: string, args?: any) => (args ? `${ key }:${ args.key }` : key),
+        validatorDiskAndNetowrk: jest.fn(),
+        validatorVGpus:          jest.fn(),
+        validatorHostDevices:    jest.fn(),
+      };
+
+      ctx.validatorRequiredField = harvester.methods.validatorRequiredField.bind(ctx);
+      ctx.validatorMinimumField = harvester.methods.validatorMinimumField.bind(ctx);
+
+      return harvester.methods.test.call(ctx).errors;
+    };
+
+    it('should require the SSH user of a Linux pool', () => {
+      expect(errorsFor()).toStrictEqual(['validation.required:cluster.credential.harvester.sshUser']);
+    });
+
+    it('should not require the SSH user of a Windows pool, which the driver ignores without a password', () => {
+      expect(errorsFor('windows')).toStrictEqual([]);
+    });
+  });
+
   describe('isWindows', () => {
     it.each([
       ['windows', true],

@@ -787,7 +787,9 @@ export default {
         errors.push(message);
       }
 
-      if (!this.value.sshUser) {
+      // The driver only uses the SSH user of a Windows machine together with an SSH password, which this form has no
+      // field for, so it is not required (and not shown) for Windows.
+      if (!this.value.sshUser && !this.isWindows) {
         const message = this.validatorRequiredField(
           this.t('cluster.credential.harvester.sshUser')
         );
@@ -1636,7 +1638,10 @@ export default {
           />
         </div>
 
-        <div class="col span-6">
+        <div
+          v-if="!isWindows"
+          class="col span-6"
+        >
           <LabeledInput
             v-model:value="value.sshUser"
             label-key="cluster.credential.harvester.sshUser"
