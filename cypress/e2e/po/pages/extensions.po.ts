@@ -248,7 +248,8 @@ export default class ExtensionsPagePo extends PagePo {
     const card = this.extensionCard(extensionTitle, LONG_TIMEOUT_OPT);
 
     card.self().should('be.visible');
-    card.openActionMenu().getMenuItem(actionLabel, LONG_TIMEOUT_OPT).should('exist');
+    // The menu's items are in the page before it is shown, and only a shown menu has the focus Escape needs to close it
+    card.openActionMenu().getMenuItem(actionLabel, LONG_TIMEOUT_OPT).should('be.visible');
     cy.get('body').type('{esc}');
     ActionMenuPo.checkNoActionMenuIsVisible();
   }
