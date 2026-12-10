@@ -55,9 +55,9 @@ export default class ClusterManagerCreatePagePo extends ClusterManagerCreateImpo
   }
 
   customClusterRegistrationCmd(cmd: string) {
-    const sshUser = Cypress.env('customNodeUser');
+    const sshUser = Cypress.expose('customNodeUser');
 
-    return `ssh -i custom_node.key -o "StrictHostKeyChecking=no" -o "UserKnownHostsFile=/dev/null" ${ sshUser }@${ Cypress.env('customNodeIp') } \"nohup ${ cmd }\"`;
+    return `ssh -i custom_node.key -o "StrictHostKeyChecking=no" -o "UserKnownHostsFile=/dev/null" ${ sshUser }@${ Cypress.expose('customNodeIp') } \"nohup ${ cmd }\"`;
   }
 
   credentialsBanner() {

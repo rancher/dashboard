@@ -9,7 +9,7 @@ describe('User can logout of Rancher', { tags: ['@userMenu', '@adminUser', '@sta
   beforeEach(() => {
     // we need to forcefully not use the cached session for this test suite, otherwise
     // it get's into this weird state where it doesn't move past the login screen
-    cy.login(Cypress.env('username'), Cypress.env('password'), false);
+    cy.login(Cypress.expose('username'), undefined, false);
   });
 
   it('Can logout of Rancher successfully (normal/Rancher auth user)', () => {

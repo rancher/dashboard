@@ -71,8 +71,10 @@ describe('Deploy RKE2 cluster using node driver on Amazon EC2', { tags: ['@manag
     // create amazon ec2 cloud credential
     cloudCredForm.saveButton().expectToBeDisabled();
     cloudCredForm.nameNsDescription().name().set(this.ec2CloudCredentialName);
-    cloudCredForm.accessKey().set(Cypress.env('awsAccessKey'));
-    cloudCredForm.secretKey().set(Cypress.env('awsSecretKey'), true);
+    cy.env(['awsAccessKey', 'awsSecretKey']).then(({ awsAccessKey, awsSecretKey }) => {
+      cloudCredForm.accessKey().set(awsAccessKey);
+      cloudCredForm.secretKey().set(awsSecretKey, true);
+    });
     cloudCredForm.defaultRegion().toggle();
     cloudCredForm.defaultRegion().clickOptionWithLabel('us-west-1');
     cloudCredForm.saveButton().expectToBeEnabled();

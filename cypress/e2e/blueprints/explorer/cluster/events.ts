@@ -3,8 +3,8 @@ import { CYPRESS_SAFE_RESOURCE_REVISION } from '../../blueprint.utils';
 // GET /v1/events - return empty events data
 const eventsGetEmptyEventsSet = {
   type:         'collection',
-  links:        { self: `${ Cypress.env('api') }/v1/events` },
-  createTypes:  { event: `${ Cypress.env('api') }/v1/events` },
+  links:        { self: `${ Cypress.expose('api') }/v1/events` },
+  createTypes:  { event: `${ Cypress.expose('api') }/v1/events` },
   actions:      {},
   resourceType: 'event',
   revision:     CYPRESS_SAFE_RESOURCE_REVISION, // The UI will use this point in history to start watching for changes from. If it's too low (than the global system revision) we will spam with requests
@@ -14,8 +14,8 @@ const eventsGetEmptyEventsSet = {
 // GET /v1/events - small set of events data
 const eventsGetResponseSmallSet = {
   type:         'collection',
-  links:        { self: `${ Cypress.env('api') }/v1/events` },
-  createTypes:  { event: `${ Cypress.env('api') }/v1/events` },
+  links:        { self: `${ Cypress.expose('api') }/v1/events` },
+  createTypes:  { event: `${ Cypress.expose('api') }/v1/events` },
   actions:      {},
   resourceType: 'event',
   revision:     CYPRESS_SAFE_RESOURCE_REVISION, // The UI will use this point in history to start watching for changes from. If it's too low (than the global system revision) we will spam with requests

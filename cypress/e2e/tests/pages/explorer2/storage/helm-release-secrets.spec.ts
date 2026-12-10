@@ -14,7 +14,7 @@ const helmLabels = (app: string) => ({
 
 // Read the secret from the kube API directly, because Steve strips the release data of helm secrets
 const getRawSecret = (namespace: string, name: string) => {
-  return cy.request({ url: `${ Cypress.env('api') }/k8s/clusters/${ localCluster }/api/v1/namespaces/${ namespace }/secrets/${ name }` });
+  return cy.request({ url: `${ Cypress.expose('api') }/k8s/clusters/${ localCluster }/api/v1/namespaces/${ namespace }/secrets/${ name }` });
 };
 
 describe('Helm release secrets', { testIsolation: false, tags: ['@explorer2', '@adminUser'] }, () => {

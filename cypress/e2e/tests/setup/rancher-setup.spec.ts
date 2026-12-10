@@ -144,7 +144,6 @@ describe('Rancher setup', { tags: ['@adminUserSetup', '@standardUserSetup', '@se
         projectName: 'Default',
         role:        'project-member',
       },
-      password: Cypress.env('password')
     }, { createNameOptions: { onlyContext: true } });
   });
 });

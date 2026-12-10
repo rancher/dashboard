@@ -14,7 +14,7 @@ import { qase } from '@/cypress/support/qase';
 import CodeMirrorPo from '@/cypress/e2e/po/components/code-mirror.po';
 
 // Cypress coerces numeric-looking CYPRESS_* values (e.g. "2.13") to numbers, so stringify it.
-const RANCHER_VERSION = String(Cypress.env('rancher_version') ?? '');
+const RANCHER_VERSION = String(Cypress.expose('rancher_version') ?? '');
 
 // Older dashboard runtimes (2.10-2.13) render the elemental machineregistration create form with a
 // different (tabbed) layout.
@@ -42,23 +42,24 @@ const OLD_ACTION_MENU = RANCHER_VERSION === '2.10';
  * validate by reaching an authenticated page.
  */
 const loginCompat = () => {
-  const username = Cypress.env('username');
-  const password = Cypress.env('password');
+  const username = Cypress.expose('username');
 
-  cy.session(['compat', username, password], () => {
-    const loginPage = new LoginPagePo();
+  cy.env(['password']).then(({ password }) => {
+    cy.session(['compat', username, password], () => {
+      const loginPage = new LoginPagePo();
 
-    LoginPagePo.goTo();
-    // Guard against the login page hanging on its loading spinner (see LoginPagePo.ensureFormReady -
-    // rancher/dashboard#19320), as cy.login() does. No-op on the happy path.
-    loginPage.ensureFormReady();
-    loginPage.switchToLocal();
-    loginPage.username().set(username);
-    loginPage.password().set(password);
-    loginPage.submit();
-    // Success is detected by navigating away from /auth/login, not by asserting on the login
-    // request, whose shape varies across the versions under test.
-    cy.location('pathname', { timeout: 120000 }).should('not.contain', '/auth/login');
+      LoginPagePo.goTo();
+      // Guard against the login page hanging on its loading spinner (see LoginPagePo.ensureFormReady -
+      // rancher/dashboard#19320), as cy.login() does. No-op on the happy path.
+      loginPage.ensureFormReady();
+      loginPage.switchToLocal();
+      loginPage.username().set(username);
+      loginPage.password().set(password);
+      loginPage.submit();
+      // Success is detected by navigating away from /auth/login, not by asserting on the login
+      // request, whose shape varies across the versions under test.
+      cy.location('pathname', { timeout: 120000 }).should('not.contain', '/auth/login');
+    });
   });
 
   // The api-request commands rely on a CSRF token that cy.login() normally caches; set it here
@@ -83,11 +84,11 @@ const REPO_LIST = '[data-testid="app-cluster-repo-list"]';
  * matrix - extension points that don't exist on a given Rancher version are skipped there.
  */
 
-const EXTENSION_SERVER_URL = Cypress.env('extension_server_url') || 'http://127.0.0.1:80';
+const EXTENSION_SERVER_URL = Cypress.expose('extension_server_url') || 'http://127.0.0.1:80';
 
 // Cypress coerces CYPRESS_* values of "true"/"false" into real booleans, so compare against both.
 const isSkip = (key: string): boolean => {
-  const v = Cypress.env(key);
+  const v = Cypress.expose(key);
 
   return v === true || v === 'true';
 };

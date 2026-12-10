@@ -47,7 +47,7 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
 
   beforeEach(() => {
     // The modal is marked as read for every other spec, see cypress/support/e2e.ts
-    Cypress.env('showReleaseWelcome', true);
+    Cypress.expose('showReleaseWelcome', true);
     cy.login();
 
     mockVersion('2.16.0');
@@ -57,7 +57,7 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
   });
 
   afterEach(() => {
-    Cypress.env('showReleaseWelcome', false);
+    Cypress.expose('showReleaseWelcome', false);
   });
 
   it('welcomes the user once per minor release', () => {

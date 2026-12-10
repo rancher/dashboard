@@ -5,6 +5,7 @@ import { CypressFailedAttempt, formatFailedCypressAttempt } from './support/util
 import path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
+import { exec } from 'child_process';
 const { removeDirectory } = require('cypress-delete-downloads-folder');
 const { beforeRunHook, afterRunHook } = require('cypress-mochawesome-reporter/lib');
 
@@ -111,26 +112,44 @@ console.log('');
  * Base Cypress configuration for Rancher Dashboard E2E tests
  */
 const baseConfig = defineConfig({
-  defaultCommandTimeout:        process.env.TEST_TIMEOUT ? +process.env.TEST_TIMEOUT : 10000,
-  trashAssetsBeforeRuns:        true,
-  chromeWebSecurity:            false,
+  defaultCommandTimeout: process.env.TEST_TIMEOUT ? +process.env.TEST_TIMEOUT : 10000,
+  trashAssetsBeforeRuns: true,
+  chromeWebSecurity:     false,
   // Don't retain per-test DOM snapshots across the run. Otherwise these accumulate
   // over a 24-spec run until the runner is memory-starved and Chrome can't relaunch
   // between specs, crashing with "Missing browserCriClient in connectToNewSpec".
   // 0 = keep none.
-  numTestsKeptInMemory:         0,
+  numTestsKeptInMemory:  0,
   // Let Cypress actively release Chrome renderer memory between tests. Combined with
   // numTestsKeptInMemory: 0 this reduces the long-run browser crashes that surface as
   // "Timed out waiting for the browser to connect" late in a 20+ spec job.
-  experimentalMemoryManagement: true,
-  retries:                      {
+  manageBrowserMemory:   true,
+  retries:               {
     runMode:  2,
     openMode: 0
   },
-  // `expose` (Cypress 15.10+) is read via `Cypress.expose()`. Both @cypress/grep v6 and
-  // @cypress/code-coverage v4 read their settings from here and NOT from `env` — the grep
-  // plugin silently no-ops if `config.expose` is absent, so these must not live in `env`.
+  // Non-sensitive values, read synchronously in the browser via `Cypress.expose()`.
+  // Both @cypress/grep v6 and @cypress/code-coverage v4 read their settings from here and NOT
+  // from `env` — the grep plugin silently no-ops if `config.expose` is absent.
   expose: {
+    baseUrl,
+    rancherVersion,
+    api:                      apiUrl,
+    username,
+    customNodeIp:             process.env.CUSTOM_NODE_IP,
+    customNodeUser:           process.env.CUSTOM_NODE_USER || 'ec2-user',
+    accessibility:            !!process.env.TEST_A11Y, // Are we running accessibility tests?
+    a11yFolder:               path.join('.', 'cypress', 'accessibility'),
+    // Set to 'true' to allow skipping when a chart is filtered from the UI catalog.
+    allowFilteredCatalogSkip: process.env.CYPRESS_ALLOW_FILTERED_CATALOG_SKIP,
+    // `CYPRESS_*` variables only populate `env`, so map the ones used by the extension compatibility workflow
+    rancher_version:          process.env.CYPRESS_rancher_version,
+    extension_server_url:     process.env.CYPRESS_extension_server_url,
+    ...Object.fromEntries(
+      Object.entries(process.env)
+        .filter(([key]) => key.startsWith('CYPRESS_skip_'))
+        .map(([key, value]) => [key.replace('CYPRESS_', ''), value])
+    ),
     grepFilterSpecs:  true,
     grepOmitFiltered: true,
     grepTags:         process.env.GREP_TAGS,
@@ -151,27 +170,18 @@ const baseConfig = defineConfig({
       ]
     },
   },
+  // Sensitive values, only read in the browser via the asynchronous `cy.env()`
   env: {
-    baseUrl,
-    rancherVersion,
-    api:                      apiUrl,
-    username,
-    password:                 process.env.CATTLE_BOOTSTRAP_PASSWORD || process.env.TEST_PASSWORD,
-    bootstrapPassword:        process.env.CATTLE_BOOTSTRAP_PASSWORD,
+    password:            process.env.CATTLE_BOOTSTRAP_PASSWORD || process.env.TEST_PASSWORD,
+    bootstrapPassword:   process.env.CATTLE_BOOTSTRAP_PASSWORD,
     // the below env vars are only available to tests that run in Jenkins
-    awsAccessKey:             process.env.AWS_ACCESS_KEY_ID,
-    awsSecretKey:             process.env.AWS_SECRET_ACCESS_KEY,
-    azureSubscriptionId:      process.env.AZURE_AKS_SUBSCRIPTION_ID,
-    azureClientId:            process.env.AZURE_CLIENT_ID,
-    azureClientSecret:        process.env.AZURE_CLIENT_SECRET,
-    customNodeIp:             process.env.CUSTOM_NODE_IP,
-    customNodeKey:            process.env.CUSTOM_NODE_KEY,
-    customNodeUser:           process.env.CUSTOM_NODE_USER || 'ec2-user',
-    accessibility:            !!process.env.TEST_A11Y, // Are we running accessibility tests?
-    a11yFolder:               path.join('.', 'cypress', 'accessibility'),
-    gkeServiceAccount:        process.env.GKE_SERVICE_ACCOUNT,
-    // Set to 'true' to allow skipping when a chart is filtered from the UI catalog.
-    allowFilteredCatalogSkip: process.env.CYPRESS_ALLOW_FILTERED_CATALOG_SKIP,
+    awsAccessKey:        process.env.AWS_ACCESS_KEY_ID,
+    awsSecretKey:        process.env.AWS_SECRET_ACCESS_KEY,
+    azureSubscriptionId: process.env.AZURE_AKS_SUBSCRIPTION_ID,
+    azureClientId:       process.env.AZURE_CLIENT_ID,
+    azureClientSecret:   process.env.AZURE_CLIENT_SECRET,
+    customNodeKey:       process.env.CUSTOM_NODE_KEY,
+    gkeServiceAccount:   process.env.GKE_SERVICE_ACCOUNT,
   },
   reporter:        'cypress-mochawesome-reporter',
   reporterOptions: {
@@ -207,6 +217,14 @@ const baseConfig = defineConfig({
 
       on('task', {
         removeDirectory,
+        // Replacement for `cy.exec()`, which was removed in Cypress 16. Never rejects, callers assert on `exitCode`
+        execCommand: (command: string) => new Promise((resolve) => {
+          exec(command, { cwd: config.projectRoot }, (error, stdout, stderr) => {
+            resolve({
+              exitCode: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout, stderr
+            });
+          });
+        }),
         getHostStats: async() => {
           const totalMem = os.totalmem();
           const freeMem = os.freemem();
@@ -233,9 +251,9 @@ const baseConfig = defineConfig({
       // supply their own `setupNodeEvents` (e.g. Jenkins runners) won't set this
       // flag, so the `afterEach` will skip calling the task and avoid failing the
       // hook (which would skip all remaining tests in the spec).
-      config.env.hasHostStats = true;
+      config.expose.hasHostStats = true;
       // Same again for the `logFailedAttempt` task
-      config.env.hasRetryLogging = true;
+      config.expose.hasRetryLogging = true;
       websocketTasks(on, config);
 
       require('cypress-terminal-report/src/installLogsPrinter')(on, {

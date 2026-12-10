@@ -27,8 +27,8 @@ describe('Local authentication', { tags: ['@generic', '@adminUser', '@standardUs
 
     loginPage.waitForPage();
     loginPage.switchToLocal();
-    loginPage.username().set(Cypress.env('username'));
-    loginPage.password().set(Cypress.env('password'));
+    loginPage.username().set(Cypress.expose('username'));
+    cy.env(['password']).then(({ password }) => loginPage.password().set(password));
     loginPage.submit();
 
     cy.wait('@bootstrapReq').then((login) => {
@@ -64,7 +64,7 @@ describe('Local authentication', { tags: ['@generic', '@adminUser', '@standardUs
       }
     });
 
-    cy.login(Cypress.env('username'), Cypress.env('password'), false);
+    cy.login(Cypress.expose('username'), undefined, false);
 
     // using @loginReq outside of where it's defined is brittle....
     cy.wait('@loginReq').then((login) => {
@@ -357,7 +357,7 @@ describe('Local authentication', { tags: ['@generic', '@adminUser', '@standardUs
 
     cy.intercept('POST', '/v1-public/login*').as('loginReq');
 
-    cy.login(Cypress.env('username'), `${ Cypress.env('password') }abc`, false);
+    cy.env(['password']).then(({ password }) => cy.login(Cypress.expose('username'), `${ password }abc`, false));
 
     // using @loginReq outside of where it's defined is brittle....
     cy.wait('@loginReq').then((login) => {

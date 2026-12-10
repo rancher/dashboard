@@ -693,7 +693,7 @@ describe('Shell a11y testing', { tags: ['@adminUser', '@accessibility'], viewpor
         // because the index answers 500 while the repo is still being indexed.
         const waitForPartnerChart = (retries = 30): void => {
           cy.request({
-            url:              `${ Cypress.env('api') }/v1/catalog.cattle.io.clusterrepos/rancher-partner-charts?link=index`,
+            url:              `${ Cypress.expose('api') }/v1/catalog.cattle.io.clusterrepos/rancher-partner-charts?link=index`,
             failOnStatusCode: false,
           }).then((resp) => {
             if ((resp.status === 200 && resp.body?.entries?.['cost-analyzer']) || retries === 0) {

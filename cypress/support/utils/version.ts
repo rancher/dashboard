@@ -37,4 +37,4 @@ export function formatVersion(
   return cleanVersion;
 }
 
-export const CURRENT_RANCHER_VERSION = formatVersion(Cypress.env('rancherVersion'));
+export const CURRENT_RANCHER_VERSION = formatVersion(Cypress.expose('rancherVersion'));

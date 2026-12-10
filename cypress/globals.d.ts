@@ -70,6 +70,15 @@ export interface CreateResourceNameOptions {
   prefixContext?: boolean
 }
 
+/**
+ * Result of the `execCommand` task (see base-config.ts)
+ */
+export interface ExecResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
 declare global {
   namespace Cypress {
     interface RancherVersion {

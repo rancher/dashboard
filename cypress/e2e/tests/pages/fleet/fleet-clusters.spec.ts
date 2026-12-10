@@ -51,7 +51,7 @@ describe('Fleet Clusters - bundle manifests are deployed from the BundleDeployme
       clusterName = name;
 
       // create real cluster
-      cy.createAmazonRke2Cluster({
+      cy.env(['awsAccessKey', 'awsSecretKey']).then(({ awsAccessKey, awsSecretKey }) => cy.createAmazonRke2Cluster({
         machineConfig: {
           instanceType: 't3a.medium',
           region,
@@ -65,15 +65,15 @@ describe('Fleet Clusters - bundle manifests are deployed from the BundleDeployme
           workspace: namespace,
           name,
           region,
-          accessKey: Cypress.env('awsAccessKey'),
-          secretKey: Cypress.env('awsSecretKey')
+          accessKey: awsAccessKey,
+          secretKey: awsSecretKey
         },
         rke2ClusterAmazon: {
           clusterName: name,
           namespace,
         },
         metadata: { labels: { foo: 'bar' } }
-      }).then((req) => {
+      })).then((req) => {
         cloudcredentialId = req.body.spec.cloudCredentialSecretName;
 
         removeCluster = true;

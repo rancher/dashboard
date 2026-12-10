@@ -34,8 +34,10 @@ describe('Cloud Credentials', { tags: ['@manager', '@jenkins', '@adminUser', '@s
     cloudCredentialsPage.createEditCloudCreds().cloudServiceOptions().selectSubTypeByIndex(0).click();
     cloudCredentialsPage.createEditCloudCreds().nameNsDescription().name().set(this.cloudCredentialName);
     cloudCredentialsPage.createEditCloudCreds().nameNsDescription().description().set(`${ this.cloudCredentialName }-description`);
-    cloudCredentialsPage.createEditCloudCreds().accessKey().set(Cypress.env('awsAccessKey'));
-    cloudCredentialsPage.createEditCloudCreds().secretKey().set(`${ Cypress.env('awsSecretKey') }abc`, true);
+    cy.env(['awsAccessKey', 'awsSecretKey']).then(({ awsAccessKey, awsSecretKey }) => {
+      cloudCredentialsPage.createEditCloudCreds().accessKey().set(awsAccessKey);
+      cloudCredentialsPage.createEditCloudCreds().secretKey().set(`${ awsSecretKey }abc`, true);
+    });
     cloudCredentialsPage.createEditCloudCreds().defaultRegion().checkOptionSelected('us-west-2');
     cloudCredentialsPage.createEditCloudCreds().saveCreateForm().cruResource().saveOrCreate()
       .click();
@@ -50,8 +52,10 @@ describe('Cloud Credentials', { tags: ['@manager', '@jenkins', '@adminUser', '@s
     cloudCredentialsPage.createEditCloudCreds().cloudServiceOptions().selectSubTypeByIndex(0).click();
     cloudCredentialsPage.createEditCloudCreds().waitForPage('type=aws');
     cloudCredentialsPage.createEditCloudCreds().nameNsDescription().description().set(`${ this.cloudCredentialName }-description`);
-    cloudCredentialsPage.createEditCloudCreds().accessKey().set(Cypress.env('awsAccessKey'));
-    cloudCredentialsPage.createEditCloudCreds().secretKey().set(Cypress.env('awsSecretKey'), true);
+    cy.env(['awsAccessKey', 'awsSecretKey']).then(({ awsAccessKey, awsSecretKey }) => {
+      cloudCredentialsPage.createEditCloudCreds().accessKey().set(awsAccessKey);
+      cloudCredentialsPage.createEditCloudCreds().secretKey().set(awsSecretKey, true);
+    });
     cloudCredentialsPage.createEditCloudCreds().defaultRegion().checkOptionSelected('us-west-2');
 
     // Testing issue https://github.com/rancher/dashboard/issues/10424
@@ -85,7 +89,9 @@ describe('Cloud Credentials', { tags: ['@manager', '@jenkins', '@adminUser', '@s
     cloudCredentialsPage.createEditCloudCreds().nameNsDescription().name().set(`${ this.cloudCredentialName }-name-edit`);
     // EOT
     cloudCredentialsPage.createEditCloudCreds().nameNsDescription().description().set(`${ this.cloudCredentialName }-description-edit`);
-    cloudCredentialsPage.createEditCloudCreds().secretKey().set(Cypress.env('awsSecretKey'), true);
+    cy.env(['awsSecretKey']).then(({ awsSecretKey }) => {
+      cloudCredentialsPage.createEditCloudCreds().secretKey().set(awsSecretKey, true);
+    });
     cloudCredentialsPage.createEditCloudCreds().saveCreateForm().cruResource().saveAndWaitForRequests('PUT', '/v3/cloudCredentials/**');
     cloudCredentialsPage.waitForPage();
 
@@ -100,8 +106,10 @@ describe('Cloud Credentials', { tags: ['@manager', '@jenkins', '@adminUser', '@s
     cloudCredentialsPage.list().actionMenu(`${ this.cloudCredentialName }-description-edit`).getMenuItem('Clone').click();
     cloudCredentialsPage.createEditCloudCreds(cloudcredentialId).waitForPage('mode=clone');
     cloudCredentialsPage.createEditCloudCreds().nameNsDescription().name().set(`${ this.cloudCredentialName }-clone`);
-    cloudCredentialsPage.createEditCloudCreds().accessKey().set(Cypress.env('awsAccessKey'));
-    cloudCredentialsPage.createEditCloudCreds().secretKey().set(Cypress.env('awsSecretKey'), true);
+    cy.env(['awsAccessKey', 'awsSecretKey']).then(({ awsAccessKey, awsSecretKey }) => {
+      cloudCredentialsPage.createEditCloudCreds().accessKey().set(awsAccessKey);
+      cloudCredentialsPage.createEditCloudCreds().secretKey().set(awsSecretKey, true);
+    });
     cloudCredentialsPage.createEditCloudCreds().defaultRegion().checkOptionSelected('us-west-2');
     cloudCredentialsPage.createEditCloudCreds().saveCreateForm().cruResource().saveAndWaitForRequests('POST', '/v3/cloudcredentials');
     cloudCredentialsPage.waitForPage();
