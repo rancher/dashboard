@@ -173,6 +173,31 @@ describe('the registry paths, with npm shimmed', () => {
 
   afterAll(() => dirs.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
 
+  describe('--verify, which is what CI runs', () => {
+    it('never calls npm deprecate at all, so it needs no credentials', () => {
+      const result = run(['2.17', '217.x', '--verify']);
+
+      expect(result.code).toStrictEqual(0);
+      expect(result.deprecations).toStrictEqual([]);
+      expect(result.calls.every((c: string) => c.startsWith('npm view'))).toBe(true);
+    });
+
+    it('prints the command an operator has to run, for both packages', () => {
+      const result = run(['2.17', '217.x', '--verify']);
+
+      expect(result.output).toContain('every check passed');
+      expect(result.output).toContain('npm deprecate "@rancher/shell@217.x"');
+      expect(result.output).toContain('npm deprecate "@rancher/create-extension@217.x"');
+    });
+
+    it('still applies every refusal, so a line that cannot be retired is caught early', () => {
+      const result = run(['2.17', '217.x', '--verify'], { distTags: { latest: '217.1.0' } });
+
+      expect(result.code).toStrictEqual(1);
+      expect(result.output).toContain('still looks like the GA line');
+    });
+  });
+
   describe('--execute and --dry-run wiring', () => {
     it('passes --dry-run to npm when --execute is not given', () => {
       const result = run(['2.17', '217.x']);

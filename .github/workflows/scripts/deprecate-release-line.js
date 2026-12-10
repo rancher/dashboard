@@ -28,11 +28,17 @@
 // Undo, should it ever be needed, is `npm deprecate <pkg>@<range> ""` with an empty message.
 //
 // Usage:
-//   deprecate-release-line.js <line> <range> [--execute]
+//   deprecate-release-line.js <line> <range> --verify    check only, and print the command to run
+//   deprecate-release-line.js <line> <range>             as above, then npm deprecate --dry-run
+//   deprecate-release-line.js <line> <range> --execute   as above, then deprecate for real
 //
-// Without --execute it runs npm deprecate with --dry-run, which exercises the real command and
-// its auth without changing the registry.
+// `--verify` is what CI runs. Every refusal above needs only `npm view`, which is public and
+// unauthenticated, so the checks can run automatically the moment a line is marked EOL — months
+// before anyone retires it. The write is left to a person because `npm deprecate` cannot use
+// OIDC trusted publishing, and storing a long-lived npm credential for a command that runs once
+// per line is a poor trade. The run prints the exact command; an operator pastes it.
 
+const fs = require('fs');
 const { execFileSync } = require('child_process');
 
 const PACKAGES = ['@rancher/shell', '@rancher/create-extension'];
@@ -138,7 +144,7 @@ function rangeResolvesTo(pkg, range) {
   return Array.isArray(result) ? result.flat() : [result].filter(Boolean);
 }
 
-function deprecatePackage(pkg, line, range, major, execute) {
+function deprecatePackage(pkg, line, range, major, mode) {
   const message = `Rancher ${ line } has reached end of life. Use a supported line, for example ${ pkg }@latest.`;
 
   // What deprecate will actually touch: everything on the line, release candidates included
@@ -167,15 +173,26 @@ function deprecatePackage(pkg, line, range, major, execute) {
 
   console.log(`${ pkg }: ${ versions.length } version(s) on ${ line } — ${ versions.join(', ') }`);
   console.log(`  latest is ${ latest }, outside the range`);
-  console.log(`  npm deprecate "${ pkg }@${ range }" "${ message }"${ execute ? '' : ' --dry-run' }`);
+
+  const command = `npm deprecate "${ pkg }@${ range }" "${ message }"`;
+
+  if (mode === 'verify') {
+    console.log(`  every check passed. To retire it, run:\n    ${ command }`);
+
+    return command;
+  }
+
+  console.log(`  ${ command }${ mode === 'execute' ? '' : ' --dry-run' }`);
 
   const args = ['deprecate', `${ pkg }@${ range }`, message];
 
-  if (!execute) {
+  if (mode !== 'execute') {
     args.push('--dry-run');
   }
 
   execFileSync('npm', args, { stdio: 'inherit' });
+
+  return command;
 }
 
 module.exports = {
@@ -184,10 +201,16 @@ module.exports = {
 
 if (require.main === module) {
   const [line, range] = process.argv.slice(2);
-  const execute = process.argv.includes('--execute');
+  let mode = 'dry-run';
+
+  if (process.argv.includes('--verify')) {
+    mode = 'verify';
+  } else if (process.argv.includes('--execute')) {
+    mode = 'execute';
+  }
 
   if (!line || !range) {
-    fail('Usage: deprecate-release-line.js <line> <range> [--execute]');
+    fail('Usage: deprecate-release-line.js <line> <range> [--verify|--execute]');
   }
 
   let major;
@@ -198,9 +221,22 @@ if (require.main === module) {
     fail(e.message);
   }
 
-  console.log(`${ execute ? 'Deprecating' : 'Dry run — would deprecate' } ${ line } (${ range })`);
+  const heading = {
+    verify:    `Checking whether ${ line } (${ range }) can be retired`,
+    'dry-run': `Dry run — would deprecate ${ line } (${ range })`,
+    execute:   `Deprecating ${ line } (${ range })`
+  };
 
-  PACKAGES.forEach((pkg) => deprecatePackage(pkg, line, range, major, execute));
+  console.log(heading[mode]);
+
+  const commands = PACKAGES.map((pkg) => deprecatePackage(pkg, line, range, major, mode));
+
+  // Picked up by the workflow and put in the job summary, so a run that found a retired line
+  // says exactly what to run rather than leaving someone to reconstruct it. Appended rather
+  // than written, because more than one line can retire in a single change.
+  if (mode === 'verify' && process.env.DEPRECATE_COMMANDS_FILE) {
+    fs.appendFileSync(process.env.DEPRECATE_COMMANDS_FILE, `${ commands.join('\n') }\n`);
+  }
 }
 
 /* eslint-enable no-console */

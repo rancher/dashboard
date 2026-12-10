@@ -335,15 +335,20 @@ jobs:
             cat /tmp/body.md
           } >> "$GITHUB_STEP_SUMMARY"
 
-  eol-retirement:
+  # Checks a retired line can be safely deprecated and says how, but does not do it.
+  #
+  # Every refusal in the script needs only `npm view`, which is public and unauthenticated, so
+  # all of them run here automatically — the moment a line is marked EOL, rather than whenever
+  # someone gets round to retiring it. The `npm deprecate` write is left to a person: it cannot
+  # use OIDC trusted publishing, and this repo holds no npm credential precisely because every
+  # other publish goes through OIDC. Storing a long-lived token for a command that runs once per
+  # line, and would be expired by the time it was next needed, buys nothing.
+  eol-check:
     needs: plan
     if: needs.plan.outputs.has-eol == 'true'
     runs-on: ubuntu-latest
-    # Writes to the public npm registry, so it waits for an approval on the environment
-    environment: npm-publish
     permissions:
       contents: read
-      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -354,44 +359,43 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
         with:
           node-version-file: '.nvmrc'
-          registry-url: 'https://registry.npmjs.org'
-          scope: '@rancher'
 
-      # npm's OIDC trusted publishing covers `npm publish` and `npm dist-tag`, but not
-      # `npm deprecate` — the docs list deprecate among the commands that "still require
-      # traditional authentication methods". Without a token the deprecation fails partway
-      # through the job, so it is checked before anything touches the registry.
-      - name: Check the registry credentials are present
-        shell: bash
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_DEPRECATE_TOKEN }}
-        run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::error::NPM_DEPRECATE_TOKEN is not set. npm deprecate cannot use OIDC trusted publishing, so this job needs a granular npm token with write access to @rancher/shell and @rancher/create-extension. Add it to the npm-publish environment."
-            exit 1
-          fi
-
-      - name: Deprecate the retired lines
+      - name: Check what the retired lines would deprecate
         shell: bash
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
-          DRY_RUN: ${{ inputs.dry_run }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_DEPRECATE_TOKEN }}
+          DEPRECATE_COMMANDS_FILE: /tmp/deprecate-commands.txt
         run: |
-          # Every safeguard lives in the script, not here: it refuses any line before 2.17, any
-          # range that is not that line's own, a range matching nothing, versions outside the
-          # line, and a range that would catch whatever `latest` currently points at.
-          #
-          # Without --execute it runs `npm deprecate --dry-run`, which exercises the real command
-          # and its auth without writing to the registry.
-          EXECUTE=""
-          if [ "$DRY_RUN" != "true" ]; then
-            EXECUTE="--execute"
-          fi
-
+          # The script refuses any line before 2.17, any range that is not that line's own, a
+          # range matching nothing, versions outside the line, a `latest` it cannot read, and a
+          # range that would catch whatever `latest` points at. A failure here means the line
+          # cannot be retired safely — which is worth knowing now rather than at retirement.
           jq -r '.eol[] | select(.deprecateRange) | "\(.line) \(.deprecateRange)"' <<< "$PLAN" | while read -r LINE RANGE; do
-            node .github/workflows/scripts/deprecate-release-line.js "$LINE" "$RANGE" $EXECUTE
+            node .github/workflows/scripts/deprecate-release-line.js "$LINE" "$RANGE" --verify
           done
 
           # Lines the plan deliberately skipped, so a reader of the run knows they were considered
           jq -r '.eol[] | select(.skipped) | "::notice::\(.line) not deprecated — \(.skipped)"' <<< "$PLAN"
+
+      - name: Say what has to be run by hand
+        shell: bash
+        run: |
+          if [ ! -s /tmp/deprecate-commands.txt ]; then
+            echo "No line reached a state where it could be deprecated" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          {
+            echo "### A release line has been retired"
+            echo ""
+            echo "Every safety check passed. \`npm deprecate\` cannot authenticate from CI, so run"
+            echo "these locally against your own \`npm login\` to finish the retirement:"
+            echo ""
+            echo '```'
+            cat /tmp/deprecate-commands.txt
+            echo '```'
+            echo ""
+            echo "To undo, run the same commands with an empty message."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "::warning::A retired line needs deprecating by hand — see the job summary for the commands."
