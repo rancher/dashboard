@@ -21,7 +21,12 @@ describe('Cluster Explorer', { tags: ['@explorer', '@adminUser'] }, () => {
         expect($els.length).to.be.greaterThan(count - 1);
       });
 
-      cy.keyboardControls({ shiftKey: true, key: 'j' }, count);
+      // The table throttles the shortcut, so presses close together count as one: each waits for the last to be taken
+      for (let selected = 1; selected < count; selected++) {
+        cy.keyboardControls({ shiftKey: true, key: 'j' });
+        sortableTable.selectedCountText().should(($el) => expect($el.text().toLowerCase()).to.contain(`${ selected } selected`));
+      }
+      cy.keyboardControls({ shiftKey: true, key: 'j' });
 
       sortableTable.selectedCountText().should(($el) => expect($el.text().toLowerCase()).to.contain(`${ count } selected`));
 
