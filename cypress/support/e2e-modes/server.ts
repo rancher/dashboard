@@ -243,6 +243,8 @@ class Scope {
   readonly frameTimes = new Map<string, number>();
   /** The recorded start of the latest of the scope's own requests it has answered */
   lastServed = -Infinity;
+  /** The recorded starts of the scope's own requests, in order */
+  requestStarts: number[] = [];
   readonly listeners = new Set<() => void>();
   readonly answered = new Set<HarEntry>();
   private readonly waiting = new Map<() => boolean, () => void>();
@@ -312,6 +314,13 @@ class Scope {
     return this.writtenAt.has(anchor) || this.skipped.has(anchor) || this.passed(anchor);
   }
 
+  serve(entry: HarEntry) {
+    if (startOf(entry) > this.lastServed) {
+      this.lastServed = startOf(entry);
+      this.listeners.forEach((listener) => listener());
+    }
+  }
+
   answer(entry: HarEntry) {
     this.answered.add(entry);
     this.waiting.forEach((release, ready) => ready() && release());
@@ -359,6 +368,7 @@ class Spec {
   readonly anchors = new Map<string, string[]>();
   /** The recorded start of each scope's last request */
   readonly lastRequests = new Map<string, number>();
+  readonly requestStarts = new Map<string, number[]>();
   /** Tests whose failure has printed what the replay did */
   readonly reported = new Set<string>();
   replayed = 0;
@@ -381,6 +391,9 @@ class SocketReplay {
   private readonly watched = new Map<string, Set<string>>();
   private readonly ping?: NodeJS.Timeout;
   private frames: HarWebSocketMessage[] = [];
+  /** For each frame, the recorded start of the last of the scope's requests made before it */
+  private readsBefore: number[] = [];
+  private heldForReads = -1;
   private entry?: HarEntry;
   private openedAt = Date.now();
   private timer?: NodeJS.Timeout;
@@ -422,6 +435,8 @@ class SocketReplay {
     this.scope = scope;
     this.entry = entry;
     this.frames = this.subscribe ? messages.filter((m) => !ANSWERED_FRAMES.includes(frameJson(m)?.name)) : messages;
+    this.readsBefore = this.frames.map((frame) => scope.requestStarts.filter((start) => start < frame.time * 1000).pop() ?? -Infinity);
+    this.heldForReads = -1;
     this.next = 0;
     this.openedAt = Date.now();
     this.released.clear();
@@ -505,7 +520,21 @@ class SocketReplay {
         return;
       }
 
-      const wait = Math.max(after, this.openedAt) + Math.min(frame._since, MAX_FRAME_DELAY) - now;
+      const from = Math.max(after, this.openedAt);
+      let due = from + Math.min(frame._since, MAX_FRAME_DELAY);
+
+      // A frame that followed no write of the test's is brought forward by the cap to a point that says nothing about
+      // where the test is, so it waits a little longer for the requests recorded before it: sent sooner, it would
+      // change what the page shows under a test that has not got that far
+      if (!frame._after && frame._since > MAX_FRAME_DELAY && this.scope.lastServed < this.readsBefore[this.next]) {
+        due = from + Math.min(frame._since, 2 * MAX_FRAME_DELAY);
+        if (this.heldForReads !== this.next) {
+          this.heldForReads = this.next;
+          replayLog(this.scope, `WS ${ this.url.pathname } holds ${ frameSummary(frame) } until the requests recorded before it are made`);
+        }
+      }
+
+      const wait = due - now;
 
       if (wait > 0) {
         this.timer = setTimeout(this.pump, wait);
@@ -772,6 +801,7 @@ export class RecordReplayServer {
           }
         });
         spec.lastRequests.set(scope, Math.max(...entries.filter((e) => e._resourceType !== 'websocket').map(startOf)));
+        spec.requestStarts.set(scope, entries.filter((e) => e._resourceType !== 'websocket').map(startOf).sort((a, b) => a - b));
         const writes = entries.filter((e) => !SAFE_METHODS.includes(e.request.method) && resourceType(new URL(e.request.url).pathname));
         const types = new Set(writes.map((w) => resourceType(new URL(w.request.url).pathname) as string));
 
@@ -854,6 +884,7 @@ export class RecordReplayServer {
 
     scope.clock = this.clockFor(scope.name);
     scope.anchors = this.spec?.anchors.get(scope.name) || [];
+    scope.requestStarts = this.spec?.requestStarts.get(scope.name) || [];
     if (this.options.mode === 'generate' && !scope.isTest && scope.name !== UNSCOPED) {
       this.spec?.clocks.set(scope.name, scope.clock);
     }
@@ -1295,7 +1326,7 @@ export class RecordReplayServer {
       }
       scope.servedEntries.add(entry);
       if (entry.pageref === scope.name) {
-        scope.lastServed = Math.max(scope.lastServed, startOf(entry));
+        scope.serve(entry);
       }
       this.learnAliases(pathAndQuery, body, entry);
       const recordedAt = startOf(entry) - (this.spec?.pageStarts.get(entry.pageref) ?? startOf(entry));
