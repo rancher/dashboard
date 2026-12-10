@@ -43,12 +43,18 @@ function is_ga_line() {
   local metadata
   local topmost
 
-  metadata=$(curl -sfL https://raw.githubusercontent.com/rancher/dashboard/master/branches-metadata.json) || return 1
+  # Returns 2, not 1, when the question could not be answered at all. A failed fetch is not the
+  # same as "this is not the GA line", and the caller has to tell them apart.
+  metadata=$(curl -sfL https://raw.githubusercontent.com/rancher/dashboard/master/branches-metadata.json) || return 2
 
+  # Highest line rather than first in the file. Entries are added to branches-metadata.json by
+  # hand at a branch cut, and `latest` must not depend on where in the file someone put one.
   topmost=$(jq -r '.branches | to_entries
     | map(select(.key | startswith("release-")))
     | map(select(.value.eol != true))
-    | .[0].key // ""' <<< "$metadata")
+    | sort_by(.key | ltrimstr("release-2.") | tonumber)
+    | reverse
+    | .[0].key // ""' <<< "$metadata") || return 2
 
   [ "$topmost" == "release-${line}" ]
 }
@@ -123,11 +129,24 @@ function publish() {
   # Pre-releases are excluded. A release branch is allowed to publish one — the line tag check
   # only stops that on master — and it belongs on `latest-pre-release`, not on the tag every
   # plain `yarn add @rancher/shell` resolves to.
-  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ "${DRY_RUN}" != "true" ] && [[ $PKG_VERSION != *"-"* ]] && is_ga_line "$RELEASE_LINE"; then
+  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ "${DRY_RUN}" != "true" ] && [[ $PKG_VERSION != *"-"* ]]; then
     NPM_PKG_NAME=$(jq -r .name "${FOLDER}/package.json")
+    GA_CHECK=0
 
-    echo "${RELEASE_LINE} is the GA line, pointing 'latest' at ${NPM_PKG_NAME}@${PKG_VERSION}"
-    npm dist-tag add "${NPM_PKG_NAME}@${PKG_VERSION}" latest --registry "$NPM_REGISTRY"
+    is_ga_line "$RELEASE_LINE" || GA_CHECK=$?
+
+    # Fail rather than finish green having skipped the promotion. The package is already on the
+    # registry under its line tag, so the only thing missing is the one command printed below —
+    # but nobody would go and run it if the job went green.
+    if [ $GA_CHECK -eq 2 ]; then
+      echo "Could not read master's branches-metadata.json, so whether ${RELEASE_LINE} is the GA line is unknown. ${NPM_PKG_NAME}@${PKG_VERSION} published fine under '${DIST_TAG}', but 'latest' was left alone. If ${RELEASE_LINE} is the GA line, run: npm dist-tag add ${NPM_PKG_NAME}@${PKG_VERSION} latest"
+      exit 1
+    fi
+
+    if [ $GA_CHECK -eq 0 ]; then
+      echo "${RELEASE_LINE} is the GA line, pointing 'latest' at ${NPM_PKG_NAME}@${PKG_VERSION}"
+      npm dist-tag add "${NPM_PKG_NAME}@${PKG_VERSION}" latest --registry "$NPM_REGISTRY"
+    fi
   fi
 }
 

@@ -96,13 +96,21 @@ if (!extensionName && !updateOnly && !skeletonOnly && !migrate) {
   process.exit(1);
 }
 
+// npm 12 wraps every `--json` result in an array, where npm 10 and 11 return the value on its
+// own. Unwrapping keeps the creator working on both, and the npm in use is the end user's.
+function npmViewJson(command) {
+  const parsed = JSON.parse(execSync(command, { stdio: 'pipe' }).toString());
+
+  return Array.isArray(parsed) ? (parsed[0] ?? {}) : parsed;
+}
+
 // Infer the tag used based on the installed version and dist-tags
 try {
   const packageName = creatorPkg.name;
   const currentVersion = creatorPkg.version;
 
   // Fetch the dist-tags from npm
-  const distTags = JSON.parse(execSync(`npm view ${ packageName } dist-tags --json`, { stdio: 'pipe' }).toString());
+  const distTags = npmViewJson(`npm view ${ packageName } dist-tags --json`);
 
   // Find the tag matching the current version
   tagUsed = Object.keys(distTags).find((tag) => distTags[tag] === currentVersion) || 'latest';
@@ -122,7 +130,7 @@ try {
   // `npm view <pkg> dist-tags.<tag>` splits the field path on dots, so a release-line tag such as
   // `rancher-2.17` is read as the `17` field of a `rancher-2` object and comes back empty. Fetch
   // the whole map and index it here instead.
-  const shellDistTags = JSON.parse(execSync(`npm view ${ shellPackageName } dist-tags --json`, { stdio: 'pipe' }).toString());
+  const shellDistTags = npmViewJson(`npm view ${ shellPackageName } dist-tags --json`);
   const tagVersion = shellDistTags[tagUsed];
 
   if (tagVersion) {
