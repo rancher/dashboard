@@ -25,6 +25,7 @@ let editRepoName: string | null = null;
 let adminUserId = '';
 
 const reposToDelete: string[] = [];
+const secretsToDelete: string[] = [];
 
 describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, () => {
   const listPage = new FleetApplicationListPagePo();
@@ -239,6 +240,69 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
           expect(request.body.data).to.have.property('github_app_id', btoa(appId));
           expect(request.body.data).to.have.property('github_app_installation_id', btoa(installationId));
           expect(request.body.data).to.have.property('github_app_private_key', btoa(privateKey));
+        });
+      });
+    });
+
+    it('Can create a GitRepo from an SSH URL with a port (https://github.com/rancher/dashboard/issues/16239)', () => {
+      const scpStyleRepo = 'git@gitlab.local:2222/fleet/fleet-local.git';
+      const sshSchemeRepo = 'ssh://git@gitlab.local:2222/fleet/fleet-local.git';
+      const knownHosts = '[gitlab.local]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl';
+      const noClustersTargetOption = 1;
+
+      cy.intercept('POST', `/v1/secrets/${ workspace }`).as('interceptSecret');
+      cy.intercept('POST', '/v1/fleet.cattle.io.gitrepos').as('interceptGitRepo');
+      cy.intercept('GET', '/v1/secrets?*').as('getSecretsInitialLoad');
+
+      listPage.goTo();
+      listPage.waitForPage();
+      listPage.list().resourceTable().sortableTable().checkLoadingIndicatorNotVisible();
+      headerPo.workspaceSwitcher().checkVisible(LONG_TIMEOUT_OPT);
+      headerPo.selectWorkspace(workspace);
+      listPage.create();
+      createPage.createGitRepo();
+      gitRepoCreatePage.waitForPage();
+
+      cy.createE2EResourceName('git-repo-ssh-port').then((name) => {
+        gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
+          .name()
+          .set(name);
+        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
+
+        LabeledInputPo.byLabel(cy.get('body'), 'Repository URL', LONG_TIMEOUT_OPT).checkVisible();
+        gitRepoCreatePage.setBranchName(repoInfo.branch);
+        gitRepoCreatePage.setGitRepoUrl('git@gitlab.local:/fleet/fleet-local.git');
+        gitRepoCreatePage.resourceDetail().createEditView().saveButtonPo().self()
+          .should('be.disabled');
+
+        gitRepoCreatePage.setGitRepoUrl(scpStyleRepo);
+        gitRepoCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
+
+        gitRepoCreatePage.setGitRepoUrl(sshSchemeRepo);
+        gitRepoCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
+        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
+
+        gitRepoCreatePage.targetClusterOptions().set(noClustersTargetOption);
+        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
+
+        cy.wait('@getSecretsInitialLoad').its('response.statusCode').should('eq', 200);
+        gitRepoCreatePage.gitAuthSelectOrCreate().createSSHAuth('private-key', 'public-key', knownHosts);
+
+        gitRepoCreatePage.resourceDetail().createEditView().create()
+          .then(() => {
+            reposToDelete.push(`${ workspace }/${ name }`);
+          });
+
+        cy.wait('@interceptSecret').then(({ request, response }) => {
+          secretsToDelete.push(`${ workspace }/${ response?.body.metadata.name }`);
+
+          expect(response?.statusCode).to.eq(201);
+          expect(request.body.data).to.have.property('known_hosts', btoa(knownHosts));
+        });
+
+        cy.wait('@interceptGitRepo').then(({ request, response }) => {
+          expect(response?.statusCode).to.eq(201);
+          expect(request.body.spec.repo).to.eq(sshSchemeRepo);
         });
       });
     });
@@ -552,6 +616,7 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
     // De-duplicate: the retry-independent create test can register the same repo more than once
     // across attempts. failOnStatusCode: false tolerates a repo that was already removed.
     reposToDelete.filter((r, i) => reposToDelete.indexOf(r) === i).forEach((r) => cy.deleteRancherResource('v1', 'fleet.cattle.io.gitrepo', r, false));
+    secretsToDelete.forEach((s) => cy.deleteRancherResource('v1', 'secrets', s, false));
   });
 });
 
