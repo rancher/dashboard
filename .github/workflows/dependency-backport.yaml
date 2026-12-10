@@ -1,0 +1,71 @@
+name: Dependency Backport
+
+# Keeps release branches on the same dependency versions as master. When a PR with the
+# area/dependencies label merges into master, its commit is cherry-picked onto every release
+# branch from FIRST_BACKPORT_BRANCH onwards and a backport PR is opened for each. Release
+# branches added to branches-metadata.json later are included automatically.
+#
+# - pull_request_target: runs when the PR closes. It is used (instead of pull_request) so the
+#   workflow can push and open PRs for Dependabot PRs too. No PR code is checked out or run:
+#   only master's scripts run, and the commit picked is the one already merged into master.
+# - workflow_dispatch: re-runs the backport for a merged PR, e.g. after a label was added
+#   late. Branches that already have a backport are skipped.
+#
+# Backport PRs are opened with a GitHub App token (not the default GITHUB_TOKEN), so the PR
+# checks run on them. This mirrors port-pr.yaml.
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Merged master PR to backport
+        required: true
+        type: number
+
+env:
+  FIRST_BACKPORT_BRANCH: release-2.16
+
+# Restrictive baseline permissions for all jobs
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-backport-${{ github.event.pull_request.number || inputs.pr_number }}
+
+jobs:
+  backport:
+    name: Backport dependency bump to release branches
+    if: >-
+      github.repository_owner == 'rancher' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.pull_request.merged == true &&
+        contains(github.event.pull_request.labels.*.name, 'area/dependencies')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Read secrets
+        uses: rancher-eio/read-vault-secrets@dfae8acd43a9e170fca5f90168da22f814fe4e9a # v3
+        with:
+          secrets: |
+            secret/data/github/repo/${{ github.repository }}/github/app-credentials appId | APPID;
+            secret/data/github/repo/${{ github.repository }}/github/app-credentials privateKey | PRIVATEKEY
+      - name: Generate Token
+        id: generate-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ env.APPID }}
+          private-key: ${{ env.PRIVATEKEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: master
+          fetch-depth: 0
+          token: ${{ steps.generate-token.outputs.token }}
+      - name: Backport
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: ./.github/workflows/scripts/dependency-backport.sh
