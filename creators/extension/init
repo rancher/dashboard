@@ -5,6 +5,7 @@ const { execSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const creatorPkg = require('./package.json');
+const { releaseLineTag } = require('./release-line');
 const { createAgentsFiles, createSkillFiles } = require('./agents/init');
 
 const args = process.argv.slice(2);
@@ -44,7 +45,16 @@ for (let index = 0; index < args.length; index++) {
 
     // An optional target line, as in `--update 2.18`, moves the extension onto that Rancher
     // line. Without one the update just refreshes against the line this creators belongs to.
-    if (args[index + 1] && /^2\.\d+$/.test(args[index + 1])) {
+    //
+    // Anything here that is not another flag was meant to be a line, so a malformed one is
+    // refused. Ignoring it would update in place and report success, which looks identical to
+    // a move that worked.
+    if (args[index + 1] && !args[index + 1].startsWith('-')) {
+      if (!/^2\.\d+$/.test(args[index + 1])) {
+        console.error(`Error: "${ args[index + 1] }" is not a Rancher line. Give it as 2.18 — not v2.18, not 2.18.0.`);
+        process.exit(1);
+      }
+
       updateTargetLine = args[index + 1];
       index++;
     }
@@ -106,23 +116,6 @@ function npmViewJson(command) {
   const parsed = JSON.parse(execSync(command, { stdio: 'pipe' }).toString());
 
   return Array.isArray(parsed) ? (parsed[0] ?? {}) : parsed;
-}
-
-// The npm dist-tag a build of this line carries, e.g. 217.0.1 -> rancher-2.17. From Rancher 2.17
-// the major is the Rancher minor, so a creators build knows its own line without asking npm.
-//
-// Pre-releases all share one tag rather than carrying a line of their own, because only master
-// publishes them and master is always the next line in development. Mirrors npm_dist_tag in
-// shell/scripts/release-line.sh; the two have to agree or a creators build will look for a Shell
-// under a tag that was never written.
-function releaseLineTag(version) {
-  const match = String(version).match(/^2(\d{2,})\./);
-
-  if (!match) {
-    return null;
-  }
-
-  return String(version).includes('-') ? 'latest-pre-release' : `rancher-2.${ match[1] }`;
 }
 
 // Work out which tag this creators build was installed under, which is also the tag the Shell

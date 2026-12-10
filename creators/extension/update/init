@@ -15,6 +15,7 @@ const path = require('path');
 const fs = require('fs-extra');
 const { spawnSync, execFileSync } = require('child_process');
 const { moveToLine } = require('./line-move');
+const { releaseLine } = require('../release-line');
 
 const baseFolder = path.resolve(path.join(__dirname, '..'));
 const dest = path.resolve('.');
@@ -27,13 +28,24 @@ const force = args.includes('-f');
 // The Rancher line this creators build was published for, and the line the caller asked to
 // move to. `--update 2.18` run from the 2.17 creators means fromLine 2.17, toLine 2.18.
 const creatorsVersion = require(path.join(baseFolder, 'package.json')).version;
-const fromLineMatch = String(creatorsVersion).match(/^2(\d{2,})\./);
-const fromLine = fromLineMatch ? `2.${ fromLineMatch[1] }` : null;
+const fromLine = releaseLine(creatorsVersion);
 
+// The token after `--update` is the line to move onto. Anything there that is not a flag was
+// meant to be one, so a malformed target is refused rather than ignored — silently updating in
+// place and reporting success is the worst of the three outcomes.
 function parseTargetLine(argv) {
   const flag = argv.findIndex((arg) => arg === '--update' || arg === '-u');
+  const target = flag === -1 ? undefined : argv[flag + 1];
 
-  return flag !== -1 && /^2\.\d+$/.test(argv[flag + 1] || '') ? argv[flag + 1] : null;
+  if (target === undefined || target.startsWith('-')) {
+    return null;
+  }
+
+  if (!/^2\.\d+$/.test(target)) {
+    bail(`"${ target }" is not a Rancher line. Give it as 2.18 — not v2.18, not 2.18.0.`);
+  }
+
+  return target;
 }
 
 function bail(message, hint) {
@@ -74,14 +86,11 @@ if (!appPackage.dependencies?.['@rancher/shell']) {
   bail("package.json does not reference @rancher/shell - check you're running from the correct folder");
 }
 
-console.log(`Updating @rancher/shell to ${ shellVersion }`);
-
-appPackage.dependencies['@rancher/shell'] = shellVersion;
-
-fs.writeFileSync(appPackagePath, `${ JSON.stringify(appPackage, null, 2) }\n`);
-
 const toLine = parseTargetLine(args);
 
+// The move runs before the Shell is repinned, because it is the part that can fail on something
+// outside the author's control — a target branch that has not been cut yet, say. Writing the
+// pin first would leave a failed move half-applied instead of leaving the extension alone.
 if (toLine) {
   if (!fromLine) {
     bail(`This creators build is version ${ creatorsVersion }, which belongs to no release line, so it cannot work out what to move from.`);
@@ -98,6 +107,12 @@ if (toLine) {
     bail(`Failed to move the extension to ${ toLine }: ${ e.message }`);
   }
 }
+
+console.log(`Updating @rancher/shell to ${ shellVersion }`);
+
+appPackage.dependencies['@rancher/shell'] = shellVersion;
+
+fs.writeFileSync(appPackagePath, `${ JSON.stringify(appPackage, null, 2) }\n`);
 
 spawnSync('yarn', ['install'], {
   cwd:   dest,

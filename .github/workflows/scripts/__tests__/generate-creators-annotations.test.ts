@@ -1,0 +1,257 @@
+/* eslint-disable @typescript-eslint/no-var-requires */
+// Unit tests for .github/workflows/scripts/generate-creators-annotations.js, which bakes a
+// release line's chart annotations and workflow pins into the creators package at publish time.
+//
+// The real script runs against a throwaway checkout holding only the files it reads and writes,
+// with `curl` replaced by a shim so master's branches-metadata.json can be set per test.
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const REPO_ROOT = path.resolve(__dirname, '../../../..');
+const SCRIPT_REL = '.github/workflows/scripts/generate-creators-annotations.js';
+const WORKFLOWS_REL = 'creators/extension/app/files/.github/workflows';
+
+const SHELL_217 = { supportedRancher: '>= 2.17.0-0 < 2.20.0-0', supportedShell: '>= 217.0.0 < 220.0.0' };
+
+interface Fixture {
+  creatorsVersion?: string;
+  /** branches-metadata.json as the shim serves it from master */
+  branches?: Record<string, unknown>;
+  /** the ref the shipped workflows are currently pinned to */
+  pinnedTo?: string;
+}
+
+interface Run {
+  code: number;
+  output: string;
+  /** the annotations block the template ended up with */
+  annotations: Record<string, string>;
+  /** the refs the shipped workflows ended up pinned to */
+  pins: string[];
+}
+
+const roots: string[] = [];
+
+const makeFixture = (fixture: Fixture = {}): string => {
+  const {
+    creatorsVersion = '217.0.0',
+    branches = { master: { milestone: { version: 'v2.17.0' }, shell: SHELL_217 } },
+    pinnedTo = 'master',
+  } = fixture;
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'creators-annotations-'));
+
+  roots.push(root);
+
+  const write = (rel: string, contents: string) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), contents);
+  };
+
+  write(SCRIPT_REL, fs.readFileSync(path.join(REPO_ROOT, SCRIPT_REL), 'utf8'));
+  write('creators/extension/release-line.js', fs.readFileSync(path.join(REPO_ROOT, 'creators/extension/release-line.js'), 'utf8'));
+
+  write('branches-metadata.json', JSON.stringify({ branches }));
+  write('creators/extension/package.json', JSON.stringify({ name: '@rancher/create-extension', version: creatorsVersion }));
+  write('creators/extension/pkg/pkg.package.json', `${ JSON.stringify({
+    name:    'my-extension',
+    rancher: {
+      annotations: {
+        'catalog.cattle.io/rancher-version':       '>= 2.10.0',
+        'catalog.cattle.io/ui-extensions-version': '>= 3.0.0 < 4.0.0',
+        'catalog.cattle.io/ui-shell-version':      '>= 3.0.0 < 4.0.0',
+        'catalog.cattle.io/kube-version':          '>= 1.26.0',
+      }
+    }
+  }, null, 2) }\n`);
+
+  write(`${ WORKFLOWS_REL }/build-extension-charts.yml`, [
+    'jobs:',
+    '  build:',
+    `    uses: rancher/dashboard/.github/workflows/build-extension-charts.yml@${ pinnedTo }`,
+  ].join('\n'));
+  // a workflow of the extension's own, which must be left alone
+  write(`${ WORKFLOWS_REL }/unit-tests.yml`, 'jobs:\n  test:\n    uses: ./.github/workflows/local.yml\n');
+
+  // stands in for the fetch of master's branches-metadata.json
+  fs.mkdirSync(path.join(root, 'bin'));
+  fs.writeFileSync(path.join(root, 'bin/curl'), `#!/usr/bin/env bash\ncat "${ path.join(root, 'branches-metadata.json') }"\n`, { mode: 0o755 });
+
+  return root;
+};
+
+const generate = (root: string, args: string[] = []): Run => {
+  const options = {
+    cwd:      root,
+    encoding: 'utf8',
+    env:      { ...process.env, PATH: `${ path.join(root, 'bin') }${ path.delimiter }${ process.env.PATH }` },
+  };
+
+  let code = 0;
+  let output = '';
+
+  try {
+    output = execFileSync('node', [path.join(root, SCRIPT_REL), ...args], options);
+  } catch (e: any) {
+    code = e.status;
+    output = `${ e.stdout ?? '' }${ e.stderr ?? '' }`;
+  }
+
+  const template = JSON.parse(fs.readFileSync(path.join(root, 'creators/extension/pkg/pkg.package.json'), 'utf8'));
+  const workflows = path.join(root, WORKFLOWS_REL);
+  const pins = fs.readdirSync(workflows).sort().flatMap((name: string) => {
+    const body = fs.readFileSync(path.join(workflows, name), 'utf8');
+
+    return [...body.matchAll(/uses:\s*rancher\/dashboard\/\.github\/workflows\/\S+?@(\S+)/g)].map((m: string[]) => m[1]);
+  });
+
+  return {
+    code, output, annotations: template.rancher.annotations, pins
+  };
+};
+
+afterAll(() => roots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
+
+describe('generate-creators-annotations.js', () => {
+  describe('resolving which branch owns the line', () => {
+    it('takes master while master is still building the line', () => {
+      const run = generate(makeFixture());
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.output).toContain('baked for 2.17, workflows pinned to master');
+      expect(run.pins).toStrictEqual(['master']);
+    });
+
+    it('takes the release branch once the line has been cut', () => {
+      const root = makeFixture({
+        branches: {
+          master:          { milestone: { version: 'v2.18.0' }, shell: { supportedRancher: '>= 2.18.0-0', supportedShell: '>= 218.0.0 < 221.0.0' } },
+          'release-2.17':  { shell: SHELL_217 },
+        }
+      });
+      const run = generate(root);
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.pins).toStrictEqual(['release-2.17']);
+    });
+
+    it('fails when no branch describes the line', () => {
+      const run = generate(makeFixture({ branches: { master: { milestone: { version: 'v2.18.0' } } } }));
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('has no shell block for 2.17');
+    });
+  });
+
+  describe('the annotations it bakes', () => {
+    it('writes the line\'s ranges and leaves the rest of the template alone', () => {
+      const run = generate(makeFixture());
+
+      expect(run.annotations).toStrictEqual({
+        'catalog.cattle.io/rancher-version':       '>= 2.17.0-0 < 2.20.0-0',
+        'catalog.cattle.io/ui-extensions-version': '>= 217.0.0 < 220.0.0',
+        'catalog.cattle.io/ui-shell-version':      '>= 217.0.0 < 220.0.0',
+        'catalog.cattle.io/kube-version':          '>= 1.26.0',
+      });
+    });
+
+    it('writes the Shell range into the retired annotation too, so 2.16 and below reject the extension', () => {
+      const run = generate(makeFixture());
+
+      expect(run.annotations['catalog.cattle.io/ui-extensions-version'])
+        .toStrictEqual(run.annotations['catalog.cattle.io/ui-shell-version']);
+    });
+
+    it('fails when the shell block is missing half of what it needs', () => {
+      const run = generate(makeFixture({
+        branches: { master: { milestone: { version: 'v2.17.0' }, shell: { supportedShell: '>= 217.0.0 < 220.0.0' } } }
+      }));
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('needs both supportedRancher and supportedShell');
+    });
+  });
+
+  describe('the major version guard', () => {
+    it('refuses a shell block whose range does not start at the line\'s own major', () => {
+      // a half-finished branch cut: the milestone moved on, the shell block did not
+      const run = generate(makeFixture({
+        branches: { master: { milestone: { version: 'v2.17.0' }, shell: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 216.0.0 < 219.0.0' } } }
+      }));
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('does not start at 217.0.0');
+    });
+
+    it('does not apply to lines from before the scheme, which ship a 3.x Shell', () => {
+      const run = generate(makeFixture({
+        creatorsVersion: '216.0.0',
+        branches:        { master: { milestone: { version: 'v2.16.0' }, shell: { supportedRancher: '>= 2.10.0', supportedShell: '>= 3.0.0 < 4.0.0' } } }
+      }));
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.annotations['catalog.cattle.io/ui-shell-version']).toStrictEqual('>= 3.0.0 < 4.0.0');
+    });
+  });
+
+  describe('workflow pins', () => {
+    it('repins the reusable rancher/dashboard workflows and leaves local ones alone', () => {
+      const root = makeFixture({
+        pinnedTo: 'release-2.16',
+        branches: {
+          master:         { milestone: { version: 'v2.18.0' } },
+          'release-2.17': { shell: SHELL_217 },
+        }
+      });
+      const run = generate(root);
+
+      expect(run.pins).toStrictEqual(['release-2.17']);
+      expect(fs.readFileSync(path.join(root, WORKFLOWS_REL, 'unit-tests.yml'), 'utf8')).toContain('uses: ./.github/workflows/local.yml');
+    });
+  });
+
+  describe('--check', () => {
+    it('passes once the files have been generated', () => {
+      const root = makeFixture();
+
+      generate(root);
+
+      const run = generate(root, ['--check']);
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.output).toContain('creators package is up to date for 2.17');
+    });
+
+    it('fails and names the stale files before they have been', () => {
+      const run = generate(makeFixture(), ['--check']);
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('shipped file(s) are out of date for 2.17');
+      expect(run.output).toContain('creators/extension/pkg/pkg.package.json');
+    });
+
+    it('does not write anything', () => {
+      const run = generate(makeFixture(), ['--check']);
+
+      expect(run.annotations['catalog.cattle.io/ui-shell-version']).toStrictEqual('>= 3.0.0 < 4.0.0');
+      expect(run.pins).toStrictEqual(['master']);
+    });
+  });
+
+  describe('a version that names no release line', () => {
+    it.each([
+      // the throwaway version the verdaccio workflows publish, and a pre-scheme creators
+      ['99.99.99'],
+      ['3.1.1'],
+    ])('leaves the shipped files alone for %p', (creatorsVersion) => {
+      const run = generate(makeFixture({ creatorsVersion }));
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.output).toContain('names no release line');
+      expect(run.annotations['catalog.cattle.io/ui-shell-version']).toStrictEqual('>= 3.0.0 < 4.0.0');
+      expect(run.pins).toStrictEqual(['master']);
+    });
+  });
+});

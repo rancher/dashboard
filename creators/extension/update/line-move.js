@@ -29,14 +29,20 @@ function lineMinor(line) {
   return match ? Number(match[1]) : null;
 }
 
+// Only the major is a release line, so both shifts are anchored to where a major can appear:
+// at the start of the range or after an operator or space, and followed by the first dot of the
+// version. Matching 2NN anywhere would also catch a minor or patch of 200 or more, turning
+// `>= 217.0.205` into `>= 218.0.26`.
+const MAJOR = /(^|[\s<>=^~|-])2/;
+
 // Shell majors encode the line as 2NN, so 217 -> 218 for a one line move.
 function shiftShellRange(range, delta) {
-  return String(range).replace(/\b2(\d{2,})\b/g, (_match, nn) => `2${ Number(nn) + delta }`);
+  return String(range).replace(new RegExp(`${ MAJOR.source }(\\d{2,})\\.`, 'g'), (_match, before, nn) => `${ before }2${ Number(nn) + delta }.`);
 }
 
 // Rancher versions are 2.NN, so 2.17 -> 2.18 for a one line move.
 function shiftRancherRange(range, delta) {
-  return String(range).replace(/\b2\.(\d+)\b/g, (_match, nn) => `2.${ Number(nn) + delta }`);
+  return String(range).replace(new RegExp(`${ MAJOR.source }\\.(\\d+)`, 'g'), (_match, before, nn) => `${ before }2.${ Number(nn) + delta }`);
 }
 
 /**
