@@ -139,7 +139,23 @@ const isCollectionOf = (segment: string, type: string) => [type, `${ type }s`, `
 const startOf = (entry: HarEntry) => Date.parse(entry.startedDateTime);
 const dynamicTokens = (text: string) => Array.from(text.matchAll(DYNAMIC_TOKEN)).map((m) => m[0]);
 const toBuffer = (data: RawData): Buffer => (Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as Buffer));
-const replayLog = (scope: Scope, message: string) => console.log(`[e2e integration] +${ Date.now() - scope.startedAt }ms ${ message } (${ scope.name })`);
+// What the replay did lately, printed when a test fails even if TEST_REPLAY_LOG is off
+const recentLog: string[] = [];
+const RECENT_LOG_LINES = 800;
+const remember = (line: string) => {
+  recentLog.push(line);
+  if (recentLog.length > RECENT_LOG_LINES) {
+    recentLog.shift();
+  }
+};
+const replayLog = (scope: Scope, message: string) => {
+  const line = `+${ Date.now() - scope.startedAt }ms ${ message } (${ scope.name })`;
+
+  remember(line);
+  if (REPLAY_LOG) {
+    console.log(`[e2e integration] ${ line }`);
+  }
+};
 const frameSummary = (frame: HarWebSocketMessage) => {
   const json = frameJson(frame);
 
@@ -321,6 +337,8 @@ class Spec {
   readonly anchors = new Map<string, string[]>();
   /** The recorded start of each scope's last request */
   readonly lastRequests = new Map<string, number>();
+  /** Tests whose failure has printed what the replay did */
+  readonly reported = new Set<string>();
   replayed = 0;
   missed = 0;
 
@@ -431,9 +449,7 @@ class SocketReplay {
     const watch = JSON.stringify(WATCH_IDENTITY.map((field) => msg[field] ?? null));
     const watches = this.watched.get(msg.resourceType) || new Set<string>();
 
-    if (REPLAY_LOG) {
-      replayLog(this.scope, `WS ${ this.url.pathname } -> ${ msg.stop ? 'stop' : 'watch' } ${ msg.resourceType }${ watch === '[null,null,null,null]' ? '' : ` ${ watch }` }`);
-    }
+    replayLog(this.scope, `WS ${ this.url.pathname } -> ${ msg.stop ? 'stop' : 'watch' } ${ msg.resourceType }${ watch === '[null,null,null,null]' ? '' : ` ${ watch }` }`);
 
     if (msg.stop) {
       watches.delete(watch);
@@ -489,14 +505,12 @@ class SocketReplay {
         if (type) {
           this.scope.frameTimes.set(type, Math.max(this.scope.frameTimes.get(type) || 0, frame.time * 1000));
         }
-        if (REPLAY_LOG) {
-          replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } [after ${ frame._after || 'open' } +${ frame._since }ms]`);
-        }
+        replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } [after ${ frame._after || 'open' } +${ frame._since }ms]`);
         this.send(frame.opcode === 2 ? Buffer.from(frame.data, 'base64') : this.rewrite(frame.data, this.entry));
         if (/^resource\.(create|change|remove)/.test(frameJson(frame)?.name || '')) {
           this.changedAt = Date.now();
         }
-      } else if (REPLAY_LOG) {
+      } else {
         replayLog(this.scope, `WS ${ this.url.pathname } dropped, as ${ type } is not watched: ${ frameSummary(frame) }`);
       }
     }
@@ -508,9 +522,7 @@ class SocketReplay {
   }
 
   close() {
-    if (REPLAY_LOG) {
-      replayLog(this.scope, `WS ${ this.url.pathname } closed`);
-    }
+    replayLog(this.scope, `WS ${ this.url.pathname } closed`);
     this.scope.unsentFrames.push(...this.unsent(this.scope));
     this.next = this.frames.length;
     this.stop();
@@ -586,7 +598,7 @@ export class RecordReplayServer {
   }
 
   private control(action: E2EModeControlAction, { spec, title = '', passed }: E2EModeControl): E2EModeTestEndResult | E2EModeControlResult {
-    if (REPLAY_LOG && this.options.mode === 'integration') {
+    if (this.options.mode === 'integration') {
       replayLog(this.scope, `control ${ action }${ title ? ` '${ title }'` : '' }${ passed === undefined ? '' : ` passed=${ passed }` }`);
     }
 
@@ -621,6 +633,11 @@ export class RecordReplayServer {
       this.startScope(new Scope(`${ AFTER_PREFIX }${ title }`));
       if (this.options.mode === 'integration' && !passed) {
         this.logUnreplayed(scope);
+        if (!REPLAY_LOG && !this.spec?.reported.has(title)) {
+          this.spec?.reported.add(title);
+          console.log(`[e2e integration] what the replay did before '${ title }' failed:`);
+          recentLog.forEach((line) => console.log(`[e2e integration]   ${ line }`));
+        }
       }
 
       return { misses: scope.misses, clock: this.scope.clock };
@@ -649,6 +666,7 @@ export class RecordReplayServer {
 
     const spec = new Spec(name);
 
+    recentLog.length = 0;
     if (this.loaded?.spec === name && this.options.mode === 'generate') {
       spec.clocks.set(SPEC_LOAD_SCOPE, this.loaded.clock);
     }
@@ -1188,6 +1206,7 @@ export class RecordReplayServer {
       // 404 would instead reject a promise the app may not catch. A few are held at most, leaving the browser
       // connections to the server for the rest
       if (method === 'GET' && lastRequest !== undefined && scope.lastServed >= lastRequest && this.held.size < MAX_HELD) {
+        remember(`no recording, left unanswered as it was asked for after the recorded test's last request: ${ miss } (${ scope.name })`);
         console.log(`[e2e integration] no recording, left unanswered as it was asked for after the recorded test's last request: ${ miss } (${ scope.name })`);
         this.held.add(res);
         res.on('close', () => this.held.delete(res));
@@ -1195,6 +1214,7 @@ export class RecordReplayServer {
         return;
       }
 
+      remember(`no recording: ${ miss } (${ scope.name })`);
       console.log(`[e2e integration] no recording: ${ miss } (${ scope.name })`);
       res.writeHead(404, { 'content-type': 'application/json' });
       res.end(JSON.stringify({
@@ -1209,11 +1229,9 @@ export class RecordReplayServer {
         scope.lastServed = Math.max(scope.lastServed, startOf(entry));
       }
       this.learnAliases(pathAndQuery, body, entry);
-      if (REPLAY_LOG) {
-        const recordedAt = startOf(entry) - (this.spec?.pageStarts.get(entry.pageref) ?? startOf(entry));
+      const recordedAt = startOf(entry) - (this.spec?.pageStarts.get(entry.pageref) ?? startOf(entry));
 
-        replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } -> ${ entry.response.status } from '${ entry.pageref }' +${ recordedAt }ms`);
-      }
+      replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } -> ${ entry.response.status } from '${ entry.pageref }' +${ recordedAt }ms`);
 
       const headers: { [name: string]: string | string[] } = {};
 
@@ -1246,9 +1264,7 @@ export class RecordReplayServer {
       const first = entry.pageref === scope.name ? this.spec?.answeredFirst.get(entry)?.filter((e) => !scope.answered.has(e)) : undefined;
 
       if (first?.length) {
-        if (REPLAY_LOG) {
-          replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } waits for ${ first.length } read(s) of the same type recorded as answered first`);
-        }
+        replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } waits for ${ first.length } read(s) of the same type recorded as answered first`);
         scope.after(first, Math.min(entry.time, MAX_ORDER_WAIT), respond);
       } else {
         respond();
@@ -1323,6 +1339,7 @@ export class RecordReplayServer {
       }
     });
 
+    remember(`no exact recording, replaying a similar one: GET ${ pathAndQuery } (${ scope.name })`);
     console.log(`[e2e integration] no exact recording, replaying a similar one: GET ${ pathAndQuery } (${ scope.name })`);
 
     return best;
@@ -1655,9 +1672,7 @@ export class RecordReplayServer {
     if (!entry) {
       scope.misses.push(`${ SOCKET } ${ url.pathname }${ url.search }`);
     }
-    if (REPLAY_LOG) {
-      replayLog(scope, `WS ${ url.pathname }${ url.search } opened, replaying ${ entry ? `'${ entry.pageref }'` : 'nothing' }`);
-    }
+    replayLog(scope, `WS ${ url.pathname }${ url.search } opened, replaying ${ entry ? `'${ entry.pageref }'` : 'nothing' }`);
 
     this.wss.handleUpgrade(req, socket, head, (client) => {
       const replay: SocketReplay = new SocketReplay(client, url, scope, entry, subscribe, steve, (text, from) => this.rewrite(text, from), () => {
