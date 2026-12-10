@@ -6,7 +6,7 @@
 - E2E files can be found in the `./cypress` directory
 - Always prefer calling `PagePo`'s' `navTo` method rather than `goTo` when navigating from one page to another. The former simulates a user experience better as they click through the UI, whilst the later is a fresh reload which the user should never have to do.
 - When improving an E2E test do not replace `PagePo` `navTo` with a `goTo`, investigate other ways to resolve the issue like waiting for pre or post navigation page element state. If no way can be found it might represent a genuine bug that should be raised.
-- Keep selectors, DOM lookups and waits out of specs: put them in the page object (`cypress/e2e/po/`), and use the page objects that already exist (`ResourceTablePo`, `AppModal`, action menus, the namespace picker)
+- Keep selectors, DOM lookups and waits out of specs: put them in the page object (`cypress/e2e/po/`), and use the page objects that already exist (`ResourceTablePo`, dialogs such as `GenericDialog`, `PromptRemove` and `ModalWithCardPo`, action menus, the namespace picker)
   - Select by `data-testid`, not by CSS class, text or position (`first()`, `last()`, `eq()`)
   - Scope lookups with `within()` rather than walking the DOM with `closest()` / `find()`
   - A generic page object (e.g. the sortable table) holds no feature-specific methods: those go in that feature's page object

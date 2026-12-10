@@ -146,7 +146,7 @@ When either created, editing, viewing or listing a kubernetes resource the follo
 
 - Every user-facing string (labels, tab titles, buttons, placeholders, tooltips, `aria-label`s, errors) goes through the dashboard's translation process. No hard-coded English, including fallbacks such as `|| 'None'`
   - Add new keys to `en-us.yaml` only, not other locales
-  - Strings with a count need singular and plural forms (zero, one, many)
+  - Strings with a count use `{count, plural, one {# item} other {# items}}`. `other` is required, otherwise `t()` throws and the string never renders. Add `=0 {No items}` when zero needs its own text
 - Shell translations live in `shell/assets/translations/`. `en-us.yaml` is the source of truth.
 - Built-in packages in `pkg/` (e.g. `aks`, `eks`, `gke`) have their own `l10n/` translation files. Strings used only by a package go in that package's files.
 - A link in another locale must use the same URL, anchor and attributes (e.g. `target="_blank" rel="noopener nofollow"`) as `en-us.yaml`.
@@ -187,10 +187,12 @@ When either created, editing, viewing or listing a kubernetes resource the follo
 - Reuse
   - Before writing a helper, validator, constant, component or Cypress command, search for an existing one and use it. Ones often re-written by hand:
     - `isRancherPrime()` (rather than reading version data), `setLabel` / `setAnnotation`, `get` from `shell/utils`, `sha256` from `shell/utils/crypto`, the constants in `shell/utils/duration.ts`, the validators in `shell/utils/validators/formRules`, the `FormValidation` mixin
-    - type map: `typeDisplay`, `isAdminUser`
+    - type map: `isAdminUser`
+    - a resource's type display name: the model's `typeDisplay` getter
+    - waiting on a resource: the model's `waitForState` / `waitForCondition` / `waitForTestFn` rather than a hand-written polling loop
     - pagination: `stevePaginationUtils`, the store's `paginationEnabled` getter
     - components: `RcButton` (`@components/RcButton`) rather than `<button type="button">`, `LabeledSelect`, `RichTranslation` for in-app links, existing slots such as `additional-sub-row`
-    - Cypress: `getRancherResource`, `createRancherResource`, `deleteRancherResource`, `createE2EResourceName`, `waitForTestFn`
+    - Cypress: `getRancherResource`, `createRancherResource`, `deleteRancherResource`, `createE2EResourceName`, `waitForRancherResource`, `waitForResourceState`
     - Bad - a local `getByPath` function, or a raw `cy.request` for a Rancher resource
 - Built-in extensions (`pkg/`)
   - Build a new built-in extension on the shell and extension APIs (`docusaurus/docs/extensions/api/`)
@@ -244,7 +246,7 @@ Please see [Rancher UI Internal Documentation - Testing - Unit Tests](https://ex
 - E2E files can be found in the `./cypress` directory
 - Always prefer calling `PagePo`'s' `navTo` method rather than `goTo` when navigating from one page to another. The former simulates a user experience better as they click through the UI, whilst the later is a fresh reload which the user should never have to do.
 - When improving an E2E test do not replace `PagePo` `navTo` with a `goTo`, investigate other ways to resolve the issue like waiting for pre or post navigation page element state. If no way can be found it might represent a genuine bug that should be raised.
-- Keep selectors, DOM lookups and waits out of specs: put them in the page object (`cypress/e2e/po/`), and use the page objects that already exist (`ResourceTablePo`, `AppModal`, action menus, the namespace picker)
+- Keep selectors, DOM lookups and waits out of specs: put them in the page object (`cypress/e2e/po/`), and use the page objects that already exist (`ResourceTablePo`, dialogs such as `GenericDialog`, `PromptRemove` and `ModalWithCardPo`, action menus, the namespace picker)
   - Select by `data-testid`, not by CSS class, text or position (`first()`, `last()`, `eq()`)
   - Scope lookups with `within()` rather than walking the DOM with `closest()` / `find()`
   - A generic page object (e.g. the sortable table) holds no feature-specific methods: those go in that feature's page object
@@ -293,9 +295,11 @@ Dependencies are managed via `package.json` and `yarn`
 - To install dependencies use `yarn install`. This will fail if dependencies and versions listed in `package.json` are out of step with the `yarn.lock` file
 - To add a dependency use `yarn run add:no-lock ...` instead of `yarn add`
 - To upgrade a dependency use `yarn run upgrade:no-lock ...` instead of `yarn upgrade`
-- Declare a dependency in the package whose code imports it (`shell/package.json` for shell code), not at the root and not in the extension creator's template. Never import a package that's only a transitive dependency
+- Declare a dependency in the package whose code imports it, not in the extension creator's template. Never import a package that's only a transitive dependency
+  - Shell code: add it to both the root and `shell/package.json` at the same version, and update both `yarn.lock` files
 - Add a dependency in the same change as the code that uses it
-- Pin exact versions (no `^` or `~`) for dependencies, dev dependencies, peer dependencies and `resolutions`. Pin GitHub actions and reusable workflows to a commit SHA
+- Pin exact versions (no `^` or `~`) for dependencies, dev dependencies and `resolutions`. Pin GitHub actions and reusable workflows to a commit SHA
+  - Peer dependencies are the exception: use a range whose floor is the lowest version the code works with, so consumers aren't forced onto one exact version
 - Each `resolutions` entry needs a note of why it's there and when it can be removed
 ## Milestone guidance
 
