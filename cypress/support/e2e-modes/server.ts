@@ -58,6 +58,10 @@ const MAX_TEXT = 1024 * 1024;
 const MAX_FRAME_DELAY = 1500;
 const MAX_HELD = 3;
 const MAX_ORDER_WAIT = 500;
+// How long a read waits for the write it was recorded after, and how many reads wait at once: each holds one of the
+// browser's few connections to the server, which the write itself needs
+const MAX_WRITE_WAIT = 1000;
+const MAX_WRITE_HOLDS = 2;
 // The app applies the resource changes a socket brings in a batch once a second
 const CHANGES_APPLIED = 1200;
 const MAX_ATTEMPTS = 5;
@@ -240,6 +244,8 @@ class Scope {
   private readonly waiting = new Map<() => boolean, () => void>();
   readonly writes = new Map<string, number>();
   readonly writtenAt = new Map<string, number>();
+  /** Recorded writes the replayed test was waited for and did not make */
+  readonly skipped = new Set<string>();
   lastWrite?: { anchor: string, at: number };
   mutations = 0;
   closed = false;
@@ -275,6 +281,7 @@ class Scope {
       this.mutations++;
       this.listeners.forEach((listener) => listener());
     }
+    this.waiting.forEach((release, ready) => ready() && release());
   }
 
   close() {
@@ -284,16 +291,21 @@ class Scope {
   }
 
   /**
-   * Run `respond` once each of `first` has been answered, or after `ms`, whichever comes sooner
+   * Run `respond` once `ready` is true, or after `ms`, whichever comes sooner
    */
-  after(first: HarEntry[], ms: number, respond: () => void) {
-    const ready = () => first.every((entry) => this.answered.has(entry));
-
+  waitFor(ready: () => boolean, ms: number, respond: () => void) {
     this.waiting.set(ready, () => {
       this.waiting.delete(ready);
       respond();
     });
     setTimeout(() => this.waiting.get(ready)?.(), ms);
+  }
+
+  /**
+   * Whether the replayed test has made the recorded write `anchor`, or gone past it
+   */
+  made(anchor: string): boolean {
+    return this.writtenAt.has(anchor) || this.skipped.has(anchor) || this.passed(anchor);
   }
 
   answer(entry: HarEntry) {
@@ -333,6 +345,11 @@ class Spec {
    * keeps one list per type, so the order these land in decides what it holds
    */
   readonly answeredFirst = new Map<HarEntry, HarEntry[]>();
+  /**
+   * Each read and the last write its scope had answered before it was made. The app may only make the read once it
+   * has acted on that write's answer, so it is not answered before the replayed test makes the write
+   */
+  readonly writeBefore = new Map<HarEntry, string>();
   readonly pageStarts = new Map<string, number>();
   readonly anchors = new Map<string, string[]>();
   /** The recorded start of each scope's last request */
@@ -553,6 +570,7 @@ export class RecordReplayServer {
   private readonly recordedSockets = new Set<RecordedSocket>();
   private readonly replayedSockets = new Set<SocketReplay>();
   private readonly held = new Set<http.ServerResponse>();
+  private writeHolds = 0;
   private globalIndex?: Map<string, HarEntry>;
   private lastClock = 0;
   private loaded?: { spec: string, clock: number };
@@ -691,18 +709,33 @@ export class RecordReplayServer {
       spec.byScope.forEach((scoped, scope) => {
         const entries = Array.from(scoped.values()).flat();
         const counts = new Map<string, number>();
-
-        spec.anchors.set(scope, entries
+        const endOf = (e: HarEntry) => startOf(e) + e.time;
+        const ordered = entries
           .filter((e) => !SAFE_METHODS.includes(e.request.method) && e._resourceType !== 'websocket')
-          .sort((a, b) => startOf(a) - startOf(b))
-          .map((e) => {
-            const key = keyFor(e.request.method, pathOf(e.request.url));
-            const count = (counts.get(key) || 0) + 1;
+          .sort((a, b) => startOf(a) - startOf(b));
+        const anchors = ordered.map((e) => {
+          const key = keyFor(e.request.method, pathOf(e.request.url));
+          const count = (counts.get(key) || 0) + 1;
 
-            counts.set(key, count);
+          counts.set(key, count);
 
-            return `${ key }#${ count }`;
-          }));
+          return `${ key }#${ count }`;
+        });
+
+        spec.anchors.set(scope, anchors);
+        entries.filter((e) => e.request.method === 'GET' && e._resourceType !== 'websocket').forEach((read) => {
+          let at = -1;
+
+          ordered.forEach((write, i) => {
+            if (endOf(write) <= startOf(read) && (at < 0 || endOf(write) >= endOf(ordered[at]))) {
+              at = i;
+            }
+          });
+
+          if (at >= 0) {
+            spec.writeBefore.set(read, anchors[at]);
+          }
+        });
         spec.lastRequests.set(scope, Math.max(...entries.filter((e) => e._resourceType !== 'websocket').map(startOf)));
         const writes = entries.filter((e) => !SAFE_METHODS.includes(e.request.method) && resourceType(new URL(e.request.url).pathname));
         const types = new Set(writes.map((w) => resourceType(new URL(w.request.url).pathname) as string));
@@ -724,7 +757,6 @@ export class RecordReplayServer {
         });
 
         const lists = entries.filter((e) => e.request.method === 'GET' && e._resourceType !== 'websocket' && new URL(e.request.url).searchParams.has('pagesize'));
-        const endOf = (e: HarEntry) => startOf(e) + e.time;
 
         lists.forEach((list) => {
           const type = resourceType(new URL(list.request.url).pathname);
@@ -1261,11 +1293,32 @@ export class RecordReplayServer {
         res.end(content);
         scope.answer(entry);
       };
-      const first = entry.pageref === scope.name ? this.spec?.answeredFirst.get(entry)?.filter((e) => !scope.answered.has(e)) : undefined;
+      const own = entry.pageref === scope.name;
+      const first = own ? this.spec?.answeredFirst.get(entry)?.filter((e) => !scope.answered.has(e)) : undefined;
+      const write = own && method === 'GET' ? this.spec?.writeBefore.get(entry) : undefined;
+      const behind = write !== undefined && !scope.made(write) && this.writeHolds < MAX_WRITE_HOLDS;
 
       if (first?.length) {
         replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } waits for ${ first.length } read(s) of the same type recorded as answered first`);
-        scope.after(first, Math.min(entry.time, MAX_ORDER_WAIT), respond);
+      }
+      if (behind) {
+        this.writeHolds++;
+        replayLog(scope, `${ method } ${ pathAndQuery.substring(0, 120) } waits for ${ write }, recorded as answered before it`);
+      }
+      if (first?.length || behind) {
+        const ready = () => (!first || first.every((e) => scope.answered.has(e))) && (!behind || scope.made(write));
+        const ms = Math.max(first?.length ? Math.min(entry.time, MAX_ORDER_WAIT) : 0, behind ? MAX_WRITE_WAIT : 0);
+
+        scope.waitFor(ready, ms, () => {
+          if (behind) {
+            this.writeHolds--;
+            if (!scope.made(write)) {
+              scope.skipped.add(write);
+              replayLog(scope, `${ write } was not made, ${ method } ${ pathAndQuery.substring(0, 120) } stopped waiting for it`);
+            }
+          }
+          respond();
+        });
       } else {
         respond();
       }
