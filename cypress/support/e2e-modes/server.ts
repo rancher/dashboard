@@ -72,6 +72,8 @@ const CHANGES_APPLIED = 1200;
 // the test looked at what the write's own answer showed, and how long the replay holds such a change back at most
 const WRITE_ECHO = 1000;
 const MAX_ECHO_HOLD = 1200;
+// How long a change to a type the recorded page was watching waits for the replayed page to watch it
+const MAX_WATCH_WAIT = 3000;
 const MAX_ATTEMPTS = 5;
 const PING_INTERVAL = 10000;
 const ANSWERED_FRAMES = ['ping', 'resource.start', 'resource.stop', 'resource.error'];
@@ -405,6 +407,11 @@ class SocketReplay {
   /** For each frame, the recorded start of the first of the scope's requests made after it */
   private readsAfter: number[] = [];
   private heldForReads = -1;
+  /** For each frame, whether the recorded page was watching the frame's type by then */
+  private watchedWhenSent: boolean[] = [];
+  /** The types whose changes this socket stopped waiting for the replayed page to watch */
+  private readonly unwatched = new Set<string>();
+  private heldForWatch = -1;
   private entry?: HarEntry;
   private openedAt = Date.now();
   private timer?: NodeJS.Timeout;
@@ -440,6 +447,7 @@ class SocketReplay {
 
   switchScope(scope: Scope, entry: HarEntry | undefined) {
     const messages = (entry?._webSocketMessages || []).filter((m) => m.type === 'receive');
+    const watches = (entry?._webSocketMessages || []).filter((m) => m.type === 'send').map((m) => ({ time: m.time, msg: frameJson(m) })).filter(({ msg }) => msg?.resourceType && !msg.stop);
 
     this.scope.unsentFrames.push(...this.unsent(this.scope));
     this.stop();
@@ -449,6 +457,13 @@ class SocketReplay {
     this.readsBefore = this.frames.map((frame) => scope.requestStarts.filter((start) => start < frame.time * 1000).pop() ?? -Infinity);
     this.readsAfter = this.frames.map((frame) => scope.requestStarts.find((start) => start > frame.time * 1000) ?? Infinity);
     this.heldForReads = -1;
+    this.watchedWhenSent = this.frames.map((frame) => {
+      const type = frameJson(frame)?.resourceType;
+
+      return !!type && watches.some(({ time, msg }) => msg.resourceType === type && time <= frame.time);
+    });
+    this.unwatched.clear();
+    this.heldForWatch = -1;
     this.next = 0;
     this.openedAt = Date.now();
     this.released.clear();
@@ -569,6 +584,23 @@ class SocketReplay {
         return;
       }
 
+      const type = this.steve ? frameJson(frame)?.resourceType : undefined;
+
+      // Rancher sends a change only to a page watching its type, so a page slower to start watching than the recorded
+      // one is given a little longer: dropped, the change would never reach it
+      if (type && !this.watched.has(type) && this.watchedWhenSent[this.next] && !this.unwatched.has(type)) {
+        if (now < due + MAX_WATCH_WAIT) {
+          if (this.heldForWatch !== this.next) {
+            this.heldForWatch = this.next;
+            replayLog(this.scope, `WS ${ this.url.pathname } holds ${ frameSummary(frame) } until the page watches ${ type }`);
+          }
+          this.timer = setTimeout(this.pump, due + MAX_WATCH_WAIT - now);
+
+          return;
+        }
+        this.unwatched.add(type);
+      }
+
       this.next++;
 
       if (frame.opcode === CLOSE_OPCODE) {
@@ -576,8 +608,6 @@ class SocketReplay {
 
         return;
       }
-
-      const type = this.steve ? frameJson(frame)?.resourceType : undefined;
 
       if (!type || this.watched.has(type)) {
         if (type) {
