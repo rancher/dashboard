@@ -351,6 +351,10 @@ export default class ExtensionsPagePo extends PagePo {
   }
 
   extensionTabBuiltinClick(): Cypress.Chainable {
+    // As the tabs above: the page renders them once it has loaded, which can outlast the default timeout
+    this.waitForTabs();
+    this.extensionTabs.allTabs().contains('Built-In', MEDIUM_TIMEOUT_OPT).should('be.visible');
+
     return this.extensionTabs.clickTabWithName('builtin');
   }
 
