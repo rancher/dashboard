@@ -208,7 +208,7 @@ describe('Shell a11y testing', { tags: ['@adminUser', '@accessibility'], viewpor
         fleetClustersPage.selectWorkspace('fleet-local');
         fleetClustersPage.list().resourceTable().sortableTable()
           .checkLoadingIndicatorNotVisible();
-        fleetClustersPage.unreadyCount('local', LONG_TIMEOUT_OPT).should('be.visible');
+        fleetClustersPage.unreadyReposCount('local', LONG_TIMEOUT_OPT).should('be.visible');
         cy.injectAxe();
 
         cy.checkPageAccessibility();

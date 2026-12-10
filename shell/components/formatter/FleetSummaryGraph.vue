@@ -113,6 +113,7 @@ export default {
         v-if="show"
         ref="details"
         class="fixed"
+        data-testid="fleet-summary-graph-details"
       >
         <tbody>
           <tr

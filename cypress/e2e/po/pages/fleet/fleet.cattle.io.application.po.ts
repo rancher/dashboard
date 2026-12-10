@@ -41,7 +41,7 @@ export class FleetApplicationListPagePo extends BaseListPagePo {
   }
 
   unreadyCount(name: string, options?: Partial<Cypress.Timeoutable>): Cypress.Chainable {
-    return this.baseResourceList().rowWithName(name).self().find('.text-warning', options);
+    return this.baseResourceList().rowWithName(name).self().find('[data-testid="fleet-application-clusters-unready"]', options);
   }
 }
 
