@@ -1,9 +1,9 @@
+import { RouteRecordRaw } from 'vue-router';
 import { CUSTOM_PAGE_NAME, SETTING_PAGE_NAME, PRODUCT_SETTING_NAME } from '../config/constants';
-import { PluginRouteRecordRaw } from '@shell/core/types';
 
 import Registration from '../pages/Registration.vue';
 
-const routes: PluginRouteRecordRaw[] = [
+const routes: { parent: string, route: RouteRecordRaw }[] = [
   {
     parent: 'default',
     route:  {
