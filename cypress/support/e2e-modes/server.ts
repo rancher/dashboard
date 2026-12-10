@@ -9,7 +9,7 @@ import {
   BEFORE_ALL_SCOPE, E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeControlResult, E2EModeTestEndResult, SPEC_LOAD_SCOPE
 } from './modes';
 import {
-  emptyHar, HarEntry, HarNameValue, HarWebSocketMessage, RecordingStore
+  emptyHar, Har, HAR_VERSION, HarEntry, HarNameValue, HarWebSocketMessage, RecordingStore
 } from './recordings';
 
 export interface RecordReplayServerOptions {
@@ -43,6 +43,8 @@ interface RecordedSocket {
 
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 const PREFERENCE_SAVES = [/^\/v1\/userpreferences/, /^\/v3\/preferences/];
+// Asked for by every page load to learn who is signed in, and changes nothing
+const SELF_USER = '/v1/ext.cattle.io.selfuser';
 // The first request each page load of the dashboard makes
 const PAGE_LOAD = '/rancherversion';
 const EPOCH_MS = /(?<!\d)1[5-9]\d{11,}(?!\d)/g;
@@ -99,7 +101,7 @@ const ASSET_TYPES: { [ext: string]: string } = {
   '.txt':   'text/plain; charset=utf-8',
 };
 
-const isMutation = (method: string, pathname: string) => !SAFE_METHODS.includes(method) && !PREFERENCE_SAVES.some((r) => r.test(pathname));
+const isMutation = (method: string, pathname: string) => !SAFE_METHODS.includes(method) && pathname !== SELF_USER && !PREFERENCE_SAVES.some((r) => r.test(pathname));
 const isText = (mimeType: string) => TEXT.test(mimeType);
 const decode = (text: string) => {
   try {
@@ -680,6 +682,30 @@ export class RecordReplayServer {
     }
   }
 
+  /**
+   * Recordings made before `SELF_USER` stopped counting as a mutation counted it in `HarEntry._mutations`
+   */
+  private uncountSelfUsers(har: Har) {
+    if (har.log.creator.version !== '1.0') {
+      return;
+    }
+
+    const byPage = new Map<string, HarEntry[]>();
+
+    har.log.entries.forEach((entry) => push(byPage, entry.pageref, entry));
+    byPage.forEach((entries) => {
+      const selfUser = (e: HarEntry) => new URL(e.request.url).pathname === SELF_USER;
+      const counted = entries
+        .filter((e) => e._resourceType !== 'websocket' && !SAFE_METHODS.includes(e.request.method) && (selfUser(e) || isMutation(e.request.method, new URL(e.request.url).pathname)))
+        .sort((a, b) => startOf(a) + a.time - startOf(b) - b.time);
+
+      entries.forEach((entry) => {
+        entry._mutations -= counted.slice(0, entry._mutations).filter(selfUser).length;
+      });
+    });
+    har.log.creator.version = HAR_VERSION;
+  }
+
   private startSpec(name: string) {
     if (this.spec) {
       this.endSpec();
@@ -696,6 +722,9 @@ export class RecordReplayServer {
       const { store, set } = this.options;
       const own = store.read(set, name);
 
+      if (own) {
+        this.uncountSelfUsers(own);
+      }
       Object.entries(own?.log._clocks || {}).forEach(([scope, clock]) => spec.clocks.set(scope, clock));
 
       own?.log.entries.forEach((entry) => {
@@ -897,6 +926,8 @@ export class RecordReplayServer {
     const { store, set } = this.options;
     const har = store.read(set, spec.name) || emptyHar(this.origin);
     const ids = new Set(spec.committed.keys());
+
+    this.uncountSelfUsers(har);
     let count = 0;
 
     har.log._origin = this.origin;

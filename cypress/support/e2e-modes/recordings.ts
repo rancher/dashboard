@@ -77,7 +77,10 @@ export interface HarEntry {
     wait: number;
     receive: number;
   };
-  /** How many requests that change state (POST, PUT, PATCH, DELETE) the test had completed before this one started */
+  /**
+   * How many requests that change state (POST, PUT, PATCH, DELETE) the test had completed before this one started,
+   * leaving out preference saves and the request each page load makes to learn who is signed in
+   */
   _mutations: number;
   _resourceType?: 'websocket';
   _webSocketMessages?: HarWebSocketMessage[];
@@ -110,6 +113,12 @@ export interface Har {
   };
 }
 
+/**
+ * `creator.version` of the recordings generate mode makes. 1.1: `HarEntry._mutations` does not count the request each
+ * page load makes to learn who is signed in
+ */
+export const HAR_VERSION = '1.1';
+
 const BODIES_DIR = 'bodies';
 const SPEC_ROOT = 'cypress/e2e/tests/';
 
@@ -130,7 +139,7 @@ export function emptyHar(origin: string): Har {
   return {
     log: {
       version: '1.2',
-      creator: { name: '@rancher/cypress e2e generate mode', version: '1.0' },
+      creator: { name: '@rancher/cypress e2e generate mode', version: HAR_VERSION },
       pages:   [],
       entries: [],
       _origin: origin,
