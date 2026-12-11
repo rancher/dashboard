@@ -72,6 +72,9 @@ being configured. The guidance lives there and only there; `GEMINI.md` and
 `GPT.md` point at it, so an agent looking for a file named after itself finds
 one and you still have a single copy to keep up to date.
 
+Claude Code (v2.1.277 and later) and Codex read `AGENTS.md` directly. On an older
+Claude Code, add a `CLAUDE.md` containing `@AGENTS.md`.
+
 Commit all of it. It travels with the extension, so anyone who clones the
 repository gets the same guidance with no setup.
 
@@ -137,6 +140,9 @@ version of the guidance, remove the files first:
 rm -rf AGENTS.md CLAUDE.md GEMINI.md GPT.md .rancher-extension-docs
 npm init @rancher/extension@latest -- --agents
 ```
+
+`CLAUDE.md` is in the list to clear out the pointer older versions of the creator
+generated. Leave it out if you wrote your own.
 
 ## Opting out
 
