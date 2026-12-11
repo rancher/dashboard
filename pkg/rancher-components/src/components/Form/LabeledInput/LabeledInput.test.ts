@@ -2,6 +2,8 @@ import { defineComponent, nextTick, provide, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { useForm } from 'vee-validate';
 import { LabeledInput } from './index';
+import { ONE_LINE_TEXTAREA_HEIGHT } from './LabeledInput.vue';
+import TextAreaAutoGrow from '@components/Form/TextArea/TextAreaAutoGrow.vue';
 
 describe('component: LabeledInput', () => {
   it('should emit input only once', () => {
@@ -263,6 +265,32 @@ describe('component: LabeledInput', () => {
       input.element.dispatchEvent(event);
 
       expect(event.defaultPrevented).toBe(true);
+    });
+  });
+
+  describe('multiline minimum height', () => {
+    const mountMultiline = (props: Record<string, unknown>, attrs: Record<string, unknown> = {}) => mount(LabeledInput, {
+      propsData: { value: '', ...props },
+      attrs,
+      mocks:     { $store: { getters: { 'i18n/t': jest.fn() } } }
+    });
+
+    it.each(['multiline', 'multiline-password'])('for type %p with a label should use a one line minimum height', (type) => {
+      const wrapper = mountMultiline({ type, label: 'Public Key' });
+
+      expect(wrapper.findComponent(TextAreaAutoGrow).props('minHeight')).toBe(ONE_LINE_TEXTAREA_HEIGHT);
+    });
+
+    it('without a label should keep the TextAreaAutoGrow default minimum height', () => {
+      const wrapper = mountMultiline({ type: 'multiline' });
+
+      expect(wrapper.findComponent(TextAreaAutoGrow).props('minHeight')).toBe(25);
+    });
+
+    it.each(['min-height', 'minHeight'])('with a label should let an explicit %p attribute override the minimum height', (attr) => {
+      const wrapper = mountMultiline({ type: 'multiline', label: 'Description' }, { [attr]: 30 });
+
+      expect(wrapper.findComponent(TextAreaAutoGrow).props('minHeight')).toBe(30);
     });
   });
 
