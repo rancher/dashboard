@@ -358,6 +358,7 @@ export default {
             <span
               v-clean-html="t('promptRemove.confirmName', { nameToMatch: escapeHtml(nameToMatch) }, true)"
               class="confirm-text"
+              :data-testid="componentTestid + '-confirm-text'"
             />
           </div>
         </div>
