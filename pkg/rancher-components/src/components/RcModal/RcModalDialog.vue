@@ -173,6 +173,7 @@ function onBackgroundClick() {
 <template>
   <div
     class="rc-modal-overlay"
+    data-testid="rc-modal-overlay"
     @mousedown.capture="onPress"
     @click.self="onBackgroundClick"
   >
