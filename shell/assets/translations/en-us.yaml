@@ -6110,6 +6110,7 @@ plugins:
     primeOnly: Unable to load Rancher Prime Extension in Rancher Community
     shellVersionMissing: 'Unable to load Extension. The version installed is missing the annotation catalog.cattle.io/ui-shell-version, which is mandatory from Rancher 2.17 and onwards'
     shellVersion: Unable to load Extension. The version installed was built for a different Rancher Shell
+    extensionsApiVersion: Unable to load Extension. The version installed was built for an older Extensions API and cannot run on this Rancher Shell
     host: Unable to load Extension. The version installed is not compatible with this application host
     version: Unable to load Extension. The version installed is not compatible with the current version of Rancher
     kubeVersion: Unable to load Extension. The version installed is not compatible with the current Rancher kubernetes version

@@ -18,12 +18,23 @@ release_line_from_version() {
   fi
 }
 
-# 217.0.1 -> rancher-2.17, 217.0.1-rc.1 -> latest-pre-release.
+# The npm dist-tag a version publishes under.
 #
-# Pre-releases all share one tag rather than carrying a line of their own. Only master publishes
-# a pre-release — check-package-tag-version.sh refuses a stable version from master and a
-# pre-release from a release branch — and master is always the next line in development, so a
-# per-line pre-release tag would carry no information that `latest-pre-release` does not.
+#   npm_dist_tag 217.0.1                 -> rancher-2.17
+#   npm_dist_tag 217.0.0-rc.1 false      -> latest-pre-release        (from master, pre-cut)
+#   npm_dist_tag 217.1.0-rc.1 true       -> rancher-2.17-pre-release  (from release-2.17)
+#
+# A pre-release needs the second argument because the version alone cannot say where it came
+# from: master building 2.17 and a cut release-2.17 both produce 2NN.x.y-rc. They must not share
+# a tag — after the cut, master publishes 218 pre-releases while the branch publishes 217 ones,
+# and one shared tag would flip between lines and go backwards, which is the overwrite #19907
+# exists to remove.
+#
+# Whether the line has been cut is the discriminator because it is already the one the gate
+# enforces: check-package-tag-version.sh refuses a pre-release from master once the line's
+# branch exists, and a release branch cannot publish before it exists. So exactly one side can
+# produce a given 2NN pre-release at any time, and passing the same signal the gate reads means
+# the tag and the gate cannot disagree.
 #
 # `latest` is not returned for a release line. A publish from the GA line points `latest` at
 # itself afterwards, on top of the line tag, so that a line which stops being GA keeps a line tag
@@ -34,15 +45,18 @@ release_line_from_version() {
 # refused by publish-shell.sh rather than silently landing on `latest`.
 npm_dist_tag() {
   local version="$1"
+  local line_is_cut="$2"
   local line
 
   line=$(release_line_from_version "$version")
 
   if [[ $version == *"-"* ]]; then
-    if [ -n "$line" ]; then
-      echo "latest-pre-release"
-    else
+    if [ -z "$line" ]; then
       echo "pre-release"
+    elif [ "$line_is_cut" == "true" ]; then
+      echo "rancher-${line}-pre-release"
+    else
+      echo "latest-pre-release"
     fi
 
     return

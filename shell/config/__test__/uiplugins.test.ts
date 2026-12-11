@@ -3,6 +3,7 @@ import {
   UI_PLUGIN_CHART_ANNOTATIONS,
   EXTENSIONS_INCOMPATIBILITY_TYPES,
   INFERRED_SHELL_VERSION_RANGE,
+  SHELL_DECLARATION,
   isUIPlugin,
   uiPluginHasAnnotation,
   parseRancherVersion,
@@ -58,10 +59,12 @@ describe('uiPlugins Config methods', () => {
   });
 
   describe('fx: requiredShellVersion', () => {
+    const retired = (value: string) => ({ [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: value });
+
     it('uses the declared Shell range when the extension has one', () => {
       const annotations = { [UI_PLUGIN_CHART_ANNOTATIONS.SHELL_VERSION]: OUT_OF_RANGE_SHELL };
 
-      expect(requiredShellVersion(annotations)).toStrictEqual(OUT_OF_RANGE_SHELL);
+      expect(requiredShellVersion(annotations)).toStrictEqual({ source: SHELL_DECLARATION.DECLARED, range: OUT_OF_RANGE_SHELL });
     });
 
     it('prefers the declared Shell range over the retired annotation', () => {
@@ -70,24 +73,42 @@ describe('uiPlugins Config methods', () => {
         [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '>= 3.0.0 < 4.0.0'
       };
 
-      expect(requiredShellVersion(annotations)).toStrictEqual(OUT_OF_RANGE_SHELL);
+      expect(requiredShellVersion(annotations)).toStrictEqual({ source: SHELL_DECLARATION.DECLARED, range: OUT_OF_RANGE_SHELL });
     });
 
-    it('infers a range from the retired annotation, whatever its value', () => {
-      expect(requiredShellVersion({ [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '>= 3.0.0 < 4.0.0' })).toStrictEqual(INFERRED_SHELL_VERSION_RANGE);
-      expect(requiredShellVersion({ [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '>= 1.0.0' })).toStrictEqual(INFERRED_SHELL_VERSION_RANGE);
+    it.each([
+      // what the catalogue declares today, and a wider range that still covers 3.x
+      ['>= 3.0.0 < 4.0.0'],
+      ['>= 1.0.0'],
+      ['3.0.14'],
+    ])('infers a range from a retired annotation claiming 3.x: %p', (value) => {
+      expect(requiredShellVersion(retired(value))).toStrictEqual({ source: SHELL_DECLARATION.INFERRED, range: INFERRED_SHELL_VERSION_RANGE });
     });
 
-    it('declares nothing when there are no annotations at all', () => {
-      expect(requiredShellVersion({})).toBeUndefined();
+    it.each([
+      // Vue 2 era, the legacy-v2 line, and a Shell line that never existed. None of these ever
+      // ran on a 3.x Shell, so there is nothing to infer from and the range is reported as-is
+      ['< 3.0.0'],
+      ['>= 2.0.0 < 3.0.0'],
+      ['>= 4.0.0'],
+    ])('reports a retired annotation that never claimed 3.x: %p', (value) => {
+      expect(requiredShellVersion(retired(value))).toStrictEqual({ source: SHELL_DECLARATION.LEGACY, range: value });
     });
 
-    it('declares nothing when only unrelated annotations are present', () => {
-      expect(requiredShellVersion({ [UI_PLUGIN_CHART_ANNOTATIONS.KUBE_VERSION]: '>= 1.0.0' })).toBeUndefined();
+    it.each([
+      ['not-a-range'],
+      ['>= '],
+      [''],
+    ])('declares nothing for a retired range semver cannot parse: %p', (value) => {
+      expect(requiredShellVersion(retired(value))).toStrictEqual({ source: SHELL_DECLARATION.NONE, range: undefined });
     });
 
-    it('declares nothing when the annotations are undefined', () => {
-      expect(requiredShellVersion(undefined)).toBeUndefined();
+    it.each([
+      ['no annotations at all', {}],
+      ['only unrelated annotations', { [UI_PLUGIN_CHART_ANNOTATIONS.KUBE_VERSION]: '>= 1.0.0' }],
+      ['undefined annotations', undefined],
+    ])('declares nothing with %s', (_label, annotations) => {
+      expect(requiredShellVersion(annotations)).toStrictEqual({ source: SHELL_DECLARATION.NONE, range: undefined });
     });
 
     it('ignores an empty declared range and falls through', () => {
@@ -96,7 +117,7 @@ describe('uiPlugins Config methods', () => {
         [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '>= 3.0.0 < 4.0.0'
       };
 
-      expect(requiredShellVersion(annotations)).toStrictEqual(INFERRED_SHELL_VERSION_RANGE);
+      expect(requiredShellVersion(annotations)).toStrictEqual({ source: SHELL_DECLARATION.INFERRED, range: INFERRED_SHELL_VERSION_RANGE });
     });
   });
 
@@ -177,13 +198,23 @@ describe('uiPlugins Config methods', () => {
       const { shouldNotLoadPlugin } = require('./../uiplugins');
 
       // A Vue 2 era chart. Inferring on the annotation's presence alone would mark it
-      // installable on 2.17-2.19 and let it fail at runtime.
+      // installable on 2.17-2.19 and let it fail at runtime. It is refused against the retired
+      // annotation rather than as a missing one: the chart is not missing anything, and adding
+      // `ui-shell-version` would not make it run.
       const vue2Plugin = {
         ...basePluginResource,
         metadata: { [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '< 3.0.0' }
       };
 
-      expect(shouldNotLoadPlugin(vue2Plugin, compatibleEnv, [])).toBe('plugins.error.shellVersionMissing');
+      expect(shouldNotLoadPlugin(vue2Plugin, compatibleEnv, [])).toBe('plugins.error.extensionsApiVersion');
+    });
+
+    it('should refuse an extension carrying no annotations as a missing declaration', () => {
+      const { shouldNotLoadPlugin } = require('./../uiplugins');
+
+      const barePlugin = { ...basePluginResource, metadata: {} };
+
+      expect(shouldNotLoadPlugin(barePlugin, compatibleEnv, [])).toBe('plugins.error.shellVersionMissing');
     });
 
     it('should stop loading inferred extensions once the Shell moves past the inferred range', () => {
@@ -371,6 +402,20 @@ describe('uiPlugins Config methods', () => {
 
       expect(result.isVersionCompatible).toBe(true);
       expect(result.versionIncompatibilityData).toStrictEqual({});
+    });
+
+    it('should name the retired range for a chart that never claimed a 3.x Shell', () => {
+      const { isSupportedChartVersion } = require('./../uiplugins');
+
+      // Reporting this as a missing `ui-shell-version` would send the author to add an
+      // annotation that cannot help. The range it does declare is what tells them why.
+      const annotations = { [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '< 3.0.0' };
+      const data = { ...versionData, version: { annotations } };
+      const result = isSupportedChartVersion(data, true);
+
+      expect(result.isVersionCompatible).toBe(false);
+      expect(result.versionIncompatibilityData.type).toBe(EXTENSIONS_INCOMPATIBILITY_TYPES.EXTENSIONS_API);
+      expect(result.versionIncompatibilityData.required).toBe('< 3.0.0');
     });
 
     it('should return incompatibility object for HOST_APP mismatch', () => {

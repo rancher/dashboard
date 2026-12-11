@@ -51,7 +51,7 @@ function is_ga_line() {
   # hand at a branch cut, and `latest` must not depend on where in the file someone put one.
   topmost=$(jq -r '.branches | to_entries
     | map(select(.key | startswith("release-")))
-    | map(select(.value.eol != true))
+    | map(select(.value.milestone.eol != true))
     | sort_by(.key | ltrimstr("release-2.") | tonumber)
     | reverse
     | .[0].key // ""' <<< "$metadata") || return 2
@@ -73,9 +73,30 @@ function publish() {
     PKG_VERSION=$3
   fi
 
-  # Always pass --tag explicitly so a publish can never fall through to npm's implicit `latest`
-  DIST_TAG=$(npm_dist_tag "$PKG_VERSION")
   RELEASE_LINE=$(release_line_from_version "$PKG_VERSION")
+
+  # Which side a pre-release came from. Once the line's branch exists the gate only lets that
+  # branch publish for the line, so the branch existing means this is a release-branch
+  # pre-release and it gets a tag of its own rather than sharing master's.
+  LINE_IS_CUT="false"
+
+  if [ -n "$RELEASE_LINE" ] && git show-ref --verify --quiet "refs/remotes/origin/release-${RELEASE_LINE}" 2>/dev/null; then
+    LINE_IS_CUT="true"
+  fi
+
+  # A clone with no remote-tracking branches cannot answer the question above, and the answer
+  # decides which pre-release tag this lands on. In the workflow this is unreachable, because
+  # check-package-tag-version.sh runs first in the same checkout and needs the same refs — but
+  # run by hand from a shallow clone it would quietly put a release-branch candidate on
+  # master's tag, which is the collision this scheme exists to remove.
+  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ -n "$RELEASE_LINE" ] && [[ $PKG_VERSION == *"-"* ]] \
+     && [ -z "$(git branch -r --format='%(refname:short)' 2>/dev/null)" ]; then
+    echo "Refusing to publish the pre-release ${PKG_VERSION}: this clone has no remote-tracking branches, so there is no way to tell whether release-${RELEASE_LINE} has been cut, and that decides whether it belongs on 'latest-pre-release' or 'rancher-${RELEASE_LINE}-pre-release'. Fetch the remote refs (git fetch origin) and re-run."
+    exit 1
+  fi
+
+  # Always pass --tag explicitly so a publish can never fall through to npm's implicit `latest`
+  DIST_TAG=$(npm_dist_tag "$PKG_VERSION" "$LINE_IS_CUT")
 
   # Everything published to the public registry belongs to a release line, and its tag comes from
   # that line. A version naming no line lands on a global tag — `latest` for a stable one,

@@ -20,8 +20,14 @@ interface Fixture {
   gaBranch?: string;
   /** write the release branches into branches-metadata.json lowest first */
   lowestLineFirst?: boolean;
+  /** a line above the GA one that has reached end of life, so it must be skipped */
+  eolAbove?: string;
   /** make the metadata fetch fail, the way `curl -f` does on an HTTP error */
   metadataUnreachable?: boolean;
+  /** release branches that exist on origin, which is how a cut line is recognised */
+  cutBranches?: string[];
+  /** a shallow clone with no remote-tracking branches, which cannot answer "has it been cut?" */
+  noRemoteRefs?: boolean;
 }
 
 interface Run {
@@ -39,7 +45,10 @@ const makeFixture = (fixture: Fixture = {}): string => {
     creatorsVersion = '217.0.0',
     gaBranch = 'release-2.17',
     lowestLineFirst = false,
+    eolAbove,
     metadataUnreachable = false,
+    cutBranches = [],
+    noRemoteRefs = false,
   } = fixture;
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-shell-'));
@@ -73,10 +82,15 @@ const makeFixture = (fixture: Fixture = {}): string => {
   // order is the thing under test in one case, so it is built rather than written literally.
   const branches: Record<string, unknown> = { master: { milestone: { version: 'v2.18.0' } } };
 
+  // a retired line above the GA one, which has to be skipped rather than taken as topmost
+  if (eolAbove) {
+    branches[eolAbove] = { milestone: { eol: true } };
+  }
+
   (lowestLineFirst ? ['release-2.15', gaBranch] : [gaBranch, 'release-2.15']).forEach((line) => {
-    branches[line] = {};
+    branches[line] = { milestone: { eol: false } };
   });
-  branches['release-2.10'] = { eol: true };
+  branches['release-2.10'] = { milestone: { eol: true } };
 
   write('metadata.json', JSON.stringify({ branches }));
 
@@ -84,6 +98,25 @@ const makeFixture = (fixture: Fixture = {}): string => {
   write('bin/curl', metadataUnreachable
     ? '#!/usr/bin/env bash\nexit 22\n'
     : `#!/usr/bin/env bash\ncat "${ path.join(root, 'metadata.json') }"\n`, 0o755);
+
+  // publish-shell.sh asks git whether the line's branch exists, the same way the publish gate
+  // does, to tell a release-branch pre-release from one of master's
+  const git = (...args: string[]) => execFileSync('git', args, {
+    cwd: root, encoding: 'utf8', stdio: 'pipe'
+  });
+
+  git('init', '-q', '-b', 'master');
+  git('config', 'user.email', 'tests@rancher.invalid');
+  git('config', 'user.name', 'tests');
+  git('commit', '-q', '--allow-empty', '-m', 'fixture');
+
+  const head = git('rev-parse', 'HEAD').trim();
+
+  if (!noRemoteRefs) {
+    // every real checkout has at least this one
+    git('update-ref', 'refs/remotes/origin/master', head);
+    cutBranches.forEach((branch) => git('update-ref', `refs/remotes/origin/${ branch }`, head));
+  }
 
   return root;
 };
@@ -141,13 +174,59 @@ describe('publish-shell.sh', () => {
 
       expect(run.code).toStrictEqual(0);
       expect(publishCall(run)).toContain('--tag rancher-2.17');
+      // the promotion reads the package name from the folder it published, so creators has to
+      // take `latest` on the GA line too rather than quietly being left behind
+      expect(latestMoves(run)).toStrictEqual(['dist-tag add @rancher/create-extension@217.0.0 latest --registry https://registry.npmjs.org']);
     });
 
-    it('publishes a pre-release under latest-pre-release', () => {
+    it('publishes a pre-release from master under latest-pre-release', () => {
       const run = publish(makeFixture({ shellVersion: '218.0.0-rc.1' }), 'shell-pkg-v218.0.0-rc.1');
 
       expect(run.code).toStrictEqual(0);
       expect(publishCall(run)).toContain('--tag latest-pre-release');
+    });
+
+    it('publishes a pre-release from a cut release branch under that line\'s own tag', () => {
+      const run = publish(
+        makeFixture({ shellVersion: '217.1.0-rc.1', cutBranches: ['release-2.17'] }),
+        'shell-pkg-v217.1.0-rc.1'
+      );
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--tag rancher-2.17-pre-release');
+    });
+
+    it('refuses a pre-release when the clone cannot say whether the line is cut', () => {
+      const run = publish(
+        makeFixture({ shellVersion: '217.1.0-rc.1', noRemoteRefs: true }),
+        'shell-pkg-v217.1.0-rc.1'
+      );
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('no remote-tracking branches');
+      expect(run.npm).toStrictEqual([]);
+    });
+
+    it('still publishes a stable version from a clone with no remote refs, which needs no such answer', () => {
+      const run = publish(makeFixture({ noRemoteRefs: true }), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(publishCall(run)).toContain('--tag rancher-2.17');
+    });
+
+    it('keeps master and a cut release branch off each other\'s pre-release tag', () => {
+      // after the 2.17 cut both sides publish release candidates at the same time
+      const fromBranch = publish(
+        makeFixture({ shellVersion: '217.1.0-rc.1', cutBranches: ['release-2.17'] }),
+        'shell-pkg-v217.1.0-rc.1'
+      );
+      const fromMaster = publish(
+        makeFixture({ shellVersion: '218.0.0-rc.1', cutBranches: ['release-2.17'] }),
+        'shell-pkg-v218.0.0-rc.1'
+      );
+
+      expect(publishCall(fromBranch)).toContain('--tag rancher-2.17-pre-release');
+      expect(publishCall(fromMaster)).toContain('--tag latest-pre-release');
     });
   });
 
@@ -201,6 +280,23 @@ describe('publish-shell.sh', () => {
       expect(run.code).toStrictEqual(0);
       expect(run.output).toContain('2.17 is the GA line');
       expect(latestMoves(run)).toHaveLength(1);
+    });
+
+    it('skips a retired line, even though it sorts above the GA one', () => {
+      // `release-2.18` is the highest line in the metadata but is end of life, so 2.17 is still
+      // GA. Without the eol filter `latest` would be pointed at a line nobody should install.
+      const run = publish(makeFixture({ eolAbove: 'release-2.18' }), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.output).toContain('2.17 is the GA line');
+      expect(latestMoves(run)).toHaveLength(1);
+    });
+
+    it('does not move latest onto a line that has itself been retired', () => {
+      const run = publish(makeFixture({ gaBranch: 'release-2.18', eolAbove: 'release-2.19' }), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(latestMoves(run)).toStrictEqual([]);
     });
 
     it('fails loudly when it cannot tell whether the line is GA', () => {
