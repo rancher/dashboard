@@ -390,6 +390,62 @@ jobs:
           retention-days: 5
           compression-level: 9
 
+  # The e2e-test checks branch protection requires, passed in a pull request once every integration shard of the group has
+  e2e-test-integration-result:
+    if: "!cancelled() && github.event_name == 'pull_request' && !contains( github.event.pull_request.labels.*.name, 'ci/skip-e2e') && !contains( github.event.pull_request.labels.*.name, 'ci/full-e2e') && !contains( github.event.pull_request.labels.*.name, 'ci/generate-mocks')"
+    needs: [e2e-plan, e2e-test-integration]
+    name: e2e-test
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [
+          { username: 'admin', tag: '@adminUser' },
+          { username: 'standard_user', tag: '@standardUser' }
+        ]
+        features:  [
+          ['@navigation', '@extensions'],
+          ['@charts'],
+          ['@explorer'],
+          ['@explorer2'],
+          ['@virtualizationMgmt', '@fleet'],
+          ['@generic', '@globalSettings'],
+          ['@manager'],
+          ['@userMenu', '@usersAndAuths'],
+          ['@components'],
+        ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Check the group's integration shards
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_RESULT: ${{ needs.e2e-plan.result }}
+          PLAN: ${{ needs.e2e-plan.outputs.integration }}
+          INTEGRATION_RESULT: ${{ needs.e2e-test-integration.result }}
+          USERNAME: ${{ matrix.role.username }}
+          FEATURES: ${{ toJSON(matrix.features) }}
+          SHARD_PREFIX: "e2e-test-integration (${{ matrix.role.username }}, ${{ matrix.role.tag }}, ${{ join(matrix.features, ', ') }}, "
+        run: |
+          if [ "$PLAN_RESULT" != success ]; then
+            echo "::error::e2e-plan did not succeed ($PLAN_RESULT)"
+            exit 1
+          fi
+          planned=$(jq --arg u "$USERNAME" --argjson f "$FEATURES" '[.include[] | select(.username == $u and .features == $f)] | length' <<< "$PLAN")
+          if [ "$planned" = 0 ]; then
+            echo "No specs are tagged for this role and feature group"
+            exit 0
+          fi
+          gh api --paginate "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | [.name, (.conclusion // .status)] | @tsv' > jobs.tsv
+          awk -F'\t' -v p="$SHARD_PREFIX" 'index($1, p) == 1' jobs.tsv
+          passed=$(awk -F'\t' -v p="$SHARD_PREFIX" 'index($1, p) == 1 && $2 == "success"' jobs.tsv | wc -l)
+          if [ "$passed" != "$planned" ]; then
+            echo "::error::$passed of $planned integration shards passed (e2e-test-integration: $INTEGRATION_RESULT)"
+            exit 1
+          fi
+
   e2e-timings:
     if: "!cancelled() && !contains( github.event.pull_request.labels.*.name, 'ci/skip-e2e')"
     needs: [e2e-test, e2e-test-integration, a11y-test]

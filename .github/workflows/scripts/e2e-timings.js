@@ -48,7 +48,7 @@ const timings = {};
 const finished = {};
 const groups = [];
 const jobMode = (job) => {
-  const match = job.name.match(/^([\w-]+) \(([^,]+), [^,]+, (.+?)(?:, \d+\/\d+)?\)$/);
+  const match = job.steps.some((s) => s.name === TEST_STEP) && job.name.match(/^([\w-]+) \(([^,]+), [^,]+, (.+?)(?:, \d+\/\d+)?\)$/);
 
   return { match, mode: match && MODES.find((m) => m.job === match[1]) };
 };
