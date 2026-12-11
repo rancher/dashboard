@@ -404,18 +404,43 @@ describe('uiPlugins Config methods', () => {
       expect(result.versionIncompatibilityData).toStrictEqual({});
     });
 
-    it('should name the retired range for a chart that never claimed a 3.x Shell', () => {
+    it.each([
+      // Reporting these as a missing `ui-shell-version` would send the author to add an
+      // annotation that cannot help. The range each declares is what tells them why.
+      //
+      // `>= 4.0.0` is the one that catches a lazy implementation: semver reads the running 217
+      // as satisfying it, so anything that compares the numbers lets it through to the
+      // missing-annotation message, and the catalogue stops agreeing with the load path.
+      ['< 3.0.0'],
+      ['>= 2.0.0 < 3.0.0'],
+      ['>= 4.0.0'],
+    ])('should name the retired range %p for a chart that never claimed a 3.x Shell', (retired) => {
       const { isSupportedChartVersion } = require('./../uiplugins');
 
-      // Reporting this as a missing `ui-shell-version` would send the author to add an
-      // annotation that cannot help. The range it does declare is what tells them why.
-      const annotations = { [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: '< 3.0.0' };
+      const annotations = { [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: retired };
       const data = { ...versionData, version: { annotations } };
       const result = isSupportedChartVersion(data, true);
 
       expect(result.isVersionCompatible).toBe(false);
       expect(result.versionIncompatibilityData.type).toBe(EXTENSIONS_INCOMPATIBILITY_TYPES.EXTENSIONS_API);
-      expect(result.versionIncompatibilityData.required).toBe('< 3.0.0');
+      expect(result.versionIncompatibilityData.required).toBe(retired);
+    });
+
+    it.each([
+      ['< 3.0.0'],
+      ['>= 2.0.0 < 3.0.0'],
+      ['>= 4.0.0'],
+    ])('should give the catalogue and the load path the same answer for %p', (retired) => {
+      const { isSupportedChartVersion, shouldNotLoadPlugin } = require('./../uiplugins');
+
+      const annotations = { [UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION]: retired };
+      const catalogue = isSupportedChartVersion({ ...versionData, version: { annotations } }, true);
+      const load = shouldNotLoadPlugin({
+        name: 'test-plugin', version: '1.0.0', endpoint: '/some/path', metadata: annotations
+      }, { rancherVersion: '2.7.5', kubeVersion: 'v1.25.10' }, []);
+
+      expect(catalogue.versionIncompatibilityData.type).toBe(EXTENSIONS_INCOMPATIBILITY_TYPES.EXTENSIONS_API);
+      expect(load).toBe('plugins.error.extensionsApiVersion');
     });
 
     it('should return incompatibility object for HOST_APP mismatch', () => {
