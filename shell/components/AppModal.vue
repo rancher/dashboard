@@ -131,8 +131,29 @@ export default defineComponent({
       };
     }
   },
-  setup(props) {
+  setup(props, { emit }) {
     const titleId = useId();
+    let pressedOnOverlay = false;
+
+    const handleOverlayMousedown = (event: MouseEvent) => {
+      pressedOnOverlay = event.button === 0 && event.target === event.currentTarget;
+    };
+
+    const handleOverlayMouseup = (event: MouseEvent) => {
+      if (event.target !== event.currentTarget) {
+        pressedOnOverlay = false;
+      }
+    };
+
+    const handleClickOutside = () => {
+      const shouldClose = pressedOnOverlay;
+
+      pressedOnOverlay = false;
+
+      if (shouldClose && props.clickToClose) {
+        emit('close');
+      }
+    };
 
     if (props.triggerFocusTrap) {
       let opts:any = DEFAULT_FOCUS_TRAP_OPTS;
@@ -161,7 +182,12 @@ export default defineComponent({
       useWatcherBasedSetupFocusTrapWithDestroyIncluded(() => props.focusTrapWatcherBasedVariable ?? autoTriggerFocusTrapWatcher, '#modal-container-element', opts, true);
     }
 
-    return { titleId };
+    return {
+      titleId,
+      handleOverlayMousedown,
+      handleOverlayMouseup,
+      handleClickOutside,
+    };
   },
   data() {
     return {
@@ -195,15 +221,6 @@ export default defineComponent({
       }
       this.hasTitle = !!titleEl;
     },
-    handleClickOutside(event: MouseEvent) {
-      if (
-        this.clickToClose &&
-        this.$refs.modalRef &&
-        !(this.$refs.modalRef as HTMLElement).contains(event.target as Node)
-      ) {
-        this.$emit('close');
-      }
-    },
     handleEscapeKey(event: KeyboardEvent) {
       if (this.clickToClose && event.key === 'Escape') {
         this.$emit('close');
@@ -232,8 +249,11 @@ export default defineComponent({
     >
       <div
         class="modal-overlay"
+        data-testid="modal-overlay"
         :data-modal="name"
-        @click="handleClickOutside"
+        @mousedown.capture="handleOverlayMousedown"
+        @mouseup.capture="handleOverlayMouseup"
+        @click.self="handleClickOutside"
       >
         <div
           v-bind="$attrs"

@@ -165,7 +165,13 @@ describe('composable: useModal', () => {
       (document.querySelector('.trigger') as HTMLElement).click();
       await nextTick();
 
-      (document.querySelector('.rc-modal-overlay') as HTMLElement).dispatchEvent(new MouseEvent('click'));
+      const overlay = document.querySelector('.rc-modal-overlay') as HTMLElement;
+
+      overlay.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0
+      }));
+      overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+      overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await nextTick();
 
       expect(dialog()).toBeNull();

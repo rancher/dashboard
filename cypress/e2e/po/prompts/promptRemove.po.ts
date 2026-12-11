@@ -35,4 +35,12 @@ export default class PromptRemove extends ComponentPo {
   checkbox() {
     return new CheckboxInputPo(this.self().get('[data-checkbox-ctrl]'));
   }
+
+  overlay() {
+    return cy.get('[data-testid="modal-overlay"]');
+  }
+
+  confirmText() {
+    return this.self().getId('prompt-remove-confirm-text');
+  }
 }

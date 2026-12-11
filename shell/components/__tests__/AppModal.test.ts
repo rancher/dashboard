@@ -31,13 +31,109 @@ describe('appModal', () => {
     expect(modalContainer?.textContent).toContain('Modal content');
   });
 
-  it('emits close event when clicked outside', async() => {
-    const overlay = document.querySelector('.modal-overlay');
+  const clickOverlay = () => {
+    const overlay = document.querySelector('.modal-overlay') as HTMLElement;
 
     expect(overlay).toBeTruthy();
 
-    await overlay?.dispatchEvent(new Event('click'));
+    overlay.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  };
+
+  it('emits close event when clicked outside', async() => {
+    clickOverlay();
     expect(wrapper.emitted('close')).toBeTruthy();
+  });
+
+  it('does not emit close event when press starts inside the modal and is released on the overlay', () => {
+    const overlay = document.querySelector('.modal-overlay') as HTMLElement;
+    const content = document.querySelector('.modal-container .content') as HTMLElement;
+
+    content.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(wrapper.emitted('close')).toBeFalsy();
+  });
+
+  it('does not emit close event when press starts on the overlay and is released inside the modal', () => {
+    const overlay = document.querySelector('.modal-overlay') as HTMLElement;
+    const content = document.querySelector('.modal-container .content') as HTMLElement;
+
+    overlay.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    content.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(wrapper.emitted('close')).toBeFalsy();
+  });
+
+  it('does not emit close event when a child stops mouseup propagation after an overlay press', () => {
+    const overlay = document.querySelector('.modal-overlay') as HTMLElement;
+    const content = document.querySelector('.modal-container .content') as HTMLElement;
+
+    content.addEventListener('mouseup', (e) => e.stopPropagation());
+
+    overlay.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    content.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(wrapper.emitted('close')).toBeFalsy();
+  });
+
+  it('does not emit close event when a child stops mousedown propagation and release lands on the overlay', () => {
+    const overlay = document.querySelector('.modal-overlay') as HTMLElement;
+    const content = document.querySelector('.modal-container .content') as HTMLElement;
+
+    content.addEventListener('mousedown', (e) => e.stopPropagation());
+
+    overlay.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    content.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(wrapper.emitted('close')).toBeFalsy();
+  });
+
+  it('does not arm close on a non-primary mouse button press on the overlay', () => {
+    const overlay = document.querySelector('.modal-overlay') as HTMLElement;
+
+    overlay.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 2 }));
+    overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 2 }));
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(wrapper.emitted('close')).toBeFalsy();
+  });
+
+  it('does not emit close event on a bare click without a press on the overlay', () => {
+    const overlay = document.querySelector('.modal-overlay') as HTMLElement;
+
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(wrapper.emitted('close')).toBeFalsy();
+  });
+
+  it('still emits close on a background click after a press inside was released outside', () => {
+    const overlay = document.querySelector('.modal-overlay') as HTMLElement;
+    const content = document.querySelector('.modal-container .content') as HTMLElement;
+
+    content.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(wrapper.emitted('close')).toBeFalsy();
+
+    clickOverlay();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  it('resets the overlay press state after a click so a subsequent bare click does not close', () => {
+    const overlay = document.querySelector('.modal-overlay') as HTMLElement;
+
+    clickOverlay();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(wrapper.emitted('close')).toHaveLength(1);
   });
 
   it('emits close event when escape key is pressed', async() => {
@@ -50,9 +146,8 @@ describe('appModal', () => {
 
   it('does not emit close event when clickToClose is false', async() => {
     await wrapper.setProps({ clickToClose: false });
-    const overlay = document.querySelector('.modal-overlay');
 
-    await overlay?.dispatchEvent(new Event('click'));
+    clickOverlay();
     expect(wrapper.emitted('close')).toBeFalsy();
 
     document.dispatchEvent(new KeyboardEvent('keydown', {

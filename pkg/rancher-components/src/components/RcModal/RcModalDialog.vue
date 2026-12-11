@@ -153,8 +153,30 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+let pressedOnOverlay = false;
+
+function onOverlayMousedown(event: MouseEvent) {
+  const isOverlay = event.target === event.currentTarget;
+
+  pressedOnOverlay = isOverlay && event.button === 0;
+
+  if (isOverlay) {
+    event.preventDefault();
+  }
+}
+
+function onOverlayMouseup(event: MouseEvent) {
+  if (event.target !== event.currentTarget) {
+    pressedOnOverlay = false;
+  }
+}
+
 function onBackgroundClick() {
-  if (props.clickToClose) {
+  const shouldClose = pressedOnOverlay;
+
+  pressedOnOverlay = false;
+
+  if (shouldClose && props.clickToClose) {
     cancel();
   }
 }
@@ -163,7 +185,9 @@ function onBackgroundClick() {
 <template>
   <div
     class="rc-modal-overlay"
-    @mousedown.self.prevent
+    data-testid="rc-modal-overlay"
+    @mousedown.capture="onOverlayMousedown"
+    @mouseup.capture="onOverlayMouseup"
     @click.self="onBackgroundClick"
   >
     <div

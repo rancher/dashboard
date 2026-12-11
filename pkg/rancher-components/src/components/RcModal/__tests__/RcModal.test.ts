@@ -50,6 +50,16 @@ const dialog = () => document.querySelector('#modals .rc-modal') as HTMLElement;
 
 const modalBody = () => document.querySelector('[data-testid="rc-modal-body"]') as HTMLElement;
 
+const clickOverlay = () => {
+  const overlay = document.querySelector('.rc-modal-overlay') as HTMLElement;
+
+  overlay.dispatchEvent(new MouseEvent('mousedown', {
+    bubbles: true, cancelable: true, button: 0
+  }));
+  overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+  overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+};
+
 const setBodyOverflow = (scrollHeight: number, clientHeight: number) => {
   const el = modalBody();
 
@@ -348,8 +358,138 @@ describe('component: RcModal', () => {
     it('should emit close when the background is clicked', () => {
       const wrapper = mountModal();
 
+      clickOverlay();
+
+      expect(wrapper.emitted('close')).toHaveLength(1);
+
+      wrapper.unmount();
+    });
+
+    it('should not emit close when a press starts inside the dialog and is released on the background', () => {
+      const wrapper = mountModal();
+      const overlay = document.querySelector('.rc-modal-overlay') as HTMLElement;
+
+      dialog().dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0
+      }));
+      overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+      overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(wrapper.emitted('close')).toBeUndefined();
+      expect(wrapper.emitted('cancel')).toBeUndefined();
+
+      wrapper.unmount();
+    });
+
+    it('should not emit close when a press starts on the background and is released inside the dialog', () => {
+      const wrapper = mountModal();
+      const overlay = document.querySelector('.rc-modal-overlay') as HTMLElement;
+
+      overlay.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0
+      }));
+      dialog().dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+      overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(wrapper.emitted('close')).toBeUndefined();
+      expect(wrapper.emitted('cancel')).toBeUndefined();
+
+      wrapper.unmount();
+    });
+
+    it('should not emit close when a child stops mouseup propagation after a background press', () => {
+      const wrapper = mountModal();
+      const overlay = document.querySelector('.rc-modal-overlay') as HTMLElement;
+      const body = document.querySelector('[data-testid="rc-modal-body"]') as HTMLElement;
+
+      body.addEventListener('mouseup', (e) => e.stopPropagation());
+
+      overlay.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0
+      }));
+      body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+      overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(wrapper.emitted('close')).toBeUndefined();
+      expect(wrapper.emitted('cancel')).toBeUndefined();
+
+      wrapper.unmount();
+    });
+
+    it('should not emit close when a child stops mousedown propagation and release lands on the background', () => {
+      const wrapper = mountModal();
+      const overlay = document.querySelector('.rc-modal-overlay') as HTMLElement;
+      const body = document.querySelector('[data-testid="rc-modal-body"]') as HTMLElement;
+
+      body.addEventListener('mousedown', (e) => e.stopPropagation());
+
+      overlay.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0
+      }));
+      body.dispatchEvent(new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0
+      }));
+      overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+      overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(wrapper.emitted('close')).toBeUndefined();
+      expect(wrapper.emitted('cancel')).toBeUndefined();
+
+      wrapper.unmount();
+    });
+
+    it('should not arm close on a non-primary mouse button press while still preventing default focus loss', () => {
+      const wrapper = mountModal();
+      const overlay = document.querySelector('.rc-modal-overlay') as HTMLElement;
+      const press = new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 2
+      });
+
+      overlay.dispatchEvent(press);
+      overlay.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 2 }));
+      overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(press.defaultPrevented).toBe(true);
+      expect(wrapper.emitted('close')).toBeUndefined();
+      expect(wrapper.emitted('cancel')).toBeUndefined();
+
+      wrapper.unmount();
+    });
+
+    it('should not emit close on a bare background click without a press on the background', () => {
+      const wrapper = mountModal();
+
       (document.querySelector('.rc-modal-overlay') as HTMLElement).dispatchEvent(new MouseEvent('click'));
 
+      expect(wrapper.emitted('close')).toBeUndefined();
+      expect(wrapper.emitted('cancel')).toBeUndefined();
+
+      wrapper.unmount();
+    });
+
+    it('should still emit cancel then close on a background click after a press inside was released outside', () => {
+      const wrapper = mountModal();
+      const overlay = document.querySelector('.rc-modal-overlay') as HTMLElement;
+
+      dialog().dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(wrapper.emitted('close')).toBeUndefined();
+
+      clickOverlay();
+      expect(wrapper.emitted('cancel')).toHaveLength(1);
+      expect(wrapper.emitted('close')).toHaveLength(1);
+
+      wrapper.unmount();
+    });
+
+    it('should reset the overlay press state after a click so a subsequent bare click does not close', () => {
+      const wrapper = mountModal();
+      const overlay = document.querySelector('.rc-modal-overlay') as HTMLElement;
+
+      clickOverlay();
+      expect(wrapper.emitted('close')).toHaveLength(1);
+
+      overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       expect(wrapper.emitted('close')).toHaveLength(1);
 
       wrapper.unmount();
@@ -409,7 +549,7 @@ describe('component: RcModal', () => {
     it('should not close on a background click when clickToClose is false', () => {
       const wrapper = mountModal({ props: { clickToClose: false } });
 
-      (document.querySelector('.rc-modal-overlay') as HTMLElement).dispatchEvent(new MouseEvent('click'));
+      clickOverlay();
 
       expect(wrapper.emitted('close')).toBeUndefined();
 
@@ -514,7 +654,7 @@ describe('component: RcModal', () => {
     it('should emit cancel then close from a background click', () => {
       const wrapper = mountModal();
 
-      (document.querySelector('.rc-modal-overlay') as HTMLElement).dispatchEvent(new MouseEvent('click'));
+      clickOverlay();
 
       expect(wrapper.emitted('cancel')).toHaveLength(1);
       expect(wrapper.emitted('close')).toHaveLength(1);
