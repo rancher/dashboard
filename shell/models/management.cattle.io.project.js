@@ -4,30 +4,24 @@ import HybridModel from '@shell/plugins/steve/hybrid-class';
 import isEmpty from 'lodash/isEmpty';
 import { HARVESTER_NAME as HARVESTER } from '@shell/config/features';
 import { NAME as EXPLORER } from '@shell/config/product/explorer';
-import { isEmptyLimit } from '@shell/components/form/ResourceQuota/shared';
-
-function clearEmptyLimits(limits) {
-  if (!limits || isEmpty(limits)) {
-    return;
-  }
-
-  Object.keys(limits).forEach((key) => {
-    if (key === 'extended' && limits.extended && typeof limits.extended === 'object') {
-      clearEmptyLimits(limits.extended);
-
-      if (isEmpty(limits.extended)) {
-        delete limits.extended;
-      }
-    } else if (isEmptyLimit(limits[key])) {
-      delete limits[key];
-    }
-  });
-}
 
 function clearUnusedResourceQuotas(spec, types) {
   types.forEach((type) => {
-    clearEmptyLimits(spec[type]?.limit);
-    clearEmptyLimits(spec[type]?.usedLimit);
+    if (spec[type]?.limit && !isEmpty(spec[type].limit)) {
+      Object.keys(spec[type].limit).forEach((key) => {
+        if (!spec[type].limit[key]) {
+          delete spec[type].limit[key];
+        }
+      });
+    }
+
+    if (spec[type]?.usedLimit && !isEmpty(spec[type].usedLimit)) {
+      Object.keys(spec[type].usedLimit).forEach((key) => {
+        if (!spec[type].usedLimit[key]) {
+          delete spec[type].usedLimit[key];
+        }
+      });
+    }
 
     if ( spec[type]?.limit && isEmpty(spec[type].limit) ) {
       spec[type].limit = null;

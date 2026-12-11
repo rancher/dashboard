@@ -303,21 +303,21 @@ describe('component: ResourceQuotaEntry', () => {
       ['edit', true],
       ['create', true],
       ['view', false],
-    ])('in %s mode, should bind required=%s and use default requireDirty on quota inputs', (mode, expectedRequired) => {
+    ])('in %s mode, should bind required=%s, require-dirty=false, and validation rules on quota inputs', (mode, expectedRequired) => {
       const wrapper = createWrapper({ mode });
-      const identifierInput = wrapper.find('[data-testid="projectrow-custom-type-input"]');
+      const identifierInput = wrapper.findComponent(LabeledInput as any);
       const projectInput = wrapper.find('[data-testid="projectrow-project-quota-input"]');
       const nsInput = wrapper.find('[data-testid="projectrow-namespace-quota-input"]');
 
+      expect(identifierInput.props('requireDirty')).toBe(false);
       expect(projectInput.attributes('required')).toBe(String(expectedRequired));
       expect(nsInput.attributes('required')).toBe(String(expectedRequired));
-      expect(identifierInput.attributes('require-dirty')).toBeUndefined();
-      expect(projectInput.attributes('require-dirty')).toBeUndefined();
-      expect(nsInput.attributes('require-dirty')).toBeUndefined();
 
       const unitInputs = wrapper.findAllComponents(UnitInput as any);
 
       expect(unitInputs).toHaveLength(2);
+      expect(unitInputs[0].vm.$attrs['require-dirty']).toBe(false);
+      expect(unitInputs[1].vm.$attrs['require-dirty']).toBe(false);
       expect(unitInputs[0].vm.$attrs.rules).toStrictEqual((wrapper.vm as any).projectLimitRules);
       expect(unitInputs[1].vm.$attrs.rules).toStrictEqual((wrapper.vm as any).namespaceDefaultLimitRules);
     });

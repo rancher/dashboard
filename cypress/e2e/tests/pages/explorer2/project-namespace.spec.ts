@@ -114,14 +114,10 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
 
       createProjectPage.inputResourceIdentifier().set('count/deployments.apps');
       createProjectPage.inputProjectLimit().set('10');
-      createProjectPage.namespaceDefaultLimitErrorIcon().should('not.exist');
+      createProjectPage.namespaceDefaultLimitErrorIcon().should('be.visible');
       createProjectPage.resourceDetail().createEditView()
         .createButton()
         .expectToBeDisabled();
-
-      createProjectPage.inputNamespaceDefaultLimit().self().focus()
-        .blur();
-      createProjectPage.namespaceDefaultLimitErrorIcon().should('be.visible');
 
       createProjectPage.inputNamespaceDefaultLimit().set('5');
       createProjectPage.namespaceDefaultLimitErrorIcon().should('not.exist');

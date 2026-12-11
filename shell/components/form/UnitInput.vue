@@ -272,7 +272,10 @@ export default {
         v-if="displayUnit"
         :id="describedById"
         class="addon"
-        :class="{'with-tooltip': tooltip || tooltipKey || !isValid}"
+        :class="{
+          'with-tooltip': tooltip || tooltipKey,
+          'with-error': !isValid
+        }"
       >
         {{ displayUnit }}
       </div>
@@ -281,6 +284,11 @@ export default {
 </template>
 
 <style lang="scss" scoped>
+  .addon.with-error {
+    padding-left: 6px;
+    padding-right: 20px;
+  }
+
   .addon.with-tooltip {
     padding-right: 42px;
   }
