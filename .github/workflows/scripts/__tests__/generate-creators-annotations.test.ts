@@ -26,6 +26,8 @@ interface Fixture {
 interface Run {
   code: number;
   output: string;
+  /** the dist-tag and line baked into the creators package */
+  baked: { line: string, branch: string, distTag: string };
   /** the annotations block the template ended up with */
   annotations: Record<string, string>;
   /** the refs the shipped workflows ended up pinned to */
@@ -54,6 +56,7 @@ const makeFixture = (fixture: Fixture = {}): string => {
   write('creators/extension/release-line.js', fs.readFileSync(path.join(REPO_ROOT, 'creators/extension/release-line.js'), 'utf8'));
 
   write('branches-metadata.json', JSON.stringify({ branches }));
+  write('creators/extension/release-line.json', `${ JSON.stringify({ line: '0.0', branch: 'stale', distTag: 'stale' }, null, 2) }\n`);
   write('creators/extension/package.json', JSON.stringify({ name: '@rancher/create-extension', version: creatorsVersion }));
   write('creators/extension/pkg/pkg.package.json', `${ JSON.stringify({
     name:    'my-extension',
@@ -107,8 +110,10 @@ const generate = (root: string, args: string[] = []): Run => {
     return [...body.matchAll(/uses:\s*rancher\/dashboard\/\.github\/workflows\/\S+?@(\S+)/g)].map((m: string[]) => m[1]);
   });
 
+  const baked = JSON.parse(fs.readFileSync(path.join(root, 'creators/extension/release-line.json'), 'utf8'));
+
   return {
-    code, output, annotations: template.rancher.annotations, pins
+    code, output, annotations: template.rancher.annotations, pins, baked
   };
 };
 
@@ -209,6 +214,41 @@ describe('generate-creators-annotations.js', () => {
 
       expect(run.pins).toStrictEqual(['release-2.17']);
       expect(fs.readFileSync(path.join(root, WORKFLOWS_REL, 'unit-tests.yml'), 'utf8')).toContain('uses: ./.github/workflows/local.yml');
+    });
+  });
+
+  describe('the dist-tag it bakes in', () => {
+    it('gives master\'s pre-release the shared tag, because the line is not cut yet', () => {
+      const run = generate(makeFixture({ creatorsVersion: '217.0.0-rc.1' }));
+
+      expect(run.baked).toStrictEqual({ line: '2.17', branch: 'master', distTag: 'latest-pre-release' });
+    });
+
+    it('gives a cut release branch\'s pre-release a tag of its own', () => {
+      // the same version string as above — only the branch that owns the line differs, which is
+      // exactly why this cannot be derived from the version at scaffold time
+      const run = generate(makeFixture({
+        creatorsVersion: '217.0.0-rc.1',
+        branches:        {
+          master:         { milestone: { version: 'v2.18.0' } },
+          'release-2.17': { shell: SHELL_217 },
+        }
+      }));
+
+      expect(run.baked).toStrictEqual({ line: '2.17', branch: 'release-2.17', distTag: 'rancher-2.17-pre-release' });
+    });
+
+    it('gives a release its line tag', () => {
+      const run = generate(makeFixture({ creatorsVersion: '217.0.0' }));
+
+      expect(run.baked.distTag).toStrictEqual('rancher-2.17');
+    });
+
+    it('is covered by --check, so a stale baked tag fails CI', () => {
+      const run = generate(makeFixture(), ['--check']);
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('creators/extension/release-line.json');
     });
   });
 

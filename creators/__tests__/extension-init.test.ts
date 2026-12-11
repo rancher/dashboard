@@ -20,6 +20,8 @@ const NOOP = '#!/usr/bin/env node\nprocess.exit(0);\n';
 interface Options {
   /** the version of the creators build being run, which is what names its line */
   creatorsVersion?: string;
+  /** the dist-tag the publish baked into the tarball; null for a pre-scheme build with none */
+  bakedTag?: string | null;
   /** dist-tags the shim reports for @rancher/shell */
   shellTags?: Record<string, string>;
   /** dist-tags the shim reports for @rancher/create-extension, for pre-scheme versions */
@@ -44,6 +46,7 @@ const dirs: string[] = [];
 const runInit = (options: Options = {}): Run => {
   const {
     creatorsVersion = '217.0.0',
+    bakedTag = 'rancher-2.17',
     shellTags = {
       'rancher-2.17': '217.0.0', 'rancher-2.18': '218.0.0', latest: SHELL_LATEST
     },
@@ -65,6 +68,9 @@ const runInit = (options: Options = {}): Run => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'extension/package.json'), 'utf8'));
 
   fs.writeFileSync(path.join(root, 'extension/package.json'), JSON.stringify({ ...pkg, version: creatorsVersion }));
+
+  // what generate-creators-annotations.js bakes in at publish time
+  fs.writeFileSync(path.join(root, 'extension/release-line.json'), JSON.stringify({ distTag: bakedTag }));
 
   // the stages after the version is resolved belong to other scripts, which have tests of their own
   ['app/init', 'pkg/init', 'update/init'].forEach((script) => {
@@ -135,12 +141,30 @@ describe('creators/extension/init', () => {
     it.each(BOTH_NPMS)('takes the pre-release Shell for a pre-release creators on %s', (_label, wrapInArray) => {
       const run = runInit({
         creatorsVersion: '218.0.0-rc.1',
+        bakedTag:        'latest-pre-release',
         shellTags:       { 'latest-pre-release': '218.0.0-rc.3', latest: SHELL_LATEST },
         wrapInArray,
       });
 
       expect(run.inferredTag).toStrictEqual('latest-pre-release');
       expect(run.shellVersion).toStrictEqual('218.0.0-rc.3');
+    });
+
+    it.each(BOTH_NPMS)('takes the line\'s own pre-release Shell for a build from a cut release branch, on %s', (_label, wrapInArray) => {
+      // The case the baked tag exists for: 217.0.0-rc.1 is master's before the 2.17 cut and the
+      // release branch's after, so the version cannot say which tag it went to. Deriving it here
+      // would send a release-branch build to master's `latest-pre-release` and the wrong Shell.
+      const run = runInit({
+        creatorsVersion: '217.1.0-rc.1',
+        bakedTag:        'rancher-2.17-pre-release',
+        shellTags:       {
+          'rancher-2.17-pre-release': '217.1.0-rc.2', 'latest-pre-release': '218.0.0-rc.1', latest: SHELL_LATEST
+        },
+        wrapInArray,
+      });
+
+      expect(run.inferredTag).toStrictEqual('rancher-2.17-pre-release');
+      expect(run.shellVersion).toStrictEqual('217.1.0-rc.2');
     });
 
     it.each(BOTH_NPMS)('refuses rather than falling back to latest when the line has no Shell, on %s', (_label, wrapInArray) => {
@@ -200,6 +224,7 @@ describe('creators/extension/init', () => {
     it.each(BOTH_NPMS)('matches the creators version against npm the old way, on %s', (_label, wrapInArray) => {
       const run = runInit({
         creatorsVersion: '3.1.1',
+        bakedTag:        null,
         creatorsTags:    { 'legacy-v2': '3.1.1', latest: '3.2.0' },
         shellTags:       { 'legacy-v2': '2.0.3', latest: SHELL_LATEST },
         wrapInArray,
@@ -213,6 +238,7 @@ describe('creators/extension/init', () => {
       // No release line is involved, so there is nothing to get wrong by taking `latest`
       const run = runInit({
         creatorsVersion: '3.1.1',
+        bakedTag:        null,
         creatorsTags:    { latest: '3.2.0' },
         shellTags:       { 'rancher-2.17': '217.0.0' },
         wrapInArray,

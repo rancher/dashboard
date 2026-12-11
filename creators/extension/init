@@ -5,7 +5,9 @@ const { execSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const creatorPkg = require('./package.json');
-const { releaseLineTag } = require('./release-line');
+// Baked at publish time by .github/workflows/scripts/generate-creators-annotations.js
+const bakedLine = require('./release-line.json');
+const { releaseLine } = require('./release-line');
 const { createAgentsFiles, createSkillFiles } = require('./agents/init');
 
 const args = process.argv.slice(2);
@@ -118,13 +120,17 @@ function npmViewJson(command) {
   return Array.isArray(parsed) ? (parsed[0] ?? {}) : parsed;
 }
 
-// Work out which tag this creators build was installed under, which is also the tag the Shell
-// it belongs with is published under
+// Which tag this creators build was installed under, which is also the tag the Shell it belongs
+// with is published under.
+//
+// It is read rather than derived: from 2.17 a release candidate's tag depends on whether its
+// line had been cut when it was published, and that is not something the version says or that
+// we can ask from an author's machine. The publish bakes the answer into release-line.json.
 try {
   const packageName = creatorPkg.name;
   const currentVersion = creatorPkg.version;
 
-  tagUsed = releaseLineTag(currentVersion);
+  tagUsed = bakedLine.distTag;
 
   if (!tagUsed) {
     // Versions from before the release-line scheme, and the throwaway versions used when
@@ -159,7 +165,7 @@ try {
 
   if (tagVersion) {
     shellVersion = tagVersion;
-  } else if (updateTargetLine || releaseLineTag(creatorPkg.version)) {
+  } else if (updateTargetLine || releaseLine(creatorPkg.version)) {
     // Falling back to `latest` here would scaffold against a different Rancher's Shell, which
     // is worse than stopping: the extension would be built against an API it never runs on.
     console.error(`  ${ shellPackageName } has no "${ shellTag }" release, so there is no Shell for this line yet.`);
