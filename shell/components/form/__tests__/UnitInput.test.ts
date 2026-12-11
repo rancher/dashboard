@@ -300,5 +300,32 @@ describe('component: UnitInput', () => {
 
       expect(validationEvents?.[validationEvents.length - 1]).toStrictEqual([true]);
     });
+
+    it('should not add with-tooltip initially when requireDirty is true, then add it on focus/blur and remove when valid', async() => {
+      const wrapper = mount(UnitInput, {
+        props: {
+          value:         '',
+          inputExponent: -1,
+          baseUnit:      'CPUs',
+          rules:         [(v: string) => (!v ? 'Required' : undefined)],
+        }
+      });
+
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find('.addon').classes()).not.toContain('with-tooltip');
+
+      const input = wrapper.find('input');
+
+      await input.trigger('focus');
+      await input.trigger('blur');
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.addon').classes()).toContain('with-tooltip');
+
+      await wrapper.setProps({ value: '100m' });
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.addon').classes()).not.toContain('with-tooltip');
+    });
   });
 });

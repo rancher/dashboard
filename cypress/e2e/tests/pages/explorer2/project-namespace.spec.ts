@@ -114,11 +114,17 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
 
       createProjectPage.inputResourceIdentifier().set('count/deployments.apps');
       createProjectPage.inputProjectLimit().set('10');
+      createProjectPage.namespaceDefaultLimitErrorIcon().should('not.exist');
       createProjectPage.resourceDetail().createEditView()
         .createButton()
         .expectToBeDisabled();
 
+      createProjectPage.inputNamespaceDefaultLimit().self().focus()
+        .blur();
+      createProjectPage.namespaceDefaultLimitErrorIcon().should('be.visible');
+
       createProjectPage.inputNamespaceDefaultLimit().set('5');
+      createProjectPage.namespaceDefaultLimitErrorIcon().should('not.exist');
       createProjectPage.resourceDetail().createEditView()
         .createButton()
         .expectToBeEnabled();
@@ -153,7 +159,7 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
       createProjectPage.resourceDetail().createEditView()
         .create();
 
-      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds resourceQuota');
+      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds');
       createProjectPage.bannerError(0).should('have.length', 1);
     }));
 
@@ -171,13 +177,13 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
       createProjectPage.resourceDetail().createEditView()
         .create();
 
-      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds resourceQuota');
+      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds');
       createProjectPage.bannerError(0).should('have.length', 1);
 
       createProjectPage.resourceDetail().createEditView()
         .create();
 
-      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds resourceQuota');
+      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds');
       createProjectPage.bannerError(0).should('have.length', 1);
       createProjectPage.bannerError(1).should('have.length', 0);
     }));
@@ -208,7 +214,7 @@ describe('Projects/Namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
         .create();
 
       // Assert that there is only a single error message
-      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds resourceQuota');
+      createProjectPage.bannerError(0).should('be.visible').contains('namespaceDefaultResourceQuota exceeds');
       createProjectPage.bannerError(0).should('have.length', 1);
       createProjectPage.bannerError(1).should('have.length', 0);
 

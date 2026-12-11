@@ -64,6 +64,10 @@ export class ProjectCreateEditPagePo extends BaseDetailPagePo {
     return new LabeledInputPo(cy.get('[data-testid="projectrow-namespace-quota-input"]'));
   }
 
+  namespaceDefaultLimitErrorIcon() {
+    return cy.get('[data-testid="projectrow-namespace-quota-input"]').parent().find('.status-icon');
+  }
+
   tabContainerDefaultResourceLimit() {
     return this.self().getId('btn-container-default-resource-limit');
   }

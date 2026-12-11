@@ -2,6 +2,7 @@ import { shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import ResourceQuotaEntry from '@shell/components/form/ResourceQuota/ResourceQuotaEntry.vue';
 import { LabeledInput } from '@components/Form/LabeledInput';
+import UnitInput from '@shell/components/form/UnitInput.vue';
 import { RcButton } from '@components/RcButton';
 import { TYPES, isEmptyLimit } from '@shell/components/form/ResourceQuota/shared';
 
@@ -313,6 +314,12 @@ describe('component: ResourceQuotaEntry', () => {
       expect(identifierInput.attributes('require-dirty')).toBeUndefined();
       expect(projectInput.attributes('require-dirty')).toBeUndefined();
       expect(nsInput.attributes('require-dirty')).toBeUndefined();
+
+      const unitInputs = wrapper.findAllComponents(UnitInput as any);
+
+      expect(unitInputs).toHaveLength(2);
+      expect(unitInputs[0].vm.$attrs.rules).toStrictEqual((wrapper.vm as any).projectLimitRules);
+      expect(unitInputs[1].vm.$attrs.rules).toStrictEqual((wrapper.vm as any).namespaceDefaultLimitRules);
     });
   });
 });
