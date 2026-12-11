@@ -15,18 +15,31 @@ function releaseLine(version) {
   return match ? `2.${ match[1] }` : null;
 }
 
-// 217.0.1 -> 'rancher-2.17', 217.0.1-rc.1 -> 'latest-pre-release'. Null for a pre-scheme version.
+// The npm dist-tag a version publishes under. Null for a pre-scheme version, which has no line.
 //
-// Pre-releases all share one tag rather than carrying a line of their own, because only master
-// publishes them and master is always the next line in development.
-function releaseLineTag(version) {
+//   releaseLineTag('217.0.1')                -> 'rancher-2.17'
+//   releaseLineTag('217.0.0-rc.1', false)    -> 'latest-pre-release'        (from master)
+//   releaseLineTag('217.1.0-rc.1', true)     -> 'rancher-2.17-pre-release'  (from release-2.17)
+//
+// A pre-release needs `lineIsCut` because the version alone cannot say where it came from:
+// master building 2.17 and a cut release-2.17 both produce 2NN.x.y-rc, and they must not share
+// a tag or one line's release candidate overwrites the other's.
+//
+// Mirrors npm_dist_tag in shell/scripts/release-line.sh; the two have to agree or a creators
+// build will look for a Shell under a tag that was never written. This copy exists so the
+// publish can bake its own tag into the tarball — an extension author has no repository to ask.
+function releaseLineTag(version, lineIsCut = false) {
   const line = releaseLine(version);
 
   if (!line) {
     return null;
   }
 
-  return String(version).includes('-') ? 'latest-pre-release' : `rancher-${ line }`;
+  if (!String(version).includes('-')) {
+    return `rancher-${ line }`;
+  }
+
+  return lineIsCut ? `rancher-${ line }-pre-release` : 'latest-pre-release';
 }
 
 module.exports = { releaseLine, releaseLineTag };

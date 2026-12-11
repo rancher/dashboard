@@ -30,10 +30,11 @@ const METADATA_URL = 'https://raw.githubusercontent.com/rancher/dashboard/master
 const CREATORS_DIR = path.join(BASE_DIR, 'creators', 'extension');
 const CREATORS_PKG = path.join(CREATORS_DIR, 'package.json');
 const TEMPLATE = path.join(CREATORS_DIR, 'pkg', 'pkg.package.json');
+const BAKED_LINE = path.join(CREATORS_DIR, 'release-line.json');
 const WORKFLOWS_DIR = path.join(CREATORS_DIR, 'app', 'files', '.github', 'workflows');
 
-// The same rule the creators package itself uses at scaffold time, rather than a fourth copy
-const { releaseLine } = require(path.join(CREATORS_DIR, 'release-line'));
+// The same rules the creators package itself uses at scaffold time, rather than further copies
+const { releaseLine, releaseLineTag } = require(path.join(CREATORS_DIR, 'release-line'));
 
 // The annotations this script owns. Anything else in the template is left alone.
 const RANCHER_VERSION = 'catalog.cattle.io/rancher-version';
@@ -103,8 +104,25 @@ function annotationsFor(shell) {
 }
 
 // Every file this script would rewrite, as { file, before, after }
-function plan(branch) {
+function plan(branch, creatorsVersion) {
   const changes = [];
+
+  // The npm dist-tag this creators build is published under, which is also the tag its matching
+  // Shell carries. It is baked in rather than worked out when an author scaffolds, because from
+  // 2.17 the tag depends on whether the line has been cut — `217.0.0-rc.1` is master's before
+  // the cut and the release branch's after — and an author has no repository to ask. The branch
+  // that owns the line in the metadata is that answer: master still owning it means not yet cut.
+  const baked = {
+    line,
+    branch:  branch.name,
+    distTag: releaseLineTag(creatorsVersion, branch.name !== 'master')
+  };
+
+  changes.push({
+    file:   BAKED_LINE,
+    before: fs.existsSync(BAKED_LINE) ? fs.readFileSync(BAKED_LINE, 'utf8') : '',
+    after:  `${ JSON.stringify(baked, null, 2) }\n`
+  });
 
   const template = JSON.parse(fs.readFileSync(TEMPLATE, 'utf8'));
 
@@ -170,7 +188,7 @@ if (lineMinor >= SCHEME_FROM_MINOR && lowerBound !== expectedMajor) {
   fail(`the shell block for ${ line } has supportedShell "${ branch.shell.supportedShell }", which does not start at ${ expectedMajor }.0.0. Check branches-metadata.json.`);
 }
 
-const changes = plan(branch);
+const changes = plan(branch, creatorsVersion);
 
 if (check) {
   if (changes.length) {
