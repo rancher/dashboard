@@ -142,19 +142,11 @@ const baseConfig = defineConfig({
     a11yFolder:               path.join('.', 'cypress', 'accessibility'),
     // Set to 'true' to allow skipping when a chart is filtered from the UI catalog.
     allowFilteredCatalogSkip: process.env.CYPRESS_ALLOW_FILTERED_CATALOG_SKIP,
-    // `CYPRESS_*` variables only populate `env`, so map the ones used by the extension compatibility workflow
-    rancher_version:          process.env.CYPRESS_rancher_version,
-    extension_server_url:     process.env.CYPRESS_extension_server_url,
-    ...Object.fromEntries(
-      Object.entries(process.env)
-        .filter(([key]) => key.startsWith('CYPRESS_skip_'))
-        .map(([key, value]) => [key.replace('CYPRESS_', ''), value])
-    ),
-    grepFilterSpecs:  true,
-    grepOmitFiltered: true,
-    grepTags:         process.env.GREP_TAGS,
-    coverage:         hasCoverage,
-    codeCoverage:     {
+    grepFilterSpecs:          true,
+    grepOmitFiltered:         true,
+    grepTags:                 process.env.GREP_TAGS,
+    coverage:                 hasCoverage,
+    codeCoverage:             {
       exclude: [
         'cypress/**/*.*',
         '**/__tests__/**/*.*',

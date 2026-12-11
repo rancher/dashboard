@@ -13,7 +13,7 @@ import { LONG_TIMEOUT_OPT, MEDIUM_TIMEOUT_OPT } from '@/cypress/support/utils/ti
 import { qase } from '@/cypress/support/qase';
 import CodeMirrorPo from '@/cypress/e2e/po/components/code-mirror.po';
 
-// Cypress coerces numeric-looking CYPRESS_* values (e.g. "2.13") to numbers, so stringify it.
+// Cypress coerces numeric-looking `--expose` values (e.g. "2.13") to numbers, so stringify it.
 const RANCHER_VERSION = String(Cypress.expose('rancher_version') ?? '');
 
 // Older dashboard runtimes (2.10-2.13) render the elemental machineregistration create form with a
@@ -80,13 +80,13 @@ const REPO_LIST = '[data-testid="app-cluster-repo-list"]';
  * freshly booted Rancher and asserts every extension point / Shell API documented in
  * `.github/prompts/extension-test.pdf`.
  *
- * Version differences are handled via the `CYPRESS_skip_*` env flags wired from the workflow
+ * Version differences are handled via the `skip_*` `--expose` flags wired from the workflow
  * matrix - extension points that don't exist on a given Rancher version are skipped there.
  */
 
 const EXTENSION_SERVER_URL = Cypress.expose('extension_server_url') || 'http://127.0.0.1:80';
 
-// Cypress coerces CYPRESS_* values of "true"/"false" into real booleans, so compare against both.
+// Cypress coerces `--expose` values of "true"/"false" into real booleans, so compare against both.
 const isSkip = (key: string): boolean => {
   const v = Cypress.expose(key);
 
