@@ -3,7 +3,12 @@
     "master": {
       "milestone": {
         "version": "v2.17.0",
-        "codeFreeze": false
+        "codeFreeze": false,
+        "eol": false
+      },
+      "shell": {
+        "supportedRancher": ">= 2.17.0-0",
+        "supportedShell": ">= 217.0.0 < 220.0.0"
       },
       "e2e": {
         "rancher-image": {
@@ -33,7 +38,12 @@
     "release-2.16": {
       "milestone": {
         "version": "v2.16.1",
-        "codeFreeze": false
+        "codeFreeze": false,
+        "eol": false
+      },
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
       },
       "e2e": {
         "rancher-image": {
@@ -63,7 +73,12 @@
     "release-2.15": {
       "milestone": {
         "version": "v2.15.5",
-        "codeFreeze": false
+        "codeFreeze": false,
+        "eol": false
+      },
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
       },
       "e2e": {
         "rancher-image": {
@@ -92,7 +107,12 @@
     "release-2.14": {
       "milestone": {
         "version": "v2.14.9",
-        "codeFreeze": false
+        "codeFreeze": false,
+        "eol": false
+      },
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
       },
       "e2e": {
         "rancher-image": {
@@ -111,7 +131,12 @@
     "release-2.13": {
       "milestone": {
         "version": "v2.13.13",
-        "codeFreeze": false
+        "codeFreeze": false,
+        "eol": false
+      },
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
       },
       "e2e": {
         "rancher-image": {
@@ -130,7 +155,12 @@
     "release-2.12": {
       "milestone": {
         "version": "v2.12.17",
-        "codeFreeze": false
+        "codeFreeze": false,
+        "eol": false
+      },
+      "shell": {
+        "supportedRancher": ">= 2.10.0",
+        "supportedShell": ">= 3.0.0 < 4.0.0"
       },
       "e2e": {
         "rancher-image": {
@@ -149,7 +179,8 @@
     "release-2.11": {
       "milestone": {
         "version": "v2.11.19",
-        "codeFreeze": true
+        "codeFreeze": true,
+        "eol": true
       },
       "e2e": {
         "rancher-image": {

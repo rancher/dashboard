@@ -1,0 +1,401 @@
+name: Release Line Automation
+
+# Editing branches-metadata.json is a manual step, tied to the team's release process — a human
+# appends the new release line and rolls master's milestone in one pull request. This reacts to
+# that edit landing and prepares everything that follows from it.
+#
+# It opens a tracking issue and pull requests, then stops. Nothing here merges, and nothing here
+# publishes: the Shell and creators tags are pushed by hand once the pull requests are in, so a
+# publish can never run ahead of the version bump it depends on.
+#
+# Order matters. The tracking issue is opened first so that each pull request can link back to it
+# with "Fixes #", which is also what the Linked Issue check requires.
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'branches-metadata.json'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Print the plan, the bodies and the diffs without opening anything'
+        required: false
+        default: 'true'
+        type: string
+      before_ref:
+        description: 'Compare branches-metadata.json against this ref instead of the previous commit'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: github.repository == 'rancher/dashboard'
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      has-cut: ${{ steps.plan.outputs.has-cut }}
+      has-eol: ${{ steps.plan.outputs.has-eol }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Work out what the edit obliges us to do (is it a cut or an EOL)
+        id: plan
+        shell: bash
+        env:
+          BEFORE_REF: ${{ inputs.before_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          BEFORE="${BEFORE_REF:-$PUSH_BEFORE}"
+          BEFORE="${BEFORE:-HEAD~1}"
+
+          echo "Comparing branches-metadata.json at ${BEFORE} with the current commit"
+
+          git show "${BEFORE}:branches-metadata.json" > /tmp/before.json 2>/dev/null \
+            || echo '{"branches":{}}' > /tmp/before.json
+
+          node .github/workflows/scripts/release-line-actions.js /tmp/before.json branches-metadata.json > /tmp/plan.json
+          cat /tmp/plan.json
+
+          {
+            echo "plan<<PLAN_EOF"
+            cat /tmp/plan.json
+            echo "PLAN_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "has-cut=$(jq -r 'if .cut then "true" else "false" end' /tmp/plan.json)" >> "$GITHUB_OUTPUT"
+          echo "has-eol=$(jq -r 'if (.eol | map(select(.deprecateRange)) | length) > 0 then "true" else "false" end' /tmp/plan.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Summary
+        shell: bash
+        run: |
+          {
+            echo "### Release line plan"
+            echo ""
+            echo '```json'
+            cat /tmp/plan.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  tracking-issue:
+    # Runs before branch-cut so the pull requests have an issue number to link to
+    needs: plan
+    if: needs.plan.outputs.has-cut == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.issue.outputs.number }}
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Read secrets
+        uses: rancher-eio/read-vault-secrets@dfae8acd43a9e170fca5f90168da22f814fe4e9a # v3
+        with:
+          secrets: |
+            secret/data/github/repo/${{ github.repository }}/github/app-credentials appId | APPID;
+            secret/data/github/repo/${{ github.repository }}/github/app-credentials privateKey | PRIVATEKEY
+
+      - name: Generate Token
+        id: generate-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ env.APPID }}
+          private-key: ${{ env.PRIVATEKEY }}
+
+      - name: Open the tracking issue
+        id: issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          echo "$PLAN" > /tmp/plan.json
+          LINE=$(jq -r .cut.line /tmp/plan.json)
+          MILESTONE=$(jq -r '.branches.master.milestone.version' branches-metadata.json)
+
+          # Built from .github/ISSUE_TEMPLATE/feature_request.md, so it follows the repo's own
+          # template rather than a copy kept inside this workflow
+          node .github/workflows/scripts/release-line-bodies.js issue /tmp/plan.json > /tmp/issue.md
+          cat /tmp/issue.md
+
+          if [ "$DRY_RUN" == "true" ]; then
+            echo "number=0" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Tracking issue (dry run, not created)"
+              echo ""
+              cat /tmp/issue.md
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          TITLE="[${LINE}] Release line branch cut — remaining steps"
+
+          # Re-runnable: reuse the open issue for this line rather than opening another
+          EXISTING=$(gh issue list --state open --search "$TITLE in:title" --json number,title \
+            --jq "[.[] | select(.title == \"${TITLE}\")] | .[0].number // empty")
+
+          if [ -n "$EXISTING" ]; then
+            gh issue edit "$EXISTING" --body-file /tmp/issue.md
+            NUMBER="$EXISTING"
+            echo "Updated tracking issue #${NUMBER}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            URL=$(gh issue create \
+              --title "$TITLE" \
+              --body-file /tmp/issue.md \
+              --label "area/extensions" \
+              --milestone "$MILESTONE")
+            NUMBER="${URL##*/}"
+            echo "Opened tracking issue ${URL}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          echo "number=${NUMBER}" >> "$GITHUB_OUTPUT"
+
+  branch-cut:
+    needs: [plan, tracking-issue]
+    if: needs.plan.outputs.has-cut == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    strategy:
+      # One pull request per side, and they must not race for the same credentials
+      max-parallel: 1
+      matrix:
+        side: [release-branch, master]
+    steps:
+      - name: Read secrets
+        uses: rancher-eio/read-vault-secrets@dfae8acd43a9e170fca5f90168da22f814fe4e9a # v3
+        with:
+          secrets: |
+            secret/data/github/repo/${{ github.repository }}/github/app-credentials appId | APPID;
+            secret/data/github/repo/${{ github.repository }}/github/app-credentials privateKey | PRIVATEKEY
+
+      - name: Generate Token
+        id: generate-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ env.APPID }}
+          private-key: ${{ env.PRIVATEKEY }}
+
+      - name: Work out the target branch
+        id: target
+        shell: bash
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          SIDE: ${{ matrix.side }}
+        run: |
+          if [ "$SIDE" == "master" ]; then
+            echo "branch=master" >> "$GITHUB_OUTPUT"
+          else
+            echo "branch=$(jq -r .cut.branch <<< "$PLAN")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout the target branch
+        id: checkout
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: ${{ steps.target.outputs.branch }}
+          token: ${{ steps.generate-token.outputs.token }}
+
+      - name: Stop if the release branch has not been created yet
+        if: steps.checkout.outcome != 'success'
+        shell: bash
+        run: |
+          echo "::error::${{ steps.target.outputs.branch }} does not exist yet. Create it, then re-run this workflow with workflow_dispatch."
+          exit 1
+
+      # The automation itself always comes from master, never from the branch being prepared.
+      # A release branch carries whatever version of these scripts it was cut with — on a re-run
+      # that is a stale copy, and on an older branch they do not exist at all. The same goes for
+      # branches-metadata.json and the pull request templates read below. Checked out second so
+      # that the target checkout above, which cleans the workspace root, cannot remove it.
+      - name: Check out the automation from master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: master
+          path: automation
+
+      - name: Apply the changes this side needs
+        id: apply
+        shell: bash
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          SIDE: ${{ matrix.side }}
+          AUTOMATION: ${{ github.workspace }}/automation
+          # the scripts run from master's checkout but edit the branch being prepared
+          RELEASE_LINE_BASE_DIR: ${{ github.workspace }}
+        run: |
+          echo "$PLAN" > /tmp/plan.json
+
+          node "${AUTOMATION}/.github/workflows/scripts/apply-release-line-changes.js" "$SIDE" /tmp/plan.json > /tmp/files.txt
+          cat /tmp/files.txt
+
+          # An empty list means this side is already in the state the plan wants — un-rc'd by
+          # hand, or a re-run of a workflow that got this far before. There is nothing to open.
+          if [ -s /tmp/files.txt ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "\`${SIDE}\` is already in the state the plan expects, nothing to open" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          git --no-pager diff
+
+      - name: Build the pull request body
+        if: steps.apply.outputs.changed == 'true'
+        shell: bash
+        env:
+          SIDE: ${{ matrix.side }}
+          ISSUE: ${{ needs.tracking-issue.outputs.number }}
+          AUTOMATION: ${{ github.workspace }}/automation
+        run: |
+          # Built from .github/pull_request_template.md, so it follows the repo's own template and
+          # the "Fixes #" the Linked Issue check looks for lands where a human would have put it.
+          # No RELEASE_LINE_BASE_DIR here: the template should be master's, like the script.
+          node "${AUTOMATION}/.github/workflows/scripts/release-line-bodies.js" \
+            pr /tmp/plan.json "$ISSUE" "$SIDE" $(cat /tmp/files.txt) > /tmp/body.md
+
+          cat /tmp/body.md
+
+      - name: Open the pull request
+        if: steps.apply.outputs.changed == 'true' && inputs.dry_run != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          SIDE: ${{ matrix.side }}
+          TARGET: ${{ steps.target.outputs.branch }}
+          AUTOMATION: ${{ github.workspace }}/automation
+        run: |
+          LINE=$(jq -r .cut.line /tmp/plan.json)
+          HEAD_BRANCH="release-line/${LINE}-${SIDE}"
+
+          # The milestone has to be the one the target branch claims, not master's. The Branch
+          # Milestone check reads branches-metadata.json and compares the pull request's
+          # milestone against the entry for the branch it targets — so putting master's rolled
+          # milestone on the release-2.x pull request would fail its own CI. Read from the
+          # metadata checked out from master, which is the authoritative copy.
+          MILESTONE=$(jq -r --arg branch "$TARGET" '.branches[$branch].milestone.version // ""' "${AUTOMATION}/branches-metadata.json")
+
+          if [ -z "$MILESTONE" ]; then
+            echo "::error::branches-metadata.json on master has no milestone for ${TARGET}. Add one in the same change that adds the branch."
+            exit 1
+          fi
+
+          git config user.name "rancher-ui-bot"
+          git config user.email "rancher-ui-bot@users.noreply.github.com"
+          git checkout -b "$HEAD_BRANCH"
+          git commit -am "Prepare ${TARGET} for the ${LINE} release line"
+
+          # Re-runnable: update the existing pull request rather than opening a duplicate
+          git push --force origin "$HEAD_BRANCH"
+
+          if gh pr view "$HEAD_BRANCH" --json number >/dev/null 2>&1; then
+            gh pr edit "$HEAD_BRANCH" --body-file /tmp/body.md
+            echo "Updated the existing pull request for ${TARGET}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh pr create \
+              --title "[${LINE}] Prepare ${TARGET} for the ${LINE} release line" \
+              --body-file /tmp/body.md \
+              --head "$HEAD_BRANCH" \
+              --base "$TARGET" \
+              --milestone "$MILESTONE" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Summary for a dry run
+        if: steps.apply.outputs.changed == 'true' && inputs.dry_run == 'true'
+        shell: bash
+        env:
+          SIDE: ${{ matrix.side }}
+        run: |
+          {
+            echo "### ${SIDE} pull request (dry run, not opened)"
+            echo ""
+            echo '```diff'
+            git --no-pager diff
+            echo '```'
+            echo ""
+            cat /tmp/body.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Checks a retired line can be safely deprecated and says how, but does not do it.
+  #
+  # Every refusal in the script needs only `npm view`, which is public and unauthenticated, so
+  # all of them run here automatically — the moment a line is marked EOL, rather than whenever
+  # someone gets round to retiring it. The `npm deprecate` write is left to a person: it cannot
+  # use OIDC trusted publishing, and this repo holds no npm credential precisely because every
+  # other publish goes through OIDC. Storing a long-lived token for a command that runs once per
+  # line, and would be expired by the time it was next needed, buys nothing.
+  eol-check:
+    needs: plan
+    if: needs.plan.outputs.has-eol == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Check what the retired lines would deprecate
+        shell: bash
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          DEPRECATE_COMMANDS_FILE: /tmp/deprecate-commands.txt
+        run: |
+          # The script refuses any line before 2.17, any range that is not that line's own, a
+          # range matching nothing, versions outside the line, a `latest` it cannot read, and a
+          # range that would catch whatever `latest` points at. A failure here means the line
+          # cannot be retired safely — which is worth knowing now rather than at retirement.
+          jq -r '.eol[] | select(.deprecateRange) | "\(.line) \(.deprecateRange)"' <<< "$PLAN" | while read -r LINE RANGE; do
+            node .github/workflows/scripts/deprecate-release-line.js "$LINE" "$RANGE" --verify
+          done
+
+          # Lines the plan deliberately skipped, so a reader of the run knows they were considered
+          jq -r '.eol[] | select(.skipped) | "::notice::\(.line) not deprecated — \(.skipped)"' <<< "$PLAN"
+
+      - name: Say what has to be run by hand
+        shell: bash
+        run: |
+          if [ ! -s /tmp/deprecate-commands.txt ]; then
+            echo "No line reached a state where it could be deprecated" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          {
+            echo "### A release line has been retired"
+            echo ""
+            echo "Every safety check passed. \`npm deprecate\` cannot authenticate from CI, so run"
+            echo "these locally against your own \`npm login\` to finish the retirement:"
+            echo ""
+            echo '```'
+            cat /tmp/deprecate-commands.txt
+            echo '```'
+            echo ""
+            echo "To undo, run the same commands with an empty message."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "::warning::A retired line needs deprecating by hand — see the job summary for the commands."
