@@ -1,7 +1,7 @@
 {
   "name": "@rancher/create-extension",
   "description": "Rancher UI Extension generator",
-  "version": "3.1.1",
+  "version": "217.0.0-rc.1",
   "license": "Apache-2.0",
   "author": "SUSE",
   "repository": "https://github.com/rancher/dashboard",
@@ -23,10 +23,7 @@
     "@rancher/components"
   ],
   "dependencies": {
-    "diff": "^8.0.3",
     "fs-extra": "^10.0.0",
-    "glob": "^14.0.6",
-    "path": "^0.12.7",
-    "semver": "^7.6.3"
+    "path": "^0.12.7"
   }
 }

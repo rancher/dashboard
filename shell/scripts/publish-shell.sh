@@ -33,6 +33,32 @@ fi
 
 PUBLISH_ARGS="--no-git-tag-version --access public --registry $NPM_REGISTRY"
 
+source "${SCRIPT_DIR}/release-line.sh"
+
+# Whether a line is the one currently GA: the topmost non-eol release-2.x in
+# branches-metadata.json. That file is only authoritative on master — a release branch may carry
+# a stale inherited copy — so master's is the one read.
+function is_ga_line() {
+  local line="$1"
+  local metadata
+  local topmost
+
+  # Returns 2, not 1, when the question could not be answered at all. A failed fetch is not the
+  # same as "this is not the GA line", and the caller has to tell them apart.
+  metadata=$(curl -sfL https://raw.githubusercontent.com/rancher/dashboard/master/branches-metadata.json) || return 2
+
+  # Highest line rather than first in the file. Entries are added to branches-metadata.json by
+  # hand at a branch cut, and `latest` must not depend on where in the file someone put one.
+  topmost=$(jq -r '.branches | to_entries
+    | map(select(.key | startswith("release-")))
+    | map(select(.value.milestone.eol != true))
+    | sort_by(.key | ltrimstr("release-2.") | tonumber)
+    | reverse
+    | .[0].key // ""' <<< "$metadata") || return 2
+
+  [ "$topmost" == "release-${line}" ]
+}
+
 pushd ${SHELL_DIR} >/dev/null
 
 function publish() {
@@ -47,13 +73,45 @@ function publish() {
     PKG_VERSION=$3
   fi
 
-  # if the PKG_VERSION has a - it means it will be a pre-release
-  if [[ $PKG_VERSION == *"-"* ]]; then
-    PUBLISH_ARGS="$PUBLISH_ARGS --tag pre-release"
+  RELEASE_LINE=$(release_line_from_version "$PKG_VERSION")
+
+  # Which side a pre-release came from. Once the line's branch exists the gate only lets that
+  # branch publish for the line, so the branch existing means this is a release-branch
+  # pre-release and it gets a tag of its own rather than sharing master's.
+  LINE_IS_CUT="false"
+
+  if [ -n "$RELEASE_LINE" ] && git show-ref --verify --quiet "refs/remotes/origin/release-${RELEASE_LINE}" 2>/dev/null; then
+    LINE_IS_CUT="true"
   fi
 
+  # A clone with no remote-tracking branches cannot answer the question above, and the answer
+  # decides which pre-release tag this lands on. In the workflow this is unreachable, because
+  # check-package-tag-version.sh runs first in the same checkout and needs the same refs — but
+  # run by hand from a shallow clone it would quietly put a release-branch candidate on
+  # master's tag, which is the collision this scheme exists to remove.
+  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ -n "$RELEASE_LINE" ] && [[ $PKG_VERSION == *"-"* ]] \
+     && [ -z "$(git branch -r --format='%(refname:short)' 2>/dev/null)" ]; then
+    echo "Refusing to publish the pre-release ${PKG_VERSION}: this clone has no remote-tracking branches, so there is no way to tell whether release-${RELEASE_LINE} has been cut, and that decides whether it belongs on 'latest-pre-release' or 'rancher-${RELEASE_LINE}-pre-release'. Fetch the remote refs (git fetch origin) and re-run."
+    exit 1
+  fi
+
+  # Always pass --tag explicitly so a publish can never fall through to npm's implicit `latest`
+  DIST_TAG=$(npm_dist_tag "$PKG_VERSION" "$LINE_IS_CUT")
+
+  # Everything published to the public registry belongs to a release line, and its tag comes from
+  # that line. A version naming no line lands on a global tag — `latest` for a stable one,
+  # `pre-release` for a pre-scheme pre-release like 3.0.17-rc.1 — by accident rather than because
+  # it is GA. check-package-tag-version.sh refuses these too, but this script can be run by hand
+  # with --npm, so it does not rely on that.
+  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ -z "$RELEASE_LINE" ]; then
+    echo "Refusing to publish ${PKG_VERSION} to ${NPM_REGISTRY} under '${DIST_TAG}': it names no release line. Shell and creators are versioned 2NN.x.y from Rancher 2.17 onwards and publish to their own line (rancher-2.NN); 'latest' is pointed at the GA line after the publish."
+    exit 1
+  fi
+
+  PUBLISH_ARGS="$PUBLISH_ARGS --tag ${DIST_TAG}"
+
   # when testing the workflow, we don't want to actually do an npm publish but only a dry run
-  if [ ${DRY_RUN} == "true" ]; then
+  if [ "${DRY_RUN}" == "true" ]; then
     PUBLISH_ARGS="$PUBLISH_ARGS --dry-run"
   fi
 
@@ -82,6 +140,34 @@ function publish() {
   if [ $RET -ne 0 ]; then
     echo "Error publishing package ${NAME}"
     exit $RET
+  fi
+
+  # The GA line additionally owns `latest`. This is what replaces a separate promotion step:
+  # cutting a release branch makes it the topmost line, so its first publish takes `latest` on
+  # its own. The line tag is written every time, so a line that stops being GA keeps a line tag
+  # that is current rather than one frozen at its first release.
+  #
+  # Pre-releases are excluded. A release branch is allowed to publish one — the line tag check
+  # only stops that on master — and it belongs on `latest-pre-release`, not on the tag every
+  # plain `yarn add @rancher/shell` resolves to.
+  if [ "$FORCE_PUBLISH_TO_NPM" == "true" ] && [ "${DRY_RUN}" != "true" ] && [[ $PKG_VERSION != *"-"* ]]; then
+    NPM_PKG_NAME=$(jq -r .name "${FOLDER}/package.json")
+    GA_CHECK=0
+
+    is_ga_line "$RELEASE_LINE" || GA_CHECK=$?
+
+    # Fail rather than finish green having skipped the promotion. The package is already on the
+    # registry under its line tag, so the only thing missing is the one command printed below —
+    # but nobody would go and run it if the job went green.
+    if [ $GA_CHECK -eq 2 ]; then
+      echo "Could not read master's branches-metadata.json, so whether ${RELEASE_LINE} is the GA line is unknown. ${NPM_PKG_NAME}@${PKG_VERSION} published fine under '${DIST_TAG}', but 'latest' was left alone. If ${RELEASE_LINE} is the GA line, run: npm dist-tag add ${NPM_PKG_NAME}@${PKG_VERSION} latest"
+      exit 1
+    fi
+
+    if [ $GA_CHECK -eq 0 ]; then
+      echo "${RELEASE_LINE} is the GA line, pointing 'latest' at ${NPM_PKG_NAME}@${PKG_VERSION}"
+      npm dist-tag add "${NPM_PKG_NAME}@${PKG_VERSION}" latest --registry "$NPM_REGISTRY"
+    fi
   fi
 }
 
@@ -115,7 +201,7 @@ case $PKG_NAME in
     # with the changes in https://github.com/rancher/dashboard/pull/16166/files#diff-d954ab41ef46f7fdbaaf6d8c2bc715ad2cc823a829317b6ff93a3c94a92811f1
     #  with NPM 11.3 --dry--run now does additional checks, one of them is the version number
     #  so for dry runs we need to provide a valid version number here (not something published before)
-    if [ ${DRY_RUN} == "true" ]; then
+    if [ "${DRY_RUN}" == "true" ]; then
       update_version_in_package_json "${SHELL_DIR}/package.json" "${DUMMY_VERSION}"
     fi
 
@@ -124,10 +210,16 @@ case $PKG_NAME in
   "creators")
     echo "Publishing only Creators pkg via tagged release"
 
+    # Bake this release line's chart annotations into the scaffolding template, so that an
+    # extension created from this creators build declares the line it was built for without
+    # needing to reach for branches-metadata.json at scaffold time. Runs before the dry-run
+    # version rewrite below, which would otherwise hide which line this is.
+    node "${BASE_DIR}/.github/workflows/scripts/generate-creators-annotations.js"
+
     # with the changes in https://github.com/rancher/dashboard/pull/16166/files#diff-d954ab41ef46f7fdbaaf6d8c2bc715ad2cc823a829317b6ff93a3c94a92811f1
     #  with NPM 11.3 --dry--run now does additional checks, one of them is the version number
     #  so for dry runs we need to provide a valid version number here (not something published before)
-    if [ ${DRY_RUN} == "true" ]; then
+    if [ "${DRY_RUN}" == "true" ]; then
       update_version_in_package_json "${CREATORS_DIR}/package.json" "${DUMMY_VERSION}"
     fi
 
