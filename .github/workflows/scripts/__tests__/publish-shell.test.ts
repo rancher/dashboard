@@ -22,6 +22,8 @@ interface Fixture {
   lowestLineFirst?: boolean;
   /** a line above the GA one that has reached end of life, so it must be skipped */
   eolAbove?: string;
+  /** mark the line being published as retired, so nothing should point `latest` at it */
+  gaBranchIsEol?: boolean;
   /** make the metadata fetch fail, the way `curl -f` does on an HTTP error */
   metadataUnreachable?: boolean;
   /** release branches that exist on origin, which is how a cut line is recognised */
@@ -46,6 +48,7 @@ const makeFixture = (fixture: Fixture = {}): string => {
     gaBranch = 'release-2.17',
     lowestLineFirst = false,
     eolAbove,
+    gaBranchIsEol = false,
     metadataUnreachable = false,
     cutBranches = [],
     noRemoteRefs = false,
@@ -88,7 +91,7 @@ const makeFixture = (fixture: Fixture = {}): string => {
   }
 
   (lowestLineFirst ? ['release-2.15', gaBranch] : [gaBranch, 'release-2.15']).forEach((line) => {
-    branches[line] = { milestone: { eol: false } };
+    branches[line] = { milestone: { eol: gaBranchIsEol && line === gaBranch } };
   });
   branches['release-2.10'] = { milestone: { eol: true } };
 
@@ -293,9 +296,12 @@ describe('publish-shell.sh', () => {
     });
 
     it('does not move latest onto a line that has itself been retired', () => {
-      const run = publish(makeFixture({ gaBranch: 'release-2.18', eolAbove: 'release-2.19' }), 'shell-pkg-v217.0.0');
+      // 2.17 is the highest line in the metadata, so without the eol filter it would be read as
+      // GA and take `latest`. Being retired is the only thing stopping it.
+      const run = publish(makeFixture({ gaBranchIsEol: true }), 'shell-pkg-v217.0.0');
 
       expect(run.code).toStrictEqual(0);
+      expect(run.output).not.toContain('is the GA line');
       expect(latestMoves(run)).toStrictEqual([]);
     });
 

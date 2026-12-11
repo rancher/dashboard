@@ -182,7 +182,7 @@ export const SHELL_DECLARATION = {
  * that claims a 3.x Shell is taken as a declaration of the inferred range above. An extension
  * carrying neither, or a retired range that never claimed 3.x, is refused.
  *
- * @param {Object} annotations the chart's annotations
+ * @param {Object} [annotations] the chart's annotations, which a resource may not carry at all
  * @returns {{ source: string, range: string | undefined }} `source` is one of
  * `SHELL_DECLARATION`. `range` is the Shell range to gate on for `DECLARED` and `INFERRED`, the
  * retired range for `LEGACY` so the caller can name it, and undefined for `NONE`.
@@ -246,6 +246,15 @@ function checkIncompatibility(currentVersion, requiredVersion, incompatibilityDa
   case EXTENSIONS_INCOMPATIBILITY_TYPES.EXTENSIONS_API_MISSING:
   case EXTENSIONS_INCOMPATIBILITY_TYPES.SHELL_MISSING:
     !requiredVersion ? passed = false : passed = true;
+    break;
+  case EXTENSIONS_INCOMPATIBILITY_TYPES.EXTENSIONS_API:
+    // A range reaching here is a retired Shell declaration being *reported*, not evaluated:
+    // the chart named a Shell line older than 3.x, so no 2NN Shell can run it. Comparing the
+    // numbers would get `>= 4.0.0` wrong, because semver reads 217 as satisfying it — the
+    // range is the explanation, and carrying one at all is the failure.
+    if (requiredVersion) {
+      passed = false;
+    }
     break;
   case EXTENSIONS_INCOMPATIBILITY_TYPES.HOST:
     if (requiredVersion && requiredVersion !== currentVersion) {
