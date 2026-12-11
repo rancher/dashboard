@@ -174,10 +174,12 @@ export default {
   setup(props, { emit }) {
     const select = ref(null);
     const isOpen = ref(false);
+    const generatedUid = `ls-uid-${ generateRandomAlphaString(12) }`;
 
+    // The dropdown is appended to the body, outside `select`, so clicks within it must be ignored
     useClickOutside(select, () => {
       isOpen.value = false;
-    });
+    }, { ignore: [`#vs${ generatedUid }__listbox`] });
 
     const {
       raised,
@@ -224,6 +226,7 @@ export default {
     return {
       isOpen,
       select,
+      generatedUid,
       raised,
       focused,
       blurred,
@@ -257,7 +260,6 @@ export default {
       shouldOpen:           true,
       keptSearch:           '',
       labeledSelectLabelId: `ls-label-id-${ generateRandomAlphaString(12) }`,
-      generatedUid:         `ls-uid-${ generateRandomAlphaString(12) }`
     };
   },
 
