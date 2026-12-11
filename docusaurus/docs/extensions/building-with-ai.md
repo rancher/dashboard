@@ -59,7 +59,6 @@ npm init @rancher/extension@latest my-app
 ```
 my-app/
 ├── AGENTS.md                           the guidance
-├── CLAUDE.md                           pointer to AGENTS.md
 ├── GEMINI.md                           pointer to AGENTS.md
 ├── GPT.md                              pointer to AGENTS.md
 └── .rancher-extension-docs/
@@ -69,9 +68,9 @@ my-app/
 ```
 
 [`AGENTS.md`](https://agents.md) is the convention most coding agents read without
-being configured. The guidance lives there and only there; `CLAUDE.md`,
-`GEMINI.md` and `GPT.md` point at it, so an agent looking for a file named after
-itself finds one and you still have a single copy to keep up to date.
+being configured. The guidance lives there and only there; `GEMINI.md` and
+`GPT.md` point at it, so an agent looking for a file named after itself finds
+one and you still have a single copy to keep up to date.
 
 Commit all of it. It travels with the extension, so anyone who clones the
 repository gets the same guidance with no setup.
