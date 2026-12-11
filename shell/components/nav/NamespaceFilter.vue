@@ -33,7 +33,6 @@ export default {
       isOpen:              false,
       filter:              '',
       hidden:              0,
-      total:               0,
       activeElement:       null,
       cachedFiltered:      [],
       NAMESPACE_FILTER_KINDS,
@@ -121,7 +120,7 @@ export default {
     },
 
     tooltip() {
-      if (this.isOpen || (this.total + this.hidden) === 0) {
+      if (this.isOpen || this.hidden === 0) {
         return null;
       }
 
@@ -427,52 +426,37 @@ export default {
     // Layout the content in the dropdown box to best use the space to show the selection
     layout() {
       this.$nextTick(() => {
-        // One we have re-rendered, see what we can fit in the control to show the selected namespaces
-        if (this.$refs.values) {
-          const container = this.$refs.values;
-          const overflow = container.scrollWidth > container.offsetWidth;
-          let hidden = 0;
+        const items = this.$refs.value || [];
 
-          const dropdown = this.$refs.dropdown;
-          // Remove padding and dropdown arrow size
-          const maxWidth = dropdown.offsetWidth - 20 - 24;
+        if (!items.length) {
+          this.hidden = 0;
 
-          // If we are overflowing, then allow some space for the +N indicator
-          const itemCount = this.$refs.value ? this.$refs.value.length : 0;
-          let currentWidth = 0;
-          let show = true;
-
-          this.total = 0;
-
-          for (let i = 0; i < itemCount; i++) {
-            const item = this.$refs.value[i];
-            let itemWidth = item.offsetWidth + 10;
-
-            // If this is the first item and we have overflow then add on some space for the +N
-            if (i === 0 && overflow) {
-              itemWidth += 40;
-            }
-
-            currentWidth += itemWidth;
-
-            if (show) {
-              if (i === 0) {
-                // Can't even fit the first item in
-                if (itemWidth > maxWidth) {
-                  show = false;
-                  this.total = this.value.length;
-                }
-              } else {
-                show = currentWidth < maxWidth;
-              }
-            }
-
-            hidden += show ? 0 : 1;
-            item.style.visibility = show ? 'visible' : 'hidden';
-          }
-
-          this.hidden = this.total > 0 ? 0 : hidden;
+          return;
         }
+
+        items.forEach((item) => {
+          item.style.maxWidth = '';
+        });
+
+        const maxWidth = this.$refs.dropdown.clientWidth - 20 - 24;
+        const contentWidth = items.reduce((width, item, i) => width + item.offsetWidth + (i > 0 ? 5 : 0), 0);
+        const availableWidth = Math.max(0, maxWidth - (items.length > 1 && contentWidth > maxWidth ? 40 : 0));
+
+        items[0].style.maxWidth = `${ availableWidth }px`;
+
+        let currentWidth = 0;
+        let hidden = 0;
+
+        items.forEach((item, i) => {
+          currentWidth += item.offsetWidth + (i > 0 ? 5 : 0);
+
+          const show = i === 0 || (hidden === 0 && currentWidth <= availableWidth);
+
+          hidden += show ? 0 : 1;
+          item.style.visibility = show ? 'visible' : 'hidden';
+        });
+
+        this.hidden = hidden;
       });
     },
     // Keyboard support
@@ -753,21 +737,15 @@ export default {
         class="ns-values"
       >
         <div
-          v-if="total"
-          ref="total"
-          data-testid="namespaces-values-total"
-          class="ns-value ns-abs"
-        >
-          {{ t('namespaceFilter.selected.label', { total }) }}
-        </div>
-        <div
           v-for="(ns, j) in value"
           ref="value"
           :key="ns.id"
           :data-testid="`namespaces-value-${j}`"
           class="ns-value"
         >
-          <div>{{ ns.label }}</div>
+          <div :title="ns.label">
+            {{ ns.label }}
+          </div>
           <!-- block user from removing the last selection if ns forced filtering is on -->
           <RcButton
             v-if="!namespaceFilterMode || value.length > 1"
@@ -935,10 +913,6 @@ export default {
 <style lang="scss" scoped>
   $ns_dropdown_size: 24px;
 
-  .ns-abs {
-    position: absolute;
-  }
-
   .ns-filter {
     width: 280px;
     display: inline-block;
@@ -998,6 +972,7 @@ export default {
     }
 
     .ns-chip-button {
+      flex-shrink: 0;
       min-height: 14px;
     }
 
@@ -1169,6 +1144,12 @@ export default {
           line-height: 20px;
           padding: 2px 5px;
           white-space: nowrap;
+          flex-shrink: 0;
+
+          > div {
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
 
           > i {
             margin-left: 5px;
