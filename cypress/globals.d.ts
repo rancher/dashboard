@@ -246,7 +246,7 @@ declare global {
 
       requestBase64Image(url: string): Chainable;
 
-      keyboardControls(triggerKeys: Partial<any>, count: number): Chainable<Element>;
+      keyboardControls(triggerKeys: Partial<any>, count?: number): Chainable<Element>;
 
       interceptAllRequests(verbs: Verbs, urls: string[], timeout: number): Chainable<string>;
 

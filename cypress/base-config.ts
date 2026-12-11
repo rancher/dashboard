@@ -124,6 +124,9 @@ const baseConfig = defineConfig({
   // numTestsKeptInMemory: 0 this reduces the long-run browser crashes that surface as
   // "Timed out waiting for the browser to connect" late in a 20+ spec job.
   manageBrowserMemory:   true,
+  // Cypress 16 changed the default from 10 to 0. Forms such as KeyValue debounce their updates, so typing
+  // without a delay can save a form before its last change has been applied
+  keystrokeDelay:        10,
   retries:               {
     runMode:  2,
     openMode: 0

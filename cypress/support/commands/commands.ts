@@ -23,7 +23,8 @@ Cypress.Commands.add('getId', (id: string, matcher: Matcher = ''): Cypress.Chain
 
 Cypress.Commands.add('keyboardControls', (triggerKeys: any = {}, count = 1) => {
   for (let i = 0; i < count; i++) {
-    cy.get('body').trigger('keydown', triggerKeys);
+    // `force` as Cypress 16's visibility check reports the 0 height body as hidden (the legacy check always treated it as visible)
+    cy.get('body').trigger('keydown', { ...triggerKeys, force: true });
   }
 });
 
