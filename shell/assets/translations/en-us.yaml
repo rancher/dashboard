@@ -2082,6 +2082,11 @@ cluster:
       secureBoot: Secure Boot
       enableEfi: Booting in EFI mode
       installGuestAgent: Install guest agent
+      os:
+        label: Operating System
+        linux: Linux
+        windows: Windows
+        windowsInfo: 'Windows machines join the cluster as workers only. The image must be a sysprepped Windows Server image with Cloudbase-Init, the QEMU guest agent and the Containers feature installed. Windows computer names have at most 15 characters, so the hostnames of a new Windows pool are truncated to 15 characters. [[Harvester]] CSI volumes cannot be mounted on Windows nodes.'
       tokenExpirationWarning: 'Warning: [[Harvester]] Cloud Credentials use an underlying authentication token that may have an expiry time - please see the following <a href="https://harvesterhci.io/kb/renew_harvester_cloud_credentials" target="_blank" rel="noopener nofollow">knowledge base article</a> for possible implications on management operations.'
   description:
     label: Cluster Description
@@ -2596,6 +2601,8 @@ cluster:
   banner:
     warning: 'This cluster contains a machineSelectorConfig, which this form does not fully support; use the YAML editor to manage the full configuration.'
     os: 'You are attempting to add a {newOS} worker node to a cluster with one or more {existingOS} worker nodes: some installed apps may need to be upgraded or removed.'
+    windowsCni: 'Windows machine pools need the Calico CNI, or Flannel on Kubernetes v1.29.2 or later. Change the Container Network on the Basics tab, or remove the Windows machine pools.'
+    windowsHarvesterCloudProvider: 'The [[Harvester]] cloud provider does not initialize Windows nodes yet: the machines of the Windows pools stay in Provisioning. Select another cloud provider on the Basics tab for clusters with Windows machine pools.'
     rke2-k3-reprovisioning: 'Making changes to cluster configuration may result in nodes reprovisioning. For more information see the <a href="{docsBase}/how-to-guides/new-user-guides/launch-kubernetes-with-rancher#launching-kubernetes-on-new-nodes-in-an-infrastructure-provider" target="_blank" rel="noopener nofollow">documentation</a>.'
     desiredNodeGroupWarning: There are 0 nodes available to run the cluster agent. The cluster will not become active until at least one node is available.
     haveArgInfo: Configuration information is not available for the selected Kubernetes version.  The options available on this screen will be limited; you may want to use the YAML editor.
@@ -2698,6 +2705,7 @@ cluster:
     configNotFound: "We could not find this machine pool's configuration. We recommend that you create a new cluster with the desired configuration."
     noPoolsDisclaimer: You do not have any machine pools defined, click the plus to add one.
     truncationPool: "Hostname truncation has been manually configured for this pool to {limit}"
+    truncationWindowsPool: "Hostnames of this Windows pool are truncated to {limit} characters, the maximum length of a Windows computer name"
     truncationCluster: "Hostname truncation has been manually configured for this cluster to {limit}"
 
     autoReplace:

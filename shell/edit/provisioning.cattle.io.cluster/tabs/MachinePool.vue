@@ -18,6 +18,10 @@ import {
   resumeMachinePoolAutoscaler
 } from '@shell/utils/autoscaler-utils';
 import { RcSeparator } from '@components/RcSeparator';
+import { VIRTUAL_HARVESTER_PROVIDER } from '@shell/config/types';
+
+// Windows (NetBIOS) computer names have at most 15 characters
+const NETBIOS_HOSTNAME_LENGTH = 15;
 
 export default {
 
@@ -112,6 +116,9 @@ export default {
 
       unhealthyNodeTimeoutInteger: 0,
 
+      // whether this form set the pool's hostname length limit for Windows (and should remove it for Linux)
+      windowsHostnameLengthLimitSet: false,
+
       validationErrors: [],
 
       MACHINE_POOL_VALIDATION,
@@ -148,7 +155,26 @@ export default {
     },
 
     isWindows() {
-      return this.value?.config?.os === 'windows';
+      const config = this.value?.config;
+
+      // vSphere names the guest OS field `os`, Harvester `guestOs`
+      return config?.os === 'windows' || config?.guestOs === 'windows';
+    },
+
+    /**
+     * The pool's hostname limit is the 15 characters a Harvester Windows pool needs; the form sets it, and the user has
+     * no control for it, so it is not reported as "manually configured".
+     */
+    isWindowsHostnameLengthLimit() {
+      return this.isWindows &&
+        this.provider === VIRTUAL_HARVESTER_PROVIDER &&
+        this.value.pool.hostnameLengthLimit === NETBIOS_HOSTNAME_LENGTH;
+    },
+
+    truncationPoolMessage() {
+      const limit = this.value.pool.hostnameLengthLimit;
+
+      return this.isWindowsHostnameLengthLimit ? this.t('cluster.machinePool.truncationWindowsPool', { limit }) : this.t('cluster.machinePool.truncationPool', { limit });
     },
 
     isAutoscalerFeatureEnabled() {
@@ -198,14 +224,20 @@ export default {
   },
 
   watch: {
-    isWindows(neu) {
-      if (neu) {
-        this.value.pool.etcdRole = false;
-        this.value.pool.controlPlaneRole = false;
-        this.value.pool.machineOS = 'windows';
-      } else {
-        this.value.pool.machineOS = 'linux';
-      }
+    isWindows: {
+      handler(neu) {
+        if (neu) {
+          this.value.pool.etcdRole = false;
+          this.value.pool.controlPlaneRole = false;
+          this.value.pool.machineOS = 'windows';
+          this.setWindowsHostnameLengthLimit(true);
+        } else if (this.value.pool.machineOS === 'windows') {
+          this.value.pool.machineOS = 'linux';
+          this.setWindowsHostnameLengthLimit(false);
+        }
+      },
+      // Also on init: a pool can start with a Windows config (for example a cloned cluster), which needs machineOS too.
+      immediate: true
     },
 
     validationErrors: {
@@ -249,6 +281,29 @@ export default {
   },
 
   methods: {
+    /**
+     * Windows cuts computer names to 15 characters (NetBIOS), so names of a pool's machines collide unless Rancher
+     * limits the hostnames. A new Harvester Windows pool always gets the limit on the pool itself: the cluster-wide
+     * "Truncate hostnames" option can only be set when the cluster is created, and can be unticked again before saving.
+     */
+    setWindowsHostnameLengthLimit(isWindows) {
+      const pool = this.value.pool;
+
+      if (this.provider !== VIRTUAL_HARVESTER_PROVIDER || !this.value.create) {
+        return;
+      }
+
+      if (isWindows) {
+        if (!pool.hostnameLengthLimit) {
+          pool.hostnameLengthLimit = NETBIOS_HOSTNAME_LENGTH;
+          this.windowsHostnameLengthLimitSet = true;
+        }
+      } else if (this.windowsHostnameLengthLimitSet) {
+        delete pool.hostnameLengthLimit;
+        this.windowsHostnameLengthLimitSet = false;
+      }
+    },
+
     parseDuration(duration) {
       // The back end stores the timeout in Duration format, for example, "42d31h10m30s".
       // Here we convert that string to an integer and return the duration as seconds.
@@ -337,7 +392,7 @@ export default {
       color="info"
     >
       <div class="text">
-        {{ t('cluster.machinePool.truncationPool', { limit: value.pool.hostnameLengthLimit }) }}
+        {{ truncationPoolMessage }}
       </div>
     </Banner>
     <div class="row">

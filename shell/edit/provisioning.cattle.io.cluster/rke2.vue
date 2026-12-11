@@ -21,6 +21,7 @@ import {
   SECRET,
   HCI,
   CATALOG,
+  VIRTUAL_HARVESTER_PROVIDER,
 } from '@shell/config/types';
 import { _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
 
@@ -624,20 +625,50 @@ export default {
       const { linuxWorkerCount, windowsWorkerCount } = this.value?.mgmt?.status || {};
 
       if (!windowsWorkerCount) {
-        if (!!this.machinePools?.find((pool) => {
-          return pool?.config?.os === 'windows';
-        })) {
+        if (!!this.machinePools?.find((pool) => this.machinePoolOS(pool) === 'windows')) {
           return this.t('cluster.banner.os', { newOS: 'Windows', existingOS: 'Linux' });
         }
       } else if (!linuxWorkerCount) {
-        if (this.machinePools.find((pool) => {
-          return pool?.config?.os === 'linux';
-        })) {
+        if (this.machinePools?.find((pool) => this.machinePoolOS(pool) === 'linux')) {
           return this.t('cluster.banner.os', { newOS: 'Linux', existingOS: 'Windows' });
         }
       }
 
       return null;
+    },
+
+    windowsMachinePools() {
+      return (this.machinePools || []).filter((pool) => !pool.remove && this.machinePoolOS(pool) === 'windows');
+    },
+
+    /**
+     * Cluster settings that Windows machines can't work with, shown while the cluster has a Windows machine pool.
+     */
+    windowsPoolWarnings() {
+      if (!this.windowsMachinePools.length) {
+        return [];
+      }
+
+      const out = [];
+      const cni = this.serverConfig?.cni;
+      const version = this.value?.spec?.kubernetesVersion;
+      const oldFlannel = cni === 'flannel' && semver.valid(version) && semver.lt(version, 'v1.29.2');
+
+      // The same rule as the cluster model's supportsWindows
+      if (oldFlannel || (cni && cni !== 'calico' && cni !== 'flannel')) {
+        out.push(this.t('cluster.banner.windowsCni'));
+      }
+
+      // The Harvester cloud provider does not initialize Windows nodes (harvester/cloud-provider-harvester#151), so
+      // their machines stay in Provisioning.
+      if (
+        this.agentConfig?.['cloud-provider-name'] === HARVESTER &&
+        this.windowsMachinePools.some((pool) => pool.config?.guestOs === 'windows')
+      ) {
+        out.push(this.t('cluster.banner.windowsHarvesterCloudProvider'));
+      }
+
+      return out;
     },
 
     showForm() {
@@ -1844,6 +1875,24 @@ export default {
     },
     get,
 
+    /**
+     * The guest OS of a machine pool: vSphere names the field `os`, Harvester `guestOs`. A Harvester pool without a
+     * guest OS is a Linux pool. Other providers have no guest OS field.
+     */
+    machinePoolOS(pool) {
+      const config = pool?.config;
+
+      if (config?.os) {
+        return config.os;
+      }
+
+      if (this.provider === VIRTUAL_HARVESTER_PROVIDER && config) {
+        return config.guestOs || 'linux';
+      }
+
+      return undefined;
+    },
+
     setHarvesterDefaultCloudProvider() {
       if (this.isHarvesterDriver &&
         this.mode === _CREATE &&
@@ -2149,6 +2198,14 @@ export default {
           color="error"
         >
           {{ appsOSWarning }}
+        </Banner>
+        <Banner
+          v-for="(warning, i) in windowsPoolWarnings"
+          :key="`windows-pool-warning-${ i }`"
+          color="warning"
+          data-testid="windows-pool-warning"
+        >
+          {{ warning }}
         </Banner>
         <div class="span-12">
           <component
