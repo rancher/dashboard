@@ -119,7 +119,7 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
       cy.wait('@getSecretsInitialLoad').its('response.statusCode').should('eq', 200);
 
       // Advanced info step
-      gitRepoCreatePage.gitAuthSelectOrCreate().createSSHAuth('test1', 'test1', 'KNOWN_HOSTS');
+      gitRepoCreatePage.gitAuthSelectOrCreate().createBasicAuth('test1', 'test1');
       gitRepoCreatePage.helmAuthSelectOrCreate().createBasicAuth('test', 'test');
       gitRepoCreatePage.setHelmRepoURLRegex(helmRepoURLRegex);
       // #Percy tests
@@ -144,7 +144,6 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
       let gitSecretName = '';
       let helmSecretName = '';
 
-      // Intercept 2nd interceptSecret call - Git SSH secret creation, see https://docs.cypress.io/api/commands/intercept#Interception-lifecycle
       cy.wait('@interceptSecret').then(({ request, response }) => {
         gitSecretName = response.body.metadata.name;
 
@@ -168,7 +167,7 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
         gitRepoCreateRequest.metadata.namespace = workspace;
         gitRepoCreateRequest.metadata.labels['fleet.cattle.io/created-by-user-id'] = adminUserId;
         gitRepoCreateRequest.spec.helmSecretName = helmSecretName;
-        gitRepoCreateRequest.spec.clientSecretName = gitSecretName; // Git SSH credentials
+        gitRepoCreateRequest.spec.clientSecretName = gitSecretName;
         gitRepoCreateRequest.spec.pollingInterval = '13s';
 
         expect(response.statusCode).to.eq(201);
@@ -241,6 +240,63 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
           expect(request.body.data).to.have.property('github_app_private_key', btoa(privateKey));
         });
       });
+    });
+
+    it('offers git authentication that matches the repository URL and warns when the selection no longer matches', () => {
+      const sshCreate = 'Create an SSH Key Secret';
+      const basicCreate = 'Create an HTTP Basic Auth Secret';
+      const githubAppCreate = 'Create a GitHub App Auth Secret';
+      const gitAuth = () => gitRepoCreatePage.gitAuthSelectOrCreate();
+      const createEditView = () => gitRepoCreatePage.resourceDetail().createEditView();
+
+      cy.intercept('GET', '/v1/secrets?*').as('getSecretsInitialLoad');
+
+      listPage.goTo();
+      listPage.waitForPage();
+      headerPo.selectWorkspace(workspace);
+
+      gitRepoCreatePage.goTo();
+      gitRepoCreatePage.waitForPage();
+
+      cy.createE2EResourceName('git-repo-auth-url').then((name) => {
+        createEditView().nameNsDescription().name().set(name);
+        createEditView().nextPage();
+      });
+
+      LabeledInputPo.byLabel(cy.get('body'), 'Repository URL', LONG_TIMEOUT_OPT).checkVisible();
+      gitRepoCreatePage.setGitRepoUrl('git@github.com:rancher/fleet-examples.git');
+      createEditView().nextPage();
+      createEditView().nextPage();
+
+      cy.wait('@getSecretsInitialLoad').its('response.statusCode').should('eq', 200);
+
+      gitAuth().authSelect().toggle();
+      gitAuth().authSelect().getOptionsAsStrings().then((options) => {
+        expect(options).to.include(sshCreate);
+        expect(options).not.to.include(basicCreate);
+        expect(options).not.to.include(githubAppCreate);
+      });
+      gitAuth().authSelect().clickOptionWithLabel(sshCreate);
+      gitAuth().setSSHSecret('private-key', 'public-key', 'KNOWN_HOSTS');
+      gitAuth().mismatchWarning().should('not.exist');
+
+      createEditView().previousPage();
+      createEditView().previousPage();
+      gitRepoCreatePage.setGitRepoUrl('https://github.com/rancher/fleet-examples.git');
+      createEditView().nextPage();
+      createEditView().nextPage();
+
+      gitAuth().authSelect().checkOptionSelected(sshCreate);
+      gitAuth().mismatchWarning().should('be.visible');
+      gitAuth().authSelect().toggle();
+      gitAuth().authSelect().getOptionsAsStrings().then((options) => {
+        expect(options).to.include(basicCreate);
+        expect(options).to.include(githubAppCreate);
+      });
+      gitAuth().authSelect().clickOptionWithLabel(basicCreate);
+      gitAuth().mismatchWarning().should('not.exist');
+      gitAuth().authSelect().toggle();
+      gitAuth().authSelect().getOptionsAsStrings().should('not.include', sshCreate);
     });
 
     it('check table headers are available in list and details view', { tags: ['@adminUser'] }, function() {

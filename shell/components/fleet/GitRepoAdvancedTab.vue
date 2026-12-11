@@ -78,6 +78,10 @@ defineProps({
   isBasicAuthSelected: {
     type:     Boolean,
     required: true,
+  },
+  gitAuthTypes: {
+    type:    Array,
+    default: null,
   }
 });
 
@@ -158,6 +162,8 @@ const validatePollingInterval = () => {
       :cache-secrets="true"
       :show-ssh-known-hosts="true"
       :allow-github-app="true"
+      :matching-auth-types="gitAuthTypes"
+      mismatch-warning-key="fleet.gitRepo.auth.gitUrlMismatch"
       :is-github-dot-com-repository="isGithubDotComRepository"
       @update:value="updateAuth($event, 'clientSecretName')"
       @inputauthval="updateCachedAuthVal($event, 'clientSecretName')"

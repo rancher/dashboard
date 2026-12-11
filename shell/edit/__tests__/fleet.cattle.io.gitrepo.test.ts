@@ -6,6 +6,7 @@ import GitRepo from '@shell/models/fleet.cattle.io.gitrepo';
 import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
 import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
+import GitRepoAdvancedTab from '@shell/components/fleet/GitRepoAdvancedTab.vue';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
 const mockPolicyDefaults = getFleetPolicyDefaults as jest.Mock;
@@ -461,5 +462,51 @@ describe('view: fleet.cattle.io.gitrepo, the credential a policy defaults to - s
     await wrapper.vm.applyPolicyDefaults();
 
     expect(wrapper.vm.value.spec.clientSecretName).toBeFalsy();
+  });
+});
+
+describe('view: fleet.cattle.io.gitrepo, git auth types offered for the repository URL - should', () => {
+  it.each([
+    ['https://github.com/rancher/fleet-examples.git', [AUTH_TYPE._BASIC, AUTH_TYPE._GITHUB_APP]],
+    ['http://example.com/repo.git', [AUTH_TYPE._BASIC, AUTH_TYPE._GITHUB_APP]],
+    ['HTTPS://example.com/repo.git', [AUTH_TYPE._BASIC, AUTH_TYPE._GITHUB_APP]],
+    ['  https://example.com/repo.git ', [AUTH_TYPE._BASIC, AUTH_TYPE._GITHUB_APP]],
+    ['https://user@example.com:8443/repo.git', [AUTH_TYPE._BASIC, AUTH_TYPE._GITHUB_APP]],
+    ['git@github.com:rancher/fleet-examples.git', [AUTH_TYPE._SSH]],
+    ['github.com:rancher/fleet-examples.git', [AUTH_TYPE._SSH]],
+    ['ssh://git@github.com/rancher/fleet-examples.git', [AUTH_TYPE._SSH]],
+    ['SSH://git@example.com:2222/repo.git', [AUTH_TYPE._SSH]],
+    ['git://example.com/repo.git', null],
+    ['github.com/rancher/fleet-examples', null],
+    ['https://', null],
+    ['', null],
+    [undefined, null],
+  ])('for %p offer %p', (repo, expected) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }, { spec: { repo } }));
+
+    expect(wrapper.vm.gitAuthTypes).toStrictEqual(expected);
+  });
+
+  it.each([
+    [_CREATE, () => mockComputed.steps()],
+    [_VIEW, () => ['stepMetadata', 'stepRepo', 'stepTarget', 'stepAdvanced'].map((name) => ({ ...mockComputed.steps()[0], name }))],
+  ])('pass the git auth types to the advanced tab in mode %p', (mode, steps) => {
+    const setup = initGitRepo({ mode }, { spec: { repo: 'git@github.com:rancher/fleet-examples.git' } });
+    const wrapper = mount(GitRepoComponent, {
+      ...setup,
+      computed: { ...setup.computed, steps },
+      global:   {
+        ...setup.global,
+        stubs: {
+          GitRepoTargetTab:     true,
+          GitRepoRepositoryTab: true,
+          GitRepoMetadataTab:   true,
+          Tabbed:               { template: '<div><slot /></div>' },
+          Tab:                  { template: '<div><slot /></div>' },
+        }
+      },
+    });
+
+    expect(wrapper.findComponent(GitRepoAdvancedTab).props('gitAuthTypes')).toStrictEqual([AUTH_TYPE._SSH]);
   });
 });
