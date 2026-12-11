@@ -204,4 +204,37 @@ describe('Registries for RKE2', { tags: ['@manager', '@adminUser'] }, () => {
         ));
     });
   });
+
+  it('6921: Should require Registry Hostname when Mirror Endpoints are entered', function() {
+    const clusterList = new ClusterManagerListPagePo();
+    const createCustomClusterPage = new ClusterManagerCreateRke2CustomPagePo();
+
+    clusterList.goTo();
+
+    clusterList.checkIsCurrentPage();
+    clusterList.createCluster();
+
+    createCustomClusterPage.waitForPage();
+
+    createCustomClusterPage.selectCustom(0);
+
+    createCustomClusterPage.nameNsDescription().name().set(this.clusterName);
+    createCustomClusterPage.clusterConfigurationTabs().clickTabWithSelector('[data-testid="btn-registry"]');
+    createCustomClusterPage.registries().clickShowAdvanced();
+
+    const mirrors = createCustomClusterPage.registries().registryMirrors();
+
+    createCustomClusterPage.resourceDetail().createEditView().createButton().expectToBeEnabled();
+
+    mirrors.addRegistryMirrorEndpoints(0, 'https://mirror.example.com:5000');
+
+    mirrors.registryMirrorHost(0).getAttributeValue('aria-required').should('eq', 'true');
+    mirrors.registryMirrorHost(0).getAttributeValue('aria-invalid').should('eq', 'true');
+    createCustomClusterPage.resourceDetail().createEditView().createButton().expectToBeDisabled();
+
+    mirrors.addRegistryMirrorHost(0, registryHost);
+
+    mirrors.registryMirrorHost(0).getAttributeValue('aria-invalid').should('be.undefined');
+    createCustomClusterPage.resourceDetail().createEditView().createButton().expectToBeEnabled();
+  });
 });
