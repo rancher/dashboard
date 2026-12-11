@@ -16,7 +16,7 @@ export default class PromptRemove extends ComponentPo {
   }
 
   confirmText() {
-    return this.self().find('.confirm-text');
+    return this.self().find('[data-testid="prompt-remove-confirm-text"]');
   }
 
   remove() {
@@ -32,7 +32,7 @@ export default class PromptRemove extends ComponentPo {
   }
 
   background() {
-    return this.self().closest('.modal-overlay');
+    return this.self().closest('[data-testid="modal-overlay"]');
   }
 
   // Get the warning message

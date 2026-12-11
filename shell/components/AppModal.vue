@@ -238,6 +238,7 @@ export default defineComponent({
       <div
         class="modal-overlay"
         :data-modal="name"
+        data-testid="modal-overlay"
         @mousedown.capture="recordPressOrigin"
         @click="handleClickOutside"
       >

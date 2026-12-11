@@ -12,12 +12,9 @@ describe('Modal dismissal', { tags: ['@components', '@adminUser'] }, () => {
 
   let namespaceName: string;
 
-  const ensureNamespace = (name: string) => cy.request({ url: `${ Cypress.env('api') }/v1/namespaces/${ name }`, failOnStatusCode: false })
-    .then((resp) => {
-      if (resp.status === 404) {
-        cy.createNamespace(name);
-      }
-    });
+  const ensureNamespace = (name: string) => cy.createRancherResource('v1', 'namespaces', { type: 'namespace', metadata: { name } }, false)
+    .its('status')
+    .should('be.oneOf', [201, 409]);
 
   before(() => {
     cy.createE2EResourceName('modal-dismissal').then((name) => {
@@ -29,6 +26,7 @@ describe('Modal dismissal', { tags: ['@components', '@adminUser'] }, () => {
     if (namespaceName) {
       cy.login();
       cy.deleteRancherResource('v1', 'namespaces', namespaceName, false);
+      cy.waitForRancherResource('v1', 'namespaces', namespaceName, (resp) => resp?.status === 404, 20, { failOnStatusCode: false });
     }
   });
 
@@ -74,9 +72,7 @@ describe('Modal dismissal', { tags: ['@components', '@adminUser'] }, () => {
     });
 
     it('stays open and keeps its YAML when a press in the editor is released on the background', () => {
-      importYaml().importYamlEditor().self().find('.cm-line')
-        .first()
-        .realMouseDown();
+      importYaml().importYamlEditor().self().realMouseDown();
       importYaml().background().realMouseUp({ position: 'topLeft' });
 
       importYaml().checkVisible();

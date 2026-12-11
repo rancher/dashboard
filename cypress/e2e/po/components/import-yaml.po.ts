@@ -31,6 +31,6 @@ export class ImportYamlPo extends ComponentPo {
   }
 
   background() {
-    return this.self().closest('.rc-modal-overlay');
+    return this.self().closest('[data-testid="rc-modal-overlay"]');
   }
 }
