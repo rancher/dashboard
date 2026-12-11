@@ -8,9 +8,18 @@ import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
 import { createStore } from 'vuex';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 import { CATALOG } from '@shell/config/labels-annotations';
+import { fetchHelmOpChartDefaults, findCatalogChart } from '@shell/utils/fleet-chart-defaults';
+import { SOURCE_TYPE } from '@shell/config/product/fleet';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
 const mockPolicyDefaults = getFleetPolicyDefaults as jest.Mock;
+
+jest.mock('@shell/utils/fleet-chart-defaults', () => ({
+  fetchHelmOpChartDefaults: jest.fn(() => Promise.resolve(null)),
+  findCatalogChart:         jest.fn(() => Promise.resolve(null)),
+}));
+const mockFetchChartDefaults = fetchHelmOpChartDefaults as jest.Mock;
+const mockFindCatalogChart = findCatalogChart as jest.Mock;
 
 const mockStore = {
   dispatch: jest.fn(),
@@ -624,5 +633,218 @@ describe('view: fleet.cattle.io.helmop, the credential a policy defaults to - sh
     await applyDefaults(_CREATE, {}, true);
 
     expect(mockPolicyDefaults).not.toHaveBeenCalled();
+  });
+});
+
+describe('view: fleet.cattle.io.helmop, the chart defaults - should', () => {
+  const helm = {
+    repo: 'https://charts.example.com', chart: 'nginx', version: '1.0.0'
+  };
+  const chartDefaults = { replicaCount: 1 };
+  let wrapper: any;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockFetchChartDefaults.mockReset();
+    mockFetchChartDefaults.mockResolvedValue(chartDefaults);
+  });
+
+  afterEach(() => {
+    wrapper?.unmount();
+    wrapper = undefined;
+    jest.useRealTimers();
+  });
+
+  const mountHelmOp = (spec: any = { helm: { ...helm } }, appCollection = false) => {
+    const mountOptions: any = initHelmOp({ mode: _EDIT, realMode: _EDIT }, { spec });
+
+    mountOptions.computed = {
+      ...mountOptions.computed,
+      diffMode: () => 'unified',
+      steps:    () => [{
+        name: 'values', title: 'title', label: 'label', subtext: 'subtext', descriptionKey: 'description', ready: true, weight: 1
+      }],
+    };
+    mountOptions.global = { ...mountOptions.global, stubs: { HelmOpValuesTab: true } };
+
+    if (appCollection) {
+      mountOptions.props.value.metadata = { namespace: 'fleet-default', annotations: { [CATALOG.SUSE_APP_COLLECTION]: 'true' } };
+    }
+
+    wrapper = mount(HelmOpComponent, mountOptions);
+
+    return wrapper;
+  };
+
+  const fetchesOf = (form: any) => mockFetchChartDefaults.mock.calls.filter((call) => call[2] === form.vm.value.spec.helm);
+
+  it('fetch them once mounted and pass them to the values editor', async() => {
+    mountHelmOp();
+
+    expect(wrapper.vm.chartDefaultsLoading).toBe(true);
+
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(fetchesOf(wrapper)).toStrictEqual([[mockStore, SOURCE_TYPE.REPO, wrapper.vm.value.spec.helm, '']]);
+    expect(wrapper.vm.chartDefaultsLoading).toBe(false);
+
+    const valuesTab = wrapper.findComponent({ name: 'HelmOpValuesTab' });
+
+    expect(valuesTab.props('chartDefaults')).toStrictEqual(chartDefaults);
+    expect(valuesTab.props('chartDefaultsLoading')).toBe(false);
+  });
+
+  it.each([
+    ['repository URL', 'repo', 'https://other.example.com'],
+    ['chart', 'chart', 'redis'],
+    ['version', 'version', '2.0.0'],
+  ])('fetch them again once the %s stops changing', async(_, key, value) => {
+    mountHelmOp();
+
+    await jest.advanceTimersByTimeAsync(0);
+    wrapper.vm.value.spec.helm[key] = `${ value }-typing`;
+    await jest.advanceTimersByTimeAsync(100);
+
+    expect(wrapper.vm.chartDefaults).toStrictEqual(chartDefaults);
+    expect(wrapper.vm.chartDefaultsLoading).toBe(false);
+
+    wrapper.vm.value.spec.helm[key] = value;
+    await jest.advanceTimersByTimeAsync(499);
+
+    expect(fetchesOf(wrapper)).toHaveLength(1);
+
+    await jest.advanceTimersByTimeAsync(1);
+
+    expect(fetchesOf(wrapper)).toHaveLength(2);
+    expect(wrapper.vm.value.spec.helm[key]).toStrictEqual(value);
+    expect(wrapper.vm.chartDefaultsLoading).toBe(false);
+  });
+
+  it('fetch them again when the source type changes', async() => {
+    mountHelmOp();
+
+    await jest.advanceTimersByTimeAsync(0);
+    wrapper.vm.onSourceTypeSelect(SOURCE_TYPE.OCI);
+    await jest.advanceTimersByTimeAsync(500);
+
+    expect(fetchesOf(wrapper).pop()?.[1]).toStrictEqual(SOURCE_TYPE.OCI);
+  });
+
+  it('not fetch them again when the credential of a bundle not from the App Collection changes', async() => {
+    mountHelmOp();
+
+    await jest.advanceTimersByTimeAsync(0);
+    wrapper.vm.value.spec.helmSecretName = 'other-secret';
+    await jest.advanceTimersByTimeAsync(500);
+
+    expect(fetchesOf(wrapper)).toHaveLength(1);
+  });
+
+  it('ask for the App Collection repository named after its credential', async() => {
+    mountHelmOp({ helm: { ...helm }, helmSecretName: 'fleet-default/fleet-appco-auth-abc12' }, true);
+
+    await jest.advanceTimersByTimeAsync(500);
+
+    expect(fetchesOf(wrapper).pop()).toStrictEqual([mockStore, SOURCE_TYPE.OCI, wrapper.vm.value.spec.helm, 'fleet-appco-repo-abc12']);
+  });
+
+  it('pass them to the App Collection sections', async() => {
+    mountHelmOp({ helm: { ...helm }, helmSecretName: 'fleet-default/fleet-appco-auth-abc12' }, true);
+
+    await jest.advanceTimersByTimeAsync(500);
+
+    expect(wrapper.vm.appCoConfigProps).toStrictEqual(expect.objectContaining({ chartDefaults, chartDefaultsLoading: false }));
+  });
+
+  it('wait for the App Collection chart list, which loads the same repository', async() => {
+    let resolveCharts: (value: null) => void = () => {};
+
+    mockFindCatalogChart.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveCharts = resolve;
+    }));
+    mountHelmOp({ helm: { ...helm }, helmSecretName: 'fleet-default/fleet-appco-auth-abc12' }, true);
+
+    await jest.advanceTimersByTimeAsync(1000);
+
+    expect(fetchesOf(wrapper)).toHaveLength(0);
+
+    resolveCharts(null);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(fetchesOf(wrapper).length).toBeGreaterThan(0);
+  });
+
+  it('drop the ones that arrive after the chart changed', async() => {
+    let resolveFetch: (value: object) => void = () => {};
+
+    mockFetchChartDefaults.mockImplementation(() => new Promise((resolve) => {
+      resolveFetch = resolve;
+    }));
+    mountHelmOp();
+
+    await jest.advanceTimersByTimeAsync(0);
+    wrapper.vm.value.spec.helm.version = '2.0.0';
+    resolveFetch(chartDefaults);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(wrapper.vm.chartDefaults).toBeNull();
+    expect(wrapper.vm.chartDefaultsLoading).toBe(true);
+  });
+
+  it('clear them when they cannot be fetched for the new chart', async() => {
+    mountHelmOp();
+
+    await jest.advanceTimersByTimeAsync(0);
+    mockFetchChartDefaults.mockResolvedValue(null);
+    wrapper.vm.value.spec.helm.chart = 'unknown';
+    await jest.advanceTimersByTimeAsync(500);
+
+    expect(wrapper.vm.chartDefaults).toBeNull();
+    expect(wrapper.vm.chartDefaultsLoading).toBe(false);
+  });
+
+  it('not fetch them again after the form is closed', async() => {
+    mountHelmOp();
+
+    const helmSpec = wrapper.vm.value.spec.helm;
+
+    await jest.advanceTimersByTimeAsync(0);
+    helmSpec.version = '2.0.0';
+    await jest.advanceTimersByTimeAsync(100);
+    wrapper.unmount();
+    wrapper = undefined;
+    await jest.advanceTimersByTimeAsync(500);
+
+    expect(mockFetchChartDefaults.mock.calls.filter((call) => call[2] === helmSpec)).toHaveLength(1);
+  });
+});
+
+describe('view: fleet.cattle.io.helmop, the App Collection chart list - should', () => {
+  beforeEach(() => {
+    mockFindCatalogChart.mockReset();
+  });
+
+  const mountHelmOp = (helm: object) => mount(HelmOpComponent, initHelmOp({ mode: _EDIT, realMode: _EDIT }, { spec: { helm } }));
+
+  it('list the versions of the chart', async() => {
+    const versions = [{ version: '1.0.0' }];
+    const wrapper: any = mountHelmOp({ chart: 'nginx' });
+
+    mockFindCatalogChart.mockResolvedValue({ versions, deprecated: true });
+    await wrapper.vm.fetchAppCoCharts('appco-repo');
+
+    expect(mockFindCatalogChart).toHaveBeenCalledWith(mockStore, 'appco-repo', 'nginx');
+    expect(wrapper.vm.appCoChartEntries).toStrictEqual({ nginx: versions });
+    expect(wrapper.vm.appCoChartDeprecated).toBe(true);
+    expect(wrapper.vm.appCoChartsLoading).toBe(false);
+  });
+
+  it('not look for a chart when none is chosen', async() => {
+    const wrapper: any = mountHelmOp({});
+
+    await wrapper.vm.fetchAppCoCharts('appco-repo');
+
+    expect(mockFindCatalogChart).not.toHaveBeenCalled();
+    expect(wrapper.vm.appCoChartEntries).toStrictEqual({});
   });
 });
