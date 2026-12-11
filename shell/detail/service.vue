@@ -12,6 +12,7 @@ import { CATTLE_PUBLIC_ENDPOINTS } from '@shell/config/labels-annotations';
 import { KEY, VALUE } from '@shell/config/table-headers';
 import { POD } from '@shell/config/types';
 import { findBy } from '@shell/utils/array';
+import { podTableHeaders } from '@shell/utils/pod';
 
 export default {
   emits: ['input'],
@@ -91,9 +92,7 @@ export default {
 
     return {
       servicePortInfoHeaders,
-      podTableHeaders: this.$store.getters['type-map/headersFor'](
-        this.$store.getters['cluster/schemaFor'](POD)
-      ),
+      podTableHeaders:            podTableHeaders(this.$store.getters, this.$store.getters['cluster/schemaFor'](POD)),
       serviceSelectorInfoHeaders: [
         {
           ...KEY,
