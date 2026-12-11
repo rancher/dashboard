@@ -42,8 +42,12 @@ describe('Settings', { testIsolation: false }, () => {
     // countdown logs the user out client-side. With testIsolation off, that logged-out state then
     // cascades into every following test in this spec ("side-menu not found"). Force a fresh session so
     // a failure in this one test cannot poison the rest of the spec (a no-op cost when it passed).
+    // It waits for the new page's preferences: Cypress drops an intercepted request still pending when the next test
+    // starts, and without them the app opens the release welcome modal over the rest of the spec.
     if (this.currentTest?.title?.includes('Inactivity')) {
+      cy.intercept('GET', '/v1/userpreferences*').as('sessionPreferences');
       cy.login(undefined, undefined, false);
+      cy.wait('@sessionPreferences');
     }
   });
 

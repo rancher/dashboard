@@ -25,8 +25,9 @@ interface SavableConfig extends TableConfiguration {
 export function useGlobalTableViews(resourceType: () => string, page: () => string | null = () => null) {
   const store = useStore();
 
-  // A host without the upstream store, eg a standalone product, has no shared views
-  const schema = computed(() => store.getters['management/schemaFor']?.(TYPE));
+  // A host without the upstream store, eg a standalone product, has no shared views. Nor does a list still shown while
+  // logging out empties the store, where the store's default lookup throws
+  const schema = computed(() => store.getters['management/schemaFor']?.(TYPE, false, false));
 
   /** Whether the shared views are in: none to load counts, so a list without them doesn't wait */
   const loaded = computed(() => !schema.value || !!store.getters['management/haveAll'](TYPE));

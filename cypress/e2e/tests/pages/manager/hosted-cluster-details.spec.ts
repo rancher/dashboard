@@ -201,6 +201,7 @@ describe('Hosted Cluster Details', { tags: ['@manager', '@adminUser'] }, () => {
     // ensure the node pool tab is the first tab
     aksDetailsPage.nodePoolTable().self().should('be.visible');
     cy.wait('@mgmtNodesGet');
+    aksDetailsPage.nodePoolTable().sortableTable().noRowsShouldNotExist();
     aksDetailsPage.nodePoolTable().sortableTable().rowCount().should('eq', 2);
 
     // node pool table should offer grouping by pool
@@ -237,6 +238,7 @@ describe('Hosted Cluster Details', { tags: ['@manager', '@adminUser'] }, () => {
     // ensure the node pool tab is the first tab
     eksDetailsPage.nodePoolTable().self().should('be.visible');
     cy.wait('@mgmtNodesGet');
+    eksDetailsPage.nodePoolTable().sortableTable().noRowsShouldNotExist();
     eksDetailsPage.nodePoolTable().sortableTable().rowCount().should('eq', 3);
 
     // node pool table should offer grouping by pool
@@ -271,6 +273,7 @@ describe('Hosted Cluster Details', { tags: ['@manager', '@adminUser'] }, () => {
     // ensure the node pool tab is the first tab
     gkeDetailsPage.nodePoolTable().self().should('be.visible');
     cy.wait('@mgmtNodesGet');
+    gkeDetailsPage.nodePoolTable().sortableTable().noRowsShouldNotExist();
     gkeDetailsPage.nodePoolTable().sortableTable().rowCount().should('eq', 2);
 
     // node pool table should offer grouping by pool

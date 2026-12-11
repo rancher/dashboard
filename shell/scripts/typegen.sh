@@ -3,6 +3,13 @@
 SCRIPT_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 BASE_DIR="$(git rev-parse --show-toplevel)"
 SHELL_DIR=$BASE_DIR/shell
+RUNS_DIR=$(mktemp -d)
+
+# Each tsc run takes up to ~750MB, so at most four go at once
+TSC_JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+if [ ${TSC_JOBS} -gt 4 ]; then
+  TSC_JOBS=4
+fi
 
 echo "Generating typescript definitions"
 
@@ -11,48 +18,68 @@ mkdir -p ${SHELL_DIR}/tmp
 
 echo "Generating ..."
 
+# Each tsc run below writes to a directory of its own so that the runs can go in parallel. The
+# directories are merged in the order the runs are listed, so a declaration that more than one run
+# emits ends up as the last of them wrote it, just as when the runs went one after another
+TSC_RUNS=()
+
+tscDeclarations() {
+  local outDir=$1
+  shift
+
+  TSC_RUNS+=("$(printf '%s/%03d' ${RUNS_DIR} ${#TSC_RUNS[@]})/${outDir} $*")
+}
+
 # utils
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/utils/*.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/utils > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/utils/validators/*.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/utils/validators > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/utils/crypto/*.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/utils/crypto > /dev/null
+tscDeclarations utils ${SHELL_DIR}/utils/*.js
+tscDeclarations utils/validators ${SHELL_DIR}/utils/validators/*.js
+tscDeclarations utils/crypto ${SHELL_DIR}/utils/crypto/*.js
 
 # config
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/config/query-params.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/config > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/config/table-headers.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/config > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/config/types.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/config > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/config/labels-annotations.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/config > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/config/version.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/config > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/config/product/*.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/config/product > /dev/null
+tscDeclarations config ${SHELL_DIR}/config/query-params.js
+tscDeclarations config ${SHELL_DIR}/config/table-headers.js
+tscDeclarations config ${SHELL_DIR}/config/types.js
+tscDeclarations config ${SHELL_DIR}/config/labels-annotations.js
+tscDeclarations config ${SHELL_DIR}/config/version.js
+tscDeclarations config/product ${SHELL_DIR}/config/product/*.js
 
 # # store
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/store/features.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/store > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/store/plugins.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/store > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/store/prefs.ts --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/store > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/store/store-types.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/store > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/store/type-map.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/store > /dev/null
+tscDeclarations store ${SHELL_DIR}/store/features.js
+tscDeclarations store ${SHELL_DIR}/store/plugins.js
+tscDeclarations store ${SHELL_DIR}/store/prefs.ts
+tscDeclarations store ${SHELL_DIR}/store/store-types.js
+tscDeclarations store ${SHELL_DIR}/store/type-map.js
 
 # # plugins
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/plugins/i18n.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/ > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/plugins/dashboard-store/index.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/plugins/dashboard-store/ > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/plugins/dashboard-store/normalize.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/plugins/dashboard-store/ > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/plugins/dashboard-store/resource-class.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/plugins/dashboard-store/ > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/plugins/dashboard-store/classify.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/plugins/dashboard-store/ > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/plugins/dashboard-store/actions.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/plugins/dashboard-store/ > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/plugins/steve/steve-class.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/plugins/steve/ > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/plugins/steve/hybrid-class.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/plugins/steve/ > /dev/null
+tscDeclarations . ${SHELL_DIR}/plugins/i18n.js
+tscDeclarations plugins/dashboard-store ${SHELL_DIR}/plugins/dashboard-store/index.js
+tscDeclarations plugins/dashboard-store ${SHELL_DIR}/plugins/dashboard-store/normalize.js
+tscDeclarations plugins/dashboard-store ${SHELL_DIR}/plugins/dashboard-store/resource-class.js
+tscDeclarations plugins/dashboard-store ${SHELL_DIR}/plugins/dashboard-store/classify.js
+tscDeclarations plugins/dashboard-store ${SHELL_DIR}/plugins/dashboard-store/actions.js
+tscDeclarations plugins/steve ${SHELL_DIR}/plugins/steve/steve-class.js
+tscDeclarations plugins/steve ${SHELL_DIR}/plugins/steve/hybrid-class.js
 
 # # mixins
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/mixins/create-edit-view/index.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/mixins/create-edit-view > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/mixins/resource-fetch.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/mixins > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/mixins/resource-fetch-namespaced.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/mixins > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/mixins/resource-fetch-api-pagination.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/mixins > /dev/null
+tscDeclarations mixins/create-edit-view ${SHELL_DIR}/mixins/create-edit-view/index.js
+tscDeclarations mixins ${SHELL_DIR}/mixins/resource-fetch.js
+tscDeclarations mixins ${SHELL_DIR}/mixins/resource-fetch-namespaced.js
+tscDeclarations mixins ${SHELL_DIR}/mixins/resource-fetch-api-pagination.js
 
 # # models
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/models/namespace.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/models/ > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/models/networking.k8s.io.ingress.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/models/ > /dev/null
-${BASE_DIR}/node_modules/.bin/tsc ${SHELL_DIR}/models/catalog.cattle.io.clusterrepo.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/models/ > /dev/null
+tscDeclarations models ${SHELL_DIR}/models/namespace.js
+tscDeclarations models ${SHELL_DIR}/models/networking.k8s.io.ingress.js
+tscDeclarations models ${SHELL_DIR}/models/catalog.cattle.io.clusterrepo.js
 
 #./node_modules/.bin/tsc ${SHELL_DIR}/plugins/dashboard-store/*.js --declaration --allowJs --emitDeclarationOnly --outDir ${SHELL_DIR}/tmp/plugins/dashboard-store
+
+printf '%s\n' "${TSC_RUNS[@]}" | xargs -L 1 -P ${TSC_JOBS} sh -c 'outDir=$1; shift; "$0" "$@" --declaration --allowJs --emitDeclarationOnly --outDir "${outDir}" > /dev/null' ${BASE_DIR}/node_modules/.bin/tsc
+
+for run in ${RUNS_DIR}/*; do
+  cp -R ${run}/. ${SHELL_DIR}/tmp/
+done
+
+rm -rf ${RUNS_DIR}
 
 # Drop transitively-emitted declarations we do not want to publish
 rm -f ${SHELL_DIR}/tmp/plugins/dashboard-store/getters.d.ts

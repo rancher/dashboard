@@ -52,6 +52,13 @@ fi
 
 METADATA=$(echo "$METADATA_JSON" | jq -r --arg branch "$BRANCH" '.branches[$branch] // ""')
 
+# A workflow dispatched from a feature branch has no metadata of its own; BRANCH_METADATA_FALLBACK names the branch to use instead
+if [ -z "$METADATA" ] && [ -n "$BRANCH_METADATA_FALLBACK" ]; then
+  echo "No metadata for branch '$BRANCH', using '$BRANCH_METADATA_FALLBACK'" >&2
+  BRANCH="$BRANCH_METADATA_FALLBACK"
+  METADATA=$(echo "$METADATA_JSON" | jq -r --arg branch "$BRANCH" '.branches[$branch] // ""')
+fi
+
 if [ -z "$METADATA" ]; then
   echo "Error: No metadata found for branch '$BRANCH'." >&2
   exit 1
