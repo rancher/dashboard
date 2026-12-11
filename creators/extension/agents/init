@@ -41,12 +41,11 @@ const PLUGIN_MANIFEST = path.join('.claude-plugin', 'plugin.json');
  * AGENTS.md holds the guidance. Agents that look for a file of their own name
  * get a pointer to it, so there is only ever one copy to maintain.
  *
- * Claude Code and Gemini CLI both inline an `@` reference; Gemini wants the
- * leading `./`. Codex reads AGENTS.md directly and has no import syntax, so
- * GPT.md is a signpost for a reader who opens it rather than a directive.
+ * Gemini CLI inlines an `@` reference and wants the leading `./`. Claude Code
+ * and Codex read AGENTS.md directly. Codex has no import syntax, so GPT.md is a
+ * signpost for a reader who opens it rather than a directive.
  */
 const POINTER_FILES = {
-  'CLAUDE.md': `@${ AGENTS_FILE }\n`,
   'GEMINI.md': `@./${ AGENTS_FILE }\n`,
   'GPT.md':    `See [${ AGENTS_FILE }](./${ AGENTS_FILE }) for the guidance that applies to this repository.\n`
 };
@@ -181,7 +180,7 @@ function read(file) {
 }
 
 /**
- * AGENTS.md + CLAUDE.md in the root, reference docs in a subfolder.
+ * AGENTS.md and its pointer files in the root, reference docs in a subfolder.
  */
 function createAgentsFiles(targetFolder) {
   console.log('');

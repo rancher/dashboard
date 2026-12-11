@@ -15,7 +15,6 @@ maintained once, here, in skill form; everything else is derived at scaffold tim
 ```
 my-app/
 ├── AGENTS.md                           SKILL.md, frontmatter stripped, links rewritten
-├── CLAUDE.md                           @AGENTS.md
 ├── GEMINI.md                           @./AGENTS.md
 ├── GPT.md                              a link to AGENTS.md
 └── .rancher-extension-docs/
@@ -24,11 +23,11 @@ my-app/
     └── rancher-ui-styling.md
 ```
 
-The guidance lives in `AGENTS.md` alone. The other three are pointers, for the
-agents that look for a file named after themselves. Claude Code and Gemini CLI
-both inline an `@` reference, Gemini wanting the leading `./`. Codex reads
-`AGENTS.md` directly and has no import syntax, so `GPT.md` is a signpost rather
-than a directive - it only gets read at all if someone lists it in
+The guidance lives in `AGENTS.md` alone. The other two are pointers, for the
+agents that look for a file named after themselves. Gemini CLI inlines an `@`
+reference and wants the leading `./`. Claude Code and Codex read `AGENTS.md`
+directly. Codex has no import syntax, so `GPT.md` is a signpost rather than a
+directive - it only gets read at all if someone lists it in
 `project_doc_fallback_filenames`.
 
 ```sh
