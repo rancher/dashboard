@@ -262,6 +262,6 @@
     "**/@percy/cli-doctor/minimatch": "11.0.10",
     "**/@vue/language-core/minimatch": "11.0.10",
     "websocket-driver": "0.8.3",
-    "tar": "8.0.0"
+    "tar": "8.0.2"
   }
 }
