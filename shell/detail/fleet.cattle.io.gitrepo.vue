@@ -117,6 +117,10 @@ export default {
       clusterGroups: {
         inStoreType: 'management',
         type:        FLEET.CLUSTER_GROUP
+      },
+      bundleNamespaceMappings: {
+        inStoreType: 'management',
+        type:        FLEET.BUNDLE_NAMESPACE_MAPPING
       }
     }, this.$store);
 

@@ -782,4 +782,15 @@ describe('component: FleetDashboard', () => {
       jest.useRealTimers();
     }
   });
+
+  describe('fetch', () => {
+    it('should load the BundleNamespaceMappings that targetClusters resolves mapped workspaces from', async() => {
+      const dispatch = jest.fn().mockResolvedValue([]);
+      const $store = { getters: { 'management/schemaFor': () => ({ links: { collection: 'collection' }, resourceMethods: [] }) }, dispatch };
+
+      await (Dashboard as any).fetch.call({ $store });
+
+      expect(dispatch).toHaveBeenCalledWith('management/findAll', { type: FLEET.BUNDLE_NAMESPACE_MAPPING, opt: undefined });
+    });
+  });
 });
