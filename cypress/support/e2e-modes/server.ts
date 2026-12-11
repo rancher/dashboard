@@ -539,12 +539,7 @@ class SocketReplay {
     while (this.next < this.frames.length) {
       const frame = this.frames[this.next];
       const now = Date.now();
-      let after = frame._after ? this.scope.writtenAt.get(frame._after) ?? this.released.get(frame._after) : this.openedAt;
-
-      if (after === undefined && frame._after && this.scope.passed(frame._after)) {
-        after = now;
-        this.released.set(frame._after, now);
-      }
+      const after = this.anchoredAt(frame, now);
 
       // A frame that followed a write is held until the test makes that write or a later one: sent without it, it
       // would apply a change the replayed test never asked for
@@ -614,20 +609,60 @@ class SocketReplay {
         return;
       }
 
-      if (!type || this.watched.has(type)) {
-        if (type) {
-          this.scope.frameTimes.set(type, Math.max(this.scope.frameTimes.get(type) || 0, frame.time * 1000));
-        }
-        replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } [after ${ frame._after || 'open' } +${ frame._since }ms]`);
-        this.send(frame.opcode === 2 ? Buffer.from(frame.data, 'base64') : this.rewrite(frame.data, this.entry));
-        if (/^resource\.(create|change|remove)/.test(frameJson(frame)?.name || '')) {
-          this.changedAt = Date.now();
-        }
-      } else {
-        replayLog(this.scope, `WS ${ this.url.pathname } dropped, as ${ type } is not watched: ${ frameSummary(frame) }`);
-      }
+      this.deliver(frame, type);
     }
   };
+
+  /**
+   * Sends the frames left of a test that passed before its recorded changes all came in, as Rancher would still have
+   * sent them: the next test was recorded after they had, and would start from a page they never reached. A frame that
+   * followed a write the test did not make, and any after it, stay unsent
+   */
+  flush() {
+    clearTimeout(this.timer);
+
+    while (this.next < this.frames.length) {
+      const frame = this.frames[this.next];
+
+      if (frame.opcode === CLOSE_OPCODE || this.anchoredAt(frame, Date.now()) === undefined) {
+        return;
+      }
+
+      this.next++;
+      this.deliver(frame, this.steve ? frameJson(frame)?.resourceType : undefined);
+    }
+  }
+
+  /**
+   * When the write `frame` was recorded after was made, or the socket opened for a frame that followed none
+   */
+  private anchoredAt(frame: HarWebSocketMessage, now: number): number | undefined {
+    const after = frame._after ? this.scope.writtenAt.get(frame._after) ?? this.released.get(frame._after) : this.openedAt;
+
+    if (after === undefined && frame._after && this.scope.passed(frame._after)) {
+      this.released.set(frame._after, now);
+
+      return now;
+    }
+
+    return after;
+  }
+
+  private deliver(frame: HarWebSocketMessage, type: string | undefined) {
+    if (type && !this.watched.has(type)) {
+      replayLog(this.scope, `WS ${ this.url.pathname } dropped, as ${ type } is not watched: ${ frameSummary(frame) }`);
+
+      return;
+    }
+    if (type) {
+      this.scope.frameTimes.set(type, Math.max(this.scope.frameTimes.get(type) || 0, frame.time * 1000));
+    }
+    replayLog(this.scope, `WS ${ this.url.pathname } <- ${ frameSummary(frame) } [after ${ frame._after || 'open' } +${ frame._since }ms]`);
+    this.send(frame.opcode === 2 ? Buffer.from(frame.data, 'base64') : this.rewrite(frame.data, this.entry));
+    if (/^resource\.(create|change|remove)/.test(frameJson(frame)?.name || '')) {
+      this.changedAt = Date.now();
+    }
+  }
 
   private stop() {
     clearTimeout(this.timer);
@@ -743,6 +778,7 @@ export class RecordReplayServer {
         if (this.options.mode === 'generate') {
           this.spec?.clocks.set(scope.name, scope.clock);
         }
+        this.replayedSockets.forEach((socket) => socket.flush());
       }
       this.startScope(new Scope(`${ AFTER_PREFIX }${ title }`));
       if (this.options.mode === 'integration' && !passed) {
