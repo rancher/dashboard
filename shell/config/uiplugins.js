@@ -72,9 +72,17 @@ export const UI_PLUGIN_LABELS = {
 
 export const EXTENSIONS_INCOMPATIBILITY_TYPES = {
   UI:                     'uiVersion',
-  // Deprecated from 2.17, superseded by SHELL. Kept because they are part of the published
-  // Shell API; removing them belongs to the epic's phase two.
+  /**
+   * @deprecated from Rancher 2.17 — use `SHELL_MISSING`. `catalog.cattle.io/ui-extensions-version`
+   * is no longer the compatibility gate, so nothing reports this any more. Kept because it is part
+   * of the published Shell API; removing it belongs to the epic's phase two.
+   */
   EXTENSIONS_API_MISSING: 'extensionsApiVersionMissing',
+  /**
+   * @deprecated from Rancher 2.17 as the compatibility gate — use `SHELL`. Still reported for one
+   * case the Shell range cannot describe: an extension whose retired annotation claims a Shell
+   * line older than 3.x, which no 2NN Shell can run.
+   */
   EXTENSIONS_API:         'extensionsApiVersion',
   SHELL_MISSING:          'shellVersionMissing',
   SHELL:                  'shellVersion',
@@ -152,37 +160,58 @@ export const INFERRED_SHELL_VERSION_RANGE = '>= 217.0.0 < 220.0.0';
 export const LEGACY_SHELL_RANGE = '>= 3.0.0 < 4.0.0';
 
 /**
- * The Shell range an extension requires.
+ * Where an extension's Shell requirement came from. The caller needs this as well as the range,
+ * because the three ways of having no usable range call for three different messages.
+ */
+export const SHELL_DECLARATION = {
+  /** The chart declares `ui-shell-version` */
+  DECLARED: 'declared',
+  /** No `ui-shell-version`, but the retired annotation claims 3.x, so the range is inferred */
+  INFERRED: 'inferred',
+  /** The retired annotation claims a Shell line older than 3.x, which no 2NN Shell can run */
+  LEGACY:   'legacy',
+  /** Neither annotation, so the chart says nothing about what it supports */
+  NONE:     'none',
+};
+
+/**
+ * The Shell range an extension requires, and how that was arrived at.
  *
  * `ui-shell-version` is the annotation from Rancher 2.17 onwards and is mandatory. An extension
- * published before it exists has no way to declare one, so the presence of the retired
- * `ui-extensions-version` is taken as a declaration of the inferred range above. An extension
- * carrying neither says nothing about what it supports, and is refused.
+ * published before it existed has no way to declare one, so a retired `ui-extensions-version`
+ * that claims a 3.x Shell is taken as a declaration of the inferred range above. An extension
+ * carrying neither, or a retired range that never claimed 3.x, is refused.
  *
- * @returns String | undefined
+ * @param {Object} annotations the chart's annotations
+ * @returns {{ source: string, range: string | undefined }} `source` is one of
+ * `SHELL_DECLARATION`. `range` is the Shell range to gate on for `DECLARED` and `INFERRED`, the
+ * retired range for `LEGACY` so the caller can name it, and undefined for `NONE`.
  */
 export function requiredShellVersion(annotations) {
   const declared = annotations?.[UI_PLUGIN_CHART_ANNOTATIONS.SHELL_VERSION];
 
   if (declared) {
-    return declared;
+    return { source: SHELL_DECLARATION.DECLARED, range: declared };
   }
 
   const retired = annotations?.[UI_PLUGIN_CHART_ANNOTATIONS.EXTENSIONS_VERSION];
 
   if (!retired) {
-    return undefined;
+    return { source: SHELL_DECLARATION.NONE, range: undefined };
   }
 
   // The inference says "this was built against the 3.x Shell line", so only honour it when the
   // extension actually claims 3.x. An older chart declaring `< 3.0.0` or `>= 2.0.0 < 3.0.0` is
   // from the Vue 2 era and never ran on a 3.x Shell, let alone a 2NN one — inferring on the
   // annotation's presence alone would mark those installable on 2.17-2.19 and fail at runtime.
+  //
+  // Those are reported against the retired annotation rather than as a missing `ui-shell-version`:
+  // the chart is not missing anything, and adding the new annotation would not make it run.
   try {
-    return semver.intersects(retired, LEGACY_SHELL_RANGE) ? INFERRED_SHELL_VERSION_RANGE : undefined;
+    return semver.intersects(retired, LEGACY_SHELL_RANGE) ? { source: SHELL_DECLARATION.INFERRED, range: INFERRED_SHELL_VERSION_RANGE } : { source: SHELL_DECLARATION.LEGACY, range: retired };
   } catch (e) {
     // An unparseable range tells us nothing about what the extension supports
-    return undefined;
+    return { source: SHELL_DECLARATION.NONE, range: undefined };
   }
 }
 
@@ -244,7 +273,7 @@ function checkIncompatibility(currentVersion, requiredVersion, incompatibilityDa
   return true;
 }
 
-// i18n-uses plugins.error.generic, plugins.error.shellVersion, plugins.error.shellVersionMissing, plugins.error.host, plugins.error.kubeVersion, plugins.error.version, plugins.error.developerPkg, plugins.error.primeOnly
+// i18n-uses plugins.error.generic, plugins.error.shellVersion, plugins.error.shellVersionMissing, plugins.error.extensionsApiVersion, plugins.error.host, plugins.error.kubeVersion, plugins.error.version, plugins.error.developerPkg, plugins.error.primeOnly
 
 /**
  * Whether an extension should be loaded based on the metadata returned by the backend in the UIPlugins resource instance
@@ -273,11 +302,13 @@ export function shouldNotLoadPlugin(UIPluginResource, { rancherVersion, kubeVers
   // Shell the extension was built against, propagated from the annotations in
   // pkg/package.json into "spec.plugin.metadata" on the UIPlugin resource. Mandatory, so an
   // extension that declares nothing at all is not loaded.
-  const shellVersionRange = requiredShellVersion(UIPluginResource.metadata);
+  const shell = requiredShellVersion(UIPluginResource.metadata);
 
-  if (!shellVersionRange) {
+  if (shell.source === SHELL_DECLARATION.LEGACY) {
+    return 'plugins.error.extensionsApiVersion';
+  } else if (shell.source === SHELL_DECLARATION.NONE) {
     return 'plugins.error.shellVersionMissing';
-  } else if (!semver.satisfies(parsedShellVersion, shellVersionRange)) {
+  } else if (!semver.satisfies(parsedShellVersion, shell.range)) {
     return 'plugins.error.shellVersion';
   }
 
@@ -346,7 +377,11 @@ export function isSupportedChartVersion(versionData, returnObj = false) {
 
   const parsedRancherVersion = rancherVersion ? parseRancherVersion(rancherVersion) : '';
   const parsedShellVersion = semver.coerce(UI_EXTENSIONS_API_VERSION)?.version;
-  const shellVersionRange = requiredShellVersion(version.annotations);
+  const shell = requiredShellVersion(version.annotations);
+  // A chart whose retired annotation never claimed 3.x is reported against that annotation, so
+  // the message names the range it actually declares instead of one it could not have carried
+  const legacyRange = shell.source === SHELL_DECLARATION.LEGACY ? shell.range : undefined;
+  const shellVersionRange = shell.source === SHELL_DECLARATION.LEGACY ? undefined : shell.range;
 
   const checks = [
     {
@@ -363,6 +398,13 @@ export function isSupportedChartVersion(versionData, returnObj = false) {
       currentVersion:      parsedRancherVersion,
       requiredVersion:     version.annotations?.[UI_PLUGIN_CHART_ANNOTATIONS.UI_VERSION],
       incompatibilityData: EXTENSIONS_INCOMPATIBILITY_DATA.UI,
+    },
+    // Ordered before the two Shell checks, so a legacy chart is named by its own annotation
+    // rather than falling through to "the mandatory annotation is missing"
+    {
+      currentVersion:      parsedShellVersion,
+      requiredVersion:     legacyRange,
+      incompatibilityData: EXTENSIONS_INCOMPATIBILITY_DATA.EXTENSIONS_API,
     },
     {
       currentVersion:      parsedShellVersion,

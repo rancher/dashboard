@@ -21,8 +21,10 @@ interface Fixture {
   containing?: string[];
   /** branches that exist on origin but sit behind that commit */
   behind?: string[];
-  /** create the tag, rather than leaving the script to fall back to HEAD */
+  /** create the tag on HEAD, rather than leaving the script to fall back to it */
   tag?: string;
+  /** create the tag on the earlier commit, so the tag and HEAD resolve to different branches */
+  tagBehind?: string;
 }
 
 const repos: string[] = [];
@@ -35,6 +37,7 @@ const makeRepo = (fixture: Fixture = {}): string => {
     containing = ['master'],
     behind = [],
     tag,
+    tagBehind,
   } = fixture;
 
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'tag-check-'));
@@ -72,6 +75,10 @@ const makeRepo = (fixture: Fixture = {}): string => {
 
   if (tag) {
     git('tag', tag, head);
+  }
+
+  if (tagBehind) {
+    git('tag', tagBehind, earlier);
   }
 
   return repo;
@@ -229,6 +236,18 @@ describe('check-package-tag-version.sh', () => {
 
       expect(code).toStrictEqual(0);
       expect(output).not.toContain('does not exist, resolving the branch from HEAD');
+    });
+
+    it('resolves the tagged commit, not HEAD, when they are different', () => {
+      // The tag is on the release branch's commit while HEAD has moved on and is only on
+      // master. A script that resolved HEAD instead of the tag would refuse this.
+      const repo = makeRepo({
+        containing: ['master'], behind: ['release-2.17'], tagBehind: 'shell-pkg-v217.0.0'
+      });
+      const { code, output } = runGate(repo, 'shell-pkg-v217.0.0');
+
+      expect(code).toStrictEqual(0);
+      expect(output).toContain('shell 217.0.0 is published from release-2.17');
     });
 
     it('falls back to HEAD for a workflow test run, where the tag was never pushed', () => {
