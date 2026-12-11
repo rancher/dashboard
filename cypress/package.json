@@ -75,6 +75,6 @@
     "fast-xml-parser": "5.11.1",
     "basic-ftp": "6.2.2",
     "websocket-driver": "0.8.3",
-    "tar": "8.0.0"
+    "tar": "8.0.2"
   }
 }
