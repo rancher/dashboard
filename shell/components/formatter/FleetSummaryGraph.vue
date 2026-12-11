@@ -21,6 +21,10 @@ export default {
     },
   },
 
+  data() {
+    return { open: false };
+  },
+
   computed: {
     summary() {
       if (this.clusterId) {
@@ -54,29 +58,62 @@ export default {
     },
 
   },
+
+  methods: {
+    toggle() {
+      if (this.open) {
+        this.$refs.dropdown.hide();
+      } else {
+        this.$refs.dropdown.show();
+      }
+    },
+
+    hideUnlessFocusInPopover(event) {
+      if (!event.relatedTarget?.contains(this.$refs.details)) {
+        this.$refs.dropdown.hide();
+      }
+    },
+  },
 };
 </script>
 
 <template>
   <v-dropdown
     v-if="show"
+    ref="dropdown"
     class="text-center hand"
     placement="top"
     :show-group="row.id"
     :triggers="show ? ['click'] : []"
+    no-auto-focus
     offset="1"
+    @update:shown="open = $event"
   >
-    <ProgressBarMulti
-      :values="stateParts"
-      class="mb-5"
-    />
-    <span v-if="summary.desiredReady === summary.ready">{{ summary.ready }}</span>
-    <span v-else>{{ summary.ready }} of {{ summary.desiredReady }}</span>
+    <div
+      class="summary-trigger"
+      role="button"
+      tabindex="0"
+      :aria-expanded="open"
+      data-testid="fleet-summary-graph-trigger"
+      @keydown.space.prevent
+      @keyup.enter.space.stop="toggle"
+      @keyup.esc="$refs.dropdown.hide()"
+      @blur="hideUnlessFocusInPopover"
+    >
+      <ProgressBarMulti
+        :values="stateParts"
+        class="mb-5"
+      />
+      <span v-if="summary.desiredReady === summary.ready">{{ summary.ready }}</span>
+      <span v-else>{{ summary.ready }} of {{ summary.desiredReady }}</span>
+    </div>
 
     <template #popper>
       <table
         v-if="show"
+        ref="details"
         class="fixed"
+        data-testid="fleet-summary-graph-details"
       >
         <tbody>
           <tr
@@ -124,6 +161,11 @@ export default {
   .progress, .progress > .piece {
     height: 6px;
     border-right: 1px solid var(--body-bg);
+  }
+
+  .summary-trigger:focus-visible {
+    @include focus-outline;
+    outline-offset: 2px;
   }
 }
 </style>

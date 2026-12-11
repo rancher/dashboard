@@ -284,7 +284,7 @@ describe('Roles Templates', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
       const promptRemove = new PromptRemove();
 
       promptRemove.warning().should('be.visible');
-      promptRemove.warning().shouldHaveCssVar('color', '--warning'); // Check warning message color
+      promptRemove.warning().shouldHaveCssVar('color', '--text-warning'); // Check warning message color
       promptRemove.warning().first().should('contain.text', 'Caution:'); // Check warning message content
     }));
 

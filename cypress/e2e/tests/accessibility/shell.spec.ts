@@ -27,7 +27,7 @@ import { dialogModal, promptModal } from '@/cypress/e2e/po/prompts/shared/modalI
 import ClusterToolsPagePo from '@/cypress/e2e/po/pages/explorer/cluster-tools.po';
 import { WorkLoadsDaemonsetsCreatePagePo, WorkloadsDaemonsetsListPagePo } from '@/cypress/e2e/po/pages/explorer/workloads-daemonsets.po';
 import { ChartPage } from '@/cypress/e2e/po/pages/explorer/charts/chart.po';
-import { MEDIUM_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
+import { LONG_TIMEOUT_OPT, MEDIUM_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
 import { SecretsCreateEditPo, SecretsListPagePo } from '@/cypress/e2e/po/pages/explorer/secrets.po';
 import SlideInPo from '@/cypress/e2e/po/side-bars/slide-in.po';
 import ClusterManagerListPagePo from '@/cypress/e2e/po/pages/cluster-manager/cluster-manager-list.po';
@@ -39,7 +39,13 @@ import { StorageClassesPagePo } from '@/cypress/e2e/po/pages/explorer/storage-cl
 import { BrandingPagePo } from '@/cypress/e2e/po/pages/global-settings/branding.po';
 import { BannersPagePo } from '@/cypress/e2e/po/pages/global-settings/banners.po';
 import { USERS_BASE_URL } from '@/cypress/support/utils/api-endpoints';
-import { FleetApplicationCreatePo, FleetGitRepoCreateEditPo } from '@/cypress/e2e/po/pages/fleet/fleet.cattle.io.application.po';
+import { FleetApplicationCreatePo, FleetApplicationListPagePo, FleetGitRepoCreateEditPo, FleetGitRepoDetailsPo } from '@/cypress/e2e/po/pages/fleet/fleet.cattle.io.application.po';
+import { gitRepoTargetAllClustersRequest } from '@/cypress/e2e/blueprints/fleet/gitrepos';
+import { FleetDashboardListPagePo } from '@/cypress/e2e/po/pages/fleet/fleet-dashboard.po';
+import { FleetClusterDetailsPo, FleetClusterListPagePo } from '@/cypress/e2e/po/pages/fleet/fleet.cattle.io.cluster.po';
+import { FleetHelmOpCreateEditPo } from '@/cypress/e2e/po/pages/fleet/fleet.cattle.io.helmop.po';
+import { FleetWorkspaceCreateEditPo, FleetWorkspaceListPagePo } from '@/cypress/e2e/po/pages/fleet/fleet.cattle.io.fleetworkspace.po';
+import { FleetPolicyCreateEditPo, FleetPolicyListPagePo } from '@/cypress/e2e/po/pages/fleet/fleet.cattle.io.policy.po';
 
 // Scan at a desktop resolution. Cypress defaults to 1000x660, and one of axe's documented reasons
 // for abandoning a colour-contrast check is `outsideViewport` - "Element's background color could
@@ -143,6 +149,140 @@ describe('Shell a11y testing', { tags: ['@adminUser', '@accessibility'], viewpor
       cy.injectAxe();
 
       cy.checkPageAccessibility();
+    });
+
+    describe('Fleet', () => {
+      const fleetDashboardPage = new FleetDashboardListPagePo('_');
+      const appBundlesPage = new FleetApplicationListPagePo();
+      const fleetClustersPage = new FleetClusterListPagePo();
+      const workspacesPage = new FleetWorkspaceListPagePo();
+      const policiesPage = new FleetPolicyListPagePo();
+      const header = new HeaderPo();
+      const gitRepoWorkspace = 'fleet-local';
+      let gitRepoName = '';
+
+      before(() => {
+        cy.createE2EResourceName('a11y-git-repo').then((name) => {
+          const gitRepo = gitRepoTargetAllClustersRequest(gitRepoWorkspace, name, 'https://github.com/rancher/fleet-examples.git', 'master', 'simple');
+
+          gitRepoName = name;
+          cy.createRancherResource('v1', 'fleet.cattle.io.gitrepos', { ...gitRepo, spec: { ...gitRepo.spec, serviceAccount: 'a11y-service-account-that-does-not-exist' } });
+        });
+      });
+
+      after(() => {
+        cy.deleteRancherResource('v1', 'fleet.cattle.io.gitrepo', `${ gitRepoWorkspace }/${ gitRepoName }`, false);
+      });
+
+      it('Fleet Dashboard page', () => {
+        FleetDashboardListPagePo.navTo();
+        fleetDashboardPage.waitForPage();
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+      });
+
+      it('Fleet App Bundles page', () => {
+        appBundlesPage.navTo();
+        appBundlesPage.waitForPage();
+        header.selectWorkspace(gitRepoWorkspace);
+        appBundlesPage.unreadyCount(gitRepoName, LONG_TIMEOUT_OPT).should('be.visible');
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+      });
+
+      it('Fleet GitRepo detail page', () => {
+        const gitRepoDetailsPage = new FleetGitRepoDetailsPo(gitRepoWorkspace, gitRepoName);
+
+        appBundlesPage.goToDetailsPage(gitRepoName);
+        gitRepoDetailsPage.waitForPage(null, 'bundles');
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+      });
+
+      it('Fleet Clusters page', () => {
+        FleetClusterListPagePo.navTo();
+        fleetClustersPage.waitForPage();
+        fleetClustersPage.selectWorkspace('fleet-local');
+        fleetClustersPage.list().resourceTable().sortableTable()
+          .checkLoadingIndicatorNotVisible();
+        fleetClustersPage.unreadyReposCount('local', LONG_TIMEOUT_OPT).should('be.visible');
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+      });
+
+      it('Fleet Clusters - resources summary opened from the keyboard', () => {
+        fleetClustersPage.resourcesSummary().focus();
+        fleetClustersPage.resourcesSummary().trigger('keyup', { key: 'Enter' });
+        fleetClustersPage.resourcesSummaryPopover().should('be.visible');
+        fleetClustersPage.resourcesSummary().should('have.attr', 'aria-expanded', 'true');
+
+        fleetClustersPage.resourcesSummary().trigger('keyup', { key: 'Escape' });
+        fleetClustersPage.resourcesSummaryPopover().should('not.exist');
+        fleetClustersPage.resourcesSummary().should('have.attr', 'aria-expanded', 'false');
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+      });
+
+      it('Fleet Cluster detail page', () => {
+        const clusterDetailsPage = new FleetClusterDetailsPo('fleet-local', 'local');
+
+        fleetClustersPage.goToDetailsPage('local');
+        clusterDetailsPage.waitForPage();
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+      });
+
+      it('Fleet HelmOp - Create page', () => {
+        const appBundleCreatePage = new FleetApplicationCreatePo();
+        const helmOpCreatePage = new FleetHelmOpCreateEditPo();
+
+        appBundlesPage.navTo();
+        appBundlesPage.waitForPage();
+        appBundlesPage.create();
+        appBundleCreatePage.waitForPage();
+        appBundleCreatePage.createHelmOp();
+        helmOpCreatePage.waitForPage();
+        helmOpCreatePage.resourceDetail().createEditView().nameNsDescription()
+          .name()
+          .checkVisible();
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+      });
+
+      it('Fleet Workspace - Create page', () => {
+        const workspaceCreatePage = new FleetWorkspaceCreateEditPo();
+
+        FleetWorkspaceListPagePo.navTo();
+        workspacesPage.waitForPage();
+        workspacesPage.baseResourceList().masthead().create();
+        workspaceCreatePage.waitForPage();
+        workspaceCreatePage.resourceDetail().createEditView().nameNsDescription()
+          .name()
+          .checkVisible();
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+      });
+
+      it('Fleet Policy - Create page', () => {
+        const policyCreatePage = new FleetPolicyCreateEditPo();
+
+        FleetPolicyListPagePo.navTo();
+        policiesPage.waitForPage();
+        policiesPage.baseResourceList().masthead().create();
+        policyCreatePage.waitForPage();
+        policyCreatePage.nameNsDescription().name().checkVisible();
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+      });
     });
 
     describe('Account and API Keys', () => {
