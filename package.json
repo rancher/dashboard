@@ -107,7 +107,7 @@
     "dayjs": "1.11.18",
     "diff": "9.0.0",
     "diff2html": "3.4.24",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "element-matches": "0.1.2",
     "event-target-shim": "5.0.1",
     "file-saver": "2.0.5",
@@ -229,7 +229,7 @@
     "webpack-bundle-analyzer": "4.10.2",
     "webpack-virtual-modules": "0.6.2",
     "worker-loader": "3.0.8",
-    "ws": "8.21.0",
+    "ws": "8.23.0",
     "yaml-lint": "1.7.0",
     "yarn": "1.22.22"
   },
@@ -238,7 +238,7 @@
     "nanoid": "3.3.18",
     "@cypress/request": "4.0.1",
     "form-data": "4.0.6",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.2",
     "serialize-javascript": "7.0.5",
     "markdown-it": "14.3.3",
     "mocha/minimatch": "5.1.8",
@@ -252,6 +252,8 @@
     "qs": "6.16.0",
     "fast-xml-parser": "5.11.1",
     "postcss-selector-parser": "7.1.6",
-    "basic-ftp": "6.2.2"
+    "basic-ftp": "6.2.2",
+    "websocket-driver": "0.8.3",
+    "tar": "8.0.2"
   }
 }

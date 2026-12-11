@@ -54,7 +54,7 @@
     "mocha-junit-reporter": "2.2.1",
     "sha.js": "^2.4.12",
     "typescript": "^5.9.3",
-    "ws": "8.21.0"
+    "ws": "8.23.0"
   },
   "devDependencies": {},
   "repository": {
@@ -73,6 +73,8 @@
     "webpack-dev-server": "5.2.6",
     "qs": "6.16.0",
     "fast-xml-parser": "5.11.1",
-    "basic-ftp": "6.2.2"
+    "basic-ftp": "6.2.2",
+    "websocket-driver": "0.8.3",
+    "tar": "8.0.2"
   }
 }

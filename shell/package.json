@@ -83,7 +83,7 @@
     "dayjs": "1.11.18",
     "diff": "9.0.0",
     "diff2html": "3.4.24",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "element-matches": "0.1.2",
     "entities": "4.5.0",
     "eslint": "10.8.0",
@@ -157,7 +157,7 @@
     "glob-parent": "6.0.2",
     "json5": "2.2.3",
     "semver": "7.5.4",
-    "ws": "8.21.0",
+    "ws": "8.23.0",
     "serialize-javascript": "7.0.5",
     "markdown-it": "14.3.3",
     "diff2html/diff": "5.2.2",
@@ -167,7 +167,8 @@
     "@tootallnate/once": "^2.0.1",
     "cookie": "0.7.2",
     "qs": "6.16.0",
-    "postcss-selector-parser": "7.1.6"
+    "postcss-selector-parser": "7.1.6",
+    "websocket-driver": "0.8.3"
   },
   "nyc": {
     "extension": [
