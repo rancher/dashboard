@@ -71,7 +71,7 @@ describe('fx: check-milestone-uniqueness', () => {
   });
 
   it('fails a branch with no milestone rather than skipping it', () => {
-    const result = check(metadataFile({ master: on('v2.17.0'), 'release-2.16': { eol: false } }));
+    const result = check(metadataFile({ master: on('v2.17.0'), 'release-2.16': { milestone: { eol: false } } }));
 
     expect(result.ok).toBe(false);
     expect(result.output).toContain('has no milestone.version');

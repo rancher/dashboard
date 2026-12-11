@@ -65,13 +65,11 @@ beforeEach(() => {
   write('branches-metadata.json', `${ JSON.stringify({
     branches: {
       master: {
-        milestone: { version: 'v2.18.0' },
-        eol:       false,
+        milestone: { version: 'v2.18.0', eol: false },
         shell:     { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' }
       },
       'release-2.17': {
-        milestone: { version: 'v2.17.0' },
-        eol:       false,
+        milestone: { version: 'v2.17.0', eol: false },
         shell:     { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' }
       }
     }

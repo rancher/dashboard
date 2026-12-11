@@ -13,7 +13,12 @@ const preSchemeShell = { shell: { supportedRancher: '>= 2.10.0', supportedShell:
 
 const metadata = (branches: Record<string, unknown>) => ({ branches });
 
-const masterOn = (milestone: string) => ({ milestone: { version: milestone }, eol: false, ...schemeShell(217) });
+// The end-of-life flag lives on the milestone, not the branch. Building it through a helper
+// keeps every fixture on the real shape — when both the code and the fixtures carried it at
+// branch level they agreed with each other and with nothing in branches-metadata.json.
+const eolFlag = (value: boolean) => ({ milestone: { eol: value } });
+
+const masterOn = (milestone: string) => ({ milestone: { version: milestone, eol: false }, ...schemeShell(217) });
 
 describe('helpers', () => {
   it.each([
@@ -69,12 +74,12 @@ describe('fx: isSchemeLine', () => {
   });
 
   it('rejects a line with no shell block at all', () => {
-    expect(isSchemeLine('2.17', { eol: false })).toBe(false);
+    expect(isSchemeLine('2.17', { ...eolFlag(false) })).toBe(false);
   });
 });
 
 describe('fx: detectCut', () => {
-  const before = metadata({ master: masterOn('v2.17.0'), 'release-2.16': { eol: false } });
+  const before = metadata({ master: masterOn('v2.17.0'), 'release-2.16': { ...eolFlag(false) } });
 
   it('returns nothing when no release branch was added', () => {
     expect(detectCut(before, before)).toBeNull();
@@ -82,7 +87,7 @@ describe('fx: detectCut', () => {
 
   it('works out both sides of a cut', () => {
     const after = metadata({
-      master: masterOn('v2.18.0'), 'release-2.17': { eol: false, ...schemeShell(217) }, 'release-2.16': { eol: false }
+      master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.16': { ...eolFlag(false) }
     });
 
     expect(detectCut(before, after)).toStrictEqual({
@@ -105,7 +110,7 @@ describe('fx: detectCut', () => {
     it('shifts by the number of lines moved, keeping the support window', () => {
       const after = metadata({
         master: { ...masterOn('v2.20.0'), shell: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' } },
-        'release-2.17': { eol: false, ...schemeShell(217) }
+        'release-2.17': { ...eolFlag(false), ...schemeShell(217) }
       });
 
       expect(detectCut(before, after).master.shellBlock.to).toStrictEqual({
@@ -121,7 +126,7 @@ describe('fx: detectCut', () => {
       ['a pre-scheme block', { shell: { supportedShell: '>= 3.0.0 < 4.0.0' } }],
     ])('says nothing for %s', (_label, masterExtra) => {
       const after = metadata({
-        master: { ...masterOn('v2.18.0'), ...masterExtra }, 'release-2.17': { eol: false, ...schemeShell(217) }
+        master: { ...masterOn('v2.18.0'), ...masterExtra }, 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }
       });
 
       expect(detectCut(before, after).master.shellBlock).toBeNull();
@@ -129,33 +134,33 @@ describe('fx: detectCut', () => {
   });
 
   it('cuts the release branch already stable, because the release candidates happened on master', () => {
-    const after = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { eol: false } });
+    const after = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false) } });
 
     expect(detectCut(before, after).releaseBranch.shellVersion).not.toContain('-rc');
   });
 
   it('refuses when the milestone was not rolled, since /backport would resolve to two branches', () => {
-    const after = metadata({ master: masterOn('v2.17.0'), 'release-2.17': { eol: false } });
+    const after = metadata({ master: masterOn('v2.17.0'), 'release-2.17': { ...eolFlag(false) } });
 
     expect(() => detectCut(before, after)).toThrow('still claims 2.17');
   });
 
   it('refuses when the milestone names no release line', () => {
-    const after = metadata({ master: { milestone: { version: 'next' } }, 'release-2.17': { eol: false } });
+    const after = metadata({ master: { milestone: { version: 'next' } }, 'release-2.17': { ...eolFlag(false) } });
 
     expect(() => detectCut(before, after)).toThrow('names no release line');
   });
 
   it('refuses when two release branches appear at once', () => {
     const after = metadata({
-      master: masterOn('v2.19.0'), 'release-2.17': { eol: false }, 'release-2.18': { eol: false }
+      master: masterOn('v2.19.0'), 'release-2.17': { ...eolFlag(false) }, 'release-2.18': { ...eolFlag(false) }
     });
 
     expect(() => detectCut(before, after)).toThrow('more than one release branch');
   });
 
   it('ignores non-release branches being added', () => {
-    const after = metadata({ ...before.branches, 'gh-pages': { eol: false } });
+    const after = metadata({ ...before.branches, 'gh-pages': { ...eolFlag(false) } });
 
     expect(detectCut(before, after)).toBeNull();
   });
@@ -163,15 +168,15 @@ describe('fx: detectCut', () => {
 
 describe('fx: detectEol', () => {
   it('retires a line on the new scheme, naming a range that belongs to it alone', () => {
-    const before = metadata({ 'release-2.17': { eol: false, ...schemeShell(217) } });
-    const after = metadata({ 'release-2.17': { eol: true, ...schemeShell(217) } });
+    const before = metadata({ 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
+    const after = metadata({ 'release-2.17': { ...eolFlag(true), ...schemeShell(217) } });
 
     expect(detectEol(before, after)).toStrictEqual([{ line: '2.17', branch: 'release-2.17', deprecateRange: '217.x' }]);
   });
 
   it('skips a pre-scheme line, whose npm versions are shared with every other pre-scheme line', () => {
-    const before = metadata({ 'release-2.16': { eol: false, ...preSchemeShell } });
-    const after = metadata({ 'release-2.16': { eol: true, ...preSchemeShell } });
+    const before = metadata({ 'release-2.16': { ...eolFlag(false), ...preSchemeShell } });
+    const after = metadata({ 'release-2.16': { ...eolFlag(true), ...preSchemeShell } });
     const [retired] = detectEol(before, after);
 
     expect(retired.deprecateRange).toBeUndefined();
@@ -179,20 +184,33 @@ describe('fx: detectEol', () => {
   });
 
   it('does nothing for a line that was already retired', () => {
-    const eol = metadata({ 'release-2.17': { eol: true, ...schemeShell(217) } });
+    const eol = metadata({ 'release-2.17': { ...eolFlag(true), ...schemeShell(217) } });
 
     expect(detectEol(eol, eol)).toStrictEqual([]);
   });
 
   it('does nothing while a line is still live', () => {
-    const live = metadata({ 'release-2.17': { eol: false, ...schemeShell(217) } });
+    const live = metadata({ 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
 
     expect(detectEol(live, live)).toStrictEqual([]);
   });
 
+  it.each([
+    // the optional chaining in isEol is load-bearing: branches-metadata.json has entries with
+    // no milestone block at all, and a missing flag is not a retirement
+    ['no milestone block', {}],
+    ['a milestone with no eol flag', { milestone: { version: 'v2.17.0' } }],
+    ['eol at the old branch level, which nothing reads now', { eol: true, milestone: { version: 'v2.17.0' } }],
+  ])('does not retire a line with %s', (_label, entry) => {
+    const before = metadata({ 'release-2.17': { ...entry, ...schemeShell(217) } });
+    const after = metadata({ 'release-2.17': { ...entry, ...schemeShell(217) } });
+
+    expect(detectEol(before, after)).toStrictEqual([]);
+  });
+
   it('retires more than one line at once', () => {
-    const before = metadata({ 'release-2.17': { eol: false, ...schemeShell(217) }, 'release-2.18': { eol: false, ...schemeShell(218) } });
-    const after = metadata({ 'release-2.17': { eol: true, ...schemeShell(217) }, 'release-2.18': { eol: true, ...schemeShell(218) } });
+    const before = metadata({ 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.18': { ...eolFlag(false), ...schemeShell(218) } });
+    const after = metadata({ 'release-2.17': { ...eolFlag(true), ...schemeShell(217) }, 'release-2.18': { ...eolFlag(true), ...schemeShell(218) } });
 
     expect(detectEol(before, after).map((r: { deprecateRange: string }) => r.deprecateRange)).toStrictEqual(['217.x', '218.x']);
   });
@@ -200,15 +218,15 @@ describe('fx: detectEol', () => {
 
 describe('fx: plan', () => {
   it('is empty when the edit changed nothing that matters', () => {
-    const same = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { eol: false, ...schemeShell(217) } });
+    const same = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
 
     expect(plan(same, same)).toStrictEqual({ cut: null, eol: [] });
   });
 
   it('reports a cut and a retirement from the same edit', () => {
-    const before = metadata({ master: masterOn('v2.19.0'), 'release-2.17': { eol: false, ...schemeShell(217) } });
+    const before = metadata({ master: masterOn('v2.19.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
     const after = metadata({
-      master: masterOn('v2.20.0'), 'release-2.19': { eol: false, ...schemeShell(219) }, 'release-2.17': { eol: true, ...schemeShell(217) }
+      master: masterOn('v2.20.0'), 'release-2.19': { ...eolFlag(false), ...schemeShell(219) }, 'release-2.17': { ...eolFlag(true), ...schemeShell(217) }
     });
     const result = plan(before, after);
 

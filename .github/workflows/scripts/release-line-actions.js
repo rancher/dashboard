@@ -143,6 +143,14 @@ function rolledShellBlock(shell, toLine) {
 }
 
 /**
+ * Whether a branch entry is marked end of life. The flag lives on the milestone, because it is
+ * the milestone that reaches end of life rather than the branch.
+ */
+function isEol(branch) {
+  return branch?.milestone?.eol === true;
+}
+
+/**
  * Lines whose `eol` flipped to true, and which are on the new scheme so that a deprecation can
  * name a version range belonging to that line alone.
  *
@@ -154,11 +162,11 @@ function detectEol(before, after) {
   for (const [name, branch] of Object.entries(after.branches || {})) {
     const line = lineForBranch(name);
 
-    if (!line || branch.eol !== true) {
+    if (!line || !isEol(branch)) {
       continue;
     }
 
-    const wasEol = (before.branches || {})[name]?.eol === true;
+    const wasEol = isEol((before.branches || {})[name]);
 
     if (wasEol) {
       continue;
