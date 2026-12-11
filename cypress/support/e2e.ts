@@ -39,13 +39,13 @@ const minorOf = (version?: string): number[] | undefined => version?.match(/^"?v
 
 /**
  * The welcome modal opens after login on a new version and would cover the page under test.
- * Report it as already read, unless a spec opts in with `Cypress.env('showReleaseWelcome', true)`.
+ * Report it as already read, unless a spec opts in with `Cypress.expose('showReleaseWelcome', true)`.
  * Intercepts are cleared before every test, so register it for specs that log in within `before` too
  */
 const hideReleaseWelcome = () => {
   cy.getRancherVersion().then(({ Version }) => {
     cy.intercept('GET', '/v1/userpreferences*', (req) => {
-      if (Cypress.env('showReleaseWelcome')) {
+      if (Cypress.expose('showReleaseWelcome')) {
         return;
       }
 
@@ -81,7 +81,7 @@ require('cypress-terminal-report/src/installLogsCollector')({
  */
 afterEach(function() {
   // We use a regular function to have access to `this.currentTest`.
-  if (this.currentTest?.state === 'failed' && Cypress.env('hasHostStats')) {
+  if (this.currentTest?.state === 'failed' && Cypress.expose('hasHostStats')) {
     cy.task<{ processCpu: string; memory: string }>('getHostStats').then((stats) => {
       cy.log('**Host Stats on Failure**');
       cy.log(`Process CPU: ${ stats.processCpu }`);
@@ -111,7 +111,7 @@ interface RetryableTest {
  */
 afterEach(function() {
   // We use a regular function to have access to `this.currentTest`.
-  if (this.currentTest?.state !== 'failed' || !Cypress.env('hasRetryLogging')) {
+  if (this.currentTest?.state !== 'failed' || !Cypress.expose('hasRetryLogging')) {
     return;
   }
 

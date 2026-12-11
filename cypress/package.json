@@ -1,6 +1,6 @@
 {
   "name": "@rancher/cypress",
-  "version": "1.0.12",
+  "version": "2.0.0",
   "description": "Cypress E2E test, utilities, page objects, and blueprints for Rancher Dashboard",
   "bin": {
     "rancher-cypress": "./bin/cli.js"
@@ -25,7 +25,7 @@
   "author": "Rancher",
   "license": "Apache-2.0",
   "peerDependencies": {
-    "cypress": "15.19.0"
+    "cypress": "16.5.1"
   },
   "dependencies": {
     "@codemirror/view": "6.43.13",
@@ -34,17 +34,17 @@
     "@cypress/vue": "5.0.5",
     "@cypress/webpack-dev-server": "3.4.1",
     "@percy/cli": "1.32.8",
-    "@percy/cypress": "3.1.6",
+    "@percy/cypress": "3.1.9",
     "axe-core": "4.10.2",
     "axe-html-reporter": "2.2.11",
     "cy2": "4.0.9",
-    "cypress": "15.19.0",
+    "cypress": "16.5.1",
     "cypress-axe": "1.7.0",
     "cypress-delete-downloads-folder": "0.0.4",
     "cypress-mochawesome-reporter": "3.8.2",
     "cypress-multi-reporters": "1.6.4",
     "cypress-qase-reporter": "3.6.3",
-    "cypress-real-events": "1.15.0",
+    "cypress-real-events": "1.15.1",
     "cypress-terminal-report": "^7.2.0",
     "dotenv": "^10.0.0",
     "dotenv-expand": "^5.1.0",

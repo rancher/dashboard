@@ -38,7 +38,7 @@ describe('Users: Last Login sorting', { testIsolation: false, tags: ['@usersAndA
   it('populate Last Login for the active test user', () => {
     // Log in once as the active user so its `cattle.io/last-login` label is populated.
     cy.clearAllSessions();
-    cy.login(userActiveName, Cypress.env('password'), false);
+    cy.login(userActiveName, undefined, false);
   });
 
   it('should place users with a null Last Login at the bottom in descending order and at the top in ascending order', () => {

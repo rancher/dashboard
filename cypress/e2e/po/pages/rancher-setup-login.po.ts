@@ -19,7 +19,7 @@ export class RancherSetupLoginPagePo extends PagePo {
 
   bootstrapLogin() {
     this.canSubmit().should('eq', true);
-    this.password().set(Cypress.env('bootstrapPassword'));
+    cy.env(['bootstrapPassword']).then(({ bootstrapPassword }) => this.password().set(bootstrapPassword));
     this.canSubmit().should('eq', true);
     this.submit();
   }

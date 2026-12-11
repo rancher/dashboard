@@ -80,9 +80,11 @@ describe('Create AKS cluster', { testIsolation: false, tags: ['@manager', '@admi
     cy.createE2EResourceName('akscloudcredential').then((aksCloudCredentialName) => {
       cloudCredForm.nameNsDescription().name().set(aksCloudCredentialName);
     });
-    cloudCredForm.subscriptionId().set(Cypress.env('azureSubscriptionId'), true);
-    cloudCredForm.clientId().set(Cypress.env('azureClientId'), true);
-    cloudCredForm.clientSecret().set(Cypress.env('azureClientSecret'), true);
+    cy.env(['azureSubscriptionId', 'azureClientId', 'azureClientSecret']).then(({ azureSubscriptionId, azureClientId, azureClientSecret }) => {
+      cloudCredForm.subscriptionId().set(azureSubscriptionId, true);
+      cloudCredForm.clientId().set(azureClientId, true);
+      cloudCredForm.clientSecret().set(azureClientSecret, true);
+    });
     cloudCredForm.saveButton().expectToBeEnabled();
 
     cy.intercept('GET', `${ USERS_BASE_URL }?exclude=metadata.managedFields`).as('pageLoad');

@@ -1,3 +1,4 @@
+import { ExecResult } from '@/cypress/globals';
 import { qase } from '@/cypress/support/qase';
 import { isMatch } from 'lodash';
 
@@ -198,23 +199,26 @@ describe('Cluster Manager', { testIsolation: false, tags: ['@manager', '@adminUs
         createRKE2ClusterPage.activateInsecureRegistrationCommandFromUI().click();
         createRKE2ClusterPage.commandFromCustomClusterUI().then(($value) => {
           const registrationCommand = $value.text();
-          const customNodeKey = `${ Cypress.env('customNodeKey') || '' }`;
-          const decodedCustomNodeKey = customNodeKey.includes('BEGIN') ? customNodeKey : Cypress.Buffer.from(customNodeKey, 'base64').toString('utf8');
 
-          cy.writeFile('custom_node.key', decodedCustomNodeKey).then(() => {
-            cy.log('Creating the custom_node.key');
+          cy.env(['customNodeKey']).then((env) => {
+            const customNodeKey = `${ env.customNodeKey || '' }`;
+            const decodedCustomNodeKey = customNodeKey.includes('BEGIN') ? customNodeKey : Cypress.Buffer.from(customNodeKey, 'base64').toString('utf8');
+
+            cy.writeFile('custom_node.key', decodedCustomNodeKey).then(() => {
+              cy.log('Creating the custom_node.key');
+            });
           });
-          cy.exec('chmod 600 custom_node.key').then((result) => {
+          cy.task<ExecResult>('execCommand', 'chmod 600 custom_node.key').then((result) => {
             cy.log(result.stderr);
             cy.log(result.stdout);
             expect(result.exitCode).to.eq(0);
           });
-          cy.exec(`head custom_node.key`).then((result) => {
+          cy.task<ExecResult>('execCommand', 'head custom_node.key').then((result) => {
             cy.log(result.stdout);
             cy.log(result.stderr);
             expect(result.exitCode).to.eq(0);
           });
-          cy.exec(createRKE2ClusterPage.customClusterRegistrationCmd(registrationCommand), { timeout: RESTART_TIMEOUT_OPT.timeout }).then((result) => {
+          cy.task<ExecResult>('execCommand', createRKE2ClusterPage.customClusterRegistrationCmd(registrationCommand), { timeout: RESTART_TIMEOUT_OPT.timeout }).then((result) => {
             cy.log(result.stderr);
             cy.log(result.stdout);
             expect(result.exitCode).to.eq(0);
@@ -542,7 +546,7 @@ describe('Cluster Manager', { testIsolation: false, tags: ['@manager', '@adminUs
 
             expect(kubectlCommand).to.contain('--insecure');
             cy.log(kubectlCommand);
-            cy.exec(kubectlCommand, { failOnNonZeroExit: false, timeout: RESTART_TIMEOUT_OPT.timeout }).then((result) => {
+            cy.task<ExecResult>('execCommand', kubectlCommand, { timeout: RESTART_TIMEOUT_OPT.timeout }).then((result) => {
               cy.log(result.stderr);
               cy.log(result.stdout);
               expect(result.exitCode).to.eq(0);

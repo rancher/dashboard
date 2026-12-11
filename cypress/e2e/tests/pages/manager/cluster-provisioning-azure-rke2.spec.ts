@@ -99,9 +99,11 @@ describe('Deploy RKE2 cluster using node driver on Azure', { testIsolation: fals
     cloudCredForm.nameNsDescription().name().set(this.azureCloudCredentialName);
     cloudCredForm.environment().toggle();
     cloudCredForm.environment().clickOptionWithLabel('AzurePublicCloud');
-    cloudCredForm.subscriptionId().set(Cypress.env('azureSubscriptionId'));
-    cloudCredForm.clientId().set(Cypress.env('azureClientId'), true);
-    cloudCredForm.clientSecret().set(Cypress.env('azureClientSecret'), true);
+    cy.env(['azureSubscriptionId', 'azureClientId', 'azureClientSecret']).then(({ azureSubscriptionId, azureClientId, azureClientSecret }) => {
+      cloudCredForm.subscriptionId().set(azureSubscriptionId);
+      cloudCredForm.clientId().set(azureClientId, true);
+      cloudCredForm.clientSecret().set(azureClientSecret, true);
+    });
     cloudCredForm.saveButton().expectToBeEnabled();
     cloudCredForm.saveCreateForm().cruResource().saveAndWaitForRequests('POST', '/v3/cloudcredentials').then((req) => {
       expect(req.response?.statusCode).to.equal(201);
