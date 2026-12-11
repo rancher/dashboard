@@ -327,4 +327,19 @@ describe('component: ManagementCattleIoProject', () => {
 
     expect(cruResource.props('validationPassed')).toStrictEqual(false);
   });
+
+  it('resource-quotas tab should set error prop when isQuotasValid is false', async() => {
+    const wrapper = shallowMount(ManagementCattleIoProject, {
+      ...defaultMountOptions,
+      global: { ...defaultMountOptions.global, renderStubDefaultSlot: true },
+    });
+
+    const quotasTab = wrapper.findAllComponents(Tab).find((tab) => tab.props('name') === 'resource-quotas');
+
+    expect(quotasTab.props('error')).toStrictEqual(false);
+
+    await wrapper.setData({ isQuotasValid: false });
+
+    expect(quotasTab.props('error')).toStrictEqual(true);
+  });
 });

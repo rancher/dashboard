@@ -150,7 +150,10 @@ export default {
   },
 
   data() {
-    return { describedById: `unit-describedbyid-${ generateRandomAlphaString(12) }` };
+    return {
+      describedById: `unit-describedbyid-${ generateRandomAlphaString(12) }`,
+      isValid:       true,
+    };
   },
 
   computed: {
@@ -215,6 +218,11 @@ export default {
       }
     },
 
+    onValidation(isValid) {
+      this.isValid = isValid;
+      this.$emit('update:validation', isValid);
+    },
+
     update(inputValue) {
       let out = inputValue === '' ? null : inputValue;
 
@@ -256,6 +264,7 @@ export default {
     :aria-describedby="displayUnit ? describedById : undefined"
     :sub-label="subLabel"
     @update:value="update"
+    @update:validation="onValidation"
     @blur="update($event.target.value)"
   >
     <template #suffix>
@@ -263,7 +272,10 @@ export default {
         v-if="displayUnit"
         :id="describedById"
         class="addon"
-        :class="{'with-tooltip': tooltip || tooltipKey}"
+        :class="{
+          'with-tooltip': tooltip || tooltipKey,
+          'with-error': !isValid
+        }"
       >
         {{ displayUnit }}
       </div>
@@ -272,6 +284,11 @@ export default {
 </template>
 
 <style lang="scss" scoped>
+  .addon.with-error {
+    padding-left: 6px;
+    padding-right: 20px;
+  }
+
   .addon.with-tooltip {
     padding-right: 42px;
   }
