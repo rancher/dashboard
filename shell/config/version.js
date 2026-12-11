@@ -1,6 +1,9 @@
 /**
  * Store version data retrieved from the backend /rancherversion API
  */
+// DEV-ONLY MOCK (design-pipeline rancher/ux#589): pretend to be Rancher Prime. Remove before shipping.
+import { devMockPrime } from '@shell/utils/prime-extensions-dev-mock';
+
 let _versionData = {
   Version:      '',
   RancherPrime: 'false',
@@ -9,6 +12,10 @@ let _versionData = {
 let _kubeVersionData = {};
 
 export function isRancherPrime() {
+  if (devMockPrime()) {
+    return true;
+  }
+
   return _versionData.RancherPrime?.toLowerCase() === 'true';
 }
 
