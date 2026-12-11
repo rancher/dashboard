@@ -1702,4 +1702,95 @@ describe('component: rke2', () => {
       expect(etcdTab?.props('error')).toStrictEqual(error);
     });
   });
+
+  describe('methods: setHarvesterChartValues', () => {
+    const harvesterClusterId = 'c-m-harvester';
+    const kubeconfigUrl = `/k8s/clusters/${ harvesterClusterId }/v1/harvester/kubeconfig`;
+
+    const createVm = (dispatch: jest.Mock): any => ({
+      agentConfig:            { 'cloud-provider-name': 'harvester' },
+      credential:             { decodedData: { clusterId: harvesterClusterId } },
+      isCreate:               true,
+      isEdit:                 false,
+      value:                  { metadata: { name: 'guest' }, spec: { kubernetesVersion: 'v1.36.6+rke2r1', rkeConfig: {} } },
+      machinePools:           [{ config: { vmNamespace: 'vms' } }],
+      userChartValues:        {},
+      errors:                 [],
+      $store:                 { dispatch },
+      t:                      jest.fn((key: string, args: { err: unknown }) => `${ key }: ${ args.err }`),
+      chartVersionKey:        (name: string) => name,
+      createKubeconfigSecret: jest.fn().mockResolvedValue({ metadata: { name: 'harvesterconfigabcde' } }),
+    });
+
+    const steveRequestRejection = (body: object, status: number) => Object.defineProperty(body, '_status', { value: status });
+
+    it('does not request a kubeconfig when the cloud provider is not Harvester', async() => {
+      const dispatch = jest.fn();
+      const vm = createVm(dispatch);
+
+      vm.agentConfig['cloud-provider-name'] = 'external';
+
+      await (rke2.methods as any).setHarvesterChartValues.call(vm);
+
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('does not request a kubeconfig when editing without a Kubernetes version change', async() => {
+      const dispatch = jest.fn();
+      const vm = createVm(dispatch);
+
+      vm.isCreate = false;
+      vm.isEdit = true;
+      vm.liveValue = { spec: { kubernetesVersion: vm.value.spec.kubernetesVersion } };
+
+      await (rke2.methods as any).setHarvesterChartValues.call(vm);
+
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['creating the cluster', { isCreate: true, isEdit: false }],
+      ['upgrading its Kubernetes version', {
+        isCreate: false, isEdit: true, liveValue: { spec: { kubernetesVersion: 'v1.35.10+rke2r1' } }
+      }],
+    ])('asks the store not to log out on a 401 when requesting the Harvester kubeconfig while %s', async(_, mode) => {
+      const dispatch = jest.fn().mockResolvedValue({ data: 'kubeconfig-content' });
+      const vm = { ...createVm(dispatch), ...mode };
+
+      await (rke2.methods as any).setHarvesterChartValues.call(vm);
+
+      expect(dispatch).toHaveBeenCalledWith('management/request', {
+        url:    kubeconfigUrl,
+        method: 'POST',
+        data:   {
+          csiClusterRoleName: 'harvesterhci.io:csi-driver',
+          clusterRoleName:    'harvesterhci.io:cloudprovider',
+          namespace:          'vms',
+          serviceAccountName: 'guest',
+        },
+        redirectUnauthorized: false,
+      });
+      expect(vm.createKubeconfigSecret).toHaveBeenCalledWith('kubeconfig-content');
+      expect(vm.agentConfig['cloud-provider-config']).toBe('secret://fleet-default:harvesterconfigabcde');
+    });
+
+    it.each([
+      ['the text body of a 401 from Harvester', () => steveRequestRejection({ data: 'Unauthorized' }, 401), 'Unauthorized'],
+      ['the status when the response body is empty', () => steveRequestRejection({ data: '' }, 502), 502],
+      ['the status when the response body is not text', () => steveRequestRejection({ data: { reason: 'x' } }, 500), 500],
+      ['the message of a JSON error body', () => steveRequestRejection({ message: 'clusters "c-m-harvester" not found' }, 404), 'clusters "c-m-harvester" not found'],
+      ['every error of an errors list', () => ({ errors: ['first', 'second'] }), 'first; second'],
+      ['the message of a thrown Error', () => new Error('Network Error'), 'Network Error'],
+    ])('shows %p when the kubeconfig request fails', async(_, rejection, cause) => {
+      const dispatch = jest.fn().mockRejectedValue(rejection());
+      const vm = createVm(dispatch);
+      const message = `cluster.harvester.kubeconfigSecret.error: ${ cause }`;
+
+      await expect((rke2.methods as any).setHarvesterChartValues.call(vm)).rejects.toThrow(message);
+
+      expect(vm.t).toHaveBeenCalledWith('cluster.harvester.kubeconfigSecret.error', { err: cause });
+      expect(vm.errors).toStrictEqual([message]);
+      expect(vm.createKubeconfigSecret).not.toHaveBeenCalled();
+    });
+  });
 });
