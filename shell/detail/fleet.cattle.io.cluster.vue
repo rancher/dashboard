@@ -79,6 +79,19 @@ export default {
       });
     },
 
+    // The cluster's own status.resourceCounts also counts the Fleet agent, so add up what each App Bundle deployed here
+    resourceCounts() {
+      const out = Object.keys(this.value.status?.resourceCounts || {}).reduce((acc, key) => ({ ...acc, [key]: 0 }), {});
+
+      this.rows.forEach((row) => {
+        Object.entries(row.statusResourceCountsForCluster(this.clusterId)).forEach(([key, count]) => {
+          out[key] = (out[key] || 0) + count;
+        });
+      });
+
+      return out;
+    },
+
     typeLabel() {
       return this.t(`typeLabel."${ FLEET.APPLICATION }"`, { count: 2 });
     },
@@ -93,7 +106,12 @@ export default {
       v-t="'fleet.cluster.summary'"
       class="mt-20"
     />
-    <ResourcesSummary :value="value.status.resourceCounts" />
+    <p
+      v-t="'fleet.cluster.summaryDescription'"
+      class="text-muted mb-10"
+      data-testid="fleet-cluster-summary-description"
+    />
+    <ResourcesSummary :value="resourceCounts" />
 
     <ResourceTabs
       :value="value"
