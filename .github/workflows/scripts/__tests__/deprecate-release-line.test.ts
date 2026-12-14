@@ -113,6 +113,8 @@ describe('the registry paths, with npm shimmed', () => {
     /** what `npm view pkg@<range> version` resolves to — npm excludes prereleases here */
     rangeResolves?: string[];
     distTags?: Record<string, string> | null;
+    /** dist-tags for @rancher/create-extension only, when the two packages differ */
+    creatorsDistTags?: Record<string, string> | null;
     /** npm 12 wraps every --json result in an array */
     wrapInArray?: boolean;
   }
@@ -122,6 +124,7 @@ describe('the registry paths, with npm shimmed', () => {
       versions = ['3.0.14', '217.0.0-rc.1', '217.0.0', '217.1.0'],
       rangeResolves = ['217.0.0', '217.1.0'],
       distTags = { latest: '218.0.0', 'rancher-2.17': '217.1.0' },
+      creatorsDistTags = distTags,
       wrapInArray = false,
     } = registry;
 
@@ -134,13 +137,17 @@ describe('the registry paths, with npm shimmed', () => {
     fs.writeFileSync(path.join(root, 'versions.json'), JSON.stringify(wrapInArray ? [versions] : versions));
     fs.writeFileSync(path.join(root, 'range.json'), JSON.stringify(wrapInArray ? [rangeResolves] : rangeResolves));
     fs.writeFileSync(path.join(root, 'dist-tags.json'), distTags === null ? 'null' : body(distTags));
+    fs.writeFileSync(path.join(root, 'creators-dist-tags.json'), creatorsDistTags === null ? 'null' : body(creatorsDistTags));
     fs.mkdirSync(path.join(root, 'bin'));
     fs.writeFileSync(path.join(root, 'bin/npm'), [
       '#!/usr/bin/env bash',
       'echo "npm $*" >> "$NPM_LOG"',
       'case "$1 $3" in',
       `  "view versions") cat "${ path.join(root, 'versions.json') }" ;;`,
-      `  "view dist-tags") cat "${ path.join(root, 'dist-tags.json') }" ;;`,
+      // the two packages can disagree, which is what makes the ordering matter
+      '  "view dist-tags")',
+      `    case "$2" in *create-extension*) cat "${ path.join(root, 'creators-dist-tags.json') }" ;; *) cat "${ path.join(root, 'dist-tags.json') }" ;; esac`,
+      '    ;;',
       // `npm view pkg@range version`, which is the only call carrying an @range
       `  "view version") cat "${ path.join(root, 'range.json') }" ;;`,
       'esac',
@@ -185,7 +192,7 @@ describe('the registry paths, with npm shimmed', () => {
     it('prints the command an operator has to run, for both packages', () => {
       const result = run(['2.17', '217.x', '--verify']);
 
-      expect(result.output).toContain('every check passed');
+      expect(result.output).toContain('Every check passed for 2.17');
       expect(result.output).toContain('npm deprecate "@rancher/shell@217.x"');
       expect(result.output).toContain('npm deprecate "@rancher/create-extension@217.x"');
     });
@@ -271,6 +278,31 @@ describe('the registry paths, with npm shimmed', () => {
       expect(result.code).toStrictEqual(1);
       expect(result.output).toContain('could not read @rancher/shell@latest');
       expect(result.deprecations).toStrictEqual([]);
+    });
+  });
+
+  describe('checking every package before writing any of them', () => {
+    it('deprecates nothing when the second package fails its checks', () => {
+      // `npm deprecate` has no transactional undo. Checking and writing one package at a time
+      // would leave @rancher/shell deprecated and the retirement half-applied.
+      const result = run(['2.17', '217.x', '--execute'], { creatorsDistTags: { latest: '217.1.0' } });
+
+      expect(result.code).toStrictEqual(1);
+      expect(result.output).toContain('still looks like the GA line');
+      expect(result.deprecations).toStrictEqual([]);
+    });
+
+    it('still deprecates both when both pass', () => {
+      const result = run(['2.17', '217.x', '--execute']);
+
+      expect(result.deprecations).toHaveLength(2);
+    });
+
+    it('reports the first package before refusing on the second, so the log says why', () => {
+      const result = run(['2.17', '217.x', '--execute'], { creatorsDistTags: { latest: '217.1.0' } });
+
+      expect(result.output).toContain('@rancher/shell: 3 version(s) on 2.17');
+      expect(result.output).toContain('@rancher/create-extension@latest is 217.1.0');
     });
   });
 

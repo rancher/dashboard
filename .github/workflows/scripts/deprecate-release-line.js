@@ -144,7 +144,13 @@ function rangeResolvesTo(pkg, range) {
   return Array.isArray(result) ? result.flat() : [result].filter(Boolean);
 }
 
-function deprecatePackage(pkg, line, range, major, mode) {
+/**
+ * Every refusal for one package, and the command that would retire it. Reaching the end means
+ * the package is safe to deprecate; anything else exits the process.
+ *
+ * Nothing here writes, so the whole set can be checked before the first write — see the caller.
+ */
+function preflight(pkg, line, range, major) {
   const message = `Rancher ${ line } has reached end of life. Use a supported line, for example ${ pkg }@latest.`;
 
   // What deprecate will actually touch: everything on the line, release candidates included
@@ -174,29 +180,26 @@ function deprecatePackage(pkg, line, range, major, mode) {
   console.log(`${ pkg }: ${ versions.length } version(s) on ${ line } — ${ versions.join(', ') }`);
   console.log(`  latest is ${ latest }, outside the range`);
 
-  const command = `npm deprecate "${ pkg }@${ range }" "${ message }"`;
+  return {
+    pkg, message, command: `npm deprecate "${ pkg }@${ range }" "${ message }"`
+  };
+}
 
-  if (mode === 'verify') {
-    console.log(`  every check passed. To retire it, run:\n    ${ command }`);
-
-    return command;
-  }
-
-  console.log(`  ${ command }${ mode === 'execute' ? '' : ' --dry-run' }`);
+/** The write. Only called once every package has cleared preflight. */
+function deprecatePackage({ pkg, message, command }, range, execute) {
+  console.log(`  ${ command }${ execute ? '' : ' --dry-run' }`);
 
   const args = ['deprecate', `${ pkg }@${ range }`, message];
 
-  if (mode !== 'execute') {
+  if (!execute) {
     args.push('--dry-run');
   }
 
   execFileSync('npm', args, { stdio: 'inherit' });
-
-  return command;
 }
 
 module.exports = {
-  SCHEME_FROM_MINOR, validateTarget, versionsOnLine, versionsOutsideLine, latestIsInRange, deprecatePackage, publishedVersions, rangeResolvesTo
+  SCHEME_FROM_MINOR, validateTarget, versionsOnLine, versionsOutsideLine, latestIsInRange, preflight, deprecatePackage, publishedVersions, rangeResolvesTo
 };
 
 if (require.main === module) {
@@ -229,7 +232,19 @@ if (require.main === module) {
 
   console.log(heading[mode]);
 
-  const commands = PACKAGES.map((pkg) => deprecatePackage(pkg, line, range, major, mode));
+  // Every package clears every refusal before any of them is written. `npm deprecate` has no
+  // transactional undo, so checking and writing one package at a time would leave the first
+  // deprecated and the second refused — a half-retired line, by hand to unpick.
+  const checked = PACKAGES.map((pkg) => preflight(pkg, line, range, major));
+
+  if (mode === 'verify') {
+    console.log(`Every check passed for ${ line }. To retire it, run:`);
+    checked.forEach(({ command }) => console.log(`  ${ command }`));
+  } else {
+    checked.forEach((entry) => deprecatePackage(entry, range, mode === 'execute'));
+  }
+
+  const commands = checked.map(({ command }) => command);
 
   // Picked up by the workflow and put in the job summary, so a run that found a retired line
   // says exactly what to run rather than leaving someone to reconstruct it. Appended rather
