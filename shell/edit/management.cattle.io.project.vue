@@ -269,6 +269,7 @@ export default {
         name="resource-quotas"
         :label="t('project.resourceQuotas')"
         :weight="9"
+        :error="!isQuotasValid"
       >
         <ResourceQuota
           :value="value"

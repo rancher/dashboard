@@ -7,7 +7,7 @@ import UnitInput from '@shell/components/form/UnitInput';
 import { LabeledInput } from '@components/Form/LabeledInput';
 import { RcButton } from '@components/RcButton';
 
-import { TYPES } from './shared';
+import { TYPES, isEmptyLimit } from './shared';
 import { _VIEW } from '@shell/config/query-params';
 import { useI18n } from '@shell/composables/useI18n';
 
@@ -25,8 +25,8 @@ const { t } = useI18n(store);
 
 const resourceType = defineModel<string>('resourceType');
 const resourceIdentifier = defineModel<string>('resourceIdentifier');
-const projectLimit = defineModel<string>('projectLimit');
-const namespaceDefaultLimit = defineModel<string>('namespaceDefaultLimit');
+const projectLimit = defineModel<string | number>('projectLimit');
+const namespaceDefaultLimit = defineModel<string | number>('namespaceDefaultLimit');
 
 const typeOption = computed(() => {
   return props.types.find((type) => type.value === resourceType.value) || {};
@@ -50,22 +50,13 @@ const removeAriaLabel = computed(() => {
   return t('resourceQuota.ariaLabel.remove', { identifier });
 });
 
-const customTypeRules = computed(() => {
-  // Return a validation rule that makes the field required when isCustom is true
-  if (isCustom.value) {
-    return [
-      (value: string) => {
-        if (!value) {
-          return t('resourceQuota.errors.customTypeRequired');
-        }
+const requiredRule = (key: string) => (value: string | number | null | undefined) => {
+  return isEmptyLimit(value) ? t(key) : undefined;
+};
 
-        return undefined;
-      }
-    ];
-  }
-
-  return [];
-});
+const customTypeRules = computed(() => (isCustom.value && !isView.value ? [requiredRule('resourceQuota.errors.customTypeRequired')] : []));
+const projectLimitRules = computed(() => (isView.value ? [] : [requiredRule('resourceQuota.errors.projectLimitRequired')]));
+const namespaceDefaultLimitRules = computed(() => (isView.value ? [] : [requiredRule('resourceQuota.errors.namespaceDefaultLimitRequired')]));
 
 const remove = (id: string) => {
   emit('remove', id);
@@ -97,7 +88,7 @@ const updateResourceIdentifier = (resourceType: string) => {
     <LabeledInput
       v-model:value="resourceIdentifier"
       :disabled="!isCustom"
-      :required="isCustom"
+      :required="isCustom && !isView"
       :mode="mode"
       :placeholder="t('resourceQuota.resourceIdentifier.placeholder')"
       :rules="customTypeRules"
@@ -110,6 +101,9 @@ const updateResourceIdentifier = (resourceType: string) => {
       v-model:value="projectLimit"
       class="mr-10"
       :mode="mode"
+      :required="!isView"
+      :rules="projectLimitRules"
+      :require-dirty="false"
       :placeholder="typeOption.placeholder"
       :increment="typeOption.increment"
       :input-exponent="typeOption.inputExponent"
@@ -121,6 +115,9 @@ const updateResourceIdentifier = (resourceType: string) => {
     <UnitInput
       v-model:value="namespaceDefaultLimit"
       :mode="mode"
+      :required="!isView"
+      :rules="namespaceDefaultLimitRules"
+      :require-dirty="false"
       :placeholder="typeOption.placeholder"
       :increment="typeOption.increment"
       :input-exponent="typeOption.inputExponent"

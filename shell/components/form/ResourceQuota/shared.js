@@ -1,3 +1,7 @@
+export function isEmptyLimit(value) {
+  return value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
+}
+
 export const TYPES = {
   EXTENDED:                'extended',
   CONFIG_MAPS:             'configMaps',

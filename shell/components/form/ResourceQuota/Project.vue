@@ -1,5 +1,5 @@
 <script>
-import { QUOTA_COMPUTED, TYPES } from './shared';
+import { QUOTA_COMPUTED, TYPES, isEmptyLimit } from './shared';
 import Banner from '@components/Banner/Banner.vue';
 import ResourceQuota from '@shell/components/form/ResourceQuota/ResourceQuotaEntry.vue';
 import { RcButton } from '@components/RcButton';
@@ -47,6 +47,7 @@ export default {
     this.value.spec['resourceQuota'] = this.value.spec.resourceQuota || { limit: {} };
 
     this.quotasFromSpec();
+    this.$emit('validationChanged', this.isValid());
 
     /**
      * Register watcher using the imperative API to reduce churn when initialing
@@ -58,12 +59,7 @@ export default {
         const { projectLimit, nsLimit } = this.specFromQuotas();
 
         this.$emit('input', { projectLimit, nsLimit });
-
-        const hasMissingExtendedIdentifier = this.resourceQuotas.some(
-          (quota) => quota.resourceType === TYPES.EXTENDED && !quota.resourceIdentifier
-        );
-
-        this.$emit('validationChanged', !hasMissingExtendedIdentifier);
+        this.$emit('validationChanged', this.isValid());
       },
       { deep: true }
     );
@@ -78,6 +74,18 @@ export default {
   },
 
   methods: {
+    isValid() {
+      if (this.isView) {
+        return true;
+      }
+
+      return !this.resourceQuotas.some(
+        (quota) => (quota.resourceType === TYPES.EXTENDED && isEmptyLimit(quota.resourceIdentifier)) ||
+          isEmptyLimit(quota.projectLimit) ||
+          isEmptyLimit(quota.namespaceDefaultLimit)
+      );
+    },
+
     addResource() {
       this.resourceQuotas.push({
         id:                    uniqueId(),
@@ -176,41 +184,44 @@ export default {
         role="columnheader"
         class="mr-10"
       >
-        <label>
-          {{ t('resourceQuota.headers.resourceType') }}
-          <span
-            class="required mr-5"
-            aria-hidden="true"
-          >*</span>
-        </label>
+        <label>{{ t('resourceQuota.headers.resourceType') }}<span
+          v-if="!isView"
+          class="required ml-5"
+          aria-hidden="true"
+        >*</span></label>
       </div>
       <div
         role="columnheader"
         class="mr-20"
       >
-        <label>
-          {{ t('resourceQuota.headers.resourceIdentifier') }}
-          <span
-            class="required mr-5"
-            aria-hidden="true"
-          >*</span>
-          <i
-            v-clean-tooltip="t('resourceQuota.resourceIdentifier.tooltip')"
-            class="icon icon-info"
-          />
-        </label>
+        <label>{{ t('resourceQuota.headers.resourceIdentifier') }}<span
+          v-if="!isView"
+          class="required ml-5"
+          aria-hidden="true"
+        >*</span><i
+          v-clean-tooltip="t('resourceQuota.resourceIdentifier.tooltip')"
+          class="icon icon-info ml-5"
+        /></label>
       </div>
       <div
         role="columnheader"
         class="mr-20"
       >
-        <label>{{ t('resourceQuota.headers.projectLimit') }}</label>
+        <label>{{ t('resourceQuota.headers.projectLimit') }}<span
+          v-if="!isView"
+          class="required ml-5"
+          aria-hidden="true"
+        >*</span></label>
       </div>
       <div
         role="columnheader"
         class="mr-10"
       >
-        <label>{{ t('resourceQuota.headers.namespaceDefaultLimit') }}</label>
+        <label>{{ t('resourceQuota.headers.namespaceDefaultLimit') }}<span
+          v-if="!isView"
+          class="required ml-5"
+          aria-hidden="true"
+        >*</span></label>
       </div>
     </div>
     <template
@@ -250,7 +261,8 @@ export default {
     justify-content: space-evenly;
     align-items: center;
     border-bottom: 1px solid var(--border);
-    height: 30px;
+    min-height: 30px;
+    padding-bottom: 5px;
     width: calc(100% - 75px);
 
     &.headers-view {
