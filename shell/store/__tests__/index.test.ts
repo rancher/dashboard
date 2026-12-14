@@ -2,6 +2,7 @@ import { actions, getters, mutations, state as initialState } from '../index';
 import { FLEET, HELM } from '@shell/config/types';
 import { WORKSPACE_ANNOTATION } from '@shell/config/labels-annotations';
 import paginationUtils from '@shell/utils/pagination-utils';
+import { LAST_NAMESPACE } from '@shell/store/prefs';
 
 describe('mutations', () => {
   describe('updateNamespaces', () => {
@@ -144,6 +145,7 @@ describe('getters', () => {
 
 const workspaceGetters = (state: any, storeGetters: Record<string, unknown> = {}, namespaces: unknown[] = []) => {
   const all: Record<string, unknown> = {
+    'prefs/get':            () => undefined,
     ...storeGetters,
     'management/schemaFor': () => ({ id: 'namespace' }),
     'management/all':       () => namespaces,
@@ -191,17 +193,24 @@ describe('getters: workspaces', () => {
   });
 
   describe('workspace', () => {
-    it.each([
-      ['the selected workspace when exactly one is selected', ['team-a'], undefined, 'team-a'],
-      ['the default workspace when several are selected', ['team-a', 'fleet-default'], undefined, 'fleet-default'],
-      ['the default workspace when all are selected', [], undefined, 'fleet-default'],
-      ['the default workspace before the selection is restored', null, undefined, 'fleet-default'],
-      ['the first workspace when the default one is not known', [], [{ id: 'team-a' }, { id: 'team-b' }], 'team-a'],
-      ['the default workspace when no workspace is known', [], [], 'fleet-default'],
-    ])('should be %s', (_, selected, all, expected) => {
-      const state = workspaceState(selected, all) as any;
+    const teams = [{ id: 'fleet-default' }, { id: 'team-a' }, { id: 'team-b' }];
 
-      expect(getters.workspace(state, workspaceGetters(state))).toBe(expected);
+    it.each([
+      ['the selected workspace when exactly one is selected', ['team-a'], undefined, undefined, 'team-a'],
+      ['the selected workspace when exactly one is selected, whatever was used last', ['team-a'], undefined, 'team-b', 'team-a'],
+      ['the workspace used last when it is selected', ['team-a', 'team-b'], teams, 'team-b', 'team-b'],
+      ['the workspace used last when all are selected', [], teams, 'team-b', 'team-b'],
+      ['the default workspace when it is selected and the one used last is not', ['team-a', 'fleet-default'], teams, 'team-b', 'fleet-default'],
+      ['the first selected workspace when neither the one used last nor the default one is selected', ['team-b', 'team-a'], teams, 'kube-system', 'team-b'],
+      ['the default workspace when all are selected and none was used', [], undefined, undefined, 'fleet-default'],
+      ['the default workspace before the selection is restored', null, undefined, 'team-a', 'fleet-default'],
+      ['the first workspace when all are selected and the default one is not known', [], [{ id: 'team-a' }, { id: 'team-b' }], undefined, 'team-a'],
+      ['the default workspace when no workspace is known', [], [], undefined, 'fleet-default'],
+    ])('should be %s', (_, selected, all, lastUsed, expected) => {
+      const state = workspaceState(selected, all) as any;
+      const prefsGet = (pref: string) => (pref === LAST_NAMESPACE ? lastUsed : undefined);
+
+      expect(getters.workspace(state, workspaceGetters(state, { 'prefs/get': prefsGet }))).toBe(expected);
     });
   });
 
@@ -225,7 +234,7 @@ describe('getters: workspaces', () => {
   describe('defaultNamespace in a workspace product', () => {
     it.each([
       ['the selected workspace when exactly one is selected', 'team-a'],
-      ['the default workspace when several are selected', 'fleet-default'],
+      ['the workspace picked for new resources when several are selected', 'fleet-default'],
     ])('should be %s, whatever namespace was used last', (_, workspace) => {
       const storeGetters = {
         currentProduct: { showWorkspaceSwitcher: true, inStore: 'management' }, workspace, 'prefs/get': () => 'team-b'
@@ -373,7 +382,8 @@ describe('actions', () => {
 
     it.each([
       ['the selected workspace when exactly one is selected', ['my-workspace'], 'my-workspace'],
-      ['the default workspace when several are selected', ['my-workspace', 'fleet-local'], 'fleet-default'],
+      ['the first selected workspace when several are selected without the default one', ['my-workspace', 'fleet-local'], 'my-workspace'],
+      ['the default workspace when several are selected with it', ['my-workspace', 'fleet-default'], 'fleet-default'],
       ['the default workspace when all are selected', [], 'fleet-default'],
     ])('should keep the deprecated single workspace as %s', (_, value, expected) => {
       const ctx = context();

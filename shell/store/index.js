@@ -8,6 +8,7 @@ import { SETTING } from '@shell/config/settings';
 import {
   CONFIG_MAP,
   COUNT,
+  DEFAULT_WORKSPACE,
   FLEET,
   HELM,
   MANAGEMENT,
@@ -161,10 +162,20 @@ const getReadOnlyActiveNamespaces = (namespaces, activeNamespaces) => {
 
 const knownWorkspaces = (getters) => getters['fleetWorkspaceOptions'].map((option) => option.value);
 
+// Picked the way `defaultNamespace` picks a namespace, with fleet-default in the place of default
 const singleWorkspace = (state, getters) => {
-  const selected = state.selectedWorkspaces;
+  const inView = workspacesInView(state, getters);
+  const lastUsed = getters['prefs/get'](LAST_NAMESPACE);
 
-  return selected?.length === 1 ? selected[0] : defaultWorkspace(knownWorkspaces(getters));
+  if ( inView.includes(lastUsed) ) {
+    return lastUsed;
+  }
+
+  if ( inView.includes(DEFAULT_WORKSPACE) ) {
+    return DEFAULT_WORKSPACE;
+  }
+
+  return inView[0] || defaultWorkspace(knownWorkspaces(getters));
 };
 
 const workspacesInView = (state, getters) => {
@@ -351,8 +362,8 @@ export const getters = {
   },
 
   /**
-   * The one workspace to use where only one makes sense, eg the workspace of a new resource: the
-   * selected workspace when exactly one is selected, otherwise the default workspace
+   * The one workspace to use where only one makes sense, eg the workspace of a new resource. Of the
+   * workspaces in view: the one last used to create something, else fleet-default, else the first
    */
   workspace(state, getters) {
     return singleWorkspace(state, getters);
