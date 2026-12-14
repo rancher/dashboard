@@ -333,25 +333,26 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
       appBundleCreatePage.createHelmOp();
 
       const helmOpCreatePage = new FleetHelmOpCreateEditPo();
-      const createEditView = helmOpCreatePage.resourceDetail().createEditView();
 
       helmOpCreatePage.waitForPage();
 
-      createEditView.nameNsDescription().name().set(ociHelmOpName);
-      createEditView.nextPage();
+      helmOpCreatePage.resourceDetail().createEditView().nameNsDescription()
+        .name()
+        .set(ociHelmOpName);
+      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
       helmOpCreatePage.sourceType().toggle();
       helmOpCreatePage.sourceType().clickOptionWithLabel('OCI Registry');
       helmOpCreatePage.setOciRegistryUrl(ociChartUrl);
-      createEditView.saveButtonPo().expectToBeEnabled();
-      createEditView.nextPage();
-      createEditView.nextPage();
+      helmOpCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
+      helmOpCreatePage.resourceDetail().createEditView().nextPage();
+      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
       helmOpCreatePage.setTargetNamespace('default');
       helmOpCreatePage.targetClusterOptions().set(1);
-      createEditView.nextPage();
+      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
-      createEditView.create()
+      helmOpCreatePage.resourceDetail().createEditView().create()
         .then(() => {
           ociHelmOpsToDelete.push(`${ workspace }/${ ociHelmOpName }`);
         });
