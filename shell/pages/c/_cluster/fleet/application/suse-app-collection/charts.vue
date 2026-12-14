@@ -10,6 +10,7 @@ import {
   FLEET_APPCO_AUTH_GENERATE_NAME, fetchAppCoCharts, deriveRepoName, ensureAppCoResources, ensureAppCoImagePullSecret
 } from '@shell/utils/fleet-appco';
 import { CATALOG } from '@shell/config/labels-annotations';
+import { SECRET_TYPES } from '@shell/config/secret';
 import { REPO_TYPE, REPO, CHART, WORKSPACE } from '@shell/config/query-params';
 import AppCoPageHeader from '@shell/components/fleet/AppCoPageHeader.vue';
 import AppCoChartGrid from '@shell/components/fleet/AppCoChartGrid.vue';
@@ -161,7 +162,10 @@ const selectChart = (chartValue: { name: string }) => {
 onMounted(async() => {
   if (!secretName.value) {
     const ns = namespace.value;
-    const match = getSecrets().find((s: any) => s.metadata?.namespace === ns && s.metadata?.name?.startsWith(FLEET_APPCO_AUTH_GENERATE_NAME));
+    // The access token's image-pull secret shares its name prefix, so only basic auth secrets are tokens
+    const match = getSecrets().find((s: any) => s.metadata?.namespace === ns &&
+      s.metadata?.name?.startsWith(FLEET_APPCO_AUTH_GENERATE_NAME) &&
+      s._type === SECRET_TYPES.BASIC);
 
     if (match) {
       secretName.value = match.metadata.name;
