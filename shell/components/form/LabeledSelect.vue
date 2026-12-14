@@ -12,10 +12,10 @@ import { _VIEW } from '@shell/config/query-params';
 import { useClickOutside } from '@shell/composables/useClickOutside';
 import { useLabeledFormElement, labeledFormElementProps } from '@shell/composables/useLabeledFormElement';
 import { useLabeledSelect } from '@shell/composables/useLabeledSelect';
-import { ref, toRef } from 'vue';
+import { ref, shallowRef, toRef } from 'vue';
 import { useVeeValidateField } from '@shell/composables/useVeeValidateField';
 import { RcSeparator } from '@components/RcSeparator';
-import { announce } from '@shell/utils/aria-announce';
+import { useLabeledSelectInfiniteScroll } from '@shell/components/form/labeled-select-utils/useLabeledSelectInfiniteScroll';
 
 // Matches $input-padding-sm in _variables.scss.
 const MENU_PADDING = 10 * 2;
@@ -211,6 +211,20 @@ export default {
       setPaginationFilter,
     } = useLabeledSelectPagination(props);
 
+    // The vue-select instance, set once mounted (its ref name `select-input` can't bind a setup ref)
+    const selectInput = shallowRef(null);
+
+    const { observeSentinel, loadNextPageOnDown, cancelNextPage } = useLabeledSelectInfiniteScroll({
+      canPaginate,
+      canLoadMore,
+      paginating,
+      optionCounts,
+      loadMore,
+      isOpen,
+      options: _options,
+      select:  selectInput,
+    });
+
     const {
       isSearchable,
       isFilterable,
@@ -255,6 +269,10 @@ export default {
       loadMore,
       openPagination,
       setPaginationFilter,
+      selectInput,
+      observeSentinel,
+      loadNextPageOnDown,
+      cancelNextPage,
       veeHandleBlur,
       veeValidate,
     };
@@ -313,159 +331,34 @@ export default {
       }
     },
 
-    paginating(isPaginating) {
-      if (isPaginating || !this.isOpen) {
-        return;
-      }
+    // vue-select only refreshes the selected option on options change when the value is truthy,
+    // so a selected option with a falsy value ('', 0, false) would keep showing its old label.
+    // Refresh it once per options change rather than looking it up on every label render.
+    _options: {
+      handler() {
+        const select = this.$refs['select-input'];
 
-      if (this.optionCounts) {
-        announce(this.optionCounts);
-      }
-
-      // The sentinel only triggers the observer when it comes into view, so top up a page that didn't push it out
-      this.$nextTick(() => {
-        if (this.sentinelInView()) {
-          this.loadNextPage();
+        if (!select?.isTrackingValues || select.modelValue || select.modelValue === undefined) {
+          return;
         }
-      });
-    },
 
-    _options: [
-      {
-        // Runs before vue-select gets the new options: it then moves the highlight to the first option and scrolls to it
-        handler() {
-          this.listAnchor = this.loadingNextPage ? this.findListAnchor() : null;
-          this.loadingNextPage = false;
-        },
-        flush: 'pre'
+        select.setInternalValueFromOptions(select.modelValue);
       },
-      {
-        handler() {
-          this.restoreListAnchor();
+      flush: 'post'
+    }
+  },
 
-          // vue-select only refreshes the selected option on options change when the value is truthy,
-          // so a selected option with a falsy value ('', 0, false) would keep showing its old label.
-          // Refresh it once per options change rather than looking it up on every label render.
-          const select = this.$refs['select-input'];
-
-          if (!select?.isTrackingValues || select.modelValue || select.modelValue === undefined) {
-            return;
-          }
-
-          select.setInternalValueFromOptions(select.modelValue);
-        },
-        flush: 'post'
-      }
-    ]
+  mounted() {
+    this.selectInput = this.$refs['select-input'];
   },
 
   methods: {
     mappedKeys(map, vm) {
       const out = VueSelectOverrides.methods.mappedKeys.call(this, map, vm);
-      const down = out[40];
 
-      // Down on the last loaded option loads the next page
-      out[40] = (e) => {
-        const pointer = vm.typeAheadPointer;
-        const res = down(e);
-
-        if (this.canPaginate && vm.typeAheadPointer === pointer) {
-          this.loadNextPage();
-        }
-
-        return res;
-      };
+      out[40] = this.loadNextPageOnDown(out[40], vm);
 
       return out;
-    },
-
-    loadNextPage() {
-      if (this.paginating || !this.canLoadMore) {
-        return;
-      }
-
-      announce(this.t('labelSelect.pagination.loading'));
-      this.loadingNextPage = true;
-      this.loadMore();
-    },
-
-    /**
-     * The option at the top of the open list, its distance from the list's top edge, and the highlighted option
-     */
-    findListAnchor() {
-      const select = this.$refs['select-input'];
-      const menu = select?.$refs.dropdownMenu;
-
-      if (!menu) {
-        return null;
-      }
-
-      const menuTop = menu.getBoundingClientRect().top;
-      const rows = [...menu.querySelectorAll('.vs__dropdown-option')];
-      const index = rows.findIndex((row) => row.getBoundingClientRect().bottom > menuTop);
-      const highlighted = select.filteredOptions[select.typeAheadPointer];
-
-      if (index < 0) {
-        return null;
-      }
-
-      return {
-        key:            this.getOptionKey(select.filteredOptions[index]),
-        offset:         rows[index].offsetTop - menu.scrollTop,
-        highlightedKey: highlighted ? this.getOptionKey(highlighted) : undefined,
-      };
-    },
-
-    /**
-     * Put the option found by `findListAnchor` back at the same place in the list, and the highlight back on its option
-     */
-    restoreListAnchor() {
-      const anchor = this.listAnchor;
-      const select = this.$refs['select-input'];
-      const menu = select?.$refs.dropdownMenu;
-
-      this.listAnchor = null;
-
-      if (!anchor || !menu) {
-        return;
-      }
-
-      const keys = select.filteredOptions.map((option) => this.getOptionKey(option));
-      const row = menu.querySelectorAll('.vs__dropdown-option')[keys.indexOf(anchor.key)];
-
-      if (row) {
-        menu.scrollTop = row.offsetTop - anchor.offset;
-      }
-
-      if (anchor.highlightedKey !== undefined && keys.includes(anchor.highlightedKey)) {
-        select.typeAheadPointer = keys.indexOf(anchor.highlightedKey);
-      }
-    },
-
-    /**
-     * Template ref for the sentinel at the end of a paginated list. Loads the next page when it scrolls into view
-     */
-    observeSentinel(el) {
-      this.sentinelObserver?.disconnect();
-      this.sentinelObserver = null;
-      this.sentinel = el;
-
-      if (!el) {
-        return;
-      }
-
-      this.sentinelObserver = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          this.loadNextPage();
-        }
-      }, { root: el.closest('[role="listbox"]') });
-      this.sentinelObserver.observe(el);
-    },
-
-    sentinelInView() {
-      const listbox = this.sentinel?.closest('[role="listbox"]');
-
-      return !!listbox && this.sentinel.getBoundingClientRect().top <= listbox.getBoundingClientRect().bottom;
     },
 
     clickSelect(event) {
@@ -732,7 +625,7 @@ export default {
 
     onSearch(newSearchString, loading) {
       if (this.canPaginate) {
-        this.loadingNextPage = false;
+        this.cancelNextPage();
         this.setPaginationFilter(newSearchString, this.paginationPageSize());
       } else {
         if (newSearchString) {
