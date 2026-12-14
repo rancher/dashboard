@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, onMounted, watch } from 'vue';
 import { useStore } from 'vuex';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from '@shell/composables/useI18n';
@@ -10,7 +10,9 @@ import {
   ensureAppCoResources,
 } from '@shell/utils/fleet-appco';
 import { CATALOG } from '@shell/config/labels-annotations';
+import { WORKSPACE } from '@shell/config/query-params';
 import { SECRET_TYPES } from '@shell/config/secret';
+import type { WorkspaceOption } from '@shell/utils/fleet-workspace';
 import LabeledSelect from '@shell/components/form/LabeledSelect';
 import LabeledInput from '@components/Form/LabeledInput/LabeledInput.vue';
 import Banner from '@components/Banner/Banner.vue';
@@ -40,7 +42,13 @@ const selectedSecret = ref('');
 const username = ref('');
 const accessToken = ref('');
 
-const namespace = computed(() => store.getters.workspace);
+const namespace = computed<string>(() => (route.query[WORKSPACE] as string) || store.getters.workspace);
+
+const workspaceOptions = computed<WorkspaceOption[]>(() => {
+  const options: WorkspaceOption[] = store.getters['fleetWorkspaceOptions'];
+
+  return options.some((option) => option.value === namespace.value) ? options : [{ label: namespace.value, value: namespace.value }, ...options];
+});
 
 const existingSecrets = computed(() => {
   const ns = namespace.value;
@@ -99,13 +107,26 @@ const canSave = computed(() => {
 });
 
 const originalSecret = (route.query.secret as string) || '';
+const originalWorkspace = namespace.value;
+
+const changeWorkspace = (workspace: string) => {
+  router.replace({
+    name:   route.name as string,
+    params: route.params,
+    query:  { [WORKSPACE]: workspace },
+  });
+};
+
+watch(namespace, () => {
+  selectedSecret.value = existingSecrets.value[0]?.metadata.name || ADD_NEW_TOKEN;
+});
 
 const cancel = () => {
   if (originalSecret) {
     router.push({
       name:   'c-cluster-fleet-application-appco-charts',
       params: { cluster: route.params.cluster as string },
-      query:  { secret: originalSecret },
+      query:  { secret: originalSecret, [WORKSPACE]: originalWorkspace },
     });
   } else {
     router.push({
@@ -139,7 +160,7 @@ const save = async() => {
     router.push({
       name:   'c-cluster-fleet-application-appco-charts',
       params: { cluster: route.params.cluster as string },
-      query:  { secret: secretName },
+      query:  { secret: secretName, [WORKSPACE]: namespace.value },
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -167,7 +188,7 @@ onMounted(async() => {
     router.replace({
       name:   'c-cluster-fleet-application-appco-charts',
       params: { cluster: route.params.cluster as string },
-      query:  { secret: existingSecrets.value[0].metadata.name },
+      query:  { secret: existingSecrets.value[0].metadata.name, [WORKSPACE]: namespace.value },
     });
   } else if (!existingSecrets.value.length) {
     selectedSecret.value = ADD_NEW_TOKEN;
@@ -196,6 +217,19 @@ onMounted(async() => {
           color="error"
           :label="err"
         />
+
+        <div class="row">
+          <div class="col span-6">
+            <LabeledSelect
+              :value="namespace"
+              :label="t('nameNsDescription.workspace.label')"
+              :options="workspaceOptions"
+              :required="true"
+              data-testid="appco-credentials-workspace"
+              @update:value="changeWorkspace"
+            />
+          </div>
+        </div>
 
         <p v-if="hasNoSecrets">
           {{ t('fleet.appCo.credentials.noTokensYet', {}, true) }}

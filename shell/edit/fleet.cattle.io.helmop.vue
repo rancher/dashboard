@@ -6,7 +6,9 @@ import jsyaml from 'js-yaml';
 import { saferDump } from '@shell/utils/create-yaml';
 import { mapGetters } from 'vuex';
 import { base64Encode } from '@shell/utils/crypto';
-import { _CREATE, _EDIT, _VIEW, SUB_TYPE } from '@shell/config/query-params';
+import {
+  _CREATE, _EDIT, _VIEW, SUB_TYPE, WORKSPACE
+} from '@shell/config/query-params';
 import { checkSchemasForFindAllHash } from '@shell/utils/auth';
 import {
   AUTH_TYPE, CONFIG_MAP, FLEET, AUTH_GENERATE_NAME, NORMAN, SECRET
@@ -186,6 +188,10 @@ export default {
         const querySecret = this.$route.query.secret;
         const queryVersion = this.$route.query.version;
 
+        if (this.appCoWorkspace) {
+          set(this.value, 'metadata.namespace', this.appCoWorkspace);
+        }
+
         if (queryChart) {
           set(this.value, 'spec.helm.chart', queryChart);
         }
@@ -278,6 +284,13 @@ export default {
 
     isSuseAppCollection() {
       return checkIsSuseAppCollection(this.$route, this.value);
+    },
+
+    /**
+     * The workspace picked for the access token in the App Collection pages, which the bundle goes in too
+     */
+    appCoWorkspace() {
+      return this.isSuseAppCollection && this.realMode === _CREATE ? this.$route.query[WORKSPACE] : undefined;
     },
 
     sourceTypeOptions() {
@@ -430,8 +443,8 @@ export default {
     workspace(neu, old) {
       const namespace = this.value.metadata.namespace;
 
-      // Follow the header only until the user picks a workspace in the form
-      if (this.isCreate && (namespace === old || !this.workspaceOptions.includes(namespace))) {
+      // Follow the header only until the user picks a workspace in the form, or picked one in the App Collection pages
+      if (this.isCreate && !this.appCoWorkspace && (namespace === old || !this.workspaceOptions.includes(namespace))) {
         set(this.value, 'metadata.namespace', neu);
       }
     },
