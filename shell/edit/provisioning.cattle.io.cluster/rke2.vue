@@ -1633,6 +1633,7 @@ export default {
               namespace,
               serviceAccountName: this.value.metadata.name,
             },
+            redirectUnauthorized: false,
           });
 
           const kubeconfig = res.data;
@@ -1653,7 +1654,8 @@ export default {
           set(this.userChartValues, `'${ harvesterCloudProviderKey }'.cloudConfigPath`, `${ distroRoot }/etc/config-files/cloud-provider-config`);
         }
       } catch (e) {
-        const cause = e.errors ? e.errors.join('; ') : e?.message;
+        const responseText = typeof e?.data === 'string' ? e.data : '';
+        const cause = e.errors ? e.errors.join('; ') : e?.message || responseText || e?._status;
         const msg = this.t('cluster.harvester.kubeconfigSecret.error', { err: cause });
 
         this.errors.push(msg);
