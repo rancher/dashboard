@@ -76,16 +76,3 @@ describe('fleet.cattle.io.helmop: fetchAppCoCharts', () => {
     expect(catalogChartGetter).not.toHaveBeenCalled();
   });
 });
-
-describe('fleet.cattle.io.helmop: showToc', () => {
-  const showToc = (HelmOpComponent as any).computed.showToc;
-
-  it.each([
-    [true, false, true],
-    [true, true, false],
-    [false, false, false],
-    [false, true, false],
-  ])('application collection: %p, view: %p - should show the table of contents: %p', (isSuseAppCollection, isView, expected) => {
-    expect(showToc.call({ isSuseAppCollection, isView })).toBe(expected);
-  });
-});

@@ -4,10 +4,11 @@ import { createStore } from 'vuex';
 import { _CREATE, _EDIT } from '@shell/config/query-params';
 import { CONFIG_MAP, SECRET } from '@shell/config/types';
 import { CATALOG } from '@shell/config/labels-annotations';
-import { AFTER_SAVE_HOOKS } from '@shell/mixins/child-hook';
+import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import HelmOp from '@shell/models/fleet.cattle.io.helmop';
 import HelmOpComponent from '@shell/edit/fleet.cattle.io.helmop.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
+import { sortBy } from '@shell/utils/sort';
 import { existsInNamespace, retargetToWorkspaceFromStore } from '@shell/utils/fleet-workspace';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
@@ -40,20 +41,11 @@ const mockStore = () => ({
     'features/get':                 () => false,
     'management/paginationEnabled': () => false,
     'management/all':               () => [],
+    'prefs/get':                    () => 'unified',
     workspace:                      'fleet-default',
   },
   rootGetters: { 'i18n/t': jest.fn() },
 });
-
-const basicsStep = () => [{
-  name:           'basics',
-  title:          'title',
-  label:          'label',
-  subtext:        'subtext',
-  descriptionKey: 'description',
-  ready:          true,
-  weight:         1,
-}];
 
 const mountHelmOp = ({
   mode = _CREATE, spec = {}, annotations = {}, query = {}
@@ -82,8 +74,15 @@ const mountHelmOp = ({
     props: {
       value, mode, realMode: mode
     },
-    computed: { ...HelmOpComponent.computed, steps: basicsStep },
-    global:   {
+    global: {
+      // These tests are about the page's workspace handling, not what the sections or the page frame render
+      stubs: {
+        CruResource:           { template: '<div><slot /></div>' },
+        HelmOpSourceSection:   true,
+        HelmOpTargetSection:   true,
+        HelmOpAdvancedSection: true,
+        HelmOpAppCoConfigTab:  true,
+      },
       provide: {
         store: createStore({
           getters: {
@@ -207,6 +206,32 @@ describe('view: fleet.cattle.io.helmop - workspace', () => {
     expect(value.spec.downstreamResources).toStrictEqual([{ kind: 'Secret', name: 'shared-secret' }]);
     expect(wrapper.vm.workspaceNotice.match(/local-values/g)).toHaveLength(1);
     expect(wrapper.find('[data-testid="helmop-workspace-notice"]').attributes('role')).toBe('status');
+  });
+
+  it('lets the change settle before anything is saved', async() => {
+    const { wrapper, value } = mountHelmOp({ spec: { helmSecretName: 'helm-creds' } });
+    let settle: (v: boolean) => void = () => {};
+
+    mockExists.mockReturnValue(new Promise((resolve) => {
+      settle = resolve;
+    }));
+
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+
+    const [first] = sortBy((wrapper.vm as any)[BEFORE_SAVE_HOOKS], ['priority', 'name']);
+
+    expect(first.name).toBe('workspaceChange');
+
+    const waiting = first.fn();
+
+    await Promise.resolve();
+    expect(value.spec.helmSecretName).toBe('helm-creds');
+
+    settle(false);
+    await waiting;
+
+    expect(value.spec.helmSecretName).toBeUndefined();
   });
 
   it('checks a helm secret stored with its namespace by its name only', async() => {

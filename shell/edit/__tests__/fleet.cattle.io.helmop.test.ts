@@ -5,6 +5,9 @@ import HelmOpComponent from '@shell/edit/fleet.cattle.io.helmop.vue';
 import FleetSecretSelector from '@shell/components/fleet/FleetSecretSelector.vue';
 import FleetConfigMapSelector from '@shell/components/fleet/FleetConfigMapSelector.vue';
 import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
+import CruResource from '@shell/components/CruResource';
+import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
+import HelmOpAppCoConfigTab from '@shell/components/fleet/HelmOpAppCoConfigTab.vue';
 import { createStore } from 'vuex';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 import { CATALOG } from '@shell/config/labels-annotations';
@@ -34,6 +37,7 @@ const mockStore = {
     workspace:                      'test',
     'management/paginationEnabled': () => false,
     'management/all':               () => [],
+    'prefs/get':                    () => 'unified',
   },
   rootGetters: { 'i18n/t': jest.fn() },
 };
@@ -54,19 +58,6 @@ const mocks = {
     currentRoute: { _value: { hash: '' } },
     replace:      jest.fn(),
   },
-};
-
-const mockComputed = {
-  ...HelmOpComponent.computed,
-  steps: () => [{
-    name:           'advanced',
-    title:          'title',
-    label:          'label',
-    subtext:        'subtext',
-    descriptionKey: 'description',
-    ready:          true,
-    weight:         1,
-  }],
 };
 
 const mockHelmOp = {
@@ -114,18 +105,64 @@ const initHelmOp = (props: any, options = {}) => {
         }
       })
     },
-    computed: mockComputed,
-    global:   { mocks },
+    global: {
+      mocks,
+      // Deploy To reads the matching clusters from the store, which these tests don't load; the App Collection page has its own tests
+      stubs: { HelmOpTargetSection: true, HelmOpAppCoConfigTab: true },
+    },
   };
 };
 
-describe('view: fleet.cattle.io.helmop, mode: view', () => {
-  it('should hide advanced options banner', () => {
-    const wrapper = mount(HelmOpComponent, initHelmOp({ mode: _VIEW }));
+describe('view: fleet.cattle.io.helmop, one page - should', () => {
+  it.each([
+    [_CREATE, false],
+    [_EDIT, false],
+    [_VIEW, true],
+  ])('in %p mode, open the Advanced section: %p', (mode, expanded) => {
+    const wrapper = mount(HelmOpComponent, initHelmOp({ mode }));
 
-    const advancedInfoBanner = wrapper.find('[data-testid="helmOp-advanced-info"]');
+    expect(wrapper.findComponent(HelmOpAdvancedSection).props('expanded')).toBe(expanded);
+  });
 
-    expect(advancedInfoBanner.exists()).toBe(false);
+  it.each([_CREATE, _EDIT, _VIEW])('in %p mode, show every section on one page, with a table of contents', (mode) => {
+    const wrapper = mount(HelmOpComponent, initHelmOp({ mode }));
+    const cru = wrapper.findComponent(CruResource);
+
+    expect(cru.props('steps')).toStrictEqual([]);
+    expect(cru.props('showToc')).toBe(true);
+    expect(wrapper.find('[data-testid="helmop-source-section"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="helmop-target-section"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="helmop-advanced"]').exists()).toBe(true);
+  });
+
+  it.each([_CREATE, _EDIT, _VIEW])('in %p mode, show the App Collection form on one page, with a table of contents', (mode) => {
+    const options = initHelmOp({ mode });
+    const wrapper = mount(HelmOpComponent, {
+      ...options,
+      computed: { ...HelmOpComponent.computed, isSuseAppCollection: () => true },
+    });
+    const cru = wrapper.findComponent(CruResource);
+
+    expect(wrapper.findComponent(HelmOpAppCoConfigTab).exists()).toBe(true);
+    expect(wrapper.find('[data-testid="helmop-source-section"]').exists()).toBe(false);
+    expect(cru.props('steps')).toStrictEqual([]);
+    expect(cru.props('showToc')).toBe(true);
+  });
+
+  it.each([
+    ['allow', 'my-chart', true],
+    ['block', '', false],
+  ])('%p saving when the name is %p', async(descr, name, passed) => {
+    const options = initHelmOp({ mode: _CREATE }, { spec: { helm: { repo: 'https://charts.example.com', chart: 'foo' } } });
+
+    options.props.value.metadata = { name, namespace: 'fleet-default' };
+
+    const wrapper = mount(HelmOpComponent, options);
+
+    // The rules are set once mounted
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.findComponent(CruResource).props('validationPassed')).toBe(passed);
   });
 });
 
@@ -196,11 +233,8 @@ describe('onCancel', () => {
 
     const wrapper = mount(HelmOpComponent, {
       ...initHelmOp({ mode: _CREATE, realMode: _CREATE }),
-      computed: {
-        ...mockComputed,
-        isSuseAppCollection: () => true,
-      },
-      global: { mocks: appCoMocks },
+      computed: { ...HelmOpComponent.computed, isSuseAppCollection: () => true },
+      global:   { mocks: appCoMocks, stubs: { HelmOpTargetSection: true, HelmOpAppCoConfigTab: true } },
     });
 
     wrapper.vm.onCancel();
@@ -240,11 +274,8 @@ describe('onCancel', () => {
 
     const wrapper = mount(HelmOpComponent, {
       ...initHelmOp({ mode: _CREATE, realMode: _CREATE }),
-      computed: {
-        ...mockComputed,
-        isSuseAppCollection: () => true,
-      },
-      global: { mocks: appCoMocks },
+      computed: { ...HelmOpComponent.computed, isSuseAppCollection: () => true },
+      global:   { mocks: appCoMocks, stubs: { HelmOpTargetSection: true, HelmOpAppCoConfigTab: true } },
     });
 
     wrapper.vm.onCancel();
@@ -276,14 +307,6 @@ describe.each([
   _CREATE,
   _EDIT,
 ])('view: fleet.cattle.io.helmop, mode: %p', (mode) => {
-  const wrapper = mount(HelmOpComponent, initHelmOp({ mode }));
-
-  it('should show advanced options banner', () => {
-    const advancedInfoBanner = wrapper.find('[data-testid="helmOp-advanced-info"]');
-
-    expect(advancedInfoBanner.exists()).toBeTruthy();
-  });
-
   it.each([
     ['not display', ' OCI registry', 'chart', 'oci://foo', false],
     ['not display', 'Tarball', 'https://foo', '', false],
@@ -436,12 +459,6 @@ describe.each([
     expect(wrapper.vm.value.spec.downstreamResources).toStrictEqual([{ name: 'configMap2', kind: 'ConfigMap' }, { name: 'configMap3', kind: 'ConfigMap' }]);
   });
 
-  it('should have a beforeNext method', () => {
-    const wrapper = mount(HelmOpComponent, initHelmOp({ mode }));
-
-    expect(typeof wrapper.vm.beforeNext).toBe('function');
-  });
-
   if (mode === _CREATE) {
     it('should set created-by-user-id label when updateBeforeSave is called in CREATE mode', () => {
       const mockCurrentUser = { id: 'user-123' };
@@ -495,122 +512,6 @@ describe.each([
       expect(wrapper.vm.value.metadata.labels['fleet.cattle.io/created-by-user-id']).toBeUndefined();
     });
   }
-});
-
-describe('view: fleet.cattle.io.helmop, beforeNext dryRun validation', () => {
-  const initHelmOpWithMetadata = (props: any) => {
-    const value = new HelmOp({
-      ...mockHelmOp,
-      metadata: {
-        name:      'test-helmop',
-        namespace: 'fleet-default',
-      },
-    }, {
-      getters:     { schemaFor: () => ({ linkFor: jest.fn() }) },
-      dispatch:    jest.fn(),
-      rootGetters: { 'i18n/t': jest.fn() },
-    });
-
-    value.applyDefaults = () => {};
-
-    return {
-      props: {
-        value,
-        ...props
-      },
-      provide: {
-        store: createStore({
-          getters: {
-            currentStore:                   () => 'current_store',
-            'management/paginationEnabled': () => () => false
-          }
-        })
-      },
-      computed: mockComputed,
-      global:   { mocks },
-    };
-  };
-
-  it('should call dryRunCreate when leaving basics step in create mode', async() => {
-    const wrapper = mount(HelmOpComponent, initHelmOpWithMetadata({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn().mockResolvedValue({});
-
-    await vm.beforeNext({ name: 'basics' });
-
-    expect(vm.value.dryRunCreate).toHaveBeenCalledWith(expect.objectContaining({
-      type:     'fleet.cattle.io.helmop',
-      metadata: expect.objectContaining({
-        name:      'test-helmop',
-        namespace: 'fleet-default',
-      }),
-      spec: expect.objectContaining({
-        helm: expect.objectContaining({
-          chart: 'placeholder',
-          repo:  'https://example.com',
-        }),
-      }),
-    }));
-  });
-
-  it('should not call dryRunCreate for non-basics steps', async() => {
-    const wrapper = mount(HelmOpComponent, initHelmOpWithMetadata({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn();
-
-    await vm.beforeNext({ name: 'chart' });
-
-    expect(vm.value.dryRunCreate).not.toHaveBeenCalled();
-  });
-
-  it('should not call dryRunCreate in edit mode', async() => {
-    const wrapper = mount(HelmOpComponent, initHelmOpWithMetadata({ mode: _EDIT }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn();
-
-    await vm.beforeNext({ name: 'basics' });
-
-    expect(vm.value.dryRunCreate).not.toHaveBeenCalled();
-  });
-
-  it('should say the name is used when dryRunCreate finds it exists', async() => {
-    const apiError = {
-      _status:    409,
-      message:    'helmops.fleet.cattle.io "test-helmop" already exists',
-      statusText: 'Conflict',
-    };
-
-    const wrapper = mount(HelmOpComponent, initHelmOpWithMetadata({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn().mockRejectedValue(apiError);
-    vm.value.$rootGetters['i18n/t'].mockReturnValue('name taken');
-
-    await expect(vm.beforeNext({ name: 'basics' })).rejects.toStrictEqual('name taken');
-    expect(vm.value.$rootGetters['i18n/t']).toHaveBeenCalledWith('fleet.application.nameTaken', { name: 'test-helmop', workspace: 'fleet-default' });
-  });
-
-  it('should go on when an admission policy denies the placeholder spec', async() => {
-    const policyDenial = {
-      _status: 422,
-      message: 'helmops.fleet.cattle.io "test-helmop" is forbidden: ValidatingAdmissionPolicy \'boundary\' with binding \'boundary\' denied request: not allowed',
-    };
-
-    const wrapper = mount(HelmOpComponent, initHelmOpWithMetadata({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn().mockRejectedValue(policyDenial);
-
-    await expect(vm.beforeNext({ name: 'basics' })).resolves.toBeUndefined();
-    expect(vm.value.$dispatch).toHaveBeenCalledWith('find', {
-      type: 'fleet.cattle.io.helmop',
-      id:   'fleet-default/test-helmop',
-      opt:  { force: true, transient: true },
-    });
-  });
 });
 
 describe('view: fleet.cattle.io.helmop, the credential a policy defaults to - should', () => {
