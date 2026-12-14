@@ -100,6 +100,22 @@ describe('page: fleet/application/suse-app-collection/charts', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ query: { secret: 'fleet-appco-auth-a', workspace: 'team-a' } }));
   });
 
+  it('should take the access token, not its image-pull secret, when none was given', async() => {
+    const pullSecret = { metadata: { namespace: 'team-a', name: 'fleet-appco-auth-a-image-pull-secret' }, _type: SECRET_TYPES.DOCKER_JSON };
+    const wrapper = await createWrapper({ workspace: 'team-a' }, [pullSecret, secret('team-a', 'fleet-appco-auth-b')]);
+
+    wrapper.findComponent(AppCoPageHeader).vm.$emit('edit-credentials');
+
+    expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ query: { secret: 'fleet-appco-auth-b', workspace: 'team-a' } }));
+  });
+
+  it('should ask for an access token when the workspace only has an image-pull secret', async() => {
+    await createWrapper({ workspace: 'team-a' }, [{ metadata: { namespace: 'team-a', name: 'fleet-appco-auth-a-image-pull-secret' }, _type: SECRET_TYPES.DOCKER_JSON }]);
+
+    expect(mockRouter.replace).toHaveBeenCalledWith(expect.objectContaining({ name: 'c-cluster-fleet-application-appco-credentials' }));
+    expect(fetchAppCoCharts).not.toHaveBeenCalled();
+  });
+
   it('should ask for an access token in the same workspace when it has none', async() => {
     await createWrapper({ workspace: 'team-a' }, [secret('fleet-default', 'fleet-appco-auth-d')]);
 
