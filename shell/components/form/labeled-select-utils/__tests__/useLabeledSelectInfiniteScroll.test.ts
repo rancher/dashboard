@@ -345,6 +345,30 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
       expect(fakeSelect.typeAheadPointer).toStrictEqual(3);
     });
 
+    it('should keep the scroll when vue-select scrolls the restored highlight into view', async() => {
+      mountComposable();
+      loadNextPageViaSentinel();
+
+      // vue-select scrolls a highlight that's out of view into view after the highlight moves
+      let pointer = fakeSelect.typeAheadPointer;
+
+      Object.defineProperty(fakeSelect, 'typeAheadPointer', {
+        get: () => pointer,
+        set: (value: number) => {
+          pointer = value;
+          Promise.resolve().then(() => {
+            menu.scrollTop = value * ROW_HEIGHT;
+          });
+        },
+        configurable: true
+      });
+
+      optionsRef.value = opts('n1', 'n2', 'a', 'b', 'c', 'd');
+      await flushPromises();
+
+      expect(menu.scrollTop).toStrictEqual(90);
+    });
+
     it('should not move the scroll or the highlight when options change without a next page', async() => {
       mountComposable();
 
@@ -372,7 +396,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
       loadNextPageViaSentinel();
 
       optionsRef.value = opts('n1', 'n2', 'a', 'b', 'c', 'd');
-      await nextTick();
+      await flushPromises();
       menu.scrollTop = 50;
       optionsRef.value = opts('x', 'a', 'b', 'c', 'd');
       await nextTick();

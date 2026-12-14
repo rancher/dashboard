@@ -164,12 +164,18 @@ export const useLabeledSelectInfiniteScroll = ({
     const keys = vs.filteredOptions.map((option) => vs.getOptionKey(option));
     const row = menu.querySelectorAll<HTMLElement>('.vs__dropdown-option')[keys.indexOf(anchor.key)];
 
-    if (row) {
-      menu.scrollTop = row.offsetTop - anchor.offset;
-    }
-
     if (anchor.highlightedKey !== undefined && keys.includes(anchor.highlightedKey)) {
       vs.typeAheadPointer = keys.indexOf(anchor.highlightedKey);
+    }
+
+    if (row) {
+      const scrollTop = row.offsetTop - anchor.offset;
+
+      menu.scrollTop = scrollTop;
+      // Moving the highlight makes vue-select scroll it fully into view on the next update: keep the list where it was
+      nextTick(() => {
+        menu.scrollTop = scrollTop;
+      });
     }
   };
 
