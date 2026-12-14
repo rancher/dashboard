@@ -137,6 +137,28 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
       expect(wrapper.find('[data-testid="gitrepo-workspace-notice"]').attributes('role')).toBe('status');
     });
 
+    it('keeps per-path Helm credentials that exist in the new workspace, with their regex', async() => {
+      const { wrapper, value } = mountGitRepo({ spec: { helmSecretNameForPaths: 'helm-creds', helmRepoURLRegex: 'https://charts.example.com/.*' } });
+
+      await move(wrapper, value, 'team-a');
+
+      expect(value.spec.helmSecretNameForPaths).toBe('helm-creds');
+      expect(value.spec.helmRepoURLRegex).toBe('https://charts.example.com/.*');
+    });
+
+    it('removes per-path Helm credentials the new workspace does not have, with their regex', async() => {
+      const { wrapper, value } = mountGitRepo({ spec: { helmSecretNameForPaths: 'helm-creds', helmRepoURLRegex: 'https://charts.example.com/.*' } });
+
+      mockExists.mockResolvedValue(false);
+
+      await move(wrapper, value, 'team-a');
+
+      expect(mockExists).toHaveBeenCalledWith(expect.anything(), SECRET, 'team-a', 'helm-creds');
+      expect(value.spec.helmSecretNameForPaths).toBeUndefined();
+      expect(value.spec.helmRepoURLRegex).toBeUndefined();
+      expect(wrapper.vm.workspaceNotice).toContain('fleet.workspaces.moved.secret:{\\"name\\":\\"helm-creds\\"}');
+    });
+
     it('drops an existing secret picked in the form, which is cached against the old workspace', async() => {
       const { wrapper, value } = mountGitRepo();
 
@@ -268,6 +290,17 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
       expect(value.spec.helmRepoURLRegex).toBe('https://charts.example.com/.*');
       expect(value.spec.targets).toStrictEqual(spec.targets);
       expect(wrapper.vm.workspaceNotice).toBe('');
+    });
+
+    it('brings back per-path Helm credentials and shows their regex again', async() => {
+      const { wrapper, value } = mountGitRepo({ spec: { helmSecretNameForPaths: 'helm-creds', helmRepoURLRegex: spec.helmRepoURLRegex } });
+
+      await move(wrapper, value, 'team-a');
+      await move(wrapper, value, 'fleet-default');
+
+      expect(value.spec.helmSecretNameForPaths).toBe('helm-creds');
+      expect(value.spec.helmRepoURLRegex).toBe(spec.helmRepoURLRegex);
+      expect(wrapper.vm.displayHelmRepoUrlRegex).toBe(true);
     });
 
     it('brings them back after passing through several workspaces', async() => {
