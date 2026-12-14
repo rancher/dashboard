@@ -182,4 +182,32 @@ describe('class GitRepo', () => {
       expect(data.spec.correctDrift).toStrictEqual(correctDrift);
     });
   });
+
+  describe('secretReferences', () => {
+    it('should name each secret with what the GitRepo uses it for', () => {
+      const repo = new GitRepo({
+        spec: {
+          clientSecretName:       'git-key',
+          helmSecretName:         'helm-auth',
+          helmSecretNameForPaths: 'paths-auth',
+          ociRegistrySecret:      'oci',
+          webhookSecret:          'hook',
+        }
+      });
+
+      expect(repo.secretReferences).toStrictEqual([
+        { name: 'git-key', role: 'gitAuth' },
+        { name: 'helm-auth', role: 'gitHelmAuth' },
+        { name: 'paths-auth', role: 'gitHelmAuthPaths' },
+        { name: 'oci', role: 'ociStorage' },
+        { name: 'hook', role: 'webhook' },
+      ]);
+    });
+
+    it('should use the OCI storage secret Fleet looks for by name when it names none', () => {
+      const repo = new GitRepo({ spec: { repo: 'https://github.com/rancher/fleet-examples' } });
+
+      expect(repo.secretReferences).toStrictEqual([{ name: 'ocistorage', role: 'ociStorageDefault' }]);
+    });
+  });
 });

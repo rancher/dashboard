@@ -46,15 +46,10 @@ async function findAllIfServed<T>(store: Store<any>, type: string): Promise<T[]>
  * A GitRepo is also still subject to the deprecated GitRepoRestriction, whose own default outranks
  * the policies' for the credential it names. A HelmOp has no such counterpart.
  */
-export async function getFleetPolicyDefaults(store: Store<any>, namespace?: string): Promise<FleetPolicyDefaults> {
+export function fleetPolicyDefaults(policies: Policy[], restrictions: GitRepoRestriction[], namespace?: string): FleetPolicyDefaults {
   if (!namespace) {
     return NONE;
   }
-
-  const [policies, restrictions] = await Promise.all([
-    findAllIfServed<Policy>(store, FLEET.POLICY),
-    findAllIfServed<GitRepoRestriction>(store, FLEET.GIT_REPO_RESTRICTION),
-  ]);
 
   const workspacePolicies = inNamespace(policies, namespace).sort(byName);
   const workspaceRestrictions = inNamespace(restrictions, namespace).sort(byName);
@@ -66,4 +61,20 @@ export async function getFleetPolicyDefaults(store: Store<any>, namespace?: stri
     ]),
     helmSecretName: firstNonEmpty(workspacePolicies.map((policy) => policy.helmOp?.defaultHelmSecretName)),
   };
+}
+
+/**
+ * The same, loading the workspace's Policies and GitRepoRestrictions first.
+ */
+export async function getFleetPolicyDefaults(store: Store<any>, namespace?: string): Promise<FleetPolicyDefaults> {
+  if (!namespace) {
+    return NONE;
+  }
+
+  const [policies, restrictions] = await Promise.all([
+    findAllIfServed<Policy>(store, FLEET.POLICY),
+    findAllIfServed<GitRepoRestriction>(store, FLEET.GIT_REPO_RESTRICTION),
+  ]);
+
+  return fleetPolicyDefaults(policies, restrictions, namespace);
 }

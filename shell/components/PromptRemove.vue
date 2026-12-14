@@ -35,17 +35,18 @@ export default {
     const { resource } = this.$route.params;
 
     return {
-      hasCustomRemove:     false,
-      randomPosition:      Math.random(),
-      confirmName:         '',
-      error:               '',
-      warning:             '',
-      preventDelete:       false,
-      removeComponent:     shallowRef(this.$store.getters['type-map/importCustomPromptRemove'](resource)),
-      chartsToRemoveIsApp: false,
-      chartsDeleteCrd:     false,
-      showModal:           false,
-      cachedDoneLocation:  null
+      hasCustomRemove:      false,
+      randomPosition:       Math.random(),
+      confirmName:          '',
+      error:                '',
+      warning:              '',
+      preventDelete:        false,
+      removeComponent:      shallowRef(this.$store.getters['type-map/importCustomPromptRemove'](resource)),
+      chartsToRemoveIsApp:  false,
+      chartsDeleteCrd:      false,
+      showModal:            false,
+      cachedDoneLocation:   null,
+      customDeleteDisabled: false
     };
   },
   computed: {
@@ -117,7 +118,11 @@ export default {
     deleteDisabled() {
       const confirmFailed = this.needsConfirm && this.confirmName !== this.nameToMatch;
 
-      return this.preventDelete || confirmFailed;
+      return this.preventDelete || confirmFailed || this.customDeleteDisabled;
+    },
+
+    modalWidth() {
+      return this.toRemove[0]?.promptRemoveWidth || 400;
     },
 
     ...mapState('action-menu', ['showPromptRemove', 'toRemove']),
@@ -138,8 +143,11 @@ export default {
         this.showModal = true;
 
         let { resource } = this.$route.params;
+        // A list of a virtual type (eg Fleet > Secrets, over secrets) can give its rows a prompt of its own
+        const virtualTypePrompt = this.$store.getters['type-map/hasCustomPromptRemove'](resource) &&
+          this.$store.getters['type-map/optionsFor'](resource)?.resource === selected?.type;
 
-        if (this.toRemove.length > 0) {
+        if (this.toRemove.length > 0 && !virtualTypePrompt) {
           resource = selected.type;
         }
 
@@ -188,6 +196,7 @@ export default {
       this.chartsDeleteCrd = false;
       this.chartsToRemoveIsApp = false;
       this.cachedDoneLocation = null;
+      this.customDeleteDisabled = false;
       this.$store.commit('action-menu/togglePromptRemove');
     },
 
@@ -310,7 +319,7 @@ export default {
     v-if="showModal"
     custom-class="remove-modal"
     name="promptRemove"
-    :width="400"
+    :width="modalWidth"
     height="auto"
     styles="max-height: 100vh;"
     :trigger-focus-trap="true"
@@ -350,6 +359,7 @@ export default {
             :done-location="doneLocation"
             @errors="e => error = e"
             @done="done"
+            @delete-disabled="disabled => customDeleteDisabled = disabled"
           />
           <div
             v-if="needsConfirm"

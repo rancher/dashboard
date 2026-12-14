@@ -1,4 +1,5 @@
 import { flushPromises, shallowMount, VueWrapper } from '@vue/test-utils';
+import { defineComponent } from 'vue';
 import { createStore, Store } from 'vuex';
 import PromptRemove from '@shell/components/PromptRemove.vue';
 import AsyncButton from '@shell/components/AsyncButton.vue';
@@ -226,6 +227,86 @@ describe('component: PromptRemove', () => {
 
         expect(wrapper.findComponent(Checkbox).props('value')).toBe(false);
       });
+    });
+  });
+
+  describe('a list of a virtual type with a prompt of its own', () => {
+    const secret = {
+      id:                'fleet-default/auth-abcde',
+      type:              'secret',
+      nameDisplay:       'auth-abcde',
+      metadata:          { name: 'auth-abcde', namespace: 'fleet-default' },
+      promptRemoveWidth: 760,
+      currentRoute:      () => ({ name: 'c-cluster-product-resource', params: {} }),
+      currentRouter:     () => ({ currentRoute: { value: { name: 'c-cluster-product-resource' } } }),
+    };
+    const Body = defineComponent({
+      name: 'Body', emits: ['delete-disabled'], template: '<div />'
+    });
+
+    const open = async(routeResource: string) => {
+      const importCustomPromptRemove = jest.fn(() => Body);
+      const store = createStore({
+        modules: { 'action-menu': { namespaced: true, ...actionMenu } },
+        getters: {
+          'i18n/t':                            () => (key: string) => key,
+          'type-map/hasCustomPromptRemove':    () => (type: string) => type === 'fleetsecret',
+          'type-map/importCustomPromptRemove': () => importCustomPromptRemove,
+          'type-map/optionsFor':               () => (type: string) => (type === 'fleetsecret' ? { resource: 'secret' } : {}),
+          'type-map/isSpoofed':                () => () => false,
+          'type-map/labelFor':                 () => () => 'Secret',
+          currentProduct:                      () => ({ inStore: 'management' }),
+        }
+      });
+      const wrapper = shallowMount(PromptRemove, {
+        global: {
+          mocks:      { $store: store, $route: { params: { resource: routeResource } } },
+          directives: { focus: {} },
+          stubs:      {
+            AppModal: { template: '<div><slot /></div>' },
+            Card:     { template: '<div><slot name="body" /><slot name="actions" /></div>' },
+          }
+        }
+      });
+
+      store.commit('action-menu/togglePromptRemove', secret);
+      await flushPromises();
+
+      return { wrapper, importCustomPromptRemove };
+    };
+
+    it('should use the prompt of the list, not the one of its rows\' type', async() => {
+      const { wrapper, importCustomPromptRemove } = await open('fleetsecret');
+
+      expect(importCustomPromptRemove).toHaveBeenLastCalledWith('fleetsecret');
+      wrapper.unmount();
+    });
+
+    it('should use the prompt of the rows\' type on any other list', async() => {
+      const { wrapper, importCustomPromptRemove } = await open('projectsecret');
+
+      expect(importCustomPromptRemove).toHaveBeenLastCalledWith('secret');
+      wrapper.unmount();
+    });
+
+    it('should hold the Delete button while the prompt asks it to', async() => {
+      const { wrapper } = await open('fleetsecret');
+
+      wrapper.findComponent(Body).vm.$emit('delete-disabled', true);
+      await flushPromises();
+      expect(wrapper.findComponent(AsyncButton).props('disabled')).toBe(true);
+
+      wrapper.findComponent(Body).vm.$emit('delete-disabled', false);
+      await flushPromises();
+      expect(wrapper.findComponent(AsyncButton).props('disabled')).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('should be as wide as the model asks', async() => {
+      const { wrapper } = await open('fleetsecret');
+
+      expect((wrapper.vm as any).modalWidth).toBe(760);
+      wrapper.unmount();
     });
   });
 });

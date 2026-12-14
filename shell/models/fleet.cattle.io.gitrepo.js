@@ -4,6 +4,7 @@ import { FLEET } from '@shell/config/types';
 import { FLEET as FLEET_ANNOTATIONS } from '@shell/config/labels-annotations';
 import FleetApplication from '@shell/models/fleet-application';
 import FleetUtils from '@shell/utils/fleet';
+import { FLEET_OCI_STORAGE_SECRET_DEFAULT_NAME } from '@shell/config/secret';
 
 export default class GitRepo extends FleetApplication {
   applyDefaults() {
@@ -181,6 +182,18 @@ export default class GitRepo extends FleetApplication {
 
   get bundleDeployments() {
     return this.$getters['matching'](FLEET.BUNDLE_DEPLOYMENT, { [FLEET_ANNOTATIONS.REPO_NAME]: this.name });
+  }
+
+  get secretReferences() {
+    const spec = this.spec || {};
+
+    return [
+      { name: spec.clientSecretName, role: 'gitAuth' },
+      { name: spec.helmSecretName, role: 'gitHelmAuth' },
+      { name: spec.helmSecretNameForPaths, role: 'gitHelmAuthPaths' },
+      spec.ociRegistrySecret ? { name: spec.ociRegistrySecret, role: 'ociStorage' } : { name: FLEET_OCI_STORAGE_SECRET_DEFAULT_NAME, role: 'ociStorageDefault' },
+      { name: spec.webhookSecret, role: 'webhook' },
+    ].filter((reference) => !!reference.name);
   }
 
   get source() {
