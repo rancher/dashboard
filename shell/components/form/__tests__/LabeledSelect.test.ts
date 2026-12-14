@@ -1,7 +1,10 @@
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { _VIEW, _EDIT, _CREATE } from '@shell/config/query-params';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { defineComponent } from 'vue';
+import { announce } from '@shell/utils/aria-announce';
+
+jest.mock('@shell/utils/aria-announce');
 
 describe('component: LabeledSelect', () => {
   describe('should display correct label', () => {
@@ -1173,6 +1176,482 @@ describe('component: LabeledSelect', () => {
       expect(result).toStrictEqual([
         { label: 'My Secret', value: 'my-secret' }
       ]);
+    });
+  });
+
+  describe('clicking outside', () => {
+    const fire = (type: 'pointerdown' | 'click', target: Element) => {
+      const event = new MouseEvent(type, {
+        bubbles: true, cancelable: true, detail: 1
+      });
+      const path: Node[] = [];
+
+      for (let node: Node | null = target; node; node = node.parentNode) {
+        path.push(node);
+      }
+
+      Object.defineProperty(event, 'target', { value: target });
+      Object.defineProperty(event, 'composedPath', { value: () => path });
+      window.dispatchEvent(event);
+    };
+
+    const createOpenSelect = async() => {
+      const wrapper = mount(LabeledSelect, { props: { options: ['Option1'] } });
+      const listbox = document.createElement('ul');
+      const inside = document.createElement('li');
+      const outside = document.createElement('div');
+
+      // vue-select appends its listbox to the body, outside the select's own element
+      listbox.id = `vs${ wrapper.vm.generatedUid }__listbox`;
+      listbox.appendChild(inside);
+      document.body.appendChild(listbox);
+      document.body.appendChild(outside);
+      await wrapper.vm.$nextTick();
+      wrapper.vm.isOpen = true;
+
+      return {
+        wrapper, listbox, inside, outside
+      };
+    };
+
+    it('should leave the dropdown open when the click is inside its own listbox', async() => {
+      const {
+        wrapper, listbox, inside, outside
+      } = await createOpenSelect();
+
+      fire('pointerdown', inside);
+      fire('click', inside);
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(true);
+
+      wrapper.unmount();
+      listbox.remove();
+      outside.remove();
+    });
+
+    it('should close the dropdown when the click is outside the select and its listbox', async() => {
+      const { wrapper, listbox, outside } = await createOpenSelect();
+
+      fire('pointerdown', outside);
+      fire('click', outside);
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(false);
+
+      wrapper.unmount();
+      listbox.remove();
+      outside.remove();
+    });
+  });
+
+  describe('pagination', () => {
+    interface PageResult { page: { label: string, value: string }[], pages: number, total: number }
+
+    class MockIntersectionObserver {
+      static instances: MockIntersectionObserver[] = [];
+
+      callback: (entries: { isIntersecting: boolean }[]) => void;
+      options: { root: Element | null };
+      observe = jest.fn();
+      disconnect = jest.fn();
+
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void, options: { root: Element | null }) {
+        this.callback = callback;
+        this.options = options;
+        MockIntersectionObserver.instances.push(this);
+      }
+    }
+
+    const lastObserver = () => MockIntersectionObserver.instances[MockIntersectionObserver.instances.length - 1];
+
+    const option = (n: number) => ({ label: `Option ${ n }`, value: `option-${ n }` });
+
+    const firstPage: PageResult = {
+      page: [option(1)], pages: 3, total: 30
+    };
+
+    const rect = (top: number, bottom: number): DOMRect => ({
+      x: 0, y: top, top, bottom, left: 0, right: 0, width: 0, height: bottom - top, toJSON: () => ({})
+    });
+
+    // The given results are returned by the first calls, later calls never settle so a test controls how far loading goes
+    const createPaginate = (...results: PageResult[]) => {
+      const paginate = jest.fn();
+
+      results.forEach((result) => paginate.mockResolvedValueOnce(result));
+
+      return paginate.mockReturnValue(new Promise(() => {}));
+    };
+
+    const mountSelect = ({ paginate = createPaginate(firstPage), paginationEnabled = true, ...props }: Record<string, any> = {}) => {
+      const store = {
+        getters: {
+          'cluster/paginationEnabled': () => paginationEnabled,
+          'i18n/t':                    (key: string) => key
+        }
+      };
+
+      return mount(LabeledSelect, {
+        props: {
+          paginate, resourceType: 'pod', options: [], appendToBody: false, ...props
+        },
+        global: { mocks: { $store: store }, provide: { store } }
+      });
+    };
+
+    // A listbox holding the sentinel, with the given positions
+    const createListbox = (sentinelRect: DOMRect, listboxRect = rect(0, 500)) => {
+      const listbox = document.createElement('ul');
+      const sentinel = document.createElement('div');
+
+      listbox.setAttribute('role', 'listbox');
+      listbox.appendChild(sentinel);
+      jest.spyOn(listbox, 'getBoundingClientRect').mockReturnValue(listboxRect);
+      jest.spyOn(sentinel, 'getBoundingClientRect').mockReturnValue(sentinelRect);
+
+      return { listbox, sentinel };
+    };
+
+    let originalIntersectionObserver: unknown;
+
+    beforeEach(() => {
+      originalIntersectionObserver = Reflect.get(window, 'IntersectionObserver');
+      MockIntersectionObserver.instances = [];
+      jest.mocked(announce).mockClear();
+      Reflect.set(window, 'IntersectionObserver', MockIntersectionObserver);
+    });
+
+    afterEach(() => {
+      Reflect.set(window, 'IntersectionObserver', originalIntersectionObserver);
+      window.innerHeight = 768;
+    });
+
+    describe('page size', () => {
+      const mockSelectRect = (wrapper: ReturnType<typeof mountSelect>, top: number, bottom: number) => {
+        jest.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue(rect(top, bottom));
+      };
+
+      it('should open the first page sized to the space below the select', () => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        window.innerHeight = 1000;
+        mockSelectRect(wrapper, 100, 140);
+        wrapper.vm.onOpen();
+
+        // (1000 - 140 - 20 padding) / 18 per row, rounded down
+        expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ pageSize: 46, page: 1 }));
+      });
+
+      it('should open the first page at least the minimum page size when there is little space', () => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        window.innerHeight = 100;
+        mockSelectRect(wrapper, 40, 80);
+        wrapper.vm.onOpen();
+
+        expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ pageSize: 10 }));
+      });
+
+      it('should not fetch a page on open when the select can not paginate', () => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate, paginationEnabled: false });
+
+        wrapper.vm.onOpen();
+
+        expect(paginate).toHaveBeenCalledTimes(0);
+      });
+
+      it('should filter with the page size re-measured for the search', async() => {
+        jest.useFakeTimers();
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        window.innerHeight = 1000;
+        mockSelectRect(wrapper, 100, 140);
+        wrapper.vm.onSearch('abc', jest.fn());
+        await jest.advanceTimersByTimeAsync(700);
+        jest.useRealTimers();
+
+        expect(paginate).toHaveBeenCalledWith(expect.objectContaining({
+          filter: 'abc', pageSize: 46, resetPage: true
+        }));
+      });
+    });
+
+    describe('function: positionDropdown', () => {
+      it.each([
+        ['can paginate', true, '660px'],
+        ['can not paginate', false, ''],
+      ])('should %s: set the dropdown max height to %p', (_, paginationEnabled, maxHeight) => {
+        const wrapper = mountSelect({ paginationEnabled });
+        const dropdownList = document.createElement('ul');
+
+        window.innerHeight = 1000;
+        jest.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue(rect(660, 700));
+        wrapper.vm.positionDropdown(dropdownList, { $parent: { $el: wrapper.element } }, { width: '100px' });
+
+        expect(dropdownList.style.maxHeight).toStrictEqual(maxHeight);
+      });
+    });
+
+    describe('footer', () => {
+      const openDropdown = async(wrapper: ReturnType<typeof mountSelect>) => {
+        await wrapper.trigger('click');
+        await wrapper.find('input').trigger('focus');
+        await flushPromises();
+      };
+
+      beforeEach(() => {
+        // The sentinel is out of view, so a loaded page doesn't load the next
+        jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function(this: Element) {
+          return this.classList.contains('sentinel') ? rect(1000, 1010) : rect(0, 500);
+        });
+      });
+
+      it('should show the count and no Load more link', async() => {
+        const wrapper = mountSelect();
+
+        await openDropdown(wrapper);
+
+        expect(wrapper.find('.pagination-slot .count').text()).toStrictEqual('labelSelect.pagination.counts');
+        expect(wrapper.find('.pagination-slot a').exists()).toBe(false);
+      });
+
+      it('should show the spinner only while paginating', async() => {
+        const wrapper = mountSelect();
+
+        await openDropdown(wrapper);
+
+        expect(wrapper.find('.pagination-slot .icon-spinner').exists()).toBe(false);
+
+        wrapper.vm.loadMore();
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('.pagination-slot .icon-spinner').exists()).toBe(true);
+      });
+
+      it('should render the sentinel while there are more pages to load', async() => {
+        const wrapper = mountSelect();
+
+        await openDropdown(wrapper);
+
+        expect(wrapper.find('.pagination-slot .sentinel').exists()).toBe(true);
+      });
+
+      it('should not render the sentinel once the last page is loaded', async() => {
+        const wrapper = mountSelect({ paginate: createPaginate({ ...firstPage, pages: 2 }, { ...firstPage, pages: 2 }) });
+
+        await openDropdown(wrapper);
+        wrapper.vm.loadMore();
+        await flushPromises();
+
+        expect(wrapper.find('.pagination-slot').exists()).toBe(true);
+        expect(wrapper.find('.pagination-slot .sentinel').exists()).toBe(false);
+      });
+    });
+
+    describe('function: observeSentinel', () => {
+      it('should observe the sentinel within its listbox', () => {
+        const wrapper = mountSelect();
+        const { listbox, sentinel } = createListbox(rect(600, 610));
+
+        wrapper.vm.observeSentinel(sentinel);
+
+        expect(lastObserver().options).toStrictEqual({ root: listbox });
+        expect(lastObserver().observe).toHaveBeenCalledWith(sentinel);
+      });
+
+      it('should load the next page when the sentinel intersects', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+        const { sentinel } = createListbox(rect(600, 610));
+
+        wrapper.vm.onOpen();
+        await flushPromises();
+        wrapper.vm.observeSentinel(sentinel);
+        lastObserver().callback([{ isIntersecting: true }]);
+
+        expect(paginate).toHaveBeenCalledTimes(2);
+        expect(paginate).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+      });
+
+      it('should not load the next page when the sentinel does not intersect', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+        const { sentinel } = createListbox(rect(600, 610));
+
+        wrapper.vm.onOpen();
+        await flushPromises();
+        wrapper.vm.observeSentinel(sentinel);
+        lastObserver().callback([{ isIntersecting: false }]);
+
+        expect(paginate).toHaveBeenCalledTimes(1);
+      });
+
+      it('should disconnect the observer when the sentinel goes away', () => {
+        const wrapper = mountSelect();
+        const { sentinel } = createListbox(rect(600, 610));
+
+        wrapper.vm.observeSentinel(sentinel);
+        const observer = lastObserver();
+
+        wrapper.vm.observeSentinel(null);
+
+        expect(observer.disconnect).toHaveBeenCalledWith();
+      });
+    });
+
+    describe('when a page lands', () => {
+      it('should load the next page when the sentinel is in view', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+        const { sentinel } = createListbox(rect(100, 110));
+
+        wrapper.vm.isOpen = true;
+        wrapper.vm.observeSentinel(sentinel);
+        wrapper.vm.onOpen();
+        await flushPromises();
+
+        expect(paginate).toHaveBeenCalledTimes(2);
+      });
+
+      it('should not load the next page when the sentinel is out of view', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+        const { sentinel } = createListbox(rect(600, 610));
+
+        wrapper.vm.isOpen = true;
+        wrapper.vm.observeSentinel(sentinel);
+        wrapper.vm.onOpen();
+        await flushPromises();
+
+        expect(paginate).toHaveBeenCalledTimes(1);
+      });
+
+      it('should do nothing when the select is closed', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+        const { sentinel } = createListbox(rect(100, 110));
+
+        wrapper.vm.observeSentinel(sentinel);
+        wrapper.vm.onOpen();
+        await flushPromises();
+
+        expect(paginate).toHaveBeenCalledTimes(1);
+        expect(announce).toHaveBeenCalledTimes(0);
+      });
+
+      it('should announce the option counts', async() => {
+        const wrapper = mountSelect();
+
+        wrapper.vm.isOpen = true;
+        wrapper.vm.onOpen();
+        await flushPromises();
+
+        expect(announce).toHaveBeenCalledWith('labelSelect.pagination.counts');
+      });
+
+      it('should not announce when there are no option counts', async() => {
+        const landed: PageResult = {
+          ...firstPage, pages: 1, total: 1
+        };
+        const wrapper = mountSelect({ paginate: createPaginate(landed) });
+
+        wrapper.vm.isOpen = true;
+        wrapper.vm.onOpen();
+        await flushPromises();
+
+        expect(announce).toHaveBeenCalledTimes(0);
+      });
+    });
+
+    describe('function: loadNextPage', () => {
+      it('should announce the loading of a page and load it', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        wrapper.vm.onOpen();
+        await flushPromises();
+        wrapper.vm.loadNextPage();
+
+        expect(announce).toHaveBeenCalledWith('labelSelect.pagination.loading');
+        expect(paginate).toHaveBeenCalledTimes(2);
+      });
+
+      it('should do nothing while a page is loading', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        wrapper.vm.onOpen();
+        await flushPromises();
+        wrapper.vm.loadMore();
+        wrapper.vm.loadNextPage();
+
+        expect(announce).toHaveBeenCalledTimes(0);
+        expect(paginate).toHaveBeenCalledTimes(2);
+      });
+
+      it('should do nothing when there is no next page', () => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        wrapper.vm.loadNextPage();
+
+        expect(announce).toHaveBeenCalledTimes(0);
+        expect(paginate).toHaveBeenCalledTimes(0);
+      });
+    });
+
+    describe('down key', () => {
+      const createKeys = (wrapper: ReturnType<typeof mountSelect>, pointerMoves: boolean) => {
+        const vm = {
+          typeAheadPointer: 2,
+          open:             true,
+          typeAheadDown:    jest.fn(() => {
+            if (pointerMoves) {
+              vm.typeAheadPointer++;
+            }
+          })
+        };
+
+        return wrapper.vm.mappedKeys({}, vm)[40];
+      };
+      const downEvent = () => ({ preventDefault: jest.fn() });
+
+      it('should load the next page when the pointer stays on the last option', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        wrapper.vm.onOpen();
+        await flushPromises();
+        createKeys(wrapper, false)(downEvent());
+
+        expect(paginate).toHaveBeenCalledTimes(2);
+      });
+
+      it('should not load the next page when the pointer moves', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        wrapper.vm.onOpen();
+        await flushPromises();
+        createKeys(wrapper, true)(downEvent());
+
+        expect(paginate).toHaveBeenCalledTimes(1);
+      });
+
+      it('should not load the next page when the select can not paginate', () => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate, paginationEnabled: false });
+
+        wrapper.vm.pages = 3;
+        createKeys(wrapper, false)(downEvent());
+
+        expect(paginate).toHaveBeenCalledTimes(0);
+      });
     });
   });
 });
