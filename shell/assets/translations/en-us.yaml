@@ -6549,6 +6549,7 @@ promptRemove:
   foreground: "Foreground"
   background: "Background"
   orphan: "Orphan"
+  propagationPolicy: "Propagation Policy"
   propagationPolicyLabel: "Choose how you want downstream resources to be treated."
   propagationPolicyOrphan: "Removes the resource but leaves dependents orphaned."
   propagationPolicyForeground: "Deletes dependents before removing the resource."

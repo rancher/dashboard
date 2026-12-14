@@ -1,125 +1,100 @@
-<script>
+<script setup lang="ts">
+import { computed, ref, useId } from 'vue';
+import { useStore } from 'vuex';
+import { isEmpty } from 'lodash';
+import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
+import { useI18n } from '@shell/composables/useI18n';
 import { resourceNames } from '@shell/utils/string';
-import { Banner } from '@components/Banner';
-import ButtonDropdown from '@shell/components/ButtonDropdown';
-import { mapGetters, mapState } from 'vuex';
 
-export default {
-  name: 'PromptRemoveWorkloadDialog',
+/**
+ * Kubernetes deletion propagation policies
+ * https://kubernetes.io/docs/concepts/architecture/garbage-collection/#cascading-deletion
+ */
+const PROPAGATION_POLICIES = ['Background', 'Foreground', 'Orphan'] as const;
 
-  emits: ['errors'],
+type PropagationPolicy = typeof PROPAGATION_POLICIES[number];
 
-  components: { Banner, ButtonDropdown },
+interface RemovableWorkload {
+  remove(opt: { params: { propagationPolicy: PropagationPolicy } }): Promise<unknown>;
+  currentRouter(): { push(location: object): void };
+}
 
-  props: {
-    value: {
-      type:    Array,
-      default: () => {
-        return [];
-      }
-    },
+const props = withDefaults(defineProps<{
+  value?: RemovableWorkload[];
+  names?: string[];
+  type: string;
+  close:() => void;
+  doneLocation?: object;
+}>(), {
+  value:        () => [],
+  names:        () => [],
+  doneLocation: undefined,
+});
 
-    names: {
-      type:    Array,
-      default: () => {
-        return [];
-      }
-    },
+const emit = defineEmits<{ errors: [error: unknown] }>();
 
-    type: {
-      type:     String,
-      required: true
-    },
+// PromptRemove binds all of its own data to the custom prompt; keep it off the root element
+defineOptions({ inheritAttrs: false });
 
-    close: {
-      type:     Function,
-      required: true
-    },
-  },
+const store = useStore();
+const { t } = useI18n(store);
 
-  data() {
-    return {
-      errors:            [],
-      propagationPolicy: 'Background',
-      options:           [
-        {
-          label:       this.t('promptRemove.orphan'),
-          value:       'Orphan',
-          description: this.t('promptRemove.propagationPolicyOrphan'),
-        },
-        {
-          label:       this.t('promptRemove.foreground'),
-          value:       'Foreground',
-          description: this.t('promptRemove.propagationPolicyForeground'),
-        },
-        {
-          label:       this.t('promptRemove.background'),
-          value:       'Background',
-          description: this.t('promptRemove.propagationPolicyBackground'),
-        }
-      ],
-    };
-  },
+const descriptionId = useId();
+const propagationPolicy = ref<PropagationPolicy>('Background');
 
-  computed: {
-    ...mapState('action-menu', ['toRemove']),
-    ...mapGetters({ t: 'i18n/t' }),
-    selectedPolicyDescription() {
-      const opt = this.options.find((o) => o.value === this.propagationPolicy);
+const options = computed(() => PROPAGATION_POLICIES.map((value) => ({
+  value,
+  label: t(`promptRemove.${ value.toLowerCase() }`),
+})));
 
-      return opt ? opt.description : '';
+const selectedPolicyDescription = computed(() => t(`promptRemove.propagationPolicy${ propagationPolicy.value }`));
+
+async function remove(confirm: (success: boolean) => void) {
+  // doneLocation will recompute to undefined when the delete request completes
+  const goTo = props.doneLocation ? { ...props.doneLocation } : undefined;
+
+  try {
+    await Promise.all(props.value.map((resource) => resource.remove({ params: { propagationPolicy: propagationPolicy.value } })));
+
+    if (goTo && !isEmpty(goTo)) {
+      props.value[0]?.currentRouter().push(goTo);
     }
-  },
-
-  methods: {
-    resourceNames,
-    select({ value }) {
-      this.propagationPolicy = value;
-    },
-    async remove(confirm) {
-      try {
-        await Promise.all(this.value.map((resource) => resource.remove({ params: { propagationPolicy: this.propagationPolicy } })
-        ));
-        this.close();
-      } catch (err) {
-        this.$emit('errors', err);
-        confirm(false);
-      }
-    }
+    props.close();
+  } catch (err) {
+    emit('errors', (err as Error)?.message || err);
+    confirm(false);
   }
-};
+}
+
+defineExpose({ remove });
 </script>
 
 <template>
   <div class="mt-10">
-    <div class="mb-30">
+    <div class="mb-20">
       {{ t('promptRemove.attemptingToRemove', { type }) }} <span
         v-clean-html="resourceNames(names, null, t)"
         class="body"
       />
     </div>
-    <div class="my-5">
-      <label>
-        {{ t('promptRemove.propagationPolicyLabel') }}
-      </label>
-      <div class="mb-10" />
-    </div>
-    <ButtonDropdown
-      :button-label="propagationPolicy"
-      :dropdown-options="options"
-      size="sm"
-      @click-action="select"
+    <p class="mb-10">
+      {{ t('promptRemove.propagationPolicyLabel') }}
+    </p>
+    <LabeledSelect
+      v-model:value="propagationPolicy"
+      class="propagation-policy"
+      data-testid="prompt-remove-propagation-policy"
+      :label="t('promptRemove.propagationPolicy')"
+      :options="options"
+      :searchable="false"
+      :aria-describedby="descriptionId"
     />
-    <div class="policy-description mt-10">
+    <p
+      :id="descriptionId"
+      class="mt-10"
+    >
       {{ selectedPolicyDescription }}
-    </div>
-    <Banner
-      v-for="(error, i) in errors"
-      :key="i"
-      class=""
-      color="error"
-      :label="error"
-    />
+    </p>
   </div>
 </template>
 
@@ -127,7 +102,8 @@ export default {
   .body {
     font-weight: 600;
   }
-  .actions {
-    text-align: right;
+
+  .propagation-policy {
+    width: 100%;
   }
 </style>
