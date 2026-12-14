@@ -195,6 +195,10 @@ yarn build:lib
 
 npm set registry ${VERDACCIO_NPM_REGISTRY}
 export YARN_NPM_REGISTRY_SERVER=${VERDACCIO_NPM_REGISTRY}
+# The test apps are created outside this repo, where Corepack runs Yarn Classic. Classic hands
+# its own registry to the creator as npm_config_registry, overriding .npmrc, so without this the
+# creator looks up @rancher/shell on the public registry instead of the version published above
+export YARN_REGISTRY=${VERDACCIO_NPM_REGISTRY}
 yarn publish:lib
 
 # We pipe into cat for cleaner logging - we need to set pipefail
