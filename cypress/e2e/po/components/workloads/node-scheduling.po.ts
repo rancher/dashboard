@@ -1,5 +1,6 @@
 import ComponentPo from '@/cypress/e2e/po/components/component.po';
 import RadioGroupInputPo from '@/cypress/e2e/po/components/radio-group-input.po';
+import ResourceLabeledSelectPo from '@/cypress/e2e/po/components/resource-labeled-select.po';
 
 export default class NodeSchedulingPo extends ComponentPo {
   constructor(selector = '[data-testid="node-scheduling-selectNode"]') {
@@ -36,6 +37,13 @@ export default class NodeSchedulingPo extends ComponentPo {
 
   nodeSelector(): Cypress.Chainable {
     return cy.get('[data-testid="node-scheduling-nodeSelector"]');
+  }
+
+  /**
+   * The node select shown for "Run pods on specific node"
+   */
+  nodeSelect(): ResourceLabeledSelectPo {
+    return new ResourceLabeledSelectPo('[data-testid="node-scheduling-nodeSelector"]', '/v1/nodes');
   }
 
   nodeSelectorNotExist(): Cypress.Chainable {

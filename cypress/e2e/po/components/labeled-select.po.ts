@@ -79,6 +79,80 @@ export default class LabeledSelectPo extends ComponentPo {
   }
 
   /**
+   * The open dropdown list. It's appended to the body, so not found within the select
+   */
+  dropdownList(): Cypress.Chainable {
+    return cy.get('.vs__dropdown-menu');
+  }
+
+  /**
+   * Options in the open list that can be picked (not group headers)
+   */
+  selectableOptions(): Cypress.Chainable {
+    return this.dropdownList().find('.vs__dropdown-option:not(.vs__dropdown-option--disabled)');
+  }
+
+  /**
+   * The option the keyboard is on
+   */
+  highlightedOption(): Cypress.Chainable {
+    return this.dropdownList().find('.vs__dropdown-option--highlight');
+  }
+
+  /**
+   * Scroll the open list to its end
+   */
+  scrollListToBottom(): Cypress.Chainable {
+    return this.dropdownList().scrollTo('bottom', { ensureScrollable: false });
+  }
+
+  /**
+   * How far the open list is scrolled
+   */
+  listScrollTop(): Cypress.Chainable<number> {
+    return this.dropdownList().invoke('scrollTop');
+  }
+
+  /**
+   * Check whether the open list's options overflow it, so it scrolls
+   */
+  checkListScrolls(scrolls: boolean): Cypress.Chainable {
+    return this.dropdownList().should(($list) => {
+      expect($list[0].scrollHeight > $list[0].clientHeight).to.equal(scrolls);
+    });
+  }
+
+  /**
+   * The first option at least partly shown at the top of the open list, and how far its top is from the list's top edge
+   */
+  topVisibleOption(): Cypress.Chainable<{ text: string, offset: number }> {
+    return this.dropdownList().then(($list) => {
+      const listTop = $list[0].getBoundingClientRect().top;
+      const option = $list.find('.vs__dropdown-option').toArray().find((o) => o.getBoundingClientRect().bottom > listTop);
+
+      return {
+        text:   option?.textContent?.trim() || '',
+        offset: option ? Math.round(option.getBoundingClientRect().top - listTop) : 0,
+      };
+    });
+  }
+
+  /**
+   * The item count at the foot of a paginated list, e.g. `26 / 120 items`. Empty once every item is loaded, and not
+   * there at all when there's only one page
+   */
+  paginationCount(): Cypress.Chainable {
+    return this.dropdownList().find('.pagination-slot .count');
+  }
+
+  /**
+   * Press a key in the select's search input, e.g. `{downArrow}`
+   */
+  pressKey(key: string): Cypress.Chainable {
+    return this.self().find('input[type="search"]').type(key);
+  }
+
+  /**
    * Filter list by typing name
    * @returns
    */

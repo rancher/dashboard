@@ -94,6 +94,7 @@ export default {
       <div class="col span-6">
         <ResourceLabeledSelect
           v-model:value="credentialSecret"
+          data-testid="S3-credentialSecret"
           :get-option-label="opt=>opt.metadata.name || ''"
           option-key="id"
           :mode="mode"
