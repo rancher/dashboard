@@ -20,7 +20,13 @@ Then, in our other app's folder, link to the `shell` folder of the Dashboard rep
 yarn link <path-to-dashboard>/shell
 ```
 
-This will link the package used by the app to the dashboard source code. We can make changes to the shell code in the Rancher Dashboard repository and the separate app will hot-reload.
+This links the package so the app's `@rancher/shell` resolves to the Dashboard checkout instead of the published package.
+
+:::warning
+
+Running `yarn dev` in a linked app currently fails to compile with both Yarn 4 and Yarn Classic; this is a known issue. In the shell's `vue.config.js`, the linked shell loads webpack from the Dashboard checkout alongside the app's own copy, and `ts-loader` rejects `pkg/rancher-components` files as outside the app's `rootDir`. Until this is fixed, use the published `@rancher/shell` package instead.
+
+:::
 
 `yarn link` records the link as a `portal:` entry in the `resolutions` field of the app's `package.json` and updates `yarn.lock`. Do not commit these changes. To remove the link, run:
 
@@ -40,7 +46,7 @@ Instead, after generating the type definitions as above, point the app's `@ranch
 "@rancher/shell": "link:<path-to-dashboard>/shell"
 ```
 
-Then run `yarn install`. Yarn Classic symlinks the folder into `node_modules`, so changes to the shell code hot-reload. Do not commit this change, or any resulting `yarn.lock` change. To remove the link, restore the original version of `@rancher/shell` and run `yarn install` again.
+Then run `yarn install`. Yarn Classic symlinks the folder into `node_modules`, so the app's `@rancher/shell` resolves to the Dashboard checkout instead of the published package. See the warning above about compiling with `yarn dev`. Do not commit this change, or any resulting `yarn.lock` change. To remove the link, restore the original version of `@rancher/shell` and run `yarn install` again.
 
 Use `link:` rather than `file:`, which copies the folder once and does not pick up later changes. Yarn Classic does not support `portal:`.
 
