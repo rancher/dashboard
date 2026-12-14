@@ -25,6 +25,16 @@ export default class FleetPolicy extends SteveModel {
   declare gitRepo?: FleetPolicySource;
   declare helmOp?: FleetPolicySource;
 
+  get secretReferences(): { name: string, role: string }[] {
+    const allowed = [...(this.gitRepo?.allowedClientSecretNames || []), ...(this.helmOp?.allowedHelmSecretNames || [])];
+
+    return [
+      { name: this.gitRepo?.defaultClientSecretName || '', role: 'gitDefault' },
+      { name: this.helmOp?.defaultHelmSecretName || '', role: 'helmDefault' },
+      ...allowed.map((name) => ({ name, role: 'allowed' })),
+    ].filter((reference) => !!reference.name);
+  }
+
   applyDefaults() {
     const meta = this.metadata || {};
 

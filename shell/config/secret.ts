@@ -23,3 +23,8 @@ export const GITHUB_APP_SECRET_KEYS = {
   INSTALLATION_ID: 'github_app_installation_id',
   PRIVATE_KEY:     'github_app_private_key',
 };
+
+/**
+ * The secret a GitRepo stores its bundles with when it names none (`spec.ociRegistrySecret`), if it exists
+ */
+export const FLEET_OCI_STORAGE_SECRET_DEFAULT_NAME = 'ocistorage';

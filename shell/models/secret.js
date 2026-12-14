@@ -4,8 +4,8 @@ import {
 } from '@shell/config/labels-annotations';
 import { GITHUB_APP_SECRET_KEYS } from '@shell/config/secret';
 import { base64Decode, base64Encode } from '@shell/utils/crypto';
-import { removeObjects } from '@shell/utils/array';
-import { MANAGEMENT, SERVICE_ACCOUNT, VIRTUAL_TYPES } from '@shell/config/types';
+import { removeObjects, uniq } from '@shell/utils/array';
+import { FLEET, MANAGEMENT, SERVICE_ACCOUNT, VIRTUAL_TYPES } from '@shell/config/types';
 import { SECRET_SCOPE, SECRET_QUERY_PARAMS } from '@shell/config/query-params';
 import { set } from '@shell/utils/object';
 import { NAME as MANAGER } from '@shell/config/product/manager';
@@ -14,8 +14,11 @@ import { colorForState, stateDisplay, STATES_ENUM } from '@shell/plugins/dashboa
 import { diffFrom } from '@shell/utils/time';
 import day from 'dayjs';
 import { steveCleanForDownload } from '@shell/plugins/steve/resource-utils';
-import { STORE } from '@shell/store/store-types';
+import { BLANK_CLUSTER, STORE } from '@shell/store/store-types';
 import { escapeHtml } from '@shell/utils/string';
+import { NAME as FLEET_PRODUCT } from '@shell/config/product/fleet';
+
+const FLEET_SECRET_USERS = [FLEET.GIT_REPO, FLEET.HELM_OP, FLEET.POLICY];
 
 export const TYPES = {
   OPAQUE:           'Opaque',
@@ -224,6 +227,58 @@ export default class Secret extends SteveModel {
     // Deleting a copy / synced secret that was created in a namespace in a project that has a project scoped secret
     // will only be temporary (the parent project scoped secret will recreate it)
     return this.isProjectSecretCopy ? false : super.canDelete;
+  }
+
+  get isFleetScoped() {
+    return this.$rootGetters?.['productId'] === FLEET_PRODUCT;
+  }
+
+  /**
+   * Needs them loaded: see fetchFleetUses
+   */
+  get fleetUses() {
+    return FLEET_SECRET_USERS
+      .flatMap((type) => (this.$rootGetters['management/schemaFor'](type) ? this.$rootGetters['management/all'](type) : []))
+      .filter((resource) => resource.metadata?.namespace === this.metadata?.namespace)
+      .flatMap((resource) => uniq((resource.secretReferences || [])
+        .filter((reference) => reference.name === this.metadata?.name)
+        .map((reference) => reference.role))
+        .map((role) => ({ role, resource })));
+  }
+
+  /**
+   * The App Bundles that stop working without this secret. A Policy only stops handing it out
+   */
+  get fleetAppBundles() {
+    return uniq(this.fleetUses.map(({ resource }) => resource).filter((resource) => resource.type !== FLEET.POLICY));
+  }
+
+  /**
+   * Loads what in its workspace can use this secret. Steve can't filter them by the secret they name, so it reads
+   * each type for the workspace. Returns the types the user can't read
+   */
+  async fetchFleetUses() {
+    const unreadable = [];
+
+    await Promise.all(FLEET_SECRET_USERS.map(async(type) => {
+      if (!this.$rootGetters['management/schemaFor'](type)) {
+        unreadable.push(type);
+
+        return;
+      }
+
+      try {
+        await this.$dispatch('management/findAll', { type, opt: { namespaced: this.metadata?.namespace } }, { root: true });
+      } catch {
+        unreadable.push(type);
+      }
+    }));
+
+    return unreadable;
+  }
+
+  get promptRemoveWidth() {
+    return this.isFleetScoped ? 760 : undefined;
   }
 
   get canCreate() {
@@ -660,6 +715,19 @@ export default class Secret extends SteveModel {
 
 
   get detailLocation() {
+    if (this.isFleetScoped) {
+      return {
+        name:   `c-cluster-product-${ VIRTUAL_TYPES.FLEET_SECRETS }-namespace-id`,
+        params: {
+          product:   FLEET_PRODUCT,
+          cluster:   BLANK_CLUSTER,
+          namespace: this.metadata?.namespace,
+          resource:  VIRTUAL_TYPES.FLEET_SECRETS,
+          id:        this.metadata?.name,
+        }
+      };
+    }
+
     if (this.isProjectScoped) {
       const id = this.id?.replace(/.*\//, '');
 
@@ -679,6 +747,17 @@ export default class Secret extends SteveModel {
   }
 
   get listLocation() {
+    if (this.isFleetScoped) {
+      return {
+        name:   'c-cluster-product-resource',
+        params: {
+          product:  FLEET_PRODUCT,
+          cluster:  BLANK_CLUSTER,
+          resource: VIRTUAL_TYPES.FLEET_SECRETS,
+        }
+      };
+    }
+
     if (this.hasProjectScopedUrlQueryParam || this.isProjectScoped) {
       return {
         name:   'c-cluster-product-resource',
@@ -698,6 +777,10 @@ export default class Secret extends SteveModel {
   }
 
   get parentNameOverride() {
+    if (this.isFleetScoped) {
+      return this.$rootGetters['i18n/t'](`typeLabel.${ VIRTUAL_TYPES.FLEET_SECRETS }`, { count: 2 })?.trim();
+    }
+
     if (this.hasProjectScopedUrlQueryParam || this.isProjectScoped) {
       return this.$rootGetters['i18n/t'](`typeLabel."${ VIRTUAL_TYPES.PROJECT_SECRETS }"`, { count: 1 })?.trim();
     }
@@ -706,7 +789,7 @@ export default class Secret extends SteveModel {
   }
 
   get parentLocationOverride() {
-    if (this.hasProjectScopedUrlQueryParam || this.isProjectScoped) {
+    if (this.isFleetScoped || this.hasProjectScopedUrlQueryParam || this.isProjectScoped) {
       return this.listLocation;
     }
 

@@ -1,4 +1,4 @@
-import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
+import { fleetPolicyDefaults, getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 import { FLEET } from '@shell/config/types';
 
 describe('fx: getFleetPolicyDefaults', () => {
@@ -104,5 +104,21 @@ describe('fx: getFleetPolicyDefaults', () => {
       helmSecretName:   '',
     });
     expect(store.dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('fx: fleetPolicyDefaults', () => {
+  it('should read the defaults from policies already loaded, in the namespace only', () => {
+    const policies = [
+      { metadata: { name: 'b', namespace: 'fleet-default' }, helmOp: { defaultHelmSecretName: 'later' } },
+      { metadata: { name: 'a', namespace: 'fleet-default' }, helmOp: { defaultHelmSecretName: 'first' } },
+      { metadata: { name: 'c', namespace: 'fleet-local' }, gitRepo: { defaultClientSecretName: 'other-workspace' } },
+    ];
+
+    expect(fleetPolicyDefaults(policies, [], 'fleet-default')).toStrictEqual({ clientSecretName: '', helmSecretName: 'first' });
+  });
+
+  it('should have no defaults without a namespace', () => {
+    expect(fleetPolicyDefaults([{ metadata: { name: 'a', namespace: 'fleet-default' }, helmOp: { defaultHelmSecretName: 'first' } }], [])).toStrictEqual({ clientSecretName: '', helmSecretName: '' });
   });
 });

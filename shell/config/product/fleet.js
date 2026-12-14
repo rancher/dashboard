@@ -1,5 +1,5 @@
 import { DSL } from '@shell/store/type-map';
-import { FLEET } from '@shell/config/types';
+import { FLEET, SECRET, VIRTUAL_TYPES } from '@shell/config/types';
 import { STATE, NAME as NAME_COL, AGE, FLEET_APPLICATION_TYPE } from '@shell/config/table-headers';
 import { FLEET as FLEET_FEATURE } from '@shell/store/features';
 import { BLANK_CLUSTER } from '@shell/store/store-types.js';
@@ -94,11 +94,28 @@ export function init(store) {
     listGroupsWillOverride: true,
   });
 
+  virtualType({
+    labelKey:   'typeLabel.fleetsecret',
+    group:      'Root',
+    namespaced: true,
+    name:       VIRTUAL_TYPES.FLEET_SECRETS,
+    weight:     106,
+    route:      {
+      name:   'c-cluster-product-resource',
+      params: { resource: VIRTUAL_TYPES.FLEET_SECRETS, cluster: BLANK_CLUSTER }
+    },
+    ifHaveType: [{ store: 'management', type: SECRET }],
+    exact:      false,
+  });
+
+  configureType(VIRTUAL_TYPES.FLEET_SECRETS, { showListMasthead: false, resource: SECRET });
+
   basicType([
     FLEET.DASHBOARD,
     FLEET.APPLICATION,
     FLEET.CLUSTER,
     FLEET.CLUSTER_GROUP,
+    VIRTUAL_TYPES.FLEET_SECRETS,
     FLEET.WORKSPACE,
   ]);
 
