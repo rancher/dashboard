@@ -207,7 +207,7 @@ export default {
       totalResults,
       paginating,
       loadMore,
-      openPagination,
+      startPagination,
       setPaginationFilter,
     } = useLabeledSelectPagination(props);
 
@@ -268,7 +268,7 @@ export default {
       totalResults,
       paginating,
       loadMore,
-      openPagination,
+      startPagination,
       setPaginationFilter,
       selectInput,
       observeSentinel,
@@ -351,6 +351,11 @@ export default {
 
   mounted() {
     this.selectInput = this.$refs['select-input'];
+
+    // Callers may use page 1 before the dropdown opens (e.g. a selected value's label, a secret's keys)
+    if (this.canPaginate) {
+      this.startPagination(this.paginationPageSize());
+    }
   },
 
   methods: {
@@ -428,8 +433,9 @@ export default {
       this.$emit('on-open');
       this.resizeHandler();
 
+      // Page 1 is fetched on mount: this only starts it when the select couldn't paginate then
       if (this.canPaginate) {
-        this.openPagination(this.paginationPageSize());
+        this.startPagination(this.paginationPageSize());
       }
     },
 

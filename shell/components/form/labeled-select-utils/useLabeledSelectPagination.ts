@@ -26,11 +26,11 @@ interface UseLabeledSelectPagination {
   paginating: Ref<boolean>;
   loadMore: () => void;
   /**
-   * Fetch the first page when the select is first opened. Later calls do nothing, the results already loaded are kept
+   * Fetch the first page. Later calls do nothing, the results already loaded are kept
    *
    * @param pageSize - number of items per page (at least 10), fixed until the filter changes
    */
-  openPagination: (pageSize: number) => void;
+  startPagination: (pageSize: number) => void;
   /**
    * Filter the results, starting again from the first page
    *
@@ -78,7 +78,7 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
   const search = ref('');
   const pageSize = ref(LABELED_SELECT_MIN_PAGE_SIZE);
   const pages = ref(0);
-  let opened = false;
+  let started = false;
   let requestId = 0;
 
   // External
@@ -159,12 +159,12 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
     requestPagination();
   };
 
-  const openPagination = (newPageSize: number) => {
-    if (opened || !canPaginate.value) {
+  const startPagination = (newPageSize: number) => {
+    if (started || !canPaginate.value) {
       return;
     }
 
-    opened = true;
+    started = true;
     pageSize.value = Math.max(LABELED_SELECT_MIN_PAGE_SIZE, newPageSize);
     requestPagination(true);
   };
@@ -178,7 +178,7 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
     totalResults,
     paginating,
     loadMore,
-    openPagination,
+    startPagination,
     setPaginationFilter,
   };
 };

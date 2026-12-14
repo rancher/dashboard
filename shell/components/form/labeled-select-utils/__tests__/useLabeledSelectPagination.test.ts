@@ -51,11 +51,11 @@ describe('composable: useLabeledSelectPagination', () => {
     expect(paginate).toHaveBeenCalledTimes(0);
   });
 
-  describe('openPagination', () => {
+  describe('startPagination', () => {
     it('should request the first page once at the given page size', () => {
-      const { openPagination } = setup();
+      const { startPagination } = setup();
 
-      openPagination(25);
+      startPagination(25);
 
       expect(paginate).toHaveBeenCalledTimes(1);
       expect(paginate).toHaveBeenCalledWith({
@@ -64,11 +64,11 @@ describe('composable: useLabeledSelectPagination', () => {
     });
 
     it('should make no call on a second open and keep the loaded page', async() => {
-      const { openPagination, _options } = setup();
+      const { startPagination, _options } = setup();
 
-      openPagination(25);
+      startPagination(25);
       await jest.runAllTimersAsync();
-      openPagination(25);
+      startPagination(25);
       await jest.runAllTimersAsync();
 
       expect(paginate).toHaveBeenCalledTimes(1);
@@ -76,18 +76,18 @@ describe('composable: useLabeledSelectPagination', () => {
     });
 
     it('should request the minimum page size when a smaller one is given', () => {
-      const { openPagination } = setup();
+      const { startPagination } = setup();
 
-      openPagination(3);
+      startPagination(3);
 
       expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: MIN_PAGE_SIZE }));
     });
 
     it('should do nothing when pagination is not possible', () => {
       mockPaginationEnabled.mockReturnValue(false);
-      const { openPagination } = setup();
+      const { startPagination } = setup();
 
-      openPagination(25);
+      startPagination(25);
 
       expect(paginate).toHaveBeenCalledTimes(0);
     });
@@ -109,9 +109,9 @@ describe('composable: useLabeledSelectPagination', () => {
     });
 
     it('should keep the current page size when none is given', async() => {
-      const { openPagination, setPaginationFilter } = setup();
+      const { startPagination, setPaginationFilter } = setup();
 
-      openPagination(25);
+      startPagination(25);
       await jest.runAllTimersAsync();
       paginate.mockClear();
 
@@ -143,10 +143,10 @@ describe('composable: useLabeledSelectPagination', () => {
   describe('loadMore', () => {
     it('should make no call while paginating', async() => {
       const {
-        openPagination, setPaginationFilter, loadMore, canLoadMore, paginating
+        startPagination, setPaginationFilter, loadMore, canLoadMore, paginating
       } = setup();
 
-      openPagination(25);
+      startPagination(25);
       await jest.runAllTimersAsync();
       setPaginationFilter('abc');
       paginate.mockClear();
@@ -161,9 +161,9 @@ describe('composable: useLabeledSelectPagination', () => {
 
     it('should make no call when there are no more pages', async() => {
       paginate.mockResolvedValue(result(['a'], 1, 1));
-      const { openPagination, loadMore } = setup();
+      const { startPagination, loadMore } = setup();
 
-      openPagination(25);
+      startPagination(25);
       await jest.runAllTimersAsync();
       paginate.mockClear();
 
@@ -173,9 +173,9 @@ describe('composable: useLabeledSelectPagination', () => {
     });
 
     it('should request the next page at the same page size', async() => {
-      const { openPagination, loadMore } = setup();
+      const { startPagination, loadMore } = setup();
 
-      openPagination(25);
+      startPagination(25);
       await jest.runAllTimersAsync();
       paginate.mockClear();
 
@@ -198,10 +198,10 @@ describe('composable: useLabeledSelectPagination', () => {
       .mockResolvedValueOnce(result(['new'], 1, 1));
 
     const {
-      openPagination, setPaginationFilter, _options, paginating
+      startPagination, setPaginationFilter, _options, paginating
     } = setup();
 
-    openPagination(25);
+    startPagination(25);
     setPaginationFilter('n');
     await jest.advanceTimersByTimeAsync(700);
 

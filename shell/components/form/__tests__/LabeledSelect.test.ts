@@ -1334,30 +1334,47 @@ describe('component: LabeledSelect', () => {
         jest.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue(rect(top, bottom));
       };
 
-      it('should open the first page sized to the space below the select', () => {
-        const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
+      // The select measures its space as it mounts, before a test can reach its element
+      const mockSpaceAtMount = (innerHeight: number, top: number, bottom: number) => {
+        window.innerHeight = innerHeight;
+        jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(top, bottom));
+      };
 
-        window.innerHeight = 1000;
-        mockSelectRect(wrapper, 100, 140);
-        wrapper.vm.onOpen();
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      it('should fetch the first page on mount, sized to the space below the select', () => {
+        const paginate = createPaginate(firstPage);
+
+        mockSpaceAtMount(1000, 100, 140);
+        mountSelect({ paginate });
 
         // (1000 - 140 - 20 padding) / 18 per row, rounded down
+        expect(paginate).toHaveBeenCalledTimes(1);
         expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ pageSize: 46, page: 1 }));
       });
 
-      it('should open the first page at least the minimum page size when there is little space', () => {
+      it('should fetch the first page at least the minimum page size when there is little space', () => {
         const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
 
-        window.innerHeight = 100;
-        mockSelectRect(wrapper, 40, 80);
-        wrapper.vm.onOpen();
+        mockSpaceAtMount(100, 40, 80);
+        mountSelect({ paginate });
 
         expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ pageSize: 10 }));
       });
 
-      it('should not fetch a page on open when the select can not paginate', () => {
+      it('should not fetch the first page again on open', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        await flushPromises();
+        wrapper.vm.onOpen();
+
+        expect(paginate).toHaveBeenCalledTimes(1);
+      });
+
+      it('should not fetch a page on mount or open when the select can not paginate', () => {
         const paginate = createPaginate(firstPage);
         const wrapper = mountSelect({ paginate, paginationEnabled: false });
 
