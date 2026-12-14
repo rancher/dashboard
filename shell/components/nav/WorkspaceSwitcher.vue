@@ -42,6 +42,10 @@ const options = computed(() => {
     return shownWorkspaces.value.map((workspace) => toOption(workspace, workspace));
   }
 
+  // A detail page can show a workspace the user cannot list, eg one shared with them through a role
+  const known = workspaceOptions.value.map(({ value }) => value);
+  const unknown = shownWorkspaces.value.filter((workspace) => !known.includes(workspace));
+
   return [
     {
       id:    NAMESPACE_FILTER_ALL,
@@ -54,6 +58,7 @@ const options = computed(() => {
       disabled: true,
     },
     ...workspaceOptions.value.map(({ label, value }) => toOption(label, value)),
+    ...unknown.map((workspace) => toOption(workspace, workspace)),
   ];
 });
 

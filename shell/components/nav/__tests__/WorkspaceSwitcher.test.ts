@@ -62,6 +62,15 @@ describe('component: WorkspaceSwitcher', () => {
       ]);
     });
 
+    it('offers a selected workspace that is not among the known ones, so it is shown rather than all workspaces', () => {
+      const { filter } = mountSwitcher({ selectedWorkspaces: ['team-a'] });
+
+      expect(filter.props('filterOptions')).toContainEqual({
+        id: 'ns://team-a', kind: 'namespace', label: 'team-a'
+      });
+      expect(filter.props('selected')).toStrictEqual(['ns://team-a']);
+    });
+
     it('shows the workspaces in view, without letting them be changed, when no workspace is known', () => {
       const { filter } = mountSwitcher({
         selectedWorkspaces: [], fleetWorkspaceOptions: [], activeNamespaceCache: { 'fleet-default': true }
