@@ -75,10 +75,11 @@
     "qs": "6.16.1",
     "fast-xml-parser": "5.11.1",
     "basic-ftp": "6.2.4",
-    "**/nyc/glob": "14.0.6",
-    "**/nyc/test-exclude/glob": "14.0.6",
-    "**/nyc/test-exclude/minimatch": "11.0.10",
-    "**/@percy/cli-doctor/minimatch": "11.0.10",
+    "nyc/glob": "14.0.6",
+    "test-exclude@8.0.0/glob": "14.0.6",
+    "test-exclude@8.0.0/minimatch": "11.0.10",
+    "@percy/cli-doctor/minimatch": "11.0.10",
+    "rimraf/glob": "14.0.6",
     "websocket-driver": "0.8.3",
     "tar": "8.0.2"
   }
