@@ -5481,6 +5481,14 @@ namespaceFilter:
     clearFilter: Clear namespace options filter
   removeNamespace: 'Remove {name} from filter'
 
+workspaceFilter:
+  label: workspace filter menu
+  all: All Workspaces
+  input: Filter workspace options
+  button:
+    clear: Remove applied workspace filters
+    clearFilter: Clear workspace options filter
+
 namespaceList:
   selectLabel: Namespace
   addLabel: Add Namespace
@@ -7963,6 +7971,7 @@ tableHeaders:
   volume: Volume
   volumeMode: Volume Mode
   weight: Weight
+  workspace: Workspace
   clusterResources: Cluster Resources
   repoPerClusterState: Cluster State
   repoPerClusterStateTooltip: The state of the repo on the cluster

@@ -5,7 +5,7 @@ import { mapPref, GROUP_RESOURCES } from '@shell/store/prefs';
 import ButtonGroup from '@shell/components/ButtonGroup';
 import SortableTable from '@shell/components/SortableTable';
 import LimitedCell from '@shell/components/SortableTable/LimitedCell.vue';
-import { NAMESPACE, AGE } from '@shell/config/table-headers';
+import { NAMESPACE, NAME, AGE, WORKSPACE } from '@shell/config/table-headers';
 import { COUNT } from '@shell/config/types';
 import { findBy } from '@shell/utils/array';
 import { escapeHtml } from '@shell/utils/string';
@@ -288,10 +288,6 @@ export default {
   watch: {
     filteredRows: {
       handler() {
-        // This is only prevalent in fleet world and the workspace switcher
-        // - it's singular (a --> b --> c) instead of namespace switchers additive (a --> a+b --> a)
-        // - this means it's much more likely to switch between resource sets containing the same mount of rows
-        //
         if (this.currentProduct.showWorkspaceSwitcher) {
           this.sortGeneration = this.safeSortGenerationFn(this.schema, this.$store);
         }
@@ -325,7 +321,7 @@ export default {
       return this.options?.listMandatorySort;
     },
 
-    ...mapGetters(['currentProduct']),
+    ...mapGetters(['currentProduct', 'activeNamespaceCache']),
 
     isNamespaced() {
       if ( this.namespaced !== null ) {
@@ -333,6 +329,12 @@ export default {
       }
 
       return !!get( this.schema, 'attributes.namespaced');
+    },
+
+    showWorkspaceColumn() {
+      const inView = Object.keys(this.activeNamespaceCache || {});
+
+      return !!this.currentProduct?.showWorkspaceSwitcher && this.isNamespaced && !this.ignoreFilter && inView.length > 1;
     },
 
     showNamespaceColumn() {
@@ -452,6 +454,10 @@ export default {
         if ( idx >= 0 ) {
           headers.splice(idx, 1);
         }
+      }
+
+      if ( this.showWorkspaceColumn && !headers.some((header) => [NAMESPACE.name, WORKSPACE.name].includes(header.name)) ) {
+        headers.splice(headers.findIndex((header) => header.name === NAME.name) + 1, 0, WORKSPACE);
       }
 
       // If we are grouping by a custom group, it may specify that we hide a specific column

@@ -2,12 +2,14 @@ import { shallowMount } from '@vue/test-utils';
 import EditWorkspace from '@shell/edit/management.cattle.io.fleetworkspace.vue';
 import FleetMigrationGuideLink from '@shell/components/fleet/FleetMigrationGuideLink.vue';
 import { NAME as FLEET_NAME } from '@shell/config/product/fleet';
+import { WORKSPACES } from '@shell/store/prefs';
 
 describe('edit: management.cattle.io.fleetworkspace', () => {
   const mockValue = {
-    metadata: { name: 'fleet-default', annotations: {} },
-    spec:     {},
-    save:     jest.fn(),
+    metadata:               { name: 'fleet-default', annotations: {} },
+    spec:                   {},
+    save:                   jest.fn(),
+    waitForWorkspaceSchema: jest.fn(() => Promise.resolve()),
   };
 
   const store = {
@@ -21,7 +23,7 @@ describe('edit: management.cattle.io.fleetworkspace', () => {
       'prefs/get':            () => undefined,
       currentProduct:         { name: FLEET_NAME },
     },
-    state: { allWorkspaces: [], workspace: 'fleet-default' },
+    state: { allWorkspaces: [] },
   };
 
   const createWrapper = () => shallowMount(EditWorkspace, {
@@ -35,6 +37,18 @@ describe('edit: management.cattle.io.fleetworkspace', () => {
   });
 
   beforeEach(() => jest.clearAllMocks());
+
+  it('selects and saves the new workspace in the header once it is created', async() => {
+    const wrapper = createWrapper();
+    const buttonCb = jest.fn();
+
+    jest.spyOn(wrapper.vm as any, 'done').mockImplementation(() => {});
+    await (wrapper.vm as any).saveAll(buttonCb);
+
+    expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-default'], getters: store.getters });
+    expect(store.dispatch).toHaveBeenCalledWith('prefs/set', { key: WORKSPACES, value: ['fleet-default'] });
+    expect(buttonCb).toHaveBeenCalledWith(true);
+  });
 
   it('renders the GitRepoRestriction deprecation banner on the allowed target namespaces tab', () => {
     const wrapper = createWrapper();

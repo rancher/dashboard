@@ -41,6 +41,7 @@ const mockStore = () => ({
     'management/paginationEnabled': () => false,
     'management/all':               () => [],
     workspace:                      'fleet-default',
+    selectedWorkspaces:             ['fleet-default'],
   },
   rootGetters: { 'i18n/t': jest.fn() },
 });
@@ -309,6 +310,6 @@ describe('view: fleet.cattle.io.helmop - workspace', () => {
     value.metadata.namespace = 'team-a';
     await wrapper.vm.applyHooks(AFTER_SAVE_HOOKS);
 
-    expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'team-a', getters: store.getters });
+    expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['team-a'], getters: store.getters });
   });
 });

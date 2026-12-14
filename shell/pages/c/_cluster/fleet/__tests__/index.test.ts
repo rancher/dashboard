@@ -723,6 +723,18 @@ describe('component: FleetDashboard', () => {
     expect(wrapper.vm.viewMode).toBe('cards');
   });
 
+  it('should show only the workspace a resource is created from in the header', async() => {
+    const setup = requiredSetup();
+    const wrapper = mount(Dashboard, setup);
+    const { $store, $router } = setup.global.mocks;
+
+    (wrapper.vm as any).createResource('fleet-local');
+    await wrapper.vm.$nextTick();
+
+    expect($store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-local'], getters: $store.getters });
+    expect($router.push).toHaveBeenCalledWith({ name: 'c-cluster-fleet-application-create' });
+  });
+
   it('should search filter be visible only if viewMode is cards', async() => {
     const wrapper = mount(Dashboard, {
       ...requiredSetup(

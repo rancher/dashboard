@@ -292,7 +292,11 @@ describe('edit: fleet.cattle.io.policy', () => {
 
   describe('workspace', () => {
     const storeWith = (workspace: string) => ({
-      ...mockStore, getters: { ...mockStore.getters, workspace }, commit: jest.fn()
+      ...mockStore,
+      getters: {
+        ...mockStore.getters, workspace, selectedWorkspaces: [workspace]
+      },
+      commit: jest.fn()
     });
 
     it('should be picked from the workspaces, without offering to create a namespace', async() => {
@@ -324,7 +328,7 @@ describe('edit: fleet.cattle.io.policy', () => {
       value.metadata.namespace = 'fleet-local';
       await wrapper.vm.applyHooks(AFTER_SAVE_HOOKS);
 
-      expect($store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'fleet-local', getters: $store.getters });
+      expect($store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-local'], getters: $store.getters });
     });
 
     it('should move the header to the workspace of the policy being edited', () => {
@@ -338,7 +342,7 @@ describe('edit: fleet.cattle.io.policy', () => {
         },
       });
 
-      expect($store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'fleet-default', getters: $store.getters });
+      expect($store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-default'], getters: $store.getters });
     });
   });
 });

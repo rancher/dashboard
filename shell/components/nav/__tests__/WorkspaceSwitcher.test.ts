@@ -1,113 +1,160 @@
 import { nextTick, reactive } from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import WorkspaceSwitcher from '@shell/components/nav/WorkspaceSwitcher.vue';
-import { WORKSPACE_ANNOTATION } from '@shell/config/labels-annotations';
-import { WORKSPACE } from '@shell/store/prefs';
+import NamespaceFilter from '@shell/components/nav/NamespaceFilter.vue';
+import { WORKSPACES } from '@shell/store/prefs';
 
 describe('component: WorkspaceSwitcher', () => {
   const workspaces = [
-    { id: 'fleet-default', nameDisplay: 'fleet-default' },
-    { id: 'fleet-local', nameDisplay: 'fleet-local' }
+    { label: 'fleet-default', value: 'fleet-default' },
+    { label: 'fleet-local', value: 'fleet-local' },
+    { label: 'all', value: 'all' },
   ];
 
-  const mountSwitcher = (workspace: string, allWorkspaces = workspaces, lastNamespace = '', allNamespaces: unknown[] = []) => {
+  const mountSwitcher = ({
+    selectedWorkspaces = null as string[] | null,
+    fleetWorkspaceOptions = workspaces,
+    activeNamespaceCache = {} as Record<string, boolean>,
+    savedWorkspaces = undefined as string[] | undefined,
+    disabled = false,
+  } = {}) => {
     const dispatch = jest.fn();
     const commit = jest.fn();
-    const state = reactive({
-      workspace,
-      allWorkspaces,
-      allNamespaces,
-      defaultNamespace: '',
+    const getters = reactive({
+      selectedWorkspaces, savedWorkspaces, fleetWorkspaceOptions, activeNamespaceCache
     });
     const wrapper = shallowMount(WorkspaceSwitcher, {
+      props:  { disabled },
       global: {
-        mocks: {
-          $store: {
-            state,
-            getters: { 'prefs/get': () => lastNamespace },
-            commit,
-            dispatch,
+        provide: {
+          store: {
+            getters, commit, dispatch
           }
         }
       }
     });
 
     return {
-      wrapper, dispatch, commit, state
+      wrapper, dispatch, commit, getters, filter: wrapper.findComponent(NamespaceFilter)
     };
   };
 
-  it('should restore a workspace that no longer exists through the store', () => {
-    const { dispatch } = mountSwitcher('removed-workspace');
+  describe('the filter it renders', () => {
+    it('offers all workspaces, a divider and each workspace, keyed apart from the all option', () => {
+      const { filter } = mountSwitcher();
 
-    expect(dispatch).toHaveBeenCalledWith('restoreWorkspace', { value: 'removed-workspace' });
+      expect(filter.props('filterOptions')).toStrictEqual([
+        {
+          id: 'all', kind: 'special', label: 'workspaceFilter.all'
+        },
+        {
+          kind: 'divider', label: 'Divider', disabled: true
+        },
+        {
+          id: 'ns://fleet-default', kind: 'namespace', label: 'fleet-default'
+        },
+        {
+          id: 'ns://fleet-local', kind: 'namespace', label: 'fleet-local'
+        },
+        {
+          id: 'ns://all', kind: 'namespace', label: 'all'
+        },
+      ]);
+    });
+
+    it('shows the workspaces in view, without letting them be changed, when no workspace is known', () => {
+      const { filter } = mountSwitcher({
+        selectedWorkspaces: [], fleetWorkspaceOptions: [], activeNamespaceCache: { 'fleet-default': true }
+      });
+
+      expect(filter.props('filterOptions')).toStrictEqual([{
+        id: 'ns://fleet-default', kind: 'namespace', label: 'fleet-default'
+      }]);
+      expect(filter.props('selected')).toStrictEqual(['ns://fleet-default']);
+      expect(filter.props('disabled')).toBe(true);
+    });
+
+    it.each([
+      ['the selected workspaces', ['fleet-local', 'all'], ['ns://fleet-local', 'ns://all']],
+      ['nothing when all workspaces are selected', [], []],
+      ['nothing before the selection is restored', null, []],
+    ])('selects %s', (_, selectedWorkspaces, expected) => {
+      const { filter } = mountSwitcher({ selectedWorkspaces });
+
+      expect(filter.props('selected')).toStrictEqual(expected);
+    });
+
+    it('says it filters workspaces and opens with w', () => {
+      const { filter } = mountSwitcher();
+
+      expect(filter.attributes('data-testid')).toBe('workspace-switcher');
+      expect(filter.props('shortcut')).toBe('w');
+      expect(filter.props('labelKeys')).toStrictEqual({
+        menu:        'workspaceFilter.label',
+        all:         'workspaceFilter.all',
+        input:       'workspaceFilter.input',
+        clear:       'workspaceFilter.button.clear',
+        clearFilter: 'workspaceFilter.button.clearFilter',
+      });
+    });
+
+    it.each([true, false])('passes disabled=%p on', (disabled) => {
+      const { filter } = mountSwitcher({ disabled });
+
+      expect(filter.props('disabled')).toBe(disabled);
+    });
   });
 
-  it('should restore a last-namespace that is not a workspace', () => {
-    const { dispatch } = mountSwitcher('', workspaces, 'cattle-system');
+  describe('when the user picks workspaces', () => {
+    it('selects and saves them by name', () => {
+      const {
+        filter, commit, dispatch, getters
+      } = mountSwitcher({ selectedWorkspaces: ['fleet-default'] });
 
-    expect(dispatch).toHaveBeenCalledWith('restoreWorkspace', { value: 'cattle-system' });
+      dispatch.mockClear();
+      filter.vm.$emit('update:selected', ['ns://fleet-local', 'ns://all']);
+
+      expect(commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-local', 'all'], getters });
+      expect(dispatch).toHaveBeenCalledWith('prefs/set', { key: WORKSPACES, value: ['fleet-local', 'all'] });
+    });
+
+    it('selects and saves all workspaces as an empty selection', () => {
+      const {
+        filter, commit, dispatch, getters
+      } = mountSwitcher({ selectedWorkspaces: ['fleet-default'] });
+
+      filter.vm.$emit('update:selected', []);
+
+      expect(commit).toHaveBeenCalledWith('updateWorkspace', { value: [], getters });
+      expect(dispatch).toHaveBeenCalledWith('prefs/set', { key: WORKSPACES, value: [] });
+    });
   });
 
-  it('should leave a workspace that exists alone', () => {
-    const { dispatch, commit } = mountSwitcher('fleet-local');
+  describe('correcting the selection without saving it', () => {
+    it.each([
+      ['keeps workspaces that exist', { selectedWorkspaces: ['fleet-local', 'fleet-default'] }, ['fleet-local', 'fleet-default']],
+      ['keeps all workspaces', { selectedWorkspaces: [] }, []],
+      ['drops a workspace that no longer exists', { selectedWorkspaces: ['removed', 'fleet-local'] }, ['fleet-local']],
+      ['falls back to the default workspace when none is left', { selectedWorkspaces: ['removed'] }, ['fleet-default']],
+      ['restores the saved selection', { savedWorkspaces: ['fleet-local'] }, ['fleet-local']],
+      ['starts on the default workspace when nothing was saved', {}, ['fleet-default']],
+      ['keeps the saved selection while no workspace is known', { fleetWorkspaceOptions: [], savedWorkspaces: ['fleet-local'] }, ['fleet-local']],
+    ])('%s', (_, options, value) => {
+      const { dispatch } = mountSwitcher(options);
 
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(commit).not.toHaveBeenCalled();
-  });
+      expect(dispatch).toHaveBeenCalledWith('setWorkspace', { value });
+      expect(dispatch).not.toHaveBeenCalledWith('prefs/set', expect.anything());
+    });
 
-  it('should leave the selection alone when no workspaces are known yet', () => {
-    const { dispatch, commit } = mountSwitcher('a-workspace', []);
+    it('corrects it again when the workspaces change', async() => {
+      const { dispatch, getters } = mountSwitcher({ selectedWorkspaces: ['fleet-local'] });
 
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(commit).not.toHaveBeenCalled();
-  });
+      dispatch.mockClear();
+      getters.fleetWorkspaceOptions = [{ label: 'fleet-default', value: 'fleet-default' }];
+      await nextTick();
 
-  it('should restore through the store when the workspace list arrives without the selection', async() => {
-    const { dispatch, state } = mountSwitcher('removed-workspace', []);
-
-    state.allWorkspaces = workspaces;
-    await nextTick();
-
-    expect(dispatch).toHaveBeenCalledWith('restoreWorkspace', { value: 'removed-workspace' });
-  });
-
-  it('should not rewrite the stored preference when the options empty out', async() => {
-    const { commit, dispatch, state } = mountSwitcher('fleet-local');
-
-    state.allWorkspaces = [];
-    await nextTick();
-
-    expect(dispatch).toHaveBeenCalledWith('setWorkspace', { value: '' });
-    expect(dispatch).not.toHaveBeenCalledWith('prefs/set', expect.anything());
-    expect(commit).not.toHaveBeenCalled();
-  });
-
-  it('should fall back to a rendered option when the workspaces cannot be listed', () => {
-    const namespaces = [{
-      id: 'ws-a', nameDisplay: 'ws-a', metadata: { annotations: { [WORKSPACE_ANNOTATION]: WORKSPACE } }
-    }];
-    const { commit, dispatch } = mountSwitcher('removed-workspace', [], '', namespaces);
-
-    expect(dispatch).toHaveBeenCalledWith('setWorkspace', { value: 'ws-a' });
-    expect(dispatch).not.toHaveBeenCalledWith('restoreWorkspace', expect.anything());
-    expect(dispatch).not.toHaveBeenCalledWith('prefs/set', expect.anything());
-    expect(commit).not.toHaveBeenCalled();
-  });
-
-  it('should not write the stored preference while the workspace is not known yet', () => {
-    const { dispatch, commit } = mountSwitcher('', [], '');
-
-    expect(dispatch).not.toHaveBeenCalledWith('prefs/set', expect.anything());
-    expect(commit).not.toHaveBeenCalled();
-  });
-
-  it('should offer every known workspace as an option', () => {
-    const { wrapper } = mountSwitcher('fleet-default');
-
-    expect(wrapper.vm.options).toStrictEqual([
-      { label: 'fleet-default', value: 'fleet-default' },
-      { label: 'fleet-local', value: 'fleet-local' }
-    ]);
+      expect(dispatch).toHaveBeenCalledWith('setWorkspace', { value: ['fleet-default'] });
+      expect(dispatch).not.toHaveBeenCalledWith('prefs/set', expect.anything());
+    });
   });
 });
