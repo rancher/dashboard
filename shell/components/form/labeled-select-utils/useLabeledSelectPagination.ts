@@ -2,7 +2,7 @@
  * composable to provide pagination support to LabeledSelect
  */
 import {
-  ref, computed, onMounted, ComputedRef, Ref, PropType
+  ref, computed, ComputedRef, Ref, PropType
 } from 'vue';
 import { useStore } from 'vuex';
 import { debounce } from 'lodash';
@@ -25,8 +25,25 @@ interface UseLabeledSelectPagination {
   totalResults: Ref<number>;
   paginating: Ref<boolean>;
   loadMore: () => void;
-  setPaginationFilter: (filter: string) => void;
+  /**
+   * Fetch the first page when the select is first opened. Later calls do nothing, the results already loaded are kept
+   *
+   * @param pageSize - number of items per page, fixed until the filter changes
+   */
+  openPagination: (pageSize: number) => void;
+  /**
+   * Filter the results, starting again from the first page
+   *
+   * @param filter - text to filter by
+   * @param pageSize - optional new number of items per page
+   */
+  setPaginationFilter: (filter: string, pageSize?: number) => void;
 }
+
+/**
+ * Smallest number of items requested per page
+ */
+export const LABELED_SELECT_MIN_PAGE_SIZE = 10;
 
 export const labeledSelectPaginationProps = {
   paginate: {
@@ -59,8 +76,10 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
   // Internal
   const currentPage = ref(1);
   const search = ref('');
-  const pageSize = ref(10);
+  const pageSize = ref(LABELED_SELECT_MIN_PAGE_SIZE);
   const pages = ref(0);
+  let opened = false;
+  let requestId = 0;
 
   // External
   const page = ref<any[]>([]);
@@ -96,6 +115,7 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
   const requestPagination = async(resetPage = false) => {
     paginating.value = true;
 
+    const id = ++requestId;
     const { page: p, pages: pg, total } = await (props.paginate as LabelSelectPaginateFn)({
       resetPage,
       pageContent: page.value || [],
@@ -103,6 +123,11 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
       filter:      search.value,
       pageSize:    pageSize.value,
     });
+
+    // A newer request (e.g. a new filter) replaces this one's results
+    if (id !== requestId) {
+      return;
+    }
 
     page.value = p;
     pages.value = pg || 0;
@@ -112,23 +137,37 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
 
   const debouncedRequestPagination = debounce(requestPagination, 700);
 
-  const setPaginationFilter = (filter: string) => {
+  const setPaginationFilter = (filter: string, newPageSize?: number) => {
     paginating.value = true; // Do this before debounce
+    requestId++; // Drop any response still due for the previous filter
     currentPage.value = 1;
     search.value = filter;
+
+    if (newPageSize) {
+      pageSize.value = newPageSize;
+    }
+
     debouncedRequestPagination(true);
   };
 
   const loadMore = () => {
+    if (paginating.value || !canLoadMore.value) {
+      return;
+    }
+
     currentPage.value++;
     requestPagination();
   };
 
-  onMounted(async() => {
-    if (canPaginate.value) {
-      await requestPagination();
+  const openPagination = (newPageSize: number) => {
+    if (opened || !canPaginate.value) {
+      return;
     }
-  });
+
+    opened = true;
+    pageSize.value = newPageSize;
+    requestPagination(true);
+  };
 
   return {
     canPaginate,
@@ -139,6 +178,7 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
     totalResults,
     paginating,
     loadMore,
+    openPagination,
     setPaginationFilter,
   };
 };

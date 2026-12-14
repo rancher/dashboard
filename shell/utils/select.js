@@ -1,8 +1,34 @@
 
+/**
+ * The default dropdown height (vue-select's 350px). A dropdown sized to the space around its select opens below it
+ * when there's at least this much room, or more room than above
+ */
+export const DROPDOWN_MIN_SPACE_BELOW = 350;
+
+/**
+ * Where a dropdown sized to the space around its select should open, and how much room it has there
+ *
+ * @param {DOMRect} selectRect - the select's bounding rect
+ * @param {number} windowHeight - the window's inner height
+ * @param {string | null} [placement] - the select's placement. One including `top` always opens above
+ * @returns {{ placement: 'top' | 'bottom', space: number }} the side to open on and its space in px, up to the window's edge
+ */
+export function dropdownSpace(selectRect, windowHeight, placement) {
+  const below = windowHeight - selectRect.bottom;
+  const above = selectRect.top;
+
+  if (!placement?.includes('top') && (below >= DROPDOWN_MIN_SPACE_BELOW || below >= above)) {
+    return { placement: 'bottom', space: Math.max(below, 0) };
+  }
+
+  return { placement: 'top', space: Math.max(above, 0) };
+}
+
 // This is a simpler positionner for the dropdown for a select control
 // We used to use popper for these, but it does not suppotr fractional pixel placements which
 // means the dropdown does not appear aligned to the control when placed in a column-based layout
-export function calculatePosition(dropdownList, component, width, placement) {
+// With fitToSpace the dropdown's height is capped to the space between the select and the window's edge
+export function calculatePosition(dropdownList, component, width, placement, fitToSpace = false) {
   const selectEl = component.$parent.$el;
   const r = selectEl.getBoundingClientRect();
   const p = placement || 'bottom-start';
@@ -10,8 +36,16 @@ export function calculatePosition(dropdownList, component, width, placement) {
   const bottom = docHeight - window.scrollY - r.y - 1;
   let top;
 
-  // If placement is not at the top, then position if underneath
-  if (!p.includes('top')) {
+  if (fitToSpace) {
+    const fit = dropdownSpace(r, window.innerHeight, p);
+
+    dropdownList.style.maxHeight = `${ fit.space }px`;
+
+    if (fit.placement === 'bottom') {
+      top = r.y + r.height - 1 + window.scrollY;
+    }
+  } else if (!p.includes('top')) {
+    // If placement is not at the top, then position if underneath
     // Position is bottom
     top = r.y + r.height - 1;
 

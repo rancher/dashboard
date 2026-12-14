@@ -3,9 +3,9 @@ import CompactInput from '@shell/mixins/compact-input';
 import { get } from '@shell/utils/object';
 import { LabeledTooltip } from '@components/LabeledTooltip';
 import VueSelectOverrides from '@shell/mixins/vue-select-overrides';
-import { calculatePosition } from '@shell/utils/select';
+import { calculatePosition, dropdownSpace } from '@shell/utils/select';
 import { generateRandomAlphaString } from '@shell/utils/string';
-import { useLabeledSelectPagination, labeledSelectPaginationProps } from '@shell/components/form/labeled-select-utils/useLabeledSelectPagination';
+import { useLabeledSelectPagination, labeledSelectPaginationProps, LABELED_SELECT_MIN_PAGE_SIZE } from '@shell/components/form/labeled-select-utils/useLabeledSelectPagination';
 import { LABEL_SELECT_NOT_OPTION_KINDS } from '@shell/types/components/labeledSelect';
 import { mapGetters } from 'vuex';
 import { _VIEW } from '@shell/config/query-params';
@@ -15,6 +15,9 @@ import { useLabeledSelect } from '@shell/composables/useLabeledSelect';
 import { ref, toRef } from 'vue';
 import { useVeeValidateField } from '@shell/composables/useVeeValidateField';
 import { RcSeparator } from '@components/RcSeparator';
+
+// Matches $input-padding-sm in _variables.scss.
+const MENU_PADDING = 10 * 2;
 
 export default {
   name: 'LabeledSelect',
@@ -203,6 +206,7 @@ export default {
       totalResults,
       paginating,
       loadMore,
+      openPagination,
       setPaginationFilter,
     } = useLabeledSelectPagination(props);
 
@@ -248,6 +252,7 @@ export default {
       totalResults,
       paginating,
       loadMore,
+      openPagination,
       setPaginationFilter,
       veeHandleBlur,
       veeValidate,
@@ -291,10 +296,7 @@ export default {
         return undefined;
       }
 
-      // Matches $input-padding-sm in _variables.scss.
-      const menuPadding = 10 * 2;
-
-      return { '--vs-dropdown-max-height': `${ this.visibleRows * this.visibleRowHeight + menuPadding }px` };
+      return { '--vs-dropdown-max-height': `${ this.visibleRows * this.visibleRowHeight + MENU_PADDING }px` };
     },
 
     // update placeholder text to inform user they can add their own opts when none are found
@@ -393,6 +395,19 @@ export default {
       this.focusSearch();
       this.$emit('on-open');
       this.resizeHandler();
+
+      if (this.canPaginate) {
+        this.openPagination(this.paginationPageSize());
+      }
+    },
+
+    /**
+     * Number of rows that fit in the space between the select and the window's edge, at least the minimum page size
+     */
+    paginationPageSize() {
+      const { space } = dropdownSpace(this.$el.getBoundingClientRect(), window.innerHeight, this.placement);
+
+      return Math.max(LABELED_SELECT_MIN_PAGE_SIZE, Math.floor((space - MENU_PADDING) / this.visibleRowHeight));
     },
 
     closeOnSelecting(e) {
@@ -549,7 +564,7 @@ export default {
     },
 
     positionDropdown(dropdownList, component, { width }) {
-      calculatePosition(dropdownList, component, width, this.placement);
+      calculatePosition(dropdownList, component, width, this.placement, this.canPaginate);
     },
 
     get,
@@ -579,7 +594,7 @@ export default {
 
     onSearch(newSearchString, loading) {
       if (this.canPaginate) {
-        this.setPaginationFilter(newSearchString);
+        this.setPaginationFilter(newSearchString, this.paginationPageSize());
       } else {
         if (newSearchString) {
           this.dropdownShouldOpen(this.$refs['select-input'], true);
