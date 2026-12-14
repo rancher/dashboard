@@ -1,4 +1,6 @@
-import { useLabeledSelectPagination, LABELED_SELECT_MIN_PAGE_SIZE } from '@shell/components/form/labeled-select-utils/useLabeledSelectPagination';
+import { useLabeledSelectPagination } from '@shell/components/form/labeled-select-utils/useLabeledSelectPagination';
+
+const MIN_PAGE_SIZE = 10;
 
 const mockPaginationEnabled = jest.fn();
 
@@ -73,6 +75,14 @@ describe('composable: useLabeledSelectPagination', () => {
       expect(_options.value).toStrictEqual([{ label: 'a' }]);
     });
 
+    it('should request the minimum page size when a smaller one is given', () => {
+      const { openPagination } = setup();
+
+      openPagination(3);
+
+      expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: MIN_PAGE_SIZE }));
+    });
+
     it('should do nothing when pagination is not possible', () => {
       mockPaginationEnabled.mockReturnValue(false);
       const { openPagination } = setup();
@@ -117,7 +127,16 @@ describe('composable: useLabeledSelectPagination', () => {
       setPaginationFilter('abc');
       await jest.runAllTimersAsync();
 
-      expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ pageSize: LABELED_SELECT_MIN_PAGE_SIZE }));
+      expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ pageSize: MIN_PAGE_SIZE }));
+    });
+
+    it('should use the minimum page size when a smaller one is given', async() => {
+      const { setPaginationFilter } = setup();
+
+      setPaginationFilter('abc', 3);
+      await jest.runAllTimersAsync();
+
+      expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ pageSize: MIN_PAGE_SIZE }));
     });
   });
 
