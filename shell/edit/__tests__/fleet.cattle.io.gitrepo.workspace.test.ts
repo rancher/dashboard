@@ -2,10 +2,11 @@ import { reactive } from 'vue';
 import { mount } from '@vue/test-utils';
 import { _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
 import { SECRET } from '@shell/config/types';
-import { AFTER_SAVE_HOOKS } from '@shell/mixins/child-hook';
+import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import GitRepo from '@shell/models/fleet.cattle.io.gitrepo';
 import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
+import { sortBy } from '@shell/utils/sort';
 import { existsInNamespace, retargetToWorkspaceFromStore } from '@shell/utils/fleet-workspace';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
@@ -41,16 +42,6 @@ const createStore = (workspace = 'fleet-default') => ({
   rootGetters: { 'i18n/t': jest.fn() },
 });
 
-const metadataStep = () => [{
-  name:           'stepMetadata',
-  title:          'title',
-  label:          'label',
-  subtext:        'subtext',
-  descriptionKey: 'description',
-  ready:          true,
-  weight:         1,
-}];
-
 const mountGitRepo = ({
   mode = _CREATE, realMode = mode, spec = {}, namespace = 'fleet-default', store = createStore()
 }: any = {}) => {
@@ -73,13 +64,16 @@ const mountGitRepo = ({
     props: {
       value, liveValue: value, mode, realMode
     },
-    computed: { ...GitRepoComponent.computed, steps: metadataStep },
-    global:   {
+    global: {
       mocks: {
         t,
         $store:      store,
         $fetchState: { pending: false },
         $route:      { query: { AS: '' }, name: { endsWith: () => false } },
+      },
+      // These tests are about the page's workspace handling, not what the sections render
+      stubs: {
+        GitRepoSourceSection: true, GitRepoTargetSection: true, GitRepoAdvancedSection: true
       },
     },
   });
@@ -203,7 +197,7 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
       expect(wrapper.vm.targetsCreated).toBe('none');
     });
 
-    it('waits for the change to settle before checking the name on Next', async() => {
+    it('lets the change settle before anything is saved', async() => {
       const { wrapper, value } = mountGitRepo();
       let settle: (v: boolean) => void = () => {};
 
@@ -211,20 +205,23 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
         settle = resolve;
       }));
       value.spec.clientSecretName = 'git-creds';
-      value.dryRunCreate = jest.fn();
 
       value.metadata.namespace = 'team-a';
       await wrapper.vm.$nextTick();
 
-      const next = wrapper.vm.beforeNext({ name: 'stepMetadata' });
+      const [first] = sortBy((wrapper.vm as any)[BEFORE_SAVE_HOOKS], ['priority', 'name']);
+
+      expect(first.name).toBe('workspaceChange');
+
+      const waiting = first.fn();
 
       await Promise.resolve();
-      expect(value.dryRunCreate).not.toHaveBeenCalled();
+      expect(value.spec.clientSecretName).toBe('git-creds');
 
       settle(false);
-      await next;
+      await waiting;
 
-      expect(value.dryRunCreate).toHaveBeenCalledWith(expect.objectContaining({ metadata: { name: 'repo', namespace: 'team-a' } }));
+      expect(value.spec.clientSecretName).toBeUndefined();
     });
   });
 
