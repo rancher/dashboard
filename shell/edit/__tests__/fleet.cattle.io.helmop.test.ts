@@ -11,6 +11,7 @@ import HelmOpAppCoConfigTab from '@shell/components/fleet/HelmOpAppCoConfigTab.v
 import { createStore } from 'vuex';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 import { CATALOG } from '@shell/config/labels-annotations';
+import { BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
 const mockPolicyDefaults = getFleetPolicyDefaults as jest.Mock;
@@ -546,5 +547,41 @@ describe('view: fleet.cattle.io.helmop, the credential a policy defaults to - sh
     await applyDefaults(_CREATE, {}, true);
 
     expect(mockPolicyDefaults).not.toHaveBeenCalled();
+  });
+});
+
+describe('view: fleet.cattle.io.helmop, options without a field - should', () => {
+  it('keep them when the form is saved', async() => {
+    const yamlOnly = {
+      defaultNamespace:     'apps',
+      createNamespace:      true,
+      deleteNamespace:      true,
+      deleteCRDResources:   true,
+      namespaceLabels:      { team: 'a' },
+      namespaceAnnotations: { owner: 'b' },
+    };
+    const helmYamlOnly = {
+      takeOwnership:        true,
+      atomic:               true,
+      timeoutSeconds:       300,
+      waitForJobs:          true,
+      maxHistory:           5,
+      force:                true,
+      skipSchemaValidation: true,
+    };
+    const wrapper = mount(HelmOpComponent, initHelmOp({ mode: _EDIT, realMode: _EDIT }, {
+      spec: {
+        ...yamlOnly,
+        helm: {
+          repo: 'https://charts.example.com', chart: 'app', ...helmYamlOnly
+        }
+      }
+    }));
+
+    await wrapper.vm.$nextTick();
+    await (wrapper.vm as any).applyHooks(BEFORE_SAVE_HOOKS);
+
+    expect(wrapper.vm.value.spec).toStrictEqual(expect.objectContaining(yamlOnly));
+    expect(wrapper.vm.value.spec.helm).toStrictEqual(expect.objectContaining(helmYamlOnly));
   });
 });
