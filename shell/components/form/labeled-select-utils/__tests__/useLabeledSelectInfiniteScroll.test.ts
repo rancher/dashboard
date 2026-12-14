@@ -7,7 +7,7 @@ import { announce } from '@shell/utils/aria-announce';
 
 jest.mock('@shell/utils/aria-announce', () => ({ announce: jest.fn() }));
 
-jest.mock('vuex', () => ({ useStore: () => ({ getters: { 'i18n/t': (key: string) => key } }) }));
+jest.mock('vuex', () => ({ useStore: () => ({ getters: { 'i18n/t': (key: string, args?: object) => (args ? `${ key } ${ JSON.stringify(args) }` : key) } }) }));
 
 interface Opt {
   id: string;
@@ -39,6 +39,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
   let canLoadMoreRef: ReturnType<typeof ref<boolean>>;
   let paginating: Ref<boolean>;
   let optionCountsRef: ReturnType<typeof ref<string>>;
+  let totalResults: Ref<number>;
   let isOpen: Ref<boolean>;
   let optionsRef: Ref<Opt[]>;
   let renderedOptions: Opt[];
@@ -56,6 +57,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
           canLoadMore:  computed(() => !!canLoadMoreRef.value),
           paginating,
           optionCounts: computed(() => optionCountsRef.value || ''),
+          totalResults,
           loadMore,
           isOpen,
           options:      computed(() => optionsRef.value || []),
@@ -96,6 +98,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
     canLoadMoreRef = ref(true);
     paginating = ref(false);
     optionCountsRef = ref('');
+    totalResults = ref(30);
     isOpen = ref(true);
     optionsRef = ref(opts('a', 'b', 'c', 'd', 'e', 'f'));
     renderedOptions = optionsRef.value;
@@ -237,6 +240,30 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
       await finishPaginating();
 
       expect(announce).toHaveBeenCalledTimes(0);
+    });
+
+    it('should announce that every item is loaded when a next page leaves nothing more to load', async() => {
+      mountComposable();
+      const { sentinel } = buildSentinel(150, 100);
+
+      api.observeSentinel(sentinel);
+      MockIntersectionObserver.instances[0].callback([{ isIntersecting: true }]);
+      await finishPaginating();
+
+      expect(announce).toHaveBeenLastCalledWith('labelSelect.pagination.allLoaded {"count":30}');
+    });
+
+    it('should not announce that every item is loaded after a next page was cancelled', async() => {
+      mountComposable();
+      const { sentinel } = buildSentinel(150, 100);
+
+      api.observeSentinel(sentinel);
+      MockIntersectionObserver.instances[0].callback([{ isIntersecting: true }]);
+      api.cancelNextPage();
+      await finishPaginating();
+
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith('labelSelect.pagination.loading');
     });
 
     it('should load the next page when the sentinel is in view', async() => {

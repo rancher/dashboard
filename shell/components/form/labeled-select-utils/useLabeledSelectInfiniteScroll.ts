@@ -22,6 +22,7 @@ interface LabeledSelectInfiniteScrollOptions {
   canLoadMore: ComputedRef<boolean>;
   paginating: Ref<boolean>;
   optionCounts: ComputedRef<string>;
+  totalResults: Ref<number>;
   loadMore: () => void;
   isOpen: Ref<boolean>;
   options: ComputedRef<unknown[]>;
@@ -65,6 +66,7 @@ export const useLabeledSelectInfiniteScroll = ({
   canLoadMore,
   paginating,
   optionCounts,
+  totalResults,
   loadMore,
   isOpen,
   options,
@@ -73,6 +75,7 @@ export const useLabeledSelectInfiniteScroll = ({
   const store = useStore();
 
   let loadingNextPage = false;
+  let nextPageRequested = false;
   let listAnchor: ListAnchor | null = null;
   let sentinel: HTMLElement | null = null;
   let observer: IntersectionObserver | null = null;
@@ -85,6 +88,7 @@ export const useLabeledSelectInfiniteScroll = ({
 
     announce(store.getters['i18n/t']('labelSelect.pagination.loading'));
     loadingNextPage = true;
+    nextPageRequested = true;
     loadMore();
   };
 
@@ -124,6 +128,7 @@ export const useLabeledSelectInfiniteScroll = ({
 
   const cancelNextPage = () => {
     loadingNextPage = false;
+    nextPageRequested = false;
   };
 
   /**
@@ -199,7 +204,11 @@ export const useLabeledSelectInfiniteScroll = ({
 
     if (optionCounts.value) {
       announce(optionCounts.value);
+    } else if (nextPageRequested) {
+      // The count is hidden once everything is loaded: say so, rather than leave "loading" unanswered
+      announce(store.getters['i18n/t']('labelSelect.pagination.allLoaded', { count: totalResults.value }));
     }
+    nextPageRequested = false;
 
     // The sentinel only triggers the observer when it comes into view, so top up a page that didn't push it out
     nextTick(() => {

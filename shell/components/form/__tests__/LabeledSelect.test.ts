@@ -1217,43 +1217,39 @@ describe('component: LabeledSelect', () => {
       window.dispatchEvent(event);
     };
 
+    // The listbox vue-select renders when open, appended to the body outside the select's own element
+    const openListbox = () => document.querySelector('ul.vs__dropdown-menu[role="listbox"]');
+
     const createOpenSelect = async() => {
-      const wrapper = mount(LabeledSelect, { props: { options: ['Option1'] } });
-      const listbox = document.createElement('ul');
-      const inside = document.createElement('li');
+      const wrapper = mount(LabeledSelect, { props: { options: ['Option1'] }, attachTo: document.body });
       const outside = document.createElement('div');
 
-      // vue-select appends its listbox to the body, outside the select's own element
-      listbox.id = `vs${ wrapper.vm.generatedUid }__listbox`;
-      listbox.appendChild(inside);
-      document.body.appendChild(listbox);
       document.body.appendChild(outside);
+      wrapper.vm.forceOpen();
       await wrapper.vm.$nextTick();
-      wrapper.vm.isOpen = true;
 
-      return {
-        wrapper, listbox, inside, outside
-      };
+      return { wrapper, outside };
     };
 
     it('should leave the dropdown open when the click is inside its own listbox', async() => {
-      const {
-        wrapper, listbox, inside, outside
-      } = await createOpenSelect();
+      const { wrapper, outside } = await createOpenSelect();
+      const listbox = openListbox();
 
-      fire('pointerdown', inside);
-      fire('click', inside);
+      expect(listbox).not.toBeNull();
+
+      // Inside the list but not on an option (vue-select stops clicks on options itself)
+      fire('pointerdown', listbox as Element);
+      fire('click', listbox as Element);
       await wrapper.vm.$nextTick();
 
       expect(wrapper.vm.isOpen).toBe(true);
 
       wrapper.unmount();
-      listbox.remove();
       outside.remove();
     });
 
     it('should close the dropdown when the click is outside the select and its listbox', async() => {
-      const { wrapper, listbox, outside } = await createOpenSelect();
+      const { wrapper, outside } = await createOpenSelect();
 
       fire('pointerdown', outside);
       fire('click', outside);
@@ -1262,7 +1258,6 @@ describe('component: LabeledSelect', () => {
       expect(wrapper.vm.isOpen).toBe(false);
 
       wrapper.unmount();
-      listbox.remove();
       outside.remove();
     });
   });
@@ -1284,8 +1279,6 @@ describe('component: LabeledSelect', () => {
         MockIntersectionObserver.instances.push(this);
       }
     }
-
-    const lastObserver = () => MockIntersectionObserver.instances[MockIntersectionObserver.instances.length - 1];
 
     const option = (n: number) => ({ label: `Option ${ n }`, value: `option-${ n }` });
 
@@ -1320,19 +1313,6 @@ describe('component: LabeledSelect', () => {
         },
         global: { mocks: { $store: store }, provide: { store } }
       });
-    };
-
-    // A listbox holding the sentinel, with the given positions
-    const createListbox = (sentinelRect: DOMRect, listboxRect = rect(0, 500)) => {
-      const listbox = document.createElement('ul');
-      const sentinel = document.createElement('div');
-
-      listbox.setAttribute('role', 'listbox');
-      listbox.appendChild(sentinel);
-      jest.spyOn(listbox, 'getBoundingClientRect').mockReturnValue(listboxRect);
-      jest.spyOn(sentinel, 'getBoundingClientRect').mockReturnValue(sentinelRect);
-
-      return { listbox, sentinel };
     };
 
     let originalIntersectionObserver: unknown;
@@ -1472,121 +1452,6 @@ describe('component: LabeledSelect', () => {
 
         expect(wrapper.find('.pagination-slot').exists()).toBe(true);
         expect(wrapper.find('.pagination-slot .sentinel').exists()).toBe(false);
-      });
-    });
-
-    describe('function: observeSentinel', () => {
-      it('should observe the sentinel within its listbox', () => {
-        const wrapper = mountSelect();
-        const { listbox, sentinel } = createListbox(rect(600, 610));
-
-        wrapper.vm.observeSentinel(sentinel);
-
-        expect(lastObserver().options).toStrictEqual({ root: listbox });
-        expect(lastObserver().observe).toHaveBeenCalledWith(sentinel);
-      });
-
-      it('should load the next page when the sentinel intersects', async() => {
-        const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
-        const { sentinel } = createListbox(rect(600, 610));
-
-        wrapper.vm.onOpen();
-        await flushPromises();
-        wrapper.vm.observeSentinel(sentinel);
-        lastObserver().callback([{ isIntersecting: true }]);
-
-        expect(paginate).toHaveBeenCalledTimes(2);
-        expect(paginate).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
-      });
-
-      it('should not load the next page when the sentinel does not intersect', async() => {
-        const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
-        const { sentinel } = createListbox(rect(600, 610));
-
-        wrapper.vm.onOpen();
-        await flushPromises();
-        wrapper.vm.observeSentinel(sentinel);
-        lastObserver().callback([{ isIntersecting: false }]);
-
-        expect(paginate).toHaveBeenCalledTimes(1);
-      });
-
-      it('should disconnect the observer when the sentinel goes away', () => {
-        const wrapper = mountSelect();
-        const { sentinel } = createListbox(rect(600, 610));
-
-        wrapper.vm.observeSentinel(sentinel);
-        const observer = lastObserver();
-
-        wrapper.vm.observeSentinel(null);
-
-        expect(observer.disconnect).toHaveBeenCalledWith();
-      });
-    });
-
-    describe('when a page lands', () => {
-      it('should load the next page when the sentinel is in view', async() => {
-        const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
-        const { sentinel } = createListbox(rect(100, 110));
-
-        wrapper.vm.isOpen = true;
-        wrapper.vm.observeSentinel(sentinel);
-        wrapper.vm.onOpen();
-        await flushPromises();
-
-        expect(paginate).toHaveBeenCalledTimes(2);
-      });
-
-      it('should not load the next page when the sentinel is out of view', async() => {
-        const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
-        const { sentinel } = createListbox(rect(600, 610));
-
-        wrapper.vm.isOpen = true;
-        wrapper.vm.observeSentinel(sentinel);
-        wrapper.vm.onOpen();
-        await flushPromises();
-
-        expect(paginate).toHaveBeenCalledTimes(1);
-      });
-
-      it('should do nothing when the select is closed', async() => {
-        const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
-        const { sentinel } = createListbox(rect(100, 110));
-
-        wrapper.vm.observeSentinel(sentinel);
-        wrapper.vm.onOpen();
-        await flushPromises();
-
-        expect(paginate).toHaveBeenCalledTimes(1);
-        expect(announce).toHaveBeenCalledTimes(0);
-      });
-
-      it('should announce the option counts', async() => {
-        const wrapper = mountSelect();
-
-        wrapper.vm.isOpen = true;
-        wrapper.vm.onOpen();
-        await flushPromises();
-
-        expect(announce).toHaveBeenCalledWith('labelSelect.pagination.counts');
-      });
-
-      it('should not announce when there are no option counts', async() => {
-        const landed: PageResult = {
-          ...firstPage, pages: 1, total: 1
-        };
-        const wrapper = mountSelect({ paginate: createPaginate(landed) });
-
-        wrapper.vm.isOpen = true;
-        wrapper.vm.onOpen();
-        await flushPromises();
-
-        expect(announce).toHaveBeenCalledTimes(0);
       });
     });
 

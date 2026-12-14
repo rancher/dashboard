@@ -4621,6 +4621,7 @@ labelSelect:
   pagination:
     counts: '{count} / {totalCount} items'
     loading: Loading more items
+    allLoaded: '{count, plural, one {# item loaded} other {All # items loaded}}'
 labeledSelect:
   startTyping: Start typing to define an item
   pressEnter: Press enter to add "{input}"

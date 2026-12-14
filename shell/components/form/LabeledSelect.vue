@@ -219,6 +219,7 @@ export default {
       canLoadMore,
       paginating,
       optionCounts,
+      totalResults,
       loadMore,
       isOpen,
       options: _options,
