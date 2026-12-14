@@ -4,6 +4,7 @@ import { STEVE_WATCH_MODE } from '../../../types/store/subscribe.types';
 import backOff from '../../../utils/back-off';
 import { SteveWatchEventListenerManager } from '../../subscribe-events';
 import { STEVE_RESPONSE_CODE } from '../../../types/rancher/steve.api';
+import { keyForSubscribe } from '../resourceWatcher';
 
 describe('steve: subscribe', () => {
   describe('actions', () => {
@@ -192,6 +193,18 @@ describe('steve: subscribe', () => {
       });
 
       describe('single watch', () => {
+        it('should reset the back off processes of only that watch', () => {
+          const ctx = makeCtx({ started: [changesWatch] });
+
+          unwatch(ctx, changesWatch);
+
+          const [, { type: resetType, compareWatches }] = ctx.dispatch.mock.calls.find(([action]) => action === 'resetWatchBackOff');
+
+          expect(resetType).toStrictEqual(type);
+          expect(compareWatches(changesWatch)).toBe(true);
+          expect(compareWatches({ ...changesWatch, namespace: 'ns-other' })).toBe(false);
+        });
+
         it('should ask the backend to stop the watch', () => {
           const ctx = makeCtx({ started: [changesWatch] });
 
@@ -329,7 +342,7 @@ describe('steve: subscribe', () => {
       const fetchPageResources = actions.fetchPageResources as (
         this: typeof context,
         ctx: { getters: typeof getters, dispatch: jest.Mock },
-        payload: { opt: object, storePagination: object, params: object },
+        payload: { opt: object, storePagination: object, params: object, backOffId?: string },
       ) => Promise<void>;
 
       beforeEach(() => {
@@ -394,6 +407,44 @@ describe('steve: subscribe', () => {
         }));
       });
 
+      it('should not reset backoff if target revision is the same as active revision', async() => {
+        const params = {
+          resourceType: 'type', namespace: 'ns', revision: '10'
+        };
+
+        await fetchPageResources.call(context, { getters, dispatch }, {
+          opt: {}, storePagination: {}, params
+        });
+
+        expect(backOffSpy.reset).not.toHaveBeenCalledWith('backoff-id');
+      });
+
+      it('should use a supplied backOffId', async() => {
+        const params = {
+          resourceType: 'type', namespace: 'ns', revision: '10'
+        };
+
+        await fetchPageResources.call(context, { getters, dispatch }, {
+          opt: {}, storePagination: {}, params, backOffId: 'supplied-id'
+        });
+
+        expect(getters.backOffId).not.toHaveBeenCalledWith(params, 'fetchPageResources');
+        expect(backOffSpy.recurse).toHaveBeenCalledWith(expect.objectContaining({ id: 'supplied-id' }));
+      });
+
+      it('should not throw if the back off process fails', async() => {
+        const params = {
+          resourceType: 'type', namespace: 'ns', revision: '10'
+        };
+
+        jest.spyOn(console, 'info').mockImplementation(() => {});
+        backOffSpy.recurse.mockRejectedValue(new Error('Failed call'));
+
+        await expect(fetchPageResources.call(context, { getters, dispatch }, {
+          opt: {}, storePagination: {}, params
+        })).resolves.toBeUndefined();
+      });
+
       describe('recurse options', () => {
         const params = {
           resourceType: 'type', namespace: 'ns', revision: '10'
@@ -450,6 +501,48 @@ describe('steve: subscribe', () => {
             }
           });
         });
+      });
+    });
+
+    describe('resyncWatch', () => {
+      it('should fetch resources, forcing a re-watch with the supplied backOffId', async() => {
+        const dispatch = jest.fn();
+        const params = {
+          resourceType: 'pod', mode: STEVE_WATCH_MODE.RESOURCE_CHANGES, backOffId: 'backoff-id'
+        };
+
+        jest.spyOn(console, 'info').mockImplementation(() => {});
+
+        await actions.resyncWatch({ getters: { storeName: 'test' }, dispatch }, params);
+
+        expect(dispatch).toHaveBeenCalledWith('fetchResources', {
+          params:    { resourceType: 'pod', mode: STEVE_WATCH_MODE.RESOURCE_CHANGES },
+          backOffId: 'backoff-id',
+          opt:       { force: true, forceWatch: true }
+        });
+      });
+    });
+
+    describe('reset back off when the socket stops', () => {
+      const rootGetters = { 'management/byId': () => ({ value: JSON.stringify({ disableWebsocketNotification: true }) }) };
+
+      type SocketStopCtx = {
+        state: object, getters: { storeName: string }, dispatch: jest.Mock, commit: jest.Mock, rootGetters: typeof rootGetters
+      };
+      const socketStopActions: [string, (this: object, ctx: SocketStopCtx) => Promise<unknown>][] = [
+        ['closed', actions.closed],
+        ['error', actions.error],
+        ['unsubscribe', actions.unsubscribe],
+      ];
+
+      it.each(socketStopActions)('%s should reset the back off processes', async(_, action) => {
+        const dispatch = jest.fn();
+
+        await action.call({}, {
+          state: {}, getters: { storeName: 'test' }, dispatch, commit: jest.fn(), rootGetters
+        });
+
+        expect(dispatch).toHaveBeenCalledWith('resetWatchBackOff');
       });
     });
   });
@@ -855,6 +948,155 @@ describe('steve: subscribe', () => {
           expect(dispatchA).not.toHaveBeenCalledWith('resyncWatch', expect.anything());
           expect(dispatchB).toHaveBeenCalledWith('resyncWatch', expect.objectContaining({ resourceType: obj.type }));
         });
+      });
+
+      it('does not resync if the socket closes before the resync runs', async() => {
+        const ctx = initStore();
+
+        startWatch({
+          ctx, obj, msg, revision: 1
+        });
+        errorWatch({
+          ctx, obj, msg
+        });
+        await waitForBackOff(0);
+
+        actions.resetWatchBackOff({
+          state: ctx.state, getters: ctx.getters, commit: ctx.commit
+        });
+
+        await waitForBackOff(50000);
+        await waitForBackOff(50000);
+
+        expect(ctx.state.inError).toStrictEqual({});
+        expect(dispatch).not.toHaveBeenCalledWith('resyncWatch', expect.anything());
+      });
+    });
+
+    describe('resetWatchBackOff', () => {
+      const resetWatchBackOff = actions.resetWatchBackOff as (ctx: object, args?: object) => void;
+      const podWatch = { type: 'pod', mode: STEVE_WATCH_MODE.RESOURCE_CHANGES };
+      const nodeWatch = { type: 'node', mode: STEVE_WATCH_MODE.RESOURCE_CHANGES };
+      const tooOldError = { obj: { type: 'pod', namespace: 'ns-a' }, reason: REVISION_TOO_OLD };
+      const noWatchError = { obj: { type: 'pod', namespace: 'ns-b' }, reason: 'NO_WATCH' };
+
+      const initStore = async(storeName = 'test') => {
+        const state = {
+          started: [podWatch, nodeWatch],
+          inError: {
+            [keyForSubscribe(tooOldError.obj)]:  tooOldError,
+            [keyForSubscribe(noWatchError.obj)]: noWatchError,
+          },
+        };
+        const _getters = {
+          storeName,
+          backOffId: (...args: any[]) => getters.backOffId(state, _getters)(...args),
+        };
+        const commit = (type: string, ...args: any[]) => (mutations as Record<string, (...args: any[]) => void>)[type](state, ...args);
+        const ids = {
+          pod:    _getters.backOffId(podWatch, 'fetchPageResources'),
+          node:   _getters.backOffId(nodeWatch, 'fetchPageResources'),
+          tooOld: _getters.backOffId(tooOldError.obj, REVISION_TOO_OLD),
+        };
+
+        for (const id of Object.values(ids)) {
+          await backOff.execute({
+            id, description: id, delayedFn: jest.fn()
+          });
+        }
+
+        return {
+          ctx: {
+            state, getters: _getters, commit
+          },
+          ids,
+        };
+      };
+
+      beforeAll(() => {
+        jest.useFakeTimers();
+      });
+
+      afterEach(() => {
+        backOff.resetAll();
+      });
+
+      describe('with no filter', () => {
+        it('should reset the back off of every started watch', async() => {
+          const { ctx, ids } = await initStore();
+
+          resetWatchBackOff(ctx);
+
+          expect(backOff.getBackOff(ids.pod)).toBeUndefined();
+          expect(backOff.getBackOff(ids.node)).toBeUndefined();
+        });
+
+        it('should reset the back off and clear the error of a watch that is too old', async() => {
+          const { ctx, ids } = await initStore();
+
+          resetWatchBackOff(ctx);
+
+          expect(backOff.getBackOff(ids.tooOld)).toBeUndefined();
+          expect(ctx.state.inError[keyForSubscribe(tooOldError.obj)]).toBeUndefined();
+        });
+
+        it('should keep errors for other reasons', async() => {
+          const { ctx } = await initStore();
+
+          resetWatchBackOff(ctx);
+
+          expect(ctx.state.inError[keyForSubscribe(noWatchError.obj)]).toStrictEqual(noWatchError);
+        });
+      });
+
+      it('should only reset watches of the given type', async() => {
+        const { ctx, ids } = await initStore();
+
+        resetWatchBackOff(ctx, { type: 'node' });
+
+        expect(backOff.getBackOff(ids.node)).toBeUndefined();
+        expect(backOff.getBackOff(ids.pod)).toBeDefined();
+        expect(backOff.getBackOff(ids.tooOld)).toBeDefined();
+      });
+
+      it('should only reset watches matched by compareWatches', async() => {
+        const { ctx, ids } = await initStore();
+
+        resetWatchBackOff(ctx, { compareWatches: (entry: { namespace?: string }) => entry.namespace === 'ns-a' });
+
+        expect(backOff.getBackOff(ids.tooOld)).toBeUndefined();
+        expect(backOff.getBackOff(ids.pod)).toBeDefined();
+        expect(backOff.getBackOff(ids.node)).toBeDefined();
+      });
+
+      it('should not reset started watches if resetStarted is false', async() => {
+        const { ctx, ids } = await initStore();
+
+        resetWatchBackOff(ctx, { resetStarted: false });
+
+        expect(backOff.getBackOff(ids.pod)).toBeDefined();
+        expect(backOff.getBackOff(ids.tooOld)).toBeUndefined();
+      });
+
+      it('should not reset watches in error if resetInError is false', async() => {
+        const { ctx, ids } = await initStore();
+
+        resetWatchBackOff(ctx, { resetInError: false });
+
+        expect(backOff.getBackOff(ids.tooOld)).toBeDefined();
+        expect(ctx.state.inError[keyForSubscribe(tooOldError.obj)]).toStrictEqual(tooOldError);
+        expect(backOff.getBackOff(ids.node)).toBeUndefined();
+      });
+
+      it('should not reset the back off of another store watching the same type', async() => {
+        const management = await initStore('management');
+        const cluster = await initStore('cluster');
+
+        resetWatchBackOff(management.ctx);
+
+        expect(backOff.getBackOff(management.ids.pod)).toBeUndefined();
+        expect(backOff.getBackOff(cluster.ids.pod)).toBeDefined();
+        expect(backOff.getBackOff(cluster.ids.tooOld)).toBeDefined();
       });
     });
   });
