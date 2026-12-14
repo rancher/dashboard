@@ -6,6 +6,28 @@ import { announce } from '@shell/utils/aria-announce';
 
 jest.mock('@shell/utils/aria-announce');
 
+const mockCancelNextPage = jest.fn();
+
+// The real composable, with its cancelNextPage observed
+jest.mock('@shell/components/form/labeled-select-utils/useLabeledSelectInfiniteScroll', () => {
+  const actual = jest.requireActual('@shell/components/form/labeled-select-utils/useLabeledSelectInfiniteScroll');
+
+  return {
+    ...actual,
+    useLabeledSelectInfiniteScroll: (...args: unknown[]) => {
+      const result = actual.useLabeledSelectInfiniteScroll(...args);
+
+      return {
+        ...result,
+        cancelNextPage: () => {
+          mockCancelNextPage();
+          result.cancelNextPage();
+        }
+      };
+    }
+  };
+});
+
 describe('component: LabeledSelect', () => {
   describe('should display correct label', () => {
     it('given an existing value and option', () => {
@@ -1568,40 +1590,29 @@ describe('component: LabeledSelect', () => {
       });
     });
 
-    describe('function: loadNextPage', () => {
-      it('should announce the loading of a page and load it', async() => {
-        const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
+    describe('infinite scroll wiring', () => {
+      it('should give the composable the vue-select instance once mounted', () => {
+        const wrapper = mountSelect();
 
-        wrapper.vm.onOpen();
-        await flushPromises();
-        wrapper.vm.loadNextPage();
-
-        expect(announce).toHaveBeenCalledWith('labelSelect.pagination.loading');
-        expect(paginate).toHaveBeenCalledTimes(2);
+        expect(wrapper.vm.selectInput).toBe(wrapper.vm.$refs['select-input']);
       });
 
-      it('should do nothing while a page is loading', async() => {
-        const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
+      it('should cancel a next page in flight when searching', () => {
+        const wrapper = mountSelect();
 
-        wrapper.vm.onOpen();
-        await flushPromises();
-        wrapper.vm.loadMore();
-        wrapper.vm.loadNextPage();
+        mockCancelNextPage.mockClear();
+        wrapper.vm.onSearch('abc', jest.fn());
 
-        expect(announce).toHaveBeenCalledTimes(0);
-        expect(paginate).toHaveBeenCalledTimes(2);
+        expect(mockCancelNextPage).toHaveBeenCalledWith();
       });
 
-      it('should do nothing when there is no next page', () => {
-        const paginate = createPaginate(firstPage);
-        const wrapper = mountSelect({ paginate });
+      it('should not cancel a next page when searching a select that can not paginate', () => {
+        const wrapper = mountSelect({ paginationEnabled: false });
 
-        wrapper.vm.loadNextPage();
+        mockCancelNextPage.mockClear();
+        wrapper.vm.onSearch('abc', jest.fn());
 
-        expect(announce).toHaveBeenCalledTimes(0);
-        expect(paginate).toHaveBeenCalledTimes(0);
+        expect(mockCancelNextPage).toHaveBeenCalledTimes(0);
       });
     });
 
