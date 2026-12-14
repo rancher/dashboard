@@ -8,7 +8,6 @@ import { SETTING } from '@shell/config/settings';
 import {
   CONFIG_MAP,
   COUNT,
-  DEFAULT_WORKSPACE,
   FLEET,
   HELM,
   MANAGEMENT,
@@ -18,9 +17,12 @@ import {
 import { BY_TYPE } from '@shell/plugins/dashboard-store/classify';
 import Steve from '@shell/plugins/steve';
 import { STEVE_MODEL_TYPES } from '@shell/plugins/steve/getters';
-import { CLUSTER as CLUSTER_PREF, LAST_NAMESPACE, NAMESPACE_FILTERS, WORKSPACE } from '@shell/store/prefs';
+import {
+  CLUSTER as CLUSTER_PREF, LAST_NAMESPACE, NAMESPACE_FILTERS, WORKSPACE, WORKSPACES
+} from '@shell/store/prefs';
 import { recordClusterNavigation } from '@shell/utils/cluster-pref-writer';
 import { filterBy, findBy } from '@shell/utils/array';
+import { defaultWorkspace, fleetWorkspaceOptions, validWorkspaces } from '@shell/utils/fleet-workspace';
 import { ApiError, ClusterNotFoundError } from '@shell/utils/error';
 import { gcActions, gcGetters } from '@shell/utils/gc/gc-root-store';
 import {
@@ -34,6 +36,7 @@ import { allHash, allHashSettled } from '@shell/utils/promise';
 import { sortBy } from '@shell/utils/sort';
 import { addParam } from '@shell/utils/url';
 import semver from 'semver';
+import isEqual from 'lodash/isEqual';
 import { STORE, BLANK_CLUSTER } from '@shell/store/store-types';
 import { getReleaseNotesURL } from '@shell/utils/version';
 import { getVersionData } from '@shell/config/version';
@@ -156,6 +159,28 @@ const getReadOnlyActiveNamespaces = (namespaces, activeNamespaces) => {
     }), {});
 };
 
+const knownWorkspaces = (getters) => getters['fleetWorkspaceOptions'].map((option) => option.value);
+
+const singleWorkspace = (state, getters) => {
+  const selected = state.selectedWorkspaces;
+
+  return selected?.length === 1 ? selected[0] : defaultWorkspace(knownWorkspaces(getters));
+};
+
+const workspacesInView = (state, getters) => {
+  if ( !state.selectedWorkspaces ) {
+    return [];
+  }
+
+  if ( state.selectedWorkspaces.length ) {
+    return state.selectedWorkspaces;
+  }
+
+  const known = knownWorkspaces(getters);
+
+  return known.length ? known : [defaultWorkspace(known)];
+};
+
 /**
  * Namespaces in the current cluster that the product shows, whatever the namespace filter
  * @returns namespace models
@@ -183,7 +208,11 @@ const getActiveNamespaces = (state, getters, readonly = false) => {
 
   // TODO: Add comment with logic for fleet
   if ( product.showWorkspaceSwitcher ) {
-    const fleetOut = { [state.workspace]: true };
+    const fleetOut = {};
+
+    workspacesInView(state, getters).forEach((workspace) => {
+      fleetOut[workspace] = true;
+    });
 
     updateActiveNamespaceCache(state, fleetOut);
 
@@ -260,7 +289,11 @@ export const state = () => {
     allWorkspaces:           [],
     clusterId:               null,
     productId:               null,
+    /**
+     * @deprecated Use the `workspace` getter, or `selectedWorkspaces` for every workspace selected in the header
+     */
     workspace:               null,
+    selectedWorkspaces:      null,
     error:                   null,
     cameFromError:           false,
     pageActions:             [],
@@ -318,8 +351,46 @@ export const getters = {
     return state.productId;
   },
 
+  /**
+   * Names of the workspaces selected in the header: empty when all of them are, null until restored
+   */
+  selectedWorkspaces(state) {
+    return state.selectedWorkspaces;
+  },
+
+  /**
+   * The one workspace to use where only one makes sense, eg the workspace of a new resource: the
+   * selected workspace when exactly one is selected, otherwise the default workspace
+   */
   workspace(state, getters) {
-    return state.workspace;
+    return singleWorkspace(state, getters);
+  },
+
+  /**
+   * The workspaces that can be picked in the header: the FleetWorkspaces, or when those cannot be
+   * listed, the namespaces Rancher annotates as workspaces
+   * @returns `{ label, value }` for each workspace
+   */
+  fleetWorkspaceOptions(state, getters) {
+    const namespaces = getters['management/schemaFor'](NAMESPACE) ? getters['management/all'](NAMESPACE) : [];
+
+    return fleetWorkspaceOptions(state.allWorkspaces, namespaces);
+  },
+
+  /**
+   * The workspace selection the user saved, or the single workspace older versions saved. Undefined
+   * when nothing has been saved
+   */
+  savedWorkspaces(state, getters) {
+    const saved = getters['prefs/get'](WORKSPACES);
+
+    if ( Array.isArray(saved) ) {
+      return saved;
+    }
+
+    const legacy = getters['prefs/get'](WORKSPACE);
+
+    return legacy ? [legacy] : undefined;
   },
 
   pageActions(state) {
@@ -482,7 +553,7 @@ export const getters = {
 
   /**
    * Every namespace in the current cluster the product shows, ignoring the namespace filter. The same set `namespaces()`
-   * gives when the filter is "All Namespaces". Products with a workspace switcher (Fleet) only show the current workspace
+   * gives when the filter is "All Namespaces". Products with a workspace switcher (Fleet) only show the workspaces in view
    * @returns Record<string, true>
    */
   productNamespaces(state, getters) {
@@ -494,7 +565,7 @@ export const getters = {
       }
 
       if ( product.showWorkspaceSwitcher ) {
-        return { [state.workspace]: true };
+        return Object.fromEntries(workspacesInView(state, getters).map((workspace) => [workspace, true]));
       }
 
       if ( !getters['currentCluster']?.id || !product.inStore ) {
@@ -523,6 +594,10 @@ export const getters = {
 
     if ( !product ) {
       return 'default';
+    }
+
+    if ( product.showWorkspaceSwitcher ) {
+      return getters['workspace'];
     }
 
     const inStore = product.inStore;
@@ -712,18 +787,15 @@ export const mutations = {
   updateWorkspace(state, { value, all, getters }) {
     if ( all ) {
       state.allWorkspaces = all;
-
-      if ( findBy(all, 'id', value) ) {
-        // The value is a valid option, good
-      } else if ( findBy(all, 'id', DEFAULT_WORKSPACE) ) {
-        // How about the default
-        value = DEFAULT_WORKSPACE;
-      } else if ( all.length ) {
-        value = all[0].id;
-      }
     }
 
-    state.workspace = value;
+    const selected = validWorkspaces(Array.isArray(value) || !value ? value : [value], all ? all.map((workspace) => workspace.id) : []);
+
+    if ( !isEqual(selected, state.selectedWorkspaces) ) {
+      state.selectedWorkspaces = selected;
+    }
+
+    state.workspace = singleWorkspace(state, getters);
     getActiveNamespaces(state, getters);
   },
 
@@ -950,7 +1022,7 @@ export const actions = {
 
     if ( res[FLEET.WORKSPACE] ) {
       dispatch('restoreWorkspace', {
-        value: getters['prefs/get'](WORKSPACE),
+        value: getters['savedWorkspaces'],
         all:   res[FLEET.WORKSPACE]
       });
     }

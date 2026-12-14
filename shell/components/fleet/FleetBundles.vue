@@ -205,6 +205,7 @@ export default {
         :schema="bundleSchema"
         :headers="headers"
         :rows="bundles"
+        :ignore-filter="!isListMode"
         :loading="loading"
         :use-query-params-for-simple-filtering="useQueryParamsForSimpleFiltering"
         :force-update-live-and-delayed="forceUpdateLiveAndDelayed"

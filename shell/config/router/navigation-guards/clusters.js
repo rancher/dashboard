@@ -1,7 +1,6 @@
-import { DEFAULT_WORKSPACE } from '@shell/config/types';
 import { ClusterNotFoundError, RedirectToError } from '@shell/utils/error';
 import { get } from '@shell/utils/object';
-import { AFTER_LOGIN_ROUTE, WORKSPACE } from '@shell/store/prefs';
+import { AFTER_LOGIN_ROUTE } from '@shell/store/prefs';
 import { NAME as FLEET_NAME } from '@shell/config/product/fleet.js';
 import { getClusterFromRoute, getProductFromRoute, getPackageFromRoute, routeRequiresAuthentication } from '@shell/utils/router';
 import { setProduct } from '@shell/utils/product';
@@ -75,7 +74,7 @@ export async function loadClusters(to, from, next, { store }) {
       // See note above for store.app.router.beforeEach, need to setProduct manually, for the moment do this in a targeted way
       setProduct(store, to);
 
-      await store.dispatch('restoreWorkspace', { value: store.getters['prefs/get'](WORKSPACE) || DEFAULT_WORKSPACE });
+      await store.dispatch('restoreWorkspace', { value: store.getters['savedWorkspaces'] });
     }
 
     // Always run loadCluster, it handles 'unload' as well

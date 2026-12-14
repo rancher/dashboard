@@ -28,6 +28,58 @@ export default {
 
   components: { RcButton, RcDropdownSeparator },
 
+  props: {
+    /**
+     * Options to offer instead of the namespaces and projects of the current cluster, as
+     * `{ id, kind, label }`. With them the selection is `selected`, and a change is emitted as
+     * `update:selected` instead of being saved as the cluster's namespace filter
+     */
+    filterOptions: {
+      type:    Array,
+      default: null
+    },
+
+    /**
+     * Ids of the selected `filterOptions`. Empty when all of them are
+     */
+    selected: {
+      type:    Array,
+      default: () => []
+    },
+
+    /**
+     * Translation keys of the text that says what is being filtered
+     */
+    labelKeys: {
+      type:    Object,
+      default: () => ({
+        menu:        'generic.namespaceFilter',
+        all:         'nav.ns.all',
+        input:       'namespaceFilter.input',
+        clear:       'namespaceFilter.button.clear',
+        clearFilter: 'namespaceFilter.button.clearFilter',
+      })
+    },
+
+    /**
+     * Key that opens the filter
+     */
+    shortcut: {
+      type:    String,
+      default: 'n'
+    },
+
+    /**
+     * Show the selection without letting it be changed
+     */
+    disabled: {
+      type:    Boolean,
+      default: false
+    },
+  },
+
+  emits: ['update:selected'],
+
   data() {
     return {
       isOpen:              false,
@@ -43,6 +95,10 @@ export default {
   },
 
   async fetch() {
+    if (this.filterOptions) {
+      return;
+    }
+
     // Determine if filtering by specific namespaces/projects is required
     // This is done once and up front
     // - it doesn't need to be re-active
@@ -59,6 +115,10 @@ export default {
     },
 
     paginatedListFilterMode() {
+      if (this.filterOptions) {
+        return null;
+      }
+
       return this.$store.getters[`${ this.currentProduct.inStore }/paginationEnabled`](this.$route.params?.resource) ? paginationUtils.validNsProjectFilters : null;
     },
 
@@ -148,6 +208,10 @@ export default {
      * Create options (see `filtered` for visible collection)
      */
     options() {
+      if (this.filterOptions) {
+        return this.filterOptions;
+      }
+
       const t = this.$store.getters['i18n/t'];
       let out = [];
       const inStore = this.$store.getters['currentStore'](NAMESPACE);
@@ -324,11 +388,16 @@ export default {
 
     value: {
       get() {
+        const options = this.options;
+        const toOptions = (ids) => ids.map((id) => findBy(options, 'id', id)).filter((x) => !!x);
+
+        if (this.filterOptions) {
+          return toOptions(this.selected);
+        }
+
         // Use last picked filter from user preferences
         const prefs = this.$store.getters['prefs/get'](NAMESPACE_FILTERS);
         const values = prefs && prefs[this.key] ? prefs[this.key] : this.defaultOption();
-        const options = this.options;
-        const toOptions = (ids) => ids.map((id) => findBy(options, 'id', id)).filter((x) => !!x);
 
         // Remove values that are not valid options
         const filters = toOptions(values);
@@ -374,6 +443,12 @@ export default {
         }
 
         this.$nextTick(() => {
+          if (this.filterOptions) {
+            this.$emit('update:selected', ids);
+
+            return;
+          }
+
           this.$store.dispatch('switchNamespaces', {
             ids,
             key: this.key
@@ -392,6 +467,12 @@ export default {
       this.layout();
     },
 
+    '$fetchState.pending'(pending) {
+      if (!pending) {
+        this.layout();
+      }
+    },
+
     /**
      * When there are thousands of entries certain actions (drop down opened, selection changed, etc) take a long time to complete (upwards
      * of 5 seconds)
@@ -401,10 +482,13 @@ export default {
      * To break this multiple-render per cycle behaviour detach `filtered` from the value used in `v-for`.
      *
      */
-    filtered(neu) {
-      if (!!neu) {
-        this.cachedFiltered = neu;
-      }
+    filtered: {
+      handler(neu) {
+        if (!!neu) {
+          this.cachedFiltered = neu;
+        }
+      },
+      immediate: true
     }
   },
 
@@ -594,6 +678,10 @@ export default {
       }
     },
     open() {
+      if (this.disabled) {
+        return;
+      }
+
       this.isOpen = true;
       this.$nextTick(() => {
         this.focusFilter();
@@ -677,7 +765,7 @@ export default {
       // - dashboard root store `loadCluster` --> when `updateNamespaces` is dispatched
       // - harvester root store `loadCluster` --> when `updateNamespaces` is dispatched (can be discarded)
       // Due to this, we can't really set a nicer default when forced ns/project filtering is on (ALL_USER is invalid)
-      if (this.currentProduct?.customNamespaceFilter) {
+      if (this.currentProduct?.customNamespaceFilter || this.filterOptions) {
         return [];
       }
 
@@ -702,10 +790,12 @@ export default {
     role="combobox"
     :aria-expanded="isOpen"
     :aria-activedescendant="containerId"
+    :aria-disabled="disabled"
     class="ns-filter"
+    :class="{ 'ns-filter-disabled': disabled }"
     data-testid="namespaces-filter"
-    :aria-label="t('generic.namespaceFilter')"
-    tabindex="0"
+    :aria-label="t(labelKeys.menu)"
+    :tabindex="disabled ? -1 : 0"
     @mousedown.prevent
     @keydown.self.down.enter.space.prevent="open"
   >
@@ -731,7 +821,7 @@ export default {
         data-testid="namespaces-values-none"
         class="ns-values"
       >
-        {{ t('nav.ns.all') }}
+        {{ t(labelKeys.all) }}
       </div>
 
       <!-- Filtered by set with custom label E.g. "All namespaces" -->
@@ -770,7 +860,7 @@ export default {
           <div>{{ ns.label }}</div>
           <!-- block user from removing the last selection if ns forced filtering is on -->
           <RcButton
-            v-if="!namespaceFilterMode || value.length > 1"
+            v-if="!disabled && (!namespaceFilterMode || value.length > 1)"
             size="small"
             variant="ghost"
             class="ns-chip-button"
@@ -804,7 +894,7 @@ export default {
       />
     </div>
     <button
-      v-shortkey.once="['n']"
+      v-shortkey.once="[shortcut]"
       class="hide"
       @shortkey="open()"
     />
@@ -826,7 +916,7 @@ export default {
             v-model="filter"
             tabindex="0"
             class="ns-filter-input"
-            :aria-label="t('namespaceFilter.input')"
+            :aria-label="t(labelKeys.input)"
             @mousedown.stop
             @click="focusFilter"
             @keydown="inputKeyHandler($event)"
@@ -836,7 +926,7 @@ export default {
             size="small"
             variant="ghost"
             class="ns-filter-clear"
-            :aria-label="t('namespaceFilter.button.clearFilter')"
+            :aria-label="t(labelKeys.clearFilter)"
             @click="clearFilter"
             @keydown.enter.stop="clearFilter"
           >
@@ -859,7 +949,7 @@ export default {
           size="small"
           variant="ghost"
           class="ns-clear"
-          :aria-label="t('namespaceFilter.button.clear')"
+          :aria-label="t(labelKeys.clear)"
           @click="clear"
           @keydown.enter.stop="clear"
           @keydown.tab.exact.prevent="down"
@@ -946,6 +1036,14 @@ export default {
 
     &:focus-visible {
       @include focus-outline;
+    }
+
+    &.ns-filter-disabled {
+      opacity: 0.5;
+
+      .ns-dropdown, .ns-dropdown > i {
+        cursor: not-allowed;
+      }
     }
 
     .ns-glass {

@@ -4,7 +4,7 @@ import EditWorkspace from '@shell/edit/management.cattle.io.fleetworkspace.vue';
 import Tab from '@shell/components/Tabbed/Tab.vue';
 import { FLEET } from '@shell/config/types';
 import { NAME as FLEET_NAME } from '@shell/config/product/fleet';
-import { WORKSPACE } from '@shell/store/prefs';
+import { WORKSPACES } from '@shell/store/prefs';
 
 describe('edit: management.cattle.io.fleetworkspace', () => {
   const createValue = () => ({
@@ -26,7 +26,7 @@ describe('edit: management.cattle.io.fleetworkspace', () => {
       'prefs/get':            () => undefined,
       currentProduct:         { name: FLEET_NAME },
     },
-    state: { allWorkspaces: [], workspace: 'fleet-default' },
+    state: { allWorkspaces: [] },
   });
 
   // The app registers the fetch mixin globally in shell/initialize/entry.js, it is what runs fetch()
@@ -73,8 +73,8 @@ describe('edit: management.cattle.io.fleetworkspace', () => {
     expect(value.waitForWorkspaceSchema).toHaveBeenCalledTimes(1);
     expect(store.dispatch).toHaveBeenCalledTimes(2);
     expect(store.dispatch).toHaveBeenNthCalledWith(1, 'management/findAll', { type: FLEET.WORKSPACE });
-    expect(store.dispatch).toHaveBeenNthCalledWith(2, 'prefs/set', { key: WORKSPACE, value: 'fleet-default' });
-    expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'fleet-default', getters: store.getters });
+    expect(store.dispatch).toHaveBeenNthCalledWith(2, 'prefs/set', { key: WORKSPACES, value: ['fleet-default'] });
+    expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-default'], getters: store.getters });
     expect(buttonCb).toHaveBeenCalledWith(true);
   });
 });

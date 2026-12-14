@@ -3,7 +3,6 @@ import { WorkspaceSwitcherPo } from '@/cypress/e2e/po/components/workspace-switc
 import { ImportYamlPo } from '@/cypress/e2e/po/components/import-yaml.po';
 import Kubectl from '@/cypress/e2e/po/components/kubectl.po';
 import { NamespaceFilterPo } from '@/cypress/e2e/po/components/namespace-filter.po';
-import { LONG_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
 
 export class HeaderPo extends ComponentPo {
   constructor() {
@@ -25,22 +24,18 @@ export class HeaderPo extends ComponentPo {
     return new WorkspaceSwitcherPo();
   }
 
+  /**
+   * Select this workspace, and only this one, in the header
+   */
   selectWorkspace(name: string) {
-    const wsFilter = this.workspaceSwitcher();
-
-    // The workspace switcher can detach and re-render while a page is still settling (notably the
-    // Fleet application list, whose header re-renders as data loads), so the default-timeout toggle
-    // click intermittently fails to find it even right after a visibility check. Click with a long
-    // timeout so the query retries through the re-render before selecting.
-    wsFilter.self(LONG_TIMEOUT_OPT).click();
-
-    return wsFilter.clickOptionWithLabel(name);
+    return this.workspaceSwitcher().select(name);
   }
 
+  /**
+   * Check this workspace, and only this one, is selected in the header
+   */
   checkCurrentWorkspace(name: string) {
-    const wsFilter = this.workspaceSwitcher();
-
-    return wsFilter.checkOptionSelected(name);
+    return this.workspaceSwitcher().checkSelected(name);
   }
 
   importYamlHeaderAction() {

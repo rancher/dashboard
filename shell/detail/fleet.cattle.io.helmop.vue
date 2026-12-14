@@ -1,5 +1,4 @@
 <script>
-import { mapState } from 'vuex';
 import ResourceTabs from '@shell/components/form/ResourceTabs';
 import FleetSummary from '@shell/components/fleet/FleetSummary';
 import { Banner } from '@components/Banner';
@@ -9,6 +8,7 @@ import { FLEET } from '@shell/config/types';
 import { isHarvesterCluster } from '@shell/utils/cluster';
 import FleetBundles from '@shell/components/fleet/FleetBundles.vue';
 import { checkSchemasForFindAllHash } from '@shell/utils/auth';
+import { showFleetWorkspace } from '@shell/utils/fleet-workspace';
 import DetailPage from '@shell/components/Resource/Detail/Page.vue';
 import Masthead from '@shell/components/Resource/Detail/Masthead/index.vue';
 import { useDefaultMastheadProps } from '@shell/components/Resource/Detail/Masthead/composable';
@@ -61,13 +61,10 @@ export default {
   },
 
   created() {
-    if (this.workspace !== this.value.namespace) {
-      this.$store.commit('updateWorkspace', { value: this.value.namespace, getters: this.$store.getters });
-    }
+    showFleetWorkspace(this.$store, this.value.namespace);
   },
 
   computed: {
-    ...mapState(['workspace']),
     helmOpHasClusters() {
       return this.value.status?.desiredReadyClusters;
     },
