@@ -80,8 +80,8 @@ export const EXTENSIONS_INCOMPATIBILITY_TYPES = {
   EXTENSIONS_API_MISSING: 'extensionsApiVersionMissing',
   /**
    * @deprecated from Rancher 2.17 as the compatibility gate — use `SHELL`. Still reported for one
-   * case the Shell range cannot describe: an extension whose retired annotation claims a Shell
-   * line older than 3.x, which no 2NN Shell can run.
+   * case the Shell range cannot describe: an extension whose retired annotation never claimed
+   * 3.x, so no 2NN Shell can run what it asks for.
    */
   EXTENSIONS_API:         'extensionsApiVersion',
   SHELL_MISSING:          'shellVersionMissing',
@@ -168,7 +168,7 @@ export const SHELL_DECLARATION = {
   DECLARED: 'declared',
   /** No `ui-shell-version`, but the retired annotation claims 3.x, so the range is inferred */
   INFERRED: 'inferred',
-  /** The retired annotation claims a Shell line older than 3.x, which no 2NN Shell can run */
+  /** The retired annotation never claimed 3.x, so no 2NN Shell can run what it asks for */
   LEGACY:   'legacy',
   /** Neither annotation, so the chart says nothing about what it supports */
   NONE:     'none',
@@ -248,10 +248,8 @@ function checkIncompatibility(currentVersion, requiredVersion, incompatibilityDa
     !requiredVersion ? passed = false : passed = true;
     break;
   case EXTENSIONS_INCOMPATIBILITY_TYPES.EXTENSIONS_API:
-    // A range reaching here is a retired Shell declaration being *reported*, not evaluated:
-    // the chart named a Shell line older than 3.x, so no 2NN Shell can run it. Comparing the
-    // numbers would get `>= 4.0.0` wrong, because semver reads 217 as satisfying it — the
-    // range is the explanation, and carrying one at all is the failure.
+    // Reported, not evaluated: a retired range that never claimed 3.x can't run on a 2NN Shell,
+    // and semver would wrongly read 217 as satisfying `>= 4.0.0`
     if (requiredVersion) {
       passed = false;
     }
