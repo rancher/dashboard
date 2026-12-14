@@ -4620,7 +4620,7 @@ labelSelect:
     noMatch: No matching options
   pagination:
     counts: '{count} / {totalCount} items'
-    more: Load More...
+    loading: Loading more items
 labeledSelect:
   startTyping: Start typing to define an item
   pressEnter: Press enter to add "{input}"

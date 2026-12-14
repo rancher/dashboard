@@ -15,6 +15,7 @@ import { useLabeledSelect } from '@shell/composables/useLabeledSelect';
 import { ref, toRef } from 'vue';
 import { useVeeValidateField } from '@shell/composables/useVeeValidateField';
 import { RcSeparator } from '@components/RcSeparator';
+import { announce } from '@shell/utils/aria-announce';
 
 // Matches $input-padding-sm in _variables.scss.
 const MENU_PADDING = 10 * 2;
@@ -312,6 +313,23 @@ export default {
       }
     },
 
+    paginating(isPaginating) {
+      if (isPaginating || !this.isOpen) {
+        return;
+      }
+
+      if (this.optionCounts) {
+        announce(this.optionCounts);
+      }
+
+      // The sentinel only triggers the observer when it comes into view, so top up a page that didn't push it out
+      this.$nextTick(() => {
+        if (this.sentinelInView()) {
+          this.loadNextPage();
+        }
+      });
+    },
+
     // vue-select only refreshes the selected option on options change when the value is truthy,
     // so a selected option with a falsy value ('', 0, false) would keep showing its old label.
     // Refresh it once per options change rather than looking it up on every label render.
@@ -330,6 +348,60 @@ export default {
   },
 
   methods: {
+    mappedKeys(map, vm) {
+      const out = VueSelectOverrides.methods.mappedKeys.call(this, map, vm);
+      const down = out[40];
+
+      // Down on the last loaded option loads the next page
+      out[40] = (e) => {
+        const pointer = vm.typeAheadPointer;
+        const res = down(e);
+
+        if (this.canPaginate && vm.typeAheadPointer === pointer) {
+          this.loadNextPage();
+        }
+
+        return res;
+      };
+
+      return out;
+    },
+
+    loadNextPage() {
+      if (this.paginating || !this.canLoadMore) {
+        return;
+      }
+
+      announce(this.t('labelSelect.pagination.loading'));
+      this.loadMore();
+    },
+
+    /**
+     * Template ref for the sentinel at the end of a paginated list. Loads the next page when it scrolls into view
+     */
+    observeSentinel(el) {
+      this.sentinelObserver?.disconnect();
+      this.sentinelObserver = null;
+      this.sentinel = el;
+
+      if (!el) {
+        return;
+      }
+
+      this.sentinelObserver = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          this.loadNextPage();
+        }
+      }, { root: el.closest('[role="listbox"]') });
+      this.sentinelObserver.observe(el);
+    },
+
+    sentinelInView() {
+      const listbox = this.sentinel?.closest('[role="listbox"]');
+
+      return !!listbox && this.sentinel.getBoundingClientRect().top <= listbox.getBoundingClientRect().bottom;
+    },
+
     clickSelect(event) {
       if (this.mode === _VIEW || this.loading === true || this.disabled === true) {
         return;
@@ -789,17 +861,16 @@ export default {
               v-if="paginating"
               class="icon icon-spinner icon-spin"
             />
-            <div v-else>
-              <a
-                v-if="canLoadMore"
-                @click="loadMore"
-              > {{ t('labelSelect.pagination.more') }}</a>
-            </div>
           </div>
 
           <div class="count">
             {{ optionCounts }}
           </div>
+          <div
+            v-if="canLoadMore"
+            :ref="observeSentinel"
+            class="sentinel"
+          />
         </div>
       </template>
       <template #no-options="{ search }">
@@ -1111,15 +1182,18 @@ $icon-size: 18px;
       display: flex;
       align-items: center;
       height: 19px;
-
-      a {
-        cursor: pointer;
-      }
     }
 
     .count {
       position: absolute;
       right: 10px;
+    }
+
+    .sentinel {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 1px;
     }
   }
 
