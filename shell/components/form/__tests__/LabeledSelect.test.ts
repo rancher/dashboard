@@ -1408,6 +1408,8 @@ describe('component: LabeledSelect', () => {
         const wrapper = mountSelect({ paginationEnabled });
         const dropdownList = document.createElement('ul');
 
+        // Taller than the 300px below, so it opens above
+        Object.defineProperty(dropdownList, 'scrollHeight', { value: 500 });
         window.innerHeight = 1000;
         jest.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue(rect(660, 700));
         wrapper.vm.positionDropdown(dropdownList, { $parent: { $el: wrapper.element } }, { width: '100px' });

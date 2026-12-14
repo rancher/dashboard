@@ -1,7 +1,7 @@
 
 /**
  * The default dropdown height (vue-select's 350px). A dropdown sized to the space around its select opens below it
- * when there's at least this much room, or more room than above
+ * when its content fits there, there's at least this much room, or more room than above
  */
 export const DROPDOWN_MIN_SPACE_BELOW = 350;
 
@@ -11,13 +11,14 @@ export const DROPDOWN_MIN_SPACE_BELOW = 350;
  * @param {DOMRect} selectRect - the select's bounding rect
  * @param {number} windowHeight - the window's inner height
  * @param {string | null} [placement] - the select's placement. One including `top` always opens above
+ * @param {number} [contentHeight] - the height of the dropdown's content, when known. Content that fits below opens below
  * @returns {{ placement: 'top' | 'bottom', space: number }} the side to open on and its space in px, up to the window's edge
  */
-export function dropdownSpace(selectRect, windowHeight, placement) {
+export function dropdownSpace(selectRect, windowHeight, placement, contentHeight = Infinity) {
   const below = windowHeight - selectRect.bottom;
   const above = selectRect.top;
 
-  if (!placement?.includes('top') && (below >= DROPDOWN_MIN_SPACE_BELOW || below >= above)) {
+  if (!placement?.includes('top') && (below >= Math.min(contentHeight, DROPDOWN_MIN_SPACE_BELOW) || below >= above)) {
     return { placement: 'bottom', space: Math.max(below, 0) };
   }
 
@@ -37,7 +38,8 @@ export function calculatePosition(dropdownList, component, width, placement, fit
   let top;
 
   if (fitToSpace) {
-    const fit = dropdownSpace(r, window.innerHeight, p);
+    // scrollHeight is the content's full height, whatever maxHeight a previous open left
+    const fit = dropdownSpace(r, window.innerHeight, p, dropdownList.scrollHeight);
 
     dropdownList.style.maxHeight = `${ fit.space }px`;
 

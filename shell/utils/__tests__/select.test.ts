@@ -17,12 +17,16 @@ function makeSelectEl(rect: { x: number; y: number; width: number; height: numbe
   return el;
 }
 
-function makeDropdownList(offsetHeight: number): HTMLElement {
+function makeDropdownList(offsetHeight: number, scrollHeight = offsetHeight): HTMLElement {
   const el = document.createElement('div');
 
   Object.defineProperty(el, 'offsetHeight', {
     configurable: true,
     value:        offsetHeight,
+  });
+  Object.defineProperty(el, 'scrollHeight', {
+    configurable: true,
+    value:        scrollHeight,
   });
 
   return el;
@@ -60,6 +64,18 @@ describe('select.js', () => {
 
     it('opens below when below is too small but is not less than above', () => {
       expect(dropdownSpace(rectAt(100, 140), 400, 'bottom-start')).toStrictEqual({ placement: 'bottom', space: 260 });
+    });
+
+    it.each([
+      [160, 'bottom', 160],
+      [40, 'bottom', 160],
+      [161, 'top', 600],
+    ])('with content %ipx tall and 160px below (more above), opens %s', (contentHeight, placement, space) => {
+      expect(dropdownSpace(rectAt(600, 640), 800, 'bottom-start', contentHeight)).toStrictEqual({ placement, space });
+    });
+
+    it('opens above for placement top even when the content fits below', () => {
+      expect(dropdownSpace(rectAt(600, 640), 800, 'top', 10)).toStrictEqual({ placement: 'top', space: 600 });
     });
 
     it.each(['top', 'top-start', 'top-end'])('always opens above for placement %s', (placement) => {
@@ -229,17 +245,30 @@ describe('select.js', () => {
 
       it('sets maxHeight to the space above and positions above from the space, not offsetHeight', () => {
         const selectEl = makeSelectEl({ ...rect, y: 600 });
-        const dropdownList = makeDropdownList(10);
+        // offsetHeight is capped by a previous open's maxHeight, scrollHeight is the content
+        const dropdownList = makeDropdownList(10, 300);
 
         calculatePosition(dropdownList, makeComponent(selectEl), undefined, 'bottom-start', true);
 
-        // below = 800 - 640 = 160 (< 350 and < above), above = 600
+        // below = 800 - 640 = 160 (< 350, < above and < content), above = 600
         expect(dropdownList.style.maxHeight).toStrictEqual('600px');
         // bottom = 1000 - 0 - 600 - 1 = 399
         expect(dropdownList.style.bottom).toStrictEqual('399px');
         expect(dropdownList.style.top).toStrictEqual('');
         expect(dropdownList.classList.contains('vs__dropdown-up')).toStrictEqual(true);
         expect(selectEl.classList.contains('vs__dropdown-up')).toStrictEqual(true);
+      });
+
+      it('opens below, where its content fits, rather than above where there is more space', () => {
+        const selectEl = makeSelectEl({ ...rect, y: 600 });
+        const dropdownList = makeDropdownList(40);
+
+        calculatePosition(dropdownList, makeComponent(selectEl), undefined, 'bottom-start', true);
+
+        // below = 800 - 640 = 160, the content is 40
+        expect(dropdownList.style.maxHeight).toStrictEqual('160px');
+        expect(dropdownList.style.top).toStrictEqual('639px');
+        expect(dropdownList.classList.contains('vs__dropdown-up')).toStrictEqual(false);
       });
 
       it('does not set maxHeight when fitToSpace is not set', () => {
