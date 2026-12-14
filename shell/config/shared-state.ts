@@ -10,11 +10,16 @@
  * defaults it was built with, which is how it behaved before.
  */
 
-/** Version data from the backend `/rancherversion` API */
+/**
+ * Version data from the backend `/rancherversion` API.
+ *
+ * The fields are required because `@shell/config/version` always falls back to a default that has
+ * all three, which is the shape callers have always been given
+ */
 export interface VersionData {
-  Version?: string;
-  RancherPrime?: string;
-  GitCommit?: string;
+  Version: string;
+  RancherPrime: string;
+  GitCommit: string;
 }
 
 /** The state shared between Rancher and the copies of the shell that extensions bundle */

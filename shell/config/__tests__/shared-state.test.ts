@@ -53,9 +53,16 @@ describe('fx: getSharedState', () => {
   });
 
   it('should round-trip an object slot', () => {
-    setSharedState('versionData', { RancherPrime: 'true' });
+    const versionData = {
+      Version: 'v2.16.0', RancherPrime: 'true', GitCommit: 'abc123'
+    };
+    const defaultVersionData = {
+      Version: '', RancherPrime: 'false', GitCommit: ''
+    };
 
-    expect(getSharedState('versionData', {})).toStrictEqual({ RancherPrime: 'true' });
+    setSharedState('versionData', versionData);
+
+    expect(getSharedState('versionData', defaultVersionData)).toStrictEqual(versionData);
   });
 });
 
