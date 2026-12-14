@@ -95,7 +95,7 @@ describe('registration composable', () => {
       }];
 
       dispatchSpy = jest.fn()
-        .mockReturnValueOnce(Promise.resolve(secrets))
+        .mockReturnValueOnce(Promise.resolve({ data: secrets }))
         .mockReturnValue(Promise.resolve(registrations));
       const store = createStore();
       const {
@@ -109,6 +109,20 @@ describe('registration composable', () => {
       expect(registration.value.active).toStrictEqual(true);
       expect(registration.value.resourceLink).toStrictEqual('123');
       expect(registrationStatus.value).toStrictEqual('registered');
+    });
+
+    // Loading them into the store would replace any page of secrets a list is showing
+    it('should read the registration secrets without storing them', async() => {
+      const { initRegistration } = usePrimeRegistration(createStore());
+
+      await initRegistration();
+
+      const [, args] = dispatchSpy.mock.calls.find(([action]) => action === 'management/findPage');
+
+      expect(args.type).toStrictEqual('secret');
+      expect(args.opt.transient).toStrictEqual(true);
+      expect(args.opt.pagination.projectsOrNamespaces[0].fields[0].value).toStrictEqual(REGISTRATION_NAMESPACE);
+      expect(dispatchSpy).not.toHaveBeenCalledWith('management/findAll', expect.objectContaining({ type: 'secret' }));
     });
 
     it('should display the correct error message, prioritizing conditions without Failure', async() => {
@@ -142,7 +156,7 @@ describe('registration composable', () => {
       }];
 
       dispatchSpy = jest.fn()
-        .mockReturnValueOnce(Promise.resolve(secrets))
+        .mockReturnValueOnce(Promise.resolve({ data: secrets }))
         .mockReturnValue(Promise.resolve(registrations));
       const store = createStore();
       const { initRegistration, errors } = usePrimeRegistration(store);
@@ -193,7 +207,7 @@ describe('registration composable', () => {
         .mockReturnValueOnce(Promise.resolve(/** Ensure namespace */))
         .mockReturnValueOnce(Promise.resolve([])) // deleteSecret → getSecret (none)
         .mockReturnValueOnce(Promise.resolve(createdSecret)) // createSecret
-        .mockReturnValueOnce(Promise.resolve(secrets)) // poll findOfflineRequest
+        .mockReturnValueOnce(Promise.resolve({ data: secrets })) // poll findOfflineRequest
         .mockReturnValue(Promise.resolve(registrations));
       const store = createStore();
       const { downloadOfflineRequest } = usePrimeRegistration(store);
@@ -388,7 +402,7 @@ describe('registration composable', () => {
 
       dispatchSpy = jest.fn()
         .mockReturnValueOnce(Promise.resolve(/** Ensure namespace */))
-        .mockReturnValueOnce(Promise.resolve(secrets))
+        .mockReturnValueOnce(Promise.resolve({ data: secrets }))
         .mockReturnValueOnce(Promise.resolve(registrations));
       const {
         registerOffline,
@@ -446,7 +460,7 @@ describe('registration composable', () => {
       const registrations = [] as any[];
 
       dispatchSpy = jest.fn()
-        .mockReturnValueOnce(Promise.resolve(secrets))
+        .mockReturnValueOnce(Promise.resolve({ data: secrets }))
         .mockReturnValue(Promise.resolve(registrations));
       const store = createStore();
       const { initRegistration, errors } = usePrimeRegistration(store);
@@ -509,7 +523,7 @@ describe('registration composable', () => {
           return findResult();
         }
 
-        return Promise.resolve(type === 'secret' ? secrets : []);
+        return Promise.resolve(type === 'secret' ? { data: secrets } : []);
       });
     };
 
