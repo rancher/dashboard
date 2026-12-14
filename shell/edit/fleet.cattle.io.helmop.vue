@@ -266,6 +266,11 @@ export default {
       return checkIsSuseAppCollection(this.$route, this.value);
     },
 
+    // The Application Collection form is one page of sections; its view is still side tabs, which a table of contents would repeat
+    showToc() {
+      return this.isSuseAppCollection && !this.isView;
+    },
+
     sourceTypeOptions() {
       return Object.values(SOURCE_TYPE).map((value) => ({
         value,
@@ -970,6 +975,7 @@ export default {
     :finish-mode="'finish'"
     :cancel-event="true"
     :before-next="beforeNext"
+    :show-toc="showToc"
     class="wizard"
     data-testid="helmop-cru-resource"
     @cancel="onCancel"
