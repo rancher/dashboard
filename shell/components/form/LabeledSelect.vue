@@ -330,21 +330,33 @@ export default {
       });
     },
 
-    // vue-select only refreshes the selected option on options change when the value is truthy,
-    // so a selected option with a falsy value ('', 0, false) would keep showing its old label.
-    // Refresh it once per options change rather than looking it up on every label render.
-    _options: {
-      handler() {
-        const select = this.$refs['select-input'];
-
-        if (!select?.isTrackingValues || select.modelValue || select.modelValue === undefined) {
-          return;
-        }
-
-        select.setInternalValueFromOptions(select.modelValue);
+    _options: [
+      {
+        // Runs before vue-select gets the new options: it then moves the highlight to the first option and scrolls to it
+        handler() {
+          this.listAnchor = this.loadingNextPage ? this.findListAnchor() : null;
+          this.loadingNextPage = false;
+        },
+        flush: 'pre'
       },
-      flush: 'post'
-    }
+      {
+        handler() {
+          this.restoreListAnchor();
+
+          // vue-select only refreshes the selected option on options change when the value is truthy,
+          // so a selected option with a falsy value ('', 0, false) would keep showing its old label.
+          // Refresh it once per options change rather than looking it up on every label render.
+          const select = this.$refs['select-input'];
+
+          if (!select?.isTrackingValues || select.modelValue || select.modelValue === undefined) {
+            return;
+          }
+
+          select.setInternalValueFromOptions(select.modelValue);
+        },
+        flush: 'post'
+      }
+    ]
   },
 
   methods: {
@@ -373,7 +385,61 @@ export default {
       }
 
       announce(this.t('labelSelect.pagination.loading'));
+      this.loadingNextPage = true;
       this.loadMore();
+    },
+
+    /**
+     * The option at the top of the open list, its distance from the list's top edge, and the highlighted option
+     */
+    findListAnchor() {
+      const select = this.$refs['select-input'];
+      const menu = select?.$refs.dropdownMenu;
+
+      if (!menu) {
+        return null;
+      }
+
+      const menuTop = menu.getBoundingClientRect().top;
+      const rows = [...menu.querySelectorAll('.vs__dropdown-option')];
+      const index = rows.findIndex((row) => row.getBoundingClientRect().bottom > menuTop);
+      const highlighted = select.filteredOptions[select.typeAheadPointer];
+
+      if (index < 0) {
+        return null;
+      }
+
+      return {
+        key:            this.getOptionKey(select.filteredOptions[index]),
+        offset:         rows[index].offsetTop - menu.scrollTop,
+        highlightedKey: highlighted ? this.getOptionKey(highlighted) : undefined,
+      };
+    },
+
+    /**
+     * Put the option found by `findListAnchor` back at the same place in the list, and the highlight back on its option
+     */
+    restoreListAnchor() {
+      const anchor = this.listAnchor;
+      const select = this.$refs['select-input'];
+      const menu = select?.$refs.dropdownMenu;
+
+      this.listAnchor = null;
+
+      if (!anchor || !menu) {
+        return;
+      }
+
+      const keys = select.filteredOptions.map((option) => this.getOptionKey(option));
+      const row = menu.querySelectorAll('.vs__dropdown-option')[keys.indexOf(anchor.key)];
+
+      if (row) {
+        menu.scrollTop = row.offsetTop - anchor.offset;
+      }
+
+      if (anchor.highlightedKey !== undefined && keys.includes(anchor.highlightedKey)) {
+        select.typeAheadPointer = keys.indexOf(anchor.highlightedKey);
+      }
     },
 
     /**
@@ -666,6 +732,7 @@ export default {
 
     onSearch(newSearchString, loading) {
       if (this.canPaginate) {
+        this.loadingNextPage = false;
         this.setPaginationFilter(newSearchString, this.paginationPageSize());
       } else {
         if (newSearchString) {
