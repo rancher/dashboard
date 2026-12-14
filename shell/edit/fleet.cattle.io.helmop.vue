@@ -645,6 +645,7 @@ export default {
             chart:       queryChart,
             version:     this.$route.query.version,
             secret:      querySecret,
+            [WORKSPACE]: this.appCoWorkspace,
           },
         });
 

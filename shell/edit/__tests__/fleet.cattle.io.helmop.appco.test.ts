@@ -144,6 +144,24 @@ describe('fleet.cattle.io.helmop: App Collection workspace', () => {
     expect(ctx.value.metadata.namespace).toBe('team-b');
   });
 
+  it('should go back to the chart in the picked workspace on cancel', () => {
+    const ctx = makeContext({
+      chart: 'redis', version: '1.0.0', secret: 'fleet-appco-auth-abc', workspace: 'team-a'
+    });
+
+    ctx.$route.params = { cluster: '_' };
+    ctx.$router = { push: jest.fn() };
+    component.methods.onCancel.call(ctx);
+
+    expect(ctx.$router.push).toHaveBeenCalledWith({
+      name:   'c-cluster-fleet-application-appco-chart',
+      params: { cluster: '_' },
+      query:  {
+        'repo-type': 'cluster', repo: 'fleet-appco-repo-abc', chart: 'redis', version: '1.0.0', secret: 'fleet-appco-auth-abc', workspace: 'team-a'
+      },
+    });
+  });
+
   it('should not take a workspace from the URL when editing', () => {
     expect(makeContext({ workspace: 'team-a' }, _EDIT).appCoWorkspace).toBeUndefined();
   });
