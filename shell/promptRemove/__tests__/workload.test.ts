@@ -2,6 +2,7 @@ import { shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import PromptRemoveWorkload from '@shell/promptRemove/workload.vue';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
+import { Banner } from '@components/Banner';
 
 jest.mock('@shell/composables/useI18n', () => ({ useI18n: () => ({ t: (key: string) => `%${ key }%` }) }));
 
@@ -97,16 +98,32 @@ describe('component: promptRemove/workload', () => {
       expect(workload.push).not.toHaveBeenCalled();
     });
 
-    it('emits the error message and resets the button when a delete fails', async() => {
-      const workload = createWorkload(jest.fn().mockRejectedValue(new Error('forbidden')));
+    it('shows the API error message and resets the button when a delete fails', async() => {
+      const apiError = { status: 403, message: 'jobs.batch "web" is forbidden' };
+      const workload = createWorkload(jest.fn().mockRejectedValue(apiError));
       const confirm = jest.fn();
       const { wrapper, vm, close } = createWrapper({ value: [workload] });
 
       await vm.remove(confirm);
+      await wrapper.vm.$nextTick();
 
-      expect(wrapper.emitted('errors')).toStrictEqual([['forbidden']]);
+      const banners = wrapper.findAllComponents(Banner);
+
+      expect(banners.map((banner) => banner.props('label'))).toStrictEqual(['jobs.batch "web" is forbidden']);
+      expect(banners[0].attributes('role')).toBe('alert');
       expect(confirm).toHaveBeenCalledWith(false);
       expect(close).not.toHaveBeenCalled();
+    });
+
+    it('clears a previous error when the delete is retried', async() => {
+      const remove = jest.fn().mockRejectedValueOnce(new Error('forbidden')).mockResolvedValueOnce(undefined);
+      const { wrapper, vm } = createWrapper({ value: [createWorkload(remove)] });
+
+      await vm.remove(jest.fn());
+      await vm.remove(jest.fn());
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.findAllComponents(Banner)).toHaveLength(0);
     });
   });
 });

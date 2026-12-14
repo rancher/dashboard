@@ -2,8 +2,10 @@
 import { computed, ref, useId } from 'vue';
 import { useStore } from 'vuex';
 import { isEmpty } from 'lodash';
+import { Banner } from '@components/Banner';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { useI18n } from '@shell/composables/useI18n';
+import { exceptionToErrorsArray } from '@shell/utils/error';
 import { resourceNames } from '@shell/utils/string';
 
 /**
@@ -31,8 +33,6 @@ const props = withDefaults(defineProps<{
   doneLocation: undefined,
 });
 
-const emit = defineEmits<{ errors: [error: unknown] }>();
-
 // PromptRemove binds all of its own data to the custom prompt; keep it off the root element
 defineOptions({ inheritAttrs: false });
 
@@ -41,6 +41,7 @@ const { t } = useI18n(store);
 
 const descriptionId = useId();
 const propagationPolicy = ref<PropagationPolicy>('Background');
+const errors = ref<string[]>([]);
 
 const options = computed(() => PROPAGATION_POLICIES.map((value) => ({
   value,
@@ -53,6 +54,8 @@ async function remove(confirm: (success: boolean) => void) {
   // doneLocation will recompute to undefined when the delete request completes
   const goTo = props.doneLocation ? { ...props.doneLocation } : undefined;
 
+  errors.value = [];
+
   try {
     await Promise.all(props.value.map((resource) => resource.remove({ params: { propagationPolicy: propagationPolicy.value } })));
 
@@ -61,7 +64,7 @@ async function remove(confirm: (success: boolean) => void) {
     }
     props.close();
   } catch (err) {
-    emit('errors', (err as Error)?.message || err);
+    errors.value = exceptionToErrorsArray(err);
     confirm(false);
   }
 }
@@ -95,6 +98,13 @@ defineExpose({ remove });
     >
       {{ selectedPolicyDescription }}
     </p>
+    <Banner
+      v-for="(error, i) in errors"
+      :key="i"
+      color="error"
+      role="alert"
+      :label="error"
+    />
   </div>
 </template>
 
