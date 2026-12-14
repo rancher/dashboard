@@ -18,6 +18,7 @@ describe('Fleet workspace selection', { tags: ['@fleet', '@adminUser'] }, () => 
   const headerPo = new HeaderPo();
 
   let workspace = '';
+  let workspaceCount = 0;
   let clusterGroups: string[] = [];
 
   // A preference write is a queued get-before-set against a document shared by every preference, so
@@ -48,7 +49,9 @@ describe('Fleet workspace selection', { tags: ['@fleet', '@adminUser'] }, () => 
   beforeEach(() => {
     cy.login();
 
-    cy.createFleetWorkspace('fleet-workspace-selection', undefined, true, { createNameOptions: { prefixContext: true } }).then((resp: Cypress.Response<any>) => {
+    // A name of its own per test (retries included): the last test's workspace namespace is still
+    // terminating, and anything created in it under the same name is refused
+    cy.createFleetWorkspace(`fleet-workspace-selection-${ ++workspaceCount }`, undefined, true, { createNameOptions: { prefixContext: true } }).then((resp: Cypress.Response<any>) => {
       workspace = resp.body.id;
 
       expectWorkspaceListed(workspace, true);
