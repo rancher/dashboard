@@ -13,6 +13,7 @@ import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 import { CATALOG } from '@shell/config/labels-annotations';
 import { fetchHelmOpChartDefaults, findCatalogChart } from '@shell/utils/fleet-chart-defaults';
 import { SOURCE_TYPE } from '@shell/config/product/fleet';
+import { BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
 const mockPolicyDefaults = getFleetPolicyDefaults as jest.Mock;
@@ -582,17 +583,10 @@ describe('view: fleet.cattle.io.helmop, the chart defaults - should', () => {
   const mountHelmOp = (spec: any = { helm: { ...helm } }, appCollection = false, mode = _EDIT, query = {}) => {
     const mountOptions: any = initHelmOp({ mode, realMode: mode }, { spec });
 
-    mountOptions.computed = {
-      ...mountOptions.computed,
-      diffMode: () => 'unified',
-      steps:    () => (mode === _VIEW ? ['basics', 'chart', 'values'] : ['values']).map((name) => ({
-        name, title: 'title', label: 'label', subtext: 'subtext', descriptionKey: 'description', ready: true, weight: 1
-      })),
-    };
     mountOptions.global = {
       mocks: { ...mocks, $route: { ...mocks.$route, query: { ...mocks.$route.query, ...query } } },
       stubs: {
-        HelmOpValuesTab: true, HelmOpChartTab: true, HelmOpAppCoConfigTab: true
+        HelmOpValuesTab: true, HelmOpSourceSection: true, HelmOpTargetSection: true, HelmOpAppCoConfigTab: true
       }
     };
 
@@ -739,7 +733,7 @@ describe('view: fleet.cattle.io.helmop, the chart defaults - should', () => {
   it('pass them to the values tab when viewing the config', async() => {
     mountHelmOp(undefined, false, _VIEW);
 
-    const valuesTab = () => wrapper.findComponent('[data-testid="helmop-view-values-tab"]');
+    const valuesTab = () => wrapper.findComponent('[data-testid="helmop-values-tab"]');
 
     expect(valuesTab().props('chartDefaultsLoading')).toBe(true);
 
@@ -899,5 +893,41 @@ describe('view: fleet.cattle.io.helmop, the App Collection chart list - should',
 
     expect(mockFindCatalogChart).not.toHaveBeenCalled();
     expect(wrapper.vm.appCoChartEntries).toStrictEqual({});
+  });
+});
+
+describe('view: fleet.cattle.io.helmop, options without a field - should', () => {
+  it('keep them when the form is saved', async() => {
+    const yamlOnly = {
+      defaultNamespace:     'apps',
+      createNamespace:      true,
+      deleteNamespace:      true,
+      deleteCRDResources:   true,
+      namespaceLabels:      { team: 'a' },
+      namespaceAnnotations: { owner: 'b' },
+    };
+    const helmYamlOnly = {
+      takeOwnership:        true,
+      atomic:               true,
+      timeoutSeconds:       300,
+      waitForJobs:          true,
+      maxHistory:           5,
+      force:                true,
+      skipSchemaValidation: true,
+    };
+    const wrapper = mount(HelmOpComponent, initHelmOp({ mode: _EDIT, realMode: _EDIT }, {
+      spec: {
+        ...yamlOnly,
+        helm: {
+          repo: 'https://charts.example.com', chart: 'app', ...helmYamlOnly
+        }
+      }
+    }));
+
+    await wrapper.vm.$nextTick();
+    await (wrapper.vm as any).applyHooks(BEFORE_SAVE_HOOKS);
+
+    expect(wrapper.vm.value.spec).toStrictEqual(expect.objectContaining(yamlOnly));
+    expect(wrapper.vm.value.spec.helm).toStrictEqual(expect.objectContaining(helmYamlOnly));
   });
 });

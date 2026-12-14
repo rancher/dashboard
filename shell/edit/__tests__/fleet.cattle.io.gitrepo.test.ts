@@ -8,6 +8,7 @@ import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
 import { RcSection } from '@components/RcSection';
 import CruResource from '@shell/components/CruResource';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
+import { BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
 const mockPolicyDefaults = getFleetPolicyDefaults as jest.Mock;
@@ -492,5 +493,28 @@ describe('view: fleet.cattle.io.gitrepo, doCreate - should', () => {
 
     expect(fakeSecret.save).toHaveBeenCalledTimes(1);
     expect(wrapper.vm.value.spec.helmSecretName).toStrictEqual('helmrepo-auth-abc');
+  });
+});
+
+describe('view: fleet.cattle.io.gitrepo, options without a field - should', () => {
+  it('keep them when the form is saved', async() => {
+    const yamlOnly = {
+      deleteNamespace:        true,
+      helmSecretNameForPaths: 'per-path-creds',
+      webhookSecret:          'webhook-creds',
+      imageScanInterval:      '5m',
+      imageScanCommit:        {
+        authorName: 'fleet', authorEmail: 'fleet@example.com', messageTemplate: 'update images'
+      },
+    };
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _EDIT, realMode: _EDIT }, {
+      spec: {
+        ...mockRepo.spec, repo: 'https://github.com/rancher/fleet-examples', branch: 'master', ...yamlOnly
+      }
+    }));
+
+    await (wrapper.vm as any).applyHooks(BEFORE_SAVE_HOOKS);
+
+    expect(wrapper.vm.value.spec).toStrictEqual(expect.objectContaining(yamlOnly));
   });
 });
