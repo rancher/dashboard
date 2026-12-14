@@ -1,13 +1,30 @@
-import { Interception, RouteHandler } from 'cypress/types/net-stubbing';
+import { CyHttpMessages, Interception } from 'cypress/types/net-stubbing';
 import LabeledSelectPo from '@/cypress/e2e/po/components/labeled-select.po';
+import { PagedResource } from '@/cypress/e2e/blueprints/components/labeled-select-pages';
 
 const PAGE_ALIAS = 'resourceLabeledSelectPage';
+
+/**
+ * Delay for every page after the first, so a test can read the list while a page is in flight
+ */
+const NEXT_PAGE_DELAY_MS = 500;
 
 /**
  * A ResourceLabeledSelect: a LabeledSelect of one resource type, fetched from the API. With server-side pagination it
  * requests a page at a time (`<resource path>?page=..&pagesize=..&sort=..`)
  */
 export default class ResourceLabeledSelectPo extends LabeledSelectPo {
+  /**
+   * The text of a page request's `filter=metadata.name~"<text>"`, if it has one among its filters. Read from the url,
+   * as a request can repeat `filter`
+   */
+  static nameFilter(url: string): string | undefined {
+    return new URL(url).searchParams.getAll('filter')
+      .find((f) => f.startsWith('metadata.name~'))
+      ?.slice('metadata.name~'.length)
+      .replace(/^"(.*)"$/, '$1');
+  }
+
   /**
    * @param selector - the select
    * @param resourcePath - the path of the API requests for its resource type, e.g. `/v1/secrets`
@@ -17,12 +34,30 @@ export default class ResourceLabeledSelectPo extends LabeledSelectPo {
   }
 
   /**
-   * Answer the select's page requests with the given handler, instead of the API
+   * Answer the select's page requests from the given resources instead of the API: the page each asks for (`page`,
+   * `pagesize`), keeping only those whose name contains its `metadata.name~` filter. Other filters are ignored
    */
-  stubPages(handler: RouteHandler): Cypress.Chainable<null> {
+  stubPages(resources: PagedResource[], resourceType: string): Cypress.Chainable<null> {
     return cy.intercept({
       method: 'GET', pathname: this.resourcePath, query: { page: /^\d+$/ }
-    }, handler).as(PAGE_ALIAS);
+    }, (req: CyHttpMessages.IncomingHttpRequest) => {
+      const page = Number(req.query.page) || 1;
+      const nameFilter = ResourceLabeledSelectPo.nameFilter(req.url);
+      const matching = nameFilter ? resources.filter((r) => r.metadata.name.includes(nameFilter)) : resources;
+      const pageSize = Number(req.query.pagesize) || matching.length;
+
+      req.reply({
+        statusCode: 200,
+        delay:      page > 1 ? NEXT_PAGE_DELAY_MS : 0,
+        body:       {
+          type:  'collection',
+          resourceType,
+          count: matching.length,
+          pages: Math.ceil(matching.length / pageSize),
+          data:  matching.slice((page - 1) * pageSize, page * pageSize),
+        }
+      });
+    }).as(PAGE_ALIAS);
   }
 
   /**

@@ -5,9 +5,7 @@ import AriaAnnouncerPo from '@/cypress/e2e/po/components/aria-announcer.po';
 import NodeSchedulingPo from '@/cypress/e2e/po/components/workloads/node-scheduling.po';
 import { WorkloadsDeploymentsCreatePagePo } from '@/cypress/e2e/po/pages/explorer/workloads/workloads-deployments.po';
 import { runTestWhenChartAvailable } from '@/cypress/support/commands/rancher-api-commands';
-import {
-  generateNodes, generateSecrets, nameFilterOf, replyWithPage, PagedResource
-} from '@/cypress/e2e/blueprints/components/labeled-select-pages';
+import { generateNodes, generateSecrets, PagedResource } from '@/cypress/e2e/blueprints/components/labeled-select-pages';
 
 /**
  * Fewer entries than the smallest page, so the list never scrolls
@@ -95,7 +93,7 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
           const resources = host.generate(count);
           const select = host.select();
 
-          select.stubPages(replyWithPage(resources, host.resourceType));
+          select.stubPages(resources, host.resourceType);
           host.open();
 
           return { select, names: resources.map((r) => r.metadata.name) };
@@ -257,14 +255,14 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
               const pageSize = Number(request.query.pagesize);
 
               expect(request.query).to.include({ page: '1' });
-              expect(nameFilterOf(request.url)).to.equal(search);
+              expect(ResourceLabeledSelectPo.nameFilter(request.url)).to.equal(search);
               select.selectableOptions().should('have.length', pageSize);
               select.paginationCount().should('contain.text', `${ pageSize } / ${ matches }`);
 
               select.scrollListToBottom();
               select.waitForPage().its('request').should(({ query, url }) => {
                 expect(query).to.include({ page: '2', pagesize: `${ pageSize }` });
-                expect(nameFilterOf(url)).to.equal(search);
+                expect(ResourceLabeledSelectPo.nameFilter(url)).to.equal(search);
               });
               select.selectableOptions().should('have.length', pageSize * 2);
             });

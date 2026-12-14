@@ -16,6 +16,7 @@ describe('Registries for RKE2', { tags: ['@manager', '@adminUser'] }, () => {
     cy.createE2EResourceName('cluster2').as('clusterName2');
     // The test creates its cluster through the API, so a retry needs a new name
     cy.createE2EResourceName(`cluster-tls-${ Cypress.currentRetry }`).as('tlsClusterName');
+    cy.createE2EResourceName(`cluster-tls-ui-${ Cypress.currentRetry }`).as('tlsUiClusterName');
   });
 
   after(() => {
@@ -254,5 +255,62 @@ describe('Registries for RKE2', { tags: ['@manager', '@adminUser'] }, () => {
     // `None` is an option of the select's first page, so this needs that page fetched before the select is opened
     registryConfigs.registryAuthHost(1).value().should('equal', 'b-without-tls.registry.com');
     registryConfigs.registryTlsSecret(1).checkOptionSelected('None');
+  });
+
+  it('Create then edit: saves the TLS secret picked for a registry and shows it again when editing', function() {
+    const clusterName = this.tlsUiClusterName;
+    const tlsSecretName = `${ clusterName }-secret`;
+    const tlsHost = 'tls.registry.com';
+
+    secrets.push(tlsSecretName);
+    cy.createRancherResource('v1', 'secrets', {
+      type:     'kubernetes.io/tls',
+      metadata: { name: tlsSecretName, namespace: 'fleet-default' },
+      data:     { 'tls.crt': btoa('cert'), 'tls.key': btoa('key') }
+    });
+
+    const clusterList = new ClusterManagerListPagePo();
+    const createCustomClusterPage = new ClusterManagerCreateRke2CustomPagePo();
+
+    clusterList.goTo();
+    clusterList.checkIsCurrentPage();
+    clusterList.createCluster();
+    createCustomClusterPage.waitForPage();
+    createCustomClusterPage.selectCustom(0);
+
+    cy.intercept('POST', 'v1/provisioning.cattle.io.clusters').as('customRKE2ClusterCreation');
+
+    createCustomClusterPage.nameNsDescription().name().set(clusterName);
+    createCustomClusterPage.clusterConfigurationTabs().clickTabWithSelector('[data-testid="btn-registry"]');
+    createCustomClusterPage.registries().clickShowAdvanced();
+
+    const createConfigs = createCustomClusterPage.registries().registryConfigs();
+
+    createConfigs.addRegistryAuthHost(0, tlsHost);
+    createConfigs.registryTlsSecret(0).toggle();
+    createConfigs.registryTlsSecret(0).pressKey(tlsSecretName);
+    createConfigs.registryTlsSecret(0).clickOptionWithLabel(tlsSecretName);
+    createConfigs.registryTlsSecret(0).checkOptionSelected(tlsSecretName);
+
+    createCustomClusterPage.create();
+
+    cy.wait('@customRKE2ClusterCreation').then(({ request, response }) => {
+      expect(response?.statusCode).to.equal(201);
+      clusters.push(clusterName);
+      expect(request.body.spec.rkeConfig.registries.configs[tlsHost]?.tlsSecretName).to.equal(tlsSecretName);
+    });
+
+    const editClusterPage = new ClusterManagerEditRke2CustomPagePo(undefined, clusterName);
+
+    clusterList.goTo();
+    clusterList.checkIsCurrentPage();
+    clusterList.editCluster(clusterName);
+    editClusterPage.waitForPage('mode=edit');
+    editClusterPage.clusterConfigurationTabs().clickTabWithSelector('[data-testid="btn-registry"]');
+
+    const editConfigs = editClusterPage.registries().registryConfigs();
+
+    editConfigs.registryAuthHost(0).value().should('equal', tlsHost);
+    editConfigs.registryTlsSecret(0).checkOptionSelected(tlsSecretName);
   });
 });
