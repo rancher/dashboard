@@ -1,10 +1,8 @@
-import HomePagePo from '@/cypress/e2e/po/pages/home.po';
-import { ChartPage } from '@/cypress/e2e/po/pages/explorer/charts/chart.po';
 import { InstallChartPage } from '@/cypress/e2e/po/pages/explorer/charts/install-charts.po';
 import RadioGroupInputPo from '@/cypress/e2e/po/components/radio-group-input.po';
 import ResourceLabeledSelectPo from '@/cypress/e2e/po/components/resource-labeled-select.po';
 import NodeSchedulingPo from '@/cypress/e2e/po/components/workloads/node-scheduling.po';
-import { WorkloadsDeploymentsListPagePo, WorkloadsDeploymentsCreatePagePo } from '@/cypress/e2e/po/pages/explorer/workloads/workloads-deployments.po';
+import { WorkloadsDeploymentsCreatePagePo } from '@/cypress/e2e/po/pages/explorer/workloads/workloads-deployments.po';
 import { runTestWhenChartAvailable } from '@/cypress/support/commands/rancher-api-commands';
 import { generateNodes, generateSecrets, replyWithPage, PagedResource } from '@/cypress/e2e/blueprints/components/labeled-select-pages';
 
@@ -32,7 +30,7 @@ interface SelectHost {
   after?: () => void;
   /** Run a test, or skip it when the page can't be shown here */
   run: (mochaContext: { skip: () => void }, test: () => void) => void;
-  /** Go to the page and return the select */
+  /** Go to the page and return the select. Getting there isn't under test, so it goes straight to the page */
   open: () => ResourceLabeledSelectPo;
 }
 
@@ -47,14 +45,11 @@ const namespacedHost: SelectHost = {
   after:        () => cy.setUserPreference({ 'show-pre-release': false }),
   run:          (mochaContext, test) => runTestWhenChartAvailable('rancher-charts', 'rancher-backup', mochaContext, test),
   open:         () => {
-    const chartPage = new ChartPage();
     const installPage = new InstallChartPage();
 
-    ChartPage.navTo(undefined, 'Rancher Backups');
-    chartPage.waitForChartPage('rancher-charts', 'rancher-backup');
-    chartPage.goToInstall();
-    installPage.nextPage();
+    installPage.goTo('repo-type=cluster&repo=rancher-charts&chart=rancher-backup');
     installPage.waitForChartPage('rancher-charts', 'rancher-backup');
+    installPage.nextPage();
 
     // Use an S3-compatible object store
     new RadioGroupInputPo('[chart="[chart: cluster/rancher-charts/rancher-backup]"]').set(1);
@@ -71,13 +66,10 @@ const notNamespacedHost: SelectHost = {
   generate:     generateNodes,
   run:          (_, test) => test(),
   open:         () => {
-    const listPage = new WorkloadsDeploymentsListPagePo('local');
     const createPage = new WorkloadsDeploymentsCreatePagePo('local');
     const nodeScheduling = new NodeSchedulingPo();
 
-    WorkloadsDeploymentsListPagePo.navTo();
-    listPage.waitForPage();
-    listPage.navigateToCreatePage();
+    createPage.goTo();
     createPage.waitForPage();
     createPage.horizontalTabs().clickTabWithSelector('[data-testid="btn-pod"]');
     createPage.podTabs().clickTabWithSelector('[data-testid="btn-nodeScheduling-pod"]');
@@ -124,134 +116,103 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
 
         beforeEach(() => {
           cy.login();
-          HomePagePo.goTo();
         });
 
         after(() => {
           host.after?.();
         });
 
-        describe('fewer entries than a page', () => {
-          it('shows every entry without the list scrolling or loading more', function() {
-            host.run(this, () => {
-              const { select } = openWithPages(FEW);
+        it('shows fewer entries than a page without scrolling or loading more, and moves through them with the keyboard', function() {
+          host.run(this, () => {
+            const { select, names } = openWithPages(FEW);
 
-              openFirstPage(select);
-              select.selectableOptions().should('have.length', FEW);
-              select.checkListScrolls(false);
-              select.paginationCount().should('not.exist');
+            openFirstPage(select);
+            select.selectableOptions().should('have.length', FEW);
+            select.checkListScrolls(false);
+            select.paginationCount().should('not.exist');
+
+            // Scrolling loads nothing more
+            select.scrollListToBottom();
+            select.selectableOptions().should('have.length', FEW);
+
+            // The keyboard goes through every entry, past the last, without loading more, and picks one
+            select.highlightedOption().should('contain.text', names[0]);
+            select.pressKey('{downArrow}'.repeat(FEW));
+            select.highlightedOption().should('contain.text', names[FEW - 1]);
+            select.pageRequests().should('have.length', 1);
+
+            select.pressKey('{enter}');
+            select.checkContainsOptionSelected(names[FEW - 1]);
+          });
+        });
+
+        it('loads more entries as the list is scrolled, keeping the entries in view still, and shows them all when reopened', function() {
+          host.run(this, () => {
+            const { select } = openWithPages(MANY);
+
+            openFirstPage(select).then((pageSize) => {
+              const pageCount = Math.ceil(MANY / pageSize);
+
+              select.selectableOptions().should('have.length', pageSize);
+              select.checkListScrolls(true);
+              select.paginationCount().should('contain.text', `${ pageSize } / ${ MANY }`);
+
+              // Page 2 lands without moving the list. Move the highlight off the first entry first: vue-select moves it
+              // back there, and scrolls to it, when its options change
+              select.pressKey('{downArrow}'.repeat(3));
+              select.scrollListToBottom();
+
+              select.topVisibleOption().then((before) => {
+                select.highlightedOption().invoke('text').then((highlighted) => {
+                  select.waitForPage().its('request.query').should('include', { page: '2', pagesize: `${ pageSize }` });
+                  select.selectableOptions().should('have.length', pageSize * 2);
+                  select.paginationCount().should('contain.text', `${ pageSize * 2 } / ${ MANY }`);
+
+                  select.topVisibleOption().then((after) => {
+                    expect(after).to.deep.equal(before);
+                  });
+                  select.highlightedOption().invoke('text').should('equal', highlighted);
+                });
+              });
+
+              // The rest load as the list is scrolled, then no more
+              for (let page = 3; page <= pageCount; page++) {
+                select.scrollListToBottom();
+                select.waitForPage().its('request.query').should('include', { page: `${ page }`, pagesize: `${ pageSize }` });
+                select.selectableOptions().should('have.length', Math.min(page * pageSize, MANY));
+              }
 
               select.scrollListToBottom();
-              select.selectableOptions().should('have.length', FEW);
-              select.pageRequests().should('have.length', 1);
-            });
-          });
+              select.selectableOptions().should('have.length', MANY);
+              select.paginationCount().invoke('text').invoke('trim').should('equal', '');
+              select.pageRequests().should('have.length', pageCount);
 
-          it('moves through every entry with the keyboard, without loading more, and picks one', function() {
-            host.run(this, () => {
-              const { select, names } = openWithPages(FEW);
+              // Reopened, every loaded entry is there from the top, without another request
+              select.pressKey('{esc}');
+              select.isClosed();
 
-              openFirstPage(select);
-              select.highlightedOption().should('contain.text', names[0]);
-
-              // Past the last entry
-              select.pressKey('{downArrow}'.repeat(FEW));
-              select.highlightedOption().should('contain.text', names[FEW - 1]);
-              select.pageRequests().should('have.length', 1);
-
-              select.pressKey('{enter}');
-              select.checkContainsOptionSelected(names[FEW - 1]);
+              select.toggle();
+              select.selectableOptions().should('have.length', MANY);
+              select.listScrollTop().should('equal', 0);
+              select.pageRequests().should('have.length', pageCount);
             });
           });
         });
 
-        describe('more entries than a page', () => {
-          it('loads the next page at the end of the list, keeping the entries in view still', function() {
-            host.run(this, () => {
-              const { select } = openWithPages(MANY);
+        it('loads the next page with the keyboard and carries on from the same entry', function() {
+          host.run(this, () => {
+            const { select, names } = openWithPages(MANY);
 
-              openFirstPage(select).then((pageSize) => {
-                select.selectableOptions().should('have.length', pageSize);
-                select.checkListScrolls(true);
-                select.paginationCount().should('contain.text', `${ pageSize } / ${ MANY }`);
+            openFirstPage(select).then((pageSize) => {
+              // From the first entry to the last loaded one, then once more past it
+              select.pressKey('{downArrow}'.repeat(pageSize));
+              select.waitForPage().its('request.query').should('include', { page: '2' });
+              select.selectableOptions().should('have.length', pageSize * 2);
+              select.highlightedOption().should('contain.text', names[pageSize - 1]);
 
-                // Move the highlight off the first entry: vue-select moves it back there, and scrolls to it, when its options change
-                select.pressKey('{downArrow}'.repeat(3));
-                select.scrollListToBottom();
-
-                select.topVisibleOption().then((before) => {
-                  select.highlightedOption().invoke('text').then((highlighted) => {
-                    select.waitForPage().its('request.query').should('include', { page: '2', pagesize: `${ pageSize }` });
-                    select.selectableOptions().should('have.length', pageSize * 2);
-                    select.paginationCount().should('contain.text', `${ pageSize * 2 } / ${ MANY }`);
-                    select.dropdownList().should('be.visible');
-
-                    select.topVisibleOption().then((after) => {
-                      expect(after).to.deep.equal(before);
-                    });
-                    select.highlightedOption().invoke('text').should('equal', highlighted);
-                  });
-                });
-              });
-            });
-          });
-
-          it('loads every page as the list is scrolled, then no more', function() {
-            host.run(this, () => {
-              const { select } = openWithPages(MANY);
-
-              openFirstPage(select).then((pageSize) => {
-                const pageCount = Math.ceil(MANY / pageSize);
-
-                for (let page = 2; page <= pageCount; page++) {
-                  select.scrollListToBottom();
-                  select.waitForPage().its('request.query').should('include', { page: `${ page }`, pagesize: `${ pageSize }` });
-                  select.selectableOptions().should('have.length', Math.min(page * pageSize, MANY));
-                }
-
-                select.scrollListToBottom();
-                select.selectableOptions().should('have.length', MANY);
-                select.paginationCount().invoke('text').invoke('trim').should('equal', '');
-                select.pageRequests().should('have.length', pageCount);
-              });
-            });
-          });
-
-          it('loads the next page with the keyboard and carries on from the same entry', function() {
-            host.run(this, () => {
-              const { select, names } = openWithPages(MANY);
-
-              openFirstPage(select).then((pageSize) => {
-                // From the first entry to the last loaded one, then once more past it
-                select.pressKey('{downArrow}'.repeat(pageSize));
-                select.waitForPage().its('request.query').should('include', { page: '2' });
-                select.selectableOptions().should('have.length', pageSize * 2);
-                select.highlightedOption().should('contain.text', names[pageSize - 1]);
-
-                select.pressKey('{downArrow}');
-                select.highlightedOption().should('contain.text', names[pageSize]);
-                select.pageRequests().should('have.length', 2);
-              });
-            });
-          });
-
-          it('shows every loaded entry, from the top, when reopened', function() {
-            host.run(this, () => {
-              const { select } = openWithPages(MANY);
-
-              openFirstPage(select).then((pageSize) => {
-                select.scrollListToBottom();
-                select.waitForPage();
-                select.selectableOptions().should('have.length', pageSize * 2);
-
-                select.pressKey('{esc}');
-                select.isClosed();
-
-                select.toggle();
-                select.selectableOptions().should('have.length', pageSize * 2);
-                select.listScrollTop().should('equal', 0);
-                select.pageRequests().should('have.length', 2);
-              });
+              select.pressKey('{downArrow}');
+              select.highlightedOption().should('contain.text', names[pageSize]);
+              select.pageRequests().should('have.length', 2);
             });
           });
         });
