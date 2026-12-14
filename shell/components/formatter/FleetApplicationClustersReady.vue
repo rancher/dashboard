@@ -48,6 +48,7 @@ export default {
   <span
     v-else-if="row.clusterInfo.unready"
     class="text-warning"
+    data-testid="fleet-application-clusters-unready"
   >{{ row.clusterInfo.ready }}/{{
     row.clusterInfo.total }}</span>
   <span
@@ -57,8 +58,12 @@ export default {
     {{ row.clusterInfo.ready }}/{{ row.clusterInfo.total }}
     <i
       v-if="!row.clusterInfo.total"
-      v-clean-tooltip.bottom="parseTargetMode(row)"
+      v-clean-tooltip.bottom="{ content: parseTargetMode(row), triggers: ['hover', 'touch', 'focus'] }"
+      role="img"
+      :aria-label="parseTargetMode(row)"
+      tabindex="0"
       class="icon icon-warning"
+      data-testid="fleet-application-no-clusters-warning"
     />
   </span>
 </template>
