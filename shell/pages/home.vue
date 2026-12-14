@@ -11,6 +11,7 @@ import SingleClusterInfo from '@shell/components/SingleClusterInfo.vue';
 import ClusterRowPin from '@shell/components/ClusterRowPin.vue';
 import DynamicContentBanner from '@shell/components/DynamicContent/DynamicContentBanner.vue';
 import DynamicContentPanel from '@shell/components/DynamicContent/DynamicContentPanel.vue';
+import PrimeExtensionsHomeSection from '@shell/components/PrimeExtensions/PrimeExtensionsHomeSection.vue';
 import { mapGetters, mapState } from 'vuex';
 import { MANAGEMENT, CAPI, COUNT, SAVED_COUNTS } from '@shell/config/types';
 import { NAME as MANAGER } from '@shell/config/product/manager';
@@ -57,6 +58,7 @@ export default defineComponent({
     ResourceTable,
     DynamicContentBanner,
     DynamicContentPanel,
+    PrimeExtensionsHomeSection,
     RcButton,
     ClusterRowPin
   },
@@ -496,7 +498,8 @@ export default defineComponent({
       data-testid="home-banner-graphic"
     />
     <DynamicContentBanner location="banner" />
-    <IndentedPanel class="mt-20 mb-20">
+    <!-- rancher/ux#589 Review: 16px more below the welcome banner and at the bottom of the page (20px → 36px) -->
+    <IndentedPanel class="mmt-9 mmb-9">
       <div class="row home-panels">
         <div class="col main-panel">
           <div
@@ -718,6 +721,8 @@ export default defineComponent({
               <SingleClusterInfo />
             </div>
           </div>
+          <!-- rancher/ux#589: Prime extensions recommended for this environment, under the clusters table, as wide -->
+          <PrimeExtensionsHomeSection class="panel" />
         </div>
         <div class="col span-3 side-panel">
           <CommunityLinks />

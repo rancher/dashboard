@@ -40,10 +40,14 @@ import versions from '@shell/utils/versions';
 import { compareChartVersions } from '@shell/utils/chart';
 import { getPluginChartVersionLabel } from '@shell/utils/uiplugins';
 import { isReportableExtensionRepo, repoDownloadState, repoIndexId } from '@shell/utils/uiplugins-repos';
+import { isAdminUser } from '@shell/store/type-map';
+import PrimeExtensionsCatalogue from '@shell/components/PrimeExtensions/PrimeExtensionsCatalogue.vue';
+import { devMock } from '@shell/utils/prime-extensions-dev-mock';
 
 const MAX_DESCRIPTION_LENGTH = 200;
 
 const TABS_VALUES = {
+  PRIME:     'prime',
   INSTALLED: 'installed',
   AVAILABLE: 'available',
   BUILTIN:   'builtin',
@@ -64,6 +68,7 @@ export default {
     SetupUIPlugins,
     TabTitle,
     RcItemCard,
+    PrimeExtensionsCatalogue,
     AppChartCardSubHeader,
     AppChartCardFooter
   },
@@ -95,13 +100,18 @@ export default {
       defaultIcon:                    genericPluginSvg,
       reloadRequired:                 false,
       rancherVersion:                 null,
-      deferredRepoKeys:               []
+      deferredRepoKeys:               [],
+      // DEV-ONLY MOCK (design-pipeline rancher/ux#589)
+      devMock:                        devMock()
     };
   },
 
   async fetch() {
     const hash = {};
 
+    // rancher/ux#589: standard users on Prime get this page read-only. Everything below is a read and is guarded by
+    // the schemas they can see (the extension repositories and their indexes, so Available, plus the extensions that are
+    // loaded, so Installed); the one write (creating the banner setting) is admin-only further down.
     const isSetup = await this.updateInstallStatus(true);
 
     if (isSetup) {
@@ -111,7 +121,8 @@ export default {
     }
 
     if (this.$store.getters['management/schemaFor'](MANAGEMENT.CLUSTER)) {
-      hash.localCluster = this.$store.dispatch('management/find', { type: MANAGEMENT.CLUSTER, id: 'local' });
+      // rancher/ux#589: standard users may see the schema but not the local cluster; only the version check needs it
+      hash.localCluster = this.$store.dispatch('management/find', { type: MANAGEMENT.CLUSTER, id: 'local' }).catch(() => null);
     }
 
     if (this.$store.getters['management/schemaFor'](CATALOG.OPERATION)) {
@@ -137,15 +148,28 @@ export default {
     this.rancherVersion = getVersionData()?.Version;
     this.plugins = res.plugins || [];
     this.helmOps = res.helmOps || [];
-    this.kubeVersion = res.localCluster?.kubernetesVersionBase || [];
+    // rancher/ux#589: no local cluster for standard users, so no Kubernetes version (semver reads `null` as "unknown")
+    this.kubeVersion = res.localCluster ? (res.localCluster.kubernetesVersionBase || []) : null;
 
-    this.addExtensionReposBannerSetting = await fetchOrCreateSetting(this.$store, SETTING.ADD_EXTENSION_REPOS_BANNER_DISPLAY, 'true', true) || {};
+    if (this.isAdmin) {
+      this.addExtensionReposBannerSetting = await fetchOrCreateSetting(this.$store, SETTING.ADD_EXTENSION_REPOS_BANNER_DISPLAY, 'true', true) || {};
+    }
 
     this.loading = false;
   },
 
   computed: {
     pluginDeveloper: mapPref(PLUGIN_DEVELOPER),
+
+    isPrime() {
+      return isRancherPrime();
+    },
+
+    // rancher/ux#589: on Prime, standard users see this page too, read-only. A computed, so it follows permissions
+    // that load late (QA F14)
+    isAdmin() {
+      return isAdminUser(this.$store.getters);
+    },
 
     ...mapGetters({ uiplugins: 'uiplugins/plugins' }),
     ...mapGetters({ uiErrors: 'uiplugins/errors' }),
@@ -212,6 +236,14 @@ export default {
       // because of https://github.com/rancher/rancher/pull/45894 we need to consider other start values
       const hasExtensionReposBannerSetting = this.addExtensionReposBannerSetting?.value === 'true' || this.addExtensionReposBannerSetting?.value === '' || this.addExtensionReposBannerSetting?.value === undefined;
       const uiPluginsRepoNotFound = isRancherPrime() && !this.repos?.find((r) => r.urlDisplay === UI_PLUGINS_REPOS.OFFICIAL.URL);
+
+      // rancher/ux#589: the Prime Extensions tab explains the Prime repository's state itself (not added, downloading,
+      // failed) and adds it when installing; the partners repository isn't about Prime. So this banner isn't shown
+      // there, and never stacks on the tab's own note.
+      if (this.activeTab === TABS_VALUES.PRIME) {
+        return false;
+      }
+
       const uiPluginsPartnersRepoNotFound = !this.repos?.find((r) => r.urlDisplay === UI_PLUGINS_REPOS.PARTNERS.URL);
 
       return hasExtensionReposBannerSetting && (uiPluginsRepoNotFound || uiPluginsPartnersRepoNotFound);
@@ -270,7 +302,9 @@ export default {
         // We never show built-in extensions as installed - installed are just the ones the user has installed
         return all.filter((p) => !p.builtin && (!!p.installed || !!p.installing));
       case TABS_VALUES.AVAILABLE:
-        return all.filter((p) => !p.installed);
+        // rancher/ux#589 (QA F4): on Prime, the Prime-only extensions live on the Prime Extensions tab, so they aren't
+        // listed twice. That tab should take their chart data once the repository is indexed (not in the prototype).
+        return all.filter((p) => !p.installed && !(this.isPrime && p.primeOnly));
       case TABS_VALUES.BUILTIN:
         return all.filter((p) => p.builtin);
       default:
@@ -383,6 +417,21 @@ export default {
       this.plugins.forEach((p) => this.wirePluginCRToChart(p, all));
 
       this.mergePluginErrors(all);
+
+      // DEV-ONLY MOCK (design-pipeline rancher/ux#589): a few partner extensions look installed, so the Installed tab has
+      // cards to review (every action on them only shows a toast)
+      if (this.devMock) {
+        const preferred = ['epinio', 'cloudcasa', 'nutanix'];
+        const candidates = all.filter((p) => !p.installed && !p.builtin && !p.primeOnly && p.versions?.length);
+        const picked = preferred.map((n) => candidates.find((p) => p.name?.toLowerCase().includes(n))).filter(Boolean);
+
+        // Up to 3: the preferred ones first, then whatever else is there
+        [...new Set([...picked, ...candidates])].slice(0, 3).forEach((p) => {
+          p.installed = true;
+          p.installedVersion = p.versions[0].version;
+          p.devMockInstalled = true;
+        });
+      }
 
       // Remove duplicate installed plugins - keep only ones with uiplugin (correct CR data)
       const installedByName = {};
@@ -583,6 +632,10 @@ export default {
   methods: {
     handlePanelAction(button) {
       const { action, plugin, version } = button;
+
+      if (this.isDevMockInstalled(plugin)) {
+        return;
+      }
 
       if (action === 'uninstall') {
         this.showUninstallDialog(plugin, {});
@@ -832,6 +885,16 @@ export default {
     },
 
     handlePluginCardAction(payload, card) {
+      if (payload?.action === 'ask') {
+        this.askAdmin(card.plugin);
+
+        return;
+      }
+
+      if (this.isDevMockInstalled(card.plugin)) {
+        return;
+      }
+
       switch (payload?.action) {
       case 'uninstall':
         this.showUninstallDialog(card.plugin, payload.event);
@@ -924,8 +987,51 @@ export default {
       return conflict.type === 'bundle' ? this.t('plugins.conflict.bundleBlocked', { names }, true) : this.t('plugins.conflict.memberBlocked', { name: names }, true);
     },
 
+    /**
+     * rancher/ux#589: standard users can't change extensions; the card (and its one kebab action) asks an admin, the
+     * same as on the Prime Extensions tab: to install an available one, or for help with an installed one (e.g. an update)
+     */
+    askAdmin(plugin) {
+      this.$store.dispatch('management/promptModal', {
+        component:      'PrimeExtensionAskAdminDialog',
+        ownsModal:      true,
+        componentProps: {
+          item: {
+            name: plugin.name, label: plugin.label, gives: plugin.description, needs: ''
+          },
+          kind: plugin.installed ? 'installed' : 'install'
+        }
+      });
+    },
+
+    onCardClick(plugin) {
+      if (this.isAdmin) {
+        this.showPluginDetail(plugin);
+      } else {
+        this.askAdmin(plugin);
+      }
+    },
+
+    // DEV-ONLY MOCK (design-pipeline rancher/ux#589): extensions that only look installed never reach a real action
+    isDevMockInstalled(plugin) {
+      if (!plugin?.devMockInstalled) {
+        return false;
+      }
+
+      this.$store.dispatch('growl/info', { title: plugin.label, message: this.t('primeExtensions.devMockInstalled', {}, true) });
+
+      return true;
+    },
+
     getPluginActions(plugin) {
       const actions = [];
+
+      // rancher/ux#589: standard users ask an admin (to install it, or for help with an installed one)
+      if (!this.isAdmin) {
+        return [{
+          action: 'ask', label: this.t('primeExtensions.actions.askAdmin', {}, true), enabled: true
+        }];
+      }
       const conflict = this.installConflict(plugin);
 
       if (plugin.installed) {
@@ -1486,7 +1592,7 @@ export default {
           </button>
         </div>
         <!-- extensions menu -->
-        <div v-if="hasFeatureFlag && hasMenuActions">
+        <div v-if="isAdmin && hasFeatureFlag && hasMenuActions">
           <ActionMenu
             data-testid="extensions-page-menu"
             button-variant="tertiary"
@@ -1520,7 +1626,7 @@ export default {
     </div>
     <div v-else>
       <Banner
-        v-if="!loading && showAddReposBanner"
+        v-if="!loading && isAdmin && !devMock && showAddReposBanner"
         color="warning"
         role="status"
         class="add-repos-banner mb-20"
@@ -1538,8 +1644,11 @@ export default {
         </button>
       </Banner>
 
+      <!-- rancher/ux#589: repository errors and progress are for admins, who can act on them (QA F3). The repository
+           banners are hidden while the DEV-ONLY MOCK is on: they describe the real (Community) backend, which has no
+           Prime repository, and would contradict the mocked Prime extensions -->
       <Banner
-        v-if="!loading && failedRepos.length"
+        v-if="!loading && isAdmin && !devMock && failedRepos.length"
         color="error"
         role="alert"
         class="mb-20"
@@ -1562,7 +1671,7 @@ export default {
       </Banner>
 
       <Banner
-        v-if="!loading && downloadingRepos.length"
+        v-if="!loading && isAdmin && !devMock && downloadingRepos.length"
         color="info"
         role="status"
         class="mb-20"
@@ -1583,7 +1692,14 @@ export default {
         @changed="tabChanged"
       >
         <Tab
-          v-if="installed.length"
+          v-if="isPrime"
+          :name="TABS_VALUES.PRIME"
+          data-testid="extension-tab-prime"
+          label-key="primeExtensions.tab"
+          :weight="18"
+        />
+        <Tab
+          v-if="installed.length || devMock"
           :name="TABS_VALUES.INSTALLED"
           data-testid="extension-tab-installed"
           label-key="plugins.tabs.installed"
@@ -1626,15 +1742,27 @@ export default {
         :aria-labelledby="activeTabButtonId || undefined"
         tabindex="0"
       >
+        <PrimeExtensionsCatalogue
+          v-if="activeTab === TABS_VALUES.PRIME"
+          class="prime-tab"
+        />
+        <!-- rancher/ux#589: why standard users can't act here (QA F6) -->
+        <p
+          v-if="!isAdmin && activeTab !== TABS_VALUES.PRIME"
+          class="read-only-note"
+          data-testid="extensions-read-only-note"
+        >
+          {{ t(activeTab === TABS_VALUES.INSTALLED ? 'primeExtensions.readOnlyInstalled' : 'primeExtensions.readOnlyAvailable', {}, true) }}
+        </p>
         <IconMessage
-          v-if="list.length === 0"
+          v-if="activeTab !== TABS_VALUES.PRIME && list.length === 0"
           :vertical="true"
           :subtle="true"
           icon="icon-extension"
           class="mmt-9"
           :message="emptyMessage"
         />
-        <template v-else>
+        <template v-else-if="activeTab !== TABS_VALUES.PRIME">
           <rc-item-card
             v-for="card in pluginCards"
             :id="card.id"
@@ -1643,9 +1771,9 @@ export default {
             :header="card.header"
             :image="card.image"
             :content="card.content"
-            :actions="card.actions"
+            :actions="card.actions.length ? card.actions : undefined"
             :clickable="true"
-            @card-click="showPluginDetail(card.plugin)"
+            @card-click="onCardClick(card.plugin)"
             @action-invoked="(payload) => handlePluginCardAction(payload, card)"
           >
             <template #item-card-sub-header>
@@ -1758,6 +1886,17 @@ export default {
     &__name {
       font-weight: 600;
     }
+  }
+
+  .prime-tab {
+    grid-column: 1 / -1;
+  }
+
+  // Same look as the Prime tab's intro line
+  .read-only-note {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--muted);
   }
 
   .plugin-cards {
