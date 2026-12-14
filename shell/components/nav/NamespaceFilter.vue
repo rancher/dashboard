@@ -482,13 +482,17 @@ export default {
      * To break this multiple-render per cycle behaviour detach `filtered` from the value used in `v-for`.
      *
      */
-    filtered: {
-      handler(neu) {
-        if (!!neu) {
-          this.cachedFiltered = neu;
-        }
-      },
-      immediate: true
+    filtered(neu) {
+      if (!!neu) {
+        this.cachedFiltered = neu;
+      }
+    }
+  },
+
+  created() {
+    // Given options are complete from the start, so `filtered` may never change to fill the list
+    if (this.filterOptions) {
+      this.cachedFiltered = this.filtered;
     }
   },
 

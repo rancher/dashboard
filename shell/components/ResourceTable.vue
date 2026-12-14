@@ -332,9 +332,11 @@ export default {
     },
 
     showWorkspaceColumn() {
-      const inView = Object.keys(this.activeNamespaceCache || {});
+      if (!this.currentProduct?.showWorkspaceSwitcher || !this.isNamespaced || this.ignoreFilter) {
+        return false;
+      }
 
-      return !!this.currentProduct?.showWorkspaceSwitcher && this.isNamespaced && !this.ignoreFilter && inView.length > 1;
+      return Object.keys(this.activeNamespaceCache || {}).length > 1;
     },
 
     showNamespaceColumn() {
