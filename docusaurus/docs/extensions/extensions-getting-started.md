@@ -12,7 +12,7 @@ The following two concepts are important to understand for UI extension developm
 
 - **Node.js Version:**
   - For the latest version, you will need Node.js **version `v24`** (tested with `v24.14.0`).
-- Corepack enabled: `corepack enable`. The development app pins its Yarn version in the `packageManager` field of `package.json`, and Corepack runs that version. Yarn Classic installed with `npm install -g yarn` refuses to run in the development app.
+- Corepack enabled: `corepack enable`. The development app pins its Yarn version in the `packageManager` field of `package.json`, and Corepack runs that version. If `yarn` fails with `This project's package.json defines "packageManager": "yarn@4…". However the current global version of Yarn is 1.22.22`, a global Yarn Classic (for example from `npm install -g yarn`) is running instead; run `corepack enable`.
   - Node.js 25 and later no longer include Corepack. Install it first with `npm install -g corepack`. If a global Yarn Classic is already installed, that install fails with `EEXIST`; remove Yarn Classic first (for example `npm uninstall -g yarn`).
 - Have a Rancher system up and running. See https://ranchermanager.docs.rancher.com/getting-started/installation-and-upgrade
 

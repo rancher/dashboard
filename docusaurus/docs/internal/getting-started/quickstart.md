@@ -11,7 +11,7 @@ Prerequisites:
 * Corepack enabled, so that it runs the Yarn version pinned in `package.json`:
   ```corepack enable```
 
-  Yarn Classic installed with `npm install --global yarn` refuses to run in this repository.
+  If `yarn` fails with `This project's package.json defines "packageManager": "yarn@4…". However the current global version of Yarn is 1.22.22`, a global Yarn Classic (for example from `npm install --global yarn`) is running instead of the pinned version. Run `corepack enable` as above.
 
   Node 25 and later no longer include Corepack. Install it first with `npm install --global corepack`. If a global Yarn Classic is already installed, that install fails with `EEXIST`; remove Yarn Classic first (for example `npm uninstall --global yarn`).
 
