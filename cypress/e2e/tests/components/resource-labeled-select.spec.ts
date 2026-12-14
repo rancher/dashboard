@@ -1,10 +1,13 @@
 import { InstallChartPage } from '@/cypress/e2e/po/pages/explorer/charts/install-charts.po';
 import RadioGroupInputPo from '@/cypress/e2e/po/components/radio-group-input.po';
 import ResourceLabeledSelectPo from '@/cypress/e2e/po/components/resource-labeled-select.po';
+import AriaAnnouncerPo from '@/cypress/e2e/po/components/aria-announcer.po';
 import NodeSchedulingPo from '@/cypress/e2e/po/components/workloads/node-scheduling.po';
 import { WorkloadsDeploymentsCreatePagePo } from '@/cypress/e2e/po/pages/explorer/workloads/workloads-deployments.po';
 import { runTestWhenChartAvailable } from '@/cypress/support/commands/rancher-api-commands';
-import { generateNodes, generateSecrets, replyWithPage, PagedResource } from '@/cypress/e2e/blueprints/components/labeled-select-pages';
+import {
+  generateNodes, generateSecrets, nameFilterOf, replyWithPage, PagedResource
+} from '@/cypress/e2e/blueprints/components/labeled-select-pages';
 
 /**
  * Fewer entries than the smallest page, so the list never scrolls
@@ -30,8 +33,10 @@ interface SelectHost {
   after?: () => void;
   /** Run a test, or skip it when the page can't be shown here */
   run: (mochaContext: { skip: () => void }, test: () => void) => void;
-  /** Go to the page and return the select. Getting there isn't under test, so it goes straight to the page */
-  open: () => ResourceLabeledSelectPo;
+  /** The select */
+  select: () => ResourceLabeledSelectPo;
+  /** Go to the page and show the select, which fetches its first page as it mounts. Getting there isn't under test, so it goes straight to the page */
+  open: () => void;
 }
 
 const namespacedHost: SelectHost = {
@@ -44,6 +49,7 @@ const namespacedHost: SelectHost = {
   before:       () => cy.setUserPreference({ 'show-pre-release': true }, true),
   after:        () => cy.setUserPreference({ 'show-pre-release': false }),
   run:          (mochaContext, test) => runTestWhenChartAvailable('rancher-charts', 'rancher-backup', mochaContext, test),
+  select:       () => new ResourceLabeledSelectPo('[data-testid="S3-credentialSecret"]', '/v1/secrets'),
   open:         () => {
     const installPage = new InstallChartPage();
 
@@ -53,8 +59,6 @@ const namespacedHost: SelectHost = {
 
     // Use an S3-compatible object store
     new RadioGroupInputPo('[chart="[chart: cluster/rancher-charts/rancher-backup]"]').set(1);
-
-    return new ResourceLabeledSelectPo('[data-testid="S3-credentialSecret"]', '/v1/secrets');
   }
 };
 
@@ -65,17 +69,15 @@ const notNamespacedHost: SelectHost = {
   sort:         'metadata.name',
   generate:     generateNodes,
   run:          (_, test) => test(),
+  select:       () => new NodeSchedulingPo().nodeSelect(),
   open:         () => {
     const createPage = new WorkloadsDeploymentsCreatePagePo('local');
-    const nodeScheduling = new NodeSchedulingPo();
 
     createPage.goTo();
     createPage.waitForPage();
     createPage.horizontalTabs().clickTabWithSelector('[data-testid="btn-pod"]');
     createPage.podTabs().clickTabWithSelector('[data-testid="btn-nodeScheduling-pod"]');
-    nodeScheduling.selectSpecificNode();
-
-    return nodeScheduling.nodeSelect();
+    new NodeSchedulingPo().selectSpecificNode();
   }
 };
 
@@ -83,29 +85,37 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
   describe('server-side pagination', () => {
     [namespacedHost, notNamespacedHost].forEach((host) => {
       describe(host.name, { tags: host.tags }, () => {
+        const announcer = new AriaAnnouncerPo();
+
         /**
-         * Go to the select and serve `count` generated resources a page at a time. Returns the select and the
+         * Serve `count` generated resources a page at a time, then show the select. Returns the select and the
          * resources' names in list order
          */
-        const openWithPages = (count: number): { select: ResourceLabeledSelectPo, names: string[] } => {
+        const showWithPages = (count: number): { select: ResourceLabeledSelectPo, names: string[] } => {
           const resources = host.generate(count);
-          const select = host.open();
+          const select = host.select();
 
           select.stubPages(replyWithPage(resources, host.resourceType));
+          host.open();
 
           return { select, names: resources.map((r) => r.metadata.name) };
         };
 
         /**
-         * Open the select and check its first request. Yields the page size it asked for
+         * Check the first page is fetched as the select mounts, then open it without fetching that page again (the next
+         * one may follow, if the open list has more room than was measured on mount). Yields the page size it asked for
          */
         const openFirstPage = (select: ResourceLabeledSelectPo): Cypress.Chainable<number> => {
-          select.toggle();
-
           return select.waitForPage().then(({ request }) => {
             expect(request.query).to.include({ page: '1', sort: host.sort });
 
-            return Number(request.query.pagesize);
+            select.toggle();
+            select.selectableOptions().should('have.length.at.least', 1);
+            select.pageRequests().should((requests) => {
+              expect(requests.filter(({ request }) => request.query.page === '1')).to.have.length(1);
+            });
+
+            return cy.wrap(Number(request.query.pagesize));
           });
         };
 
@@ -124,7 +134,7 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
 
         it('shows fewer entries than a page without scrolling or loading more, and moves through them with the keyboard', function() {
           host.run(this, () => {
-            const { select, names } = openWithPages(FEW);
+            const { select, names } = showWithPages(FEW);
 
             openFirstPage(select);
             select.selectableOptions().should('have.length', FEW);
@@ -135,7 +145,8 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
             select.scrollListToBottom();
             select.selectableOptions().should('have.length', FEW);
 
-            // The keyboard goes through every entry, past the last, without loading more, and picks one
+            // The keyboard goes into the list, through every entry, past the last, without loading more, and picks one
+            select.pressKey('{downArrow}');
             select.highlightedOption().should('contain.text', names[0]);
             select.pressKey('{downArrow}'.repeat(FEW));
             select.highlightedOption().should('contain.text', names[FEW - 1]);
@@ -148,25 +159,28 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
 
         it('loads more entries as the list is scrolled, keeping the entries in view still, and shows them all when reopened', function() {
           host.run(this, () => {
-            const { select } = openWithPages(MANY);
+            const { select } = showWithPages(MANY);
 
             openFirstPage(select).then((pageSize) => {
               const pageCount = Math.ceil(MANY / pageSize);
 
               select.selectableOptions().should('have.length', pageSize);
               select.checkListScrolls(true);
+              select.checkListInsideWindow();
               select.paginationCount().should('contain.text', `${ pageSize } / ${ MANY }`);
 
               // Page 2 lands without moving the list. Move the highlight off the first entry first: vue-select moves it
               // back there, and scrolls to it, when its options change
               select.pressKey('{downArrow}'.repeat(3));
               select.scrollListToBottom();
+              announcer.checkAnnounced('Loading more items');
 
               select.topVisibleOption().then((before) => {
                 select.highlightedOption().invoke('text').then((highlighted) => {
                   select.waitForPage().its('request.query').should('include', { page: '2', pagesize: `${ pageSize }` });
                   select.selectableOptions().should('have.length', pageSize * 2);
                   select.paginationCount().should('contain.text', `${ pageSize * 2 } / ${ MANY }`);
+                  announcer.checkAnnounced(`${ pageSize * 2 } / ${ MANY } items`);
 
                   select.topVisibleOption().then((after) => {
                     expect(after).to.deep.equal(before);
@@ -182,6 +196,7 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
                 select.selectableOptions().should('have.length', Math.min(page * pageSize, MANY));
               }
 
+              announcer.checkAnnounced(`All ${ MANY } items loaded`);
               select.scrollListToBottom();
               select.selectableOptions().should('have.length', MANY);
               select.paginationCount().invoke('text').invoke('trim').should('equal', '');
@@ -199,13 +214,13 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
           });
         });
 
-        it('loads the next page with the keyboard and carries on from the same entry', function() {
+        it('loads the next page with the keyboard, carries on from the same entry, and stays open when clicked inside', function() {
           host.run(this, () => {
-            const { select, names } = openWithPages(MANY);
+            const { select, names } = showWithPages(MANY);
 
             openFirstPage(select).then((pageSize) => {
-              // From the first entry to the last loaded one, then once more past it
-              select.pressKey('{downArrow}'.repeat(pageSize));
+              // Into the list, to the last loaded entry, then once more past it
+              select.pressKey('{downArrow}'.repeat(pageSize + 1));
               select.waitForPage().its('request.query').should('include', { page: '2' });
               select.selectableOptions().should('have.length', pageSize * 2);
               select.highlightedOption().should('contain.text', names[pageSize - 1]);
@@ -213,6 +228,59 @@ describe('ResourceLabeledSelect', { tags: ['@components', '@adminUser'] }, () =>
               select.pressKey('{downArrow}');
               select.highlightedOption().should('contain.text', names[pageSize]);
               select.pageRequests().should('have.length', 2);
+
+              // A click in the list that isn't on an option leaves it open; one outside closes it; picking closes it
+              select.paginationCount().click();
+              select.isOpened();
+              select.clickOutside();
+              select.isClosed();
+
+              select.toggle();
+              select.selectableOptions().first().click();
+              select.isClosed();
+              select.checkContainsOptionSelected(names[0]);
+            });
+          });
+        });
+
+        it('searches from the first page and pages through the matches as the list is scrolled', function() {
+          host.run(this, () => {
+            const { select, names } = showWithPages(MANY);
+            // Matches the first 99 names (001 to 099)
+            const search = names[0].slice(0, -2);
+            const matches = names.filter((n) => n.includes(search)).length;
+
+            openFirstPage(select);
+            select.pressKey(search);
+
+            select.waitForPage().then(({ request }) => {
+              const pageSize = Number(request.query.pagesize);
+
+              expect(request.query).to.include({ page: '1' });
+              expect(nameFilterOf(request.url)).to.equal(search);
+              select.selectableOptions().should('have.length', pageSize);
+              select.paginationCount().should('contain.text', `${ pageSize } / ${ matches }`);
+
+              select.scrollListToBottom();
+              select.waitForPage().its('request').should(({ query, url }) => {
+                expect(query).to.include({ page: '2', pagesize: `${ pageSize }` });
+                expect(nameFilterOf(url)).to.equal(search);
+              });
+              select.selectableOptions().should('have.length', pageSize * 2);
+            });
+          });
+        });
+
+        it('keeps the list inside a short window', function() {
+          cy.viewport(1000, 480);
+
+          host.run(this, () => {
+            const { select } = showWithPages(MANY);
+
+            openFirstPage(select).then((pageSize) => {
+              expect(pageSize).to.be.at.least(10);
+              select.checkListInsideWindow();
+              select.checkListScrolls(true);
             });
           });
         });

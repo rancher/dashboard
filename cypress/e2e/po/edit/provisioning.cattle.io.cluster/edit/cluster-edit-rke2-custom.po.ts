@@ -1,6 +1,7 @@
 import ClusterManagerCreateImportPagePo from '@/cypress/e2e/po/edit/provisioning.cattle.io.cluster/cluster-create-import.po';
 import TabbedPo from '@/cypress/e2e/po/components/tabbed.po';
 import AddonConfigPo from '@/cypress/e2e/po/components/addon-config.po';
+import RegistriesTabPo from '@/cypress/e2e/po/components/registries-tab.po';
 
 /**
  * Edit page for an RKE2 custom cluster
@@ -24,5 +25,9 @@ export default class ClusterManagerEditRke2CustomPagePo extends ClusterManagerCr
 
   calicoAddonConfig(): AddonConfigPo {
     return new AddonConfigPo();
+  }
+
+  registries(): RegistriesTabPo {
+    return new RegistriesTabPo();
   }
 }

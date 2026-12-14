@@ -123,6 +123,27 @@ export default class LabeledSelectPo extends ComponentPo {
   }
 
   /**
+   * Check the open list sits inside the window, top and bottom
+   */
+  checkListInsideWindow(): Cypress.Chainable {
+    return cy.window().then((win) => {
+      this.dropdownList().should(($list) => {
+        const { top, bottom } = $list[0].getBoundingClientRect();
+
+        expect(top).to.be.at.least(0);
+        expect(bottom).to.be.at.most(win.innerHeight);
+      });
+    });
+  }
+
+  /**
+   * Click on the page outside the select and its list (the select closes on a click outside it)
+   */
+  clickOutside(): Cypress.Chainable {
+    return cy.get('body').trigger('pointerdown').trigger('click');
+  }
+
+  /**
    * The first option at least partly shown at the top of the open list, and how far its top is from the list's top edge
    */
   topVisibleOption(): Cypress.Chainable<{ text: string, offset: number }> {

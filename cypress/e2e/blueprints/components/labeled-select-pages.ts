@@ -46,12 +46,26 @@ export function generateNodes(count: number): PagedResource[] {
 }
 
 /**
- * Reply to a steve list request with the page it asks for (`page`, `pagesize`) of the given resources
+ * The text of a steve list request's `filter=metadata.name~"<text>"`, if it has one among its filters. Read from the
+ * url, as a request can repeat `filter`
+ */
+export function nameFilterOf(url: string): string | undefined {
+  return new URL(url).searchParams.getAll('filter')
+    .find((f) => f.startsWith('metadata.name~'))
+    ?.slice('metadata.name~'.length)
+    .replace(/^"(.*)"$/, '$1');
+}
+
+/**
+ * Reply to a steve list request with the page it asks for (`page`, `pagesize`) of the given resources, keeping only
+ * those whose name contains its `metadata.name~` filter. Other filters are ignored
  */
 export function replyWithPage(resources: PagedResource[], resourceType: string) {
   return (req: CyHttpMessages.IncomingHttpRequest) => {
     const page = Number(req.query.page) || 1;
-    const pageSize = Number(req.query.pagesize) || resources.length;
+    const nameFilter = nameFilterOf(req.url);
+    const matching = nameFilter ? resources.filter((r) => r.metadata.name.includes(nameFilter)) : resources;
+    const pageSize = Number(req.query.pagesize) || matching.length;
 
     req.reply({
       statusCode: 200,
@@ -59,9 +73,9 @@ export function replyWithPage(resources: PagedResource[], resourceType: string) 
       body:       {
         type:  'collection',
         resourceType,
-        count: resources.length,
-        pages: Math.ceil(resources.length / pageSize),
-        data:  resources.slice((page - 1) * pageSize, page * pageSize),
+        count: matching.length,
+        pages: Math.ceil(matching.length / pageSize),
+        data:  matching.slice((page - 1) * pageSize, page * pageSize),
       }
     });
   };

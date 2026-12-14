@@ -1,4 +1,4 @@
-import { RouteHandler } from 'cypress/types/net-stubbing';
+import { Interception, RouteHandler } from 'cypress/types/net-stubbing';
 import LabeledSelectPo from '@/cypress/e2e/po/components/labeled-select.po';
 
 const PAGE_ALIAS = 'resourceLabeledSelectPage';
@@ -35,7 +35,7 @@ export default class ResourceLabeledSelectPo extends LabeledSelectPo {
   /**
    * Every page request the select has made so far (after `stubPages`)
    */
-  pageRequests(): Cypress.Chainable {
+  pageRequests(): Cypress.Chainable<Interception[]> {
     return cy.get(`@${ PAGE_ALIAS }.all`);
   }
 }

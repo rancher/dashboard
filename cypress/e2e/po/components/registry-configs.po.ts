@@ -1,6 +1,7 @@
 import ComponentPo from '@/cypress/e2e/po/components/component.po';
 import LabeledInputPo from '@/cypress/e2e/po/components/labeled-input.po';
 import SelectOrCreateAuthPo from '@/cypress/e2e/po/components/select-or-create-auth.po';
+import ResourceLabeledSelectPo from '@/cypress/e2e/po/components/resource-labeled-select.po';
 
 export default class RegistyConfigsPo extends ComponentPo {
   registryAuthHost(index: number): LabeledInputPo {
@@ -19,5 +20,9 @@ export default class RegistyConfigsPo extends ComponentPo {
     return this.authSelectOrCreate(
       `[data-testid="registry-auth-select-or-create-${ index }"]`
     );
+  }
+
+  registryTlsSecret(index: number): ResourceLabeledSelectPo {
+    return new ResourceLabeledSelectPo(`[data-testid="registry-tls-secret-${ index }"]`, '/v1/secrets');
   }
 }
