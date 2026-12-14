@@ -5,6 +5,8 @@ import { base64Encode } from '@shell/utils/crypto';
 import GitRepo from '@shell/models/fleet.cattle.io.gitrepo';
 import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
 import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
+import { RcSection } from '@components/RcSection';
+import CruResource from '@shell/components/CruResource';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
@@ -36,19 +38,6 @@ const mocks = {
       }
     }
   },
-};
-
-const mockComputed = {
-  ...GitRepoComponent.computed,
-  steps: () => [{
-    name:           'stepAdvanced',
-    title:          'title',
-    label:          'label',
-    subtext:        'subtext',
-    descriptionKey: 'description',
-    ready:          true,
-    weight:         1,
-  }],
 };
 
 const mockRepo = {
@@ -86,18 +75,45 @@ const initGitRepo = (props: any, value?: any) => {
       liveValue: initValue,
       ...props
     },
-    computed: mockComputed,
-    global:   { mocks },
+    global: {
+      mocks,
+      // Deploy To reads the matching clusters from the store, which these tests don't load
+      stubs: { GitRepoTargetSection: true },
+    },
   };
 };
 
-describe('view: fleet.cattle.io.gitrepo, mode: view - should', () => {
-  it('hide advanced options banner', () => {
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _VIEW }));
+describe('view: fleet.cattle.io.gitrepo, one page - should', () => {
+  it.each([
+    [_CREATE, false],
+    [_EDIT, false],
+    [_VIEW, true],
+  ])('in %p mode, open the Advanced section: %p', (mode, expanded) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode }));
+    const advanced = wrapper.findComponent<typeof RcSection>('[data-testid="gitrepo-advanced-section"]');
 
-    const advancedInfoBanner = wrapper.find('[data-testid="gitrepo-advanced-info"]');
+    expect(advanced.props('expanded')).toBe(expanded);
+  });
 
-    expect(advancedInfoBanner.exists()).toBeFalsy();
+  it.each([_CREATE, _EDIT, _VIEW])('in %p mode, show every section on one page, with a table of contents', (mode) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode }));
+    const cru = wrapper.findComponent(CruResource);
+
+    expect(cru.props('steps')).toStrictEqual([]);
+    expect(cru.props('showToc')).toBe(true);
+    expect(wrapper.find('[data-testid="gitrepo-source-section"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="gitrepo-target-section"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="gitrepo-advanced-section"]').exists()).toBe(true);
+  });
+
+  it.each([
+    ['allow', 'master', true],
+    ['block', '', false],
+  ])('%p saving when the branch is %p', (descr, branch, passed) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }, { spec: { repo: 'https://github.com/rancher/fleet-examples', branch } }));
+    const cru = wrapper.findComponent(CruResource);
+
+    expect(cru.props('validationPassed')).toBe(passed);
   });
 });
 
@@ -106,12 +122,6 @@ describe.each([
   _EDIT,
 ])('view: fleet.cattle.io.gitrepo, mode: %p - should', (mode) => {
   const wrapper = mount(GitRepoComponent, initGitRepo({ mode }));
-
-  it('show advanced options banner', () => {
-    const advancedInfoBanner = wrapper.find('[data-testid="gitrepo-advanced-info"]');
-
-    expect(advancedInfoBanner.exists()).toBeTruthy();
-  });
 
   it('have self-healing checkbox and tooltip', () => {
     const correctDriftCheckbox = wrapper.find('[data-testid="gitRepo-correctDrift-checkbox"]');
@@ -370,84 +380,6 @@ describe('view: fleet.cattle.io.gitrepo, GitHub App auth - should', () => {
   });
 });
 
-describe('view: fleet.cattle.io.gitrepo, beforeNext dryRun validation', () => {
-  it('should call dryRunCreate when leaving stepMetadata in create mode', async() => {
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn().mockResolvedValue({});
-
-    await vm.beforeNext({ name: 'stepMetadata' });
-
-    expect(vm.value.dryRunCreate).toHaveBeenCalledWith(expect.objectContaining({
-      type:     'fleet.cattle.io.gitrepo',
-      metadata: expect.objectContaining({
-        name:      'test',
-        namespace: 'test',
-      }),
-      spec: expect.objectContaining({ repo: 'https://example.com/placeholder' }),
-    }));
-  });
-
-  it('should not call dryRunCreate for non-metadata steps', async() => {
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn();
-
-    await vm.beforeNext({ name: 'stepRepo' });
-
-    expect(vm.value.dryRunCreate).not.toHaveBeenCalled();
-  });
-
-  it('should not call dryRunCreate in edit mode', async() => {
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _EDIT }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn();
-
-    await vm.beforeNext({ name: 'stepMetadata' });
-
-    expect(vm.value.dryRunCreate).not.toHaveBeenCalled();
-  });
-
-  it('should say the name is used when dryRunCreate finds it exists', async() => {
-    const apiError = {
-      _status:    409,
-      message:    'gitrepos.fleet.cattle.io "test" already exists',
-      statusText: 'Conflict',
-    };
-
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn().mockRejectedValue(apiError);
-    vm.value.$rootGetters['i18n/t'].mockReturnValue('name taken');
-
-    await expect(vm.beforeNext({ name: 'stepMetadata' })).rejects.toStrictEqual('name taken');
-    expect(vm.value.$rootGetters['i18n/t']).toHaveBeenCalledWith('fleet.application.nameTaken', { name: 'test', workspace: 'test' });
-  });
-
-  it('should go on when an admission policy denies the placeholder spec', async() => {
-    const policyDenial = {
-      _status: 422,
-      message: 'gitrepos.fleet.cattle.io "test" is forbidden: ValidatingAdmissionPolicy \'boundary\' with binding \'boundary\' denied request: not allowed',
-    };
-
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn().mockRejectedValue(policyDenial);
-
-    await expect(vm.beforeNext({ name: 'stepMetadata' })).resolves.toBeUndefined();
-    expect(vm.value.$dispatch).toHaveBeenCalledWith('find', {
-      type: 'fleet.cattle.io.gitrepo',
-      id:   'test/test',
-      opt:  { force: true, transient: true },
-    });
-  });
-});
-
 describe('view: fleet.cattle.io.gitrepo, the credential a policy defaults to - should', () => {
   beforeEach(() => mockPolicyDefaults.mockReset());
 
@@ -482,6 +414,19 @@ describe('view: fleet.cattle.io.gitrepo, the credential a policy defaults to - s
     await wrapper.vm.applyPolicyDefaults();
 
     expect(wrapper.vm.value.spec.clientSecretName).toBeFalsy();
+  });
+});
+
+describe('view: fleet.cattle.io.gitrepo, auth secrets - should', () => {
+  it.each([
+    ['git', 'gitrepo-git-auth'],
+    ['helm', 'gitrepo-helm-auth'],
+  ])('not cache the %s secrets, as the selects on the page would replace each other\'s list', (_, testId) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }));
+
+    const select = wrapper.findAllComponents({ name: 'SelectOrCreateAuthSecret' }).find((c) => c.attributes('data-testid') === testId);
+
+    expect(select?.props('cacheSecrets')).toBe(false);
   });
 });
 
