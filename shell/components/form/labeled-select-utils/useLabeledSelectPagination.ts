@@ -28,14 +28,14 @@ interface UseLabeledSelectPagination {
   /**
    * Fetch the first page when the select is first opened. Later calls do nothing, the results already loaded are kept
    *
-   * @param pageSize - number of items per page, fixed until the filter changes
+   * @param pageSize - number of items per page (at least 10), fixed until the filter changes
    */
   openPagination: (pageSize: number) => void;
   /**
    * Filter the results, starting again from the first page
    *
    * @param filter - text to filter by
-   * @param pageSize - optional new number of items per page
+   * @param pageSize - optional new number of items per page (at least 10)
    */
   setPaginationFilter: (filter: string, pageSize?: number) => void;
 }
@@ -43,7 +43,7 @@ interface UseLabeledSelectPagination {
 /**
  * Smallest number of items requested per page
  */
-export const LABELED_SELECT_MIN_PAGE_SIZE = 10;
+const LABELED_SELECT_MIN_PAGE_SIZE = 10;
 
 export const labeledSelectPaginationProps = {
   paginate: {
@@ -144,7 +144,7 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
     search.value = filter;
 
     if (newPageSize) {
-      pageSize.value = newPageSize;
+      pageSize.value = Math.max(LABELED_SELECT_MIN_PAGE_SIZE, newPageSize);
     }
 
     debouncedRequestPagination(true);
@@ -165,7 +165,7 @@ export const useLabeledSelectPagination = (props: LabeledSelectPaginationProps):
     }
 
     opened = true;
-    pageSize.value = newPageSize;
+    pageSize.value = Math.max(LABELED_SELECT_MIN_PAGE_SIZE, newPageSize);
     requestPagination(true);
   };
 

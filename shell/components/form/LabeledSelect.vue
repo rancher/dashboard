@@ -5,7 +5,7 @@ import { LabeledTooltip } from '@components/LabeledTooltip';
 import VueSelectOverrides from '@shell/mixins/vue-select-overrides';
 import { calculatePosition, dropdownSpace } from '@shell/utils/select';
 import { generateRandomAlphaString } from '@shell/utils/string';
-import { useLabeledSelectPagination, labeledSelectPaginationProps, LABELED_SELECT_MIN_PAGE_SIZE } from '@shell/components/form/labeled-select-utils/useLabeledSelectPagination';
+import { useLabeledSelectPagination, labeledSelectPaginationProps } from '@shell/components/form/labeled-select-utils/useLabeledSelectPagination';
 import { LABEL_SELECT_NOT_OPTION_KINDS } from '@shell/types/components/labeledSelect';
 import { mapGetters } from 'vuex';
 import { _VIEW } from '@shell/config/query-params';
@@ -433,12 +433,12 @@ export default {
     },
 
     /**
-     * Number of rows that fit in the space between the select and the window's edge, at least the minimum page size
+     * Number of rows that fit in the space between the select and the window's edge
      */
     paginationPageSize() {
       const { space } = dropdownSpace(this.$el.getBoundingClientRect(), window.innerHeight, this.placement);
 
-      return Math.max(LABELED_SELECT_MIN_PAGE_SIZE, Math.floor((space - MENU_PADDING) / this.visibleRowHeight));
+      return Math.floor((space - MENU_PADDING) / this.visibleRowHeight);
     },
 
     closeOnSelecting(e) {
