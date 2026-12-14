@@ -1,5 +1,6 @@
 import { SETTING } from './settings';
 import { CURRENT_RANCHER_VERSION, isRancherPrime } from './version';
+import { getSharedState, setSharedState } from './shared-state';
 import { requireAsset } from '@shell/utils/require-asset';
 
 export const ANY = 0;
@@ -11,40 +12,38 @@ const STANDARD_VENDOR = 'Rancher Community';
 const STANDARD_PRODUCT = 'Explorer';
 const PRIME_VENDOR = 'Rancher Prime';
 
-let mode = STANDARD;
-let vendor = STANDARD_VENDOR;
-let product = STANDARD_PRODUCT;
-let brand = null;
+// Mode, vendor, product and brand are held in shared state rather than in module variables so that
+// the copy of the shell an extension bundles reads what Rancher set - see `@shell/config/shared-state`
 
 export function setMode(m) {
-  mode = m;
+  setSharedState('mode', m);
 }
 
 export function setVendor(v) {
-  vendor = v;
+  setSharedState('vendor', v);
   setTitle();
 }
 
 export function setProduct(p) {
-  product = p;
+  setSharedState('product', p);
 }
 
 export function setBrand(b) {
-  brand = b;
+  setSharedState('brand', b);
 }
 
 // -------------------------------------
 
 export function getMode() {
-  return mode;
+  return getSharedState('mode', STANDARD);
 }
 
 export function getBrand() {
-  return brand;
+  return getSharedState('brand', null);
 }
 
 export function isStandard() {
-  return mode === STANDARD;
+  return getMode() === STANDARD;
 }
 
 export function matches(pl) {
@@ -52,10 +51,12 @@ export function matches(pl) {
     return true;
   }
 
-  return pl === mode;
+  return pl === getMode();
 }
 
 export function getVendor() {
+  const vendor = getSharedState('vendor', STANDARD_VENDOR);
+
   if ( vendor === SETTING.PL_RANCHER_VALUE ) {
     // If using the default 'rancher' vendor then return either Community or Prime based as appropriate
     return isRancherPrime() ? PRIME_VENDOR : STANDARD_VENDOR;
@@ -66,7 +67,7 @@ export function getVendor() {
 }
 
 export function getProduct() {
-  return product;
+  return getSharedState('product', STANDARD_PRODUCT);
 }
 
 export function setTitle() {
