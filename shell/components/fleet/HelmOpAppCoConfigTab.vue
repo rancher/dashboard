@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, nextTick, watch } from 'vue';
+import { computed } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from '@shell/composables/useI18n';
 import { set } from '@shell/utils/object';
@@ -11,17 +11,23 @@ import LazyImage from '@shell/components/LazyImage';
 import { RcIcon } from '@components/RcIcon';
 import NameNsDescription from '@shell/components/form/NameNsDescription';
 import AppChartCardSubHeader from '@shell/pages/c/_cluster/apps/charts/AppChartCardSubHeader';
-import Labels from '@shell/components/form/Labels';
-import LabeledInput from '@components/Form/LabeledInput/LabeledInput.vue';
-import { RcContentGroup } from '@components/Layout';
-import { RcSection } from '@components/RcSection';
-import HelmOpAppCoResourcesSection from '@shell/components/fleet/HelmOpAppCoResourcesSection.vue';
-import HelmOpTargetOptionsSection from '@shell/components/fleet/HelmOpTargetOptionsSection.vue';
-import HelmOpValuesTab from '@shell/components/fleet/HelmOpValuesTab.vue';
-import HelmOpTargetTab from '@shell/components/fleet/HelmOpTargetTab.vue';
+import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
+import HelmOpTargetSection from '@shell/components/fleet/HelmOpTargetSection.vue';
 import SelectOrCreateAuthSecret from '@shell/components/form/SelectOrCreateAuthSecret';
 import AppCoVersionSelect from '@shell/components/fleet/AppCoVersionSelect.vue';
 import { _VIEW, _CREATE, _EDIT } from '@shell/config/query-params';
+import type { Cluster } from '@shell/components/fleet/FleetClusterTargets/index.vue';
+import type { Target, TargetMode } from '@shell/types/fleet';
+
+type HelmOpConfigValue = Record<string, any> & {
+  metadata: { namespace: string };
+  spec: {
+    helmSecretName?: string;
+    targets?: Target[];
+    helm: { chart?: string; version?: string; releaseName?: string; valuesFrom?: unknown };
+  };
+  targetClusters?: Cluster[];
+};
 
 interface ChartEntry {
   version: string;
@@ -30,7 +36,7 @@ interface ChartEntry {
 }
 
 const props = withDefaults(defineProps<{
-  value: Record<string, any>;
+  value: HelmOpConfigValue;
   mode: string;
   realMode: string;
   appCoChartEntries?: Record<string, ChartEntry[]>;
@@ -45,14 +51,11 @@ const props = withDefaults(defineProps<{
   editorMode?: string;
   diffMode?: string;
   isRealModeEdit?: boolean;
-  targetsCreated?: string;
+  targetsCreated?: TargetMode | '';
   correctDriftEnabled?: boolean;
   downstreamSecretsList?: string[];
   downstreamConfigMapsList?: string[];
   registerBeforeHook:(...args: any[]) => void;
-  hideTarget?: boolean;
-  hideAdvanced?: boolean;
-  hideChartConfig?: boolean;
   nameRules?: ((val: any) => string | undefined)[];
 }>(), {
   appCoChartEntries:        () => ({} as Record<string, ChartEntry[]>),
@@ -71,9 +74,6 @@ const props = withDefaults(defineProps<{
   correctDriftEnabled:      false,
   downstreamSecretsList:    () => [],
   downstreamConfigMapsList: () => [],
-  hideTarget:               false,
-  hideAdvanced:             false,
-  hideChartConfig:          false,
   nameRules:                () => [],
 });
 
@@ -180,52 +180,14 @@ const appCoLockedSecrets = computed(() => {
   return props.downstreamSecretsList.filter((name) => name.startsWith(FLEET_APPCO_AUTH_GENERATE_NAME) && name.endsWith(IMAGE_PULL_SECRET_SUFFIX));
 });
 
-const isStandaloneAdvanced = computed(() => props.hideChartConfig && props.hideTarget && !props.hideAdvanced);
-const isStandaloneTarget = computed(() => props.hideChartConfig && !props.hideTarget && props.hideAdvanced);
-
-const advancedWrapperProps = computed(() => {
-  if (isStandaloneAdvanced.value) {
-    return {};
-  }
-
-  return {
-    title:      t('fleet.helmOp.appCoConfig.advanced'),
-    mode:       'with-header',
-    type:       'primary',
-    expandable: true,
-    expanded:   false,
-  };
-});
-
 const isView = computed(() => props.mode === _VIEW);
 const isCreate = computed(() => props.mode === _CREATE);
 const isEdit = computed(() => props.mode === _EDIT);
-
-const valuesTabRef = ref<{ refreshYaml?:() => void } | null>(null);
-const valuesExpanded = ref(true);
-
-watch(valuesExpanded, (expanded) => {
-  if (expanded) {
-    refreshYamlEditor();
-  }
-});
-
-const refreshYamlEditor = () => {
-  nextTick(() => {
-    valuesTabRef.value?.refreshYaml?.();
-  });
-};
-
-defineExpose({ refreshYamlEditor });
-
 </script>
 
 <template>
   <div class="appco-config-tab">
-    <div
-      v-if="!hideChartConfig"
-      class="appco-main-section"
-    >
+    <div class="appco-main-section">
       <!-- Chart header -->
       <div
         v-if="selectedChartName"
@@ -387,157 +349,41 @@ defineExpose({ refreshYamlEditor });
         />
       </div>
     </div>
-    <!-- Deploy To (standalone Target tab) -->
-    <HelmOpTargetTab
-      v-if="!hideTarget && isStandaloneTarget"
+    <HelmOpTargetSection
       :value="value"
-      :mode="mode"
       :real-mode="realMode"
       :targets-created="targetsCreated"
-      :hide-additional-options="true"
-      :compact="true"
-      data-testid="appco-config-target"
+      data-testid="appco-config-rcsection-target"
       @update:targets="emit('update:targets', $event)"
       @targets-created="emit('targets-created', $event)"
     />
 
-    <!-- Deploy To -->
-    <RcSection
-      v-if="!hideTarget && !isStandaloneTarget"
-      :title="t('fleet.helmOp.target.title')"
-      mode="with-header"
-      type="primary"
-      :expandable="false"
-      data-testid="appco-config-rcsection-target"
-    >
-      <HelmOpTargetTab
-        :value="value"
-        :mode="mode"
-        :real-mode="realMode"
-        :targets-created="targetsCreated"
-        :hide-additional-options="true"
-        :compact="true"
-        data-testid="appco-config-target"
-        @update:targets="emit('update:targets', $event)"
-        @targets-created="emit('targets-created', $event)"
-      />
-    </RcSection>
-
-    <!-- Advanced section -->
-    <component
-      :is="isStandaloneAdvanced ? 'div' : RcSection"
-      v-if="!hideAdvanced"
-      v-bind="advancedWrapperProps"
-      data-testid="appco-config-advanced"
-    >
-      <RcContentGroup>
-        <div
-          v-if="isView"
-          class="row"
-        >
-          <div class="col span-6">
-            <LabeledInput
-              v-model:value="value.spec.helm.releaseName"
-              :mode="mode"
-              :label-key="'fleet.helmOp.source.release.fullLabel'"
-              :placeholder="t('fleet.helmOp.source.release.placeholder', null, true)"
-              data-testid="appco-config-release-name"
-            />
-          </div>
-        </div>
-        <RcSection
-          :title="t('fleet.helmOp.resources.label')"
-          mode="with-header"
-          type="secondary"
-          :background="isStandaloneAdvanced ? 'secondary' : undefined"
-          expandable
-          :expanded="true"
-          data-testid="appco-config-resources"
-        >
-          <HelmOpAppCoResourcesSection
-            :value="value"
-            :mode="mode"
-            :correct-drift-enabled="correctDriftEnabled"
-            :downstream-secrets-list="downstreamSecretsList"
-            :downstream-config-maps-list="downstreamConfigMapsList"
-            :locked-secrets="appCoLockedSecrets"
-            :compact="true"
-            data-testid="appco-config-resources-section"
-            @update:correct-drift="emit('update:correct-drift', $event)"
-            @update:downstream-resources="emit('update:downstream-resources', $event)"
-          />
-        </RcSection>
-        <RcSection
-          :title="t('fleet.helmOp.target.clusterDeploymentSettings')"
-          mode="with-header"
-          type="secondary"
-          :background="isStandaloneAdvanced ? 'secondary' : undefined"
-          expandable
-          :expanded="true"
-          data-testid="appco-config-target-options"
-        >
-          <HelmOpTargetOptionsSection
-            :value="value"
-            :mode="mode"
-            :compact="true"
-            data-testid="appco-config-target-options-section"
-          />
-        </RcSection>
-        <RcSection
-          :title="t('generic.labelsAndAnnotations', {}, true)"
-          mode="with-header"
-          type="secondary"
-          :background="isStandaloneAdvanced ? 'secondary' : undefined"
-          expandable
-          :expanded="true"
-          data-testid="appco-config-labels"
-        >
-          <Labels
-            :value="value"
-            :mode="mode"
-            :display-side-by-side="false"
-            :add-icon="'icon-plus'"
-            :use-rc-button="true"
-            :compact="true"
-            data-testid="appco-config-labels-section"
-          />
-        </RcSection>
-        <RcSection
-          v-model:expanded="valuesExpanded"
-          :title="t('fleet.helmOp.values.title')"
-          mode="with-header"
-          type="secondary"
-          :background="isStandaloneAdvanced ? 'secondary' : undefined"
-          expandable
-          data-testid="appco-config-values"
-        >
-          <HelmOpValuesTab
-            ref="valuesTabRef"
-            :value="value"
-            :mode="mode"
-            :real-mode="realMode"
-            :chart-values="chartValues"
-            :chart-values-init="chartValuesInit"
-            :yaml-form="yamlForm"
-            :yaml-form-options="yamlFormOptions"
-            :yaml-diff-mode-options="yamlDiffModeOptions"
-            :is-yaml-diff="isYamlDiff"
-            :editor-mode="editorMode"
-            :diff-mode="diffMode"
-            :is-real-mode-edit="isRealModeEdit"
-            :hide-title="true"
-            :hide-banner="isStandaloneAdvanced"
-            :is-suse-app-collection="true"
-            :bg-border="true"
-            :compact="true"
-            data-testid="appco-config-values-tab"
-            @update:yaml-form="emit('update:yaml-form')"
-            @update:chart-values="emit('update:chart-values', $event)"
-            @update:diff-mode="emit('update:diff-mode', $event)"
-          />
-        </RcSection>
-      </RcContentGroup>
-    </component>
+    <HelmOpAdvancedSection
+      testid-prefix="appco-config"
+      :value="value"
+      :mode="mode"
+      :real-mode="realMode"
+      :expanded="isView"
+      :is-suse-app-collection="true"
+      :locked-secrets="appCoLockedSecrets"
+      :correct-drift-enabled="correctDriftEnabled"
+      :downstream-secrets-list="downstreamSecretsList"
+      :downstream-config-maps-list="downstreamConfigMapsList"
+      :chart-values="chartValues"
+      :chart-values-init="chartValuesInit"
+      :yaml-form="yamlForm"
+      :yaml-form-options="yamlFormOptions"
+      :yaml-diff-mode-options="yamlDiffModeOptions"
+      :is-yaml-diff="isYamlDiff"
+      :editor-mode="editorMode"
+      :diff-mode="diffMode"
+      :is-real-mode-edit="isRealModeEdit"
+      @update:correct-drift="emit('update:correct-drift', $event)"
+      @update:downstream-resources="emit('update:downstream-resources', $event)"
+      @update:yaml-form="emit('update:yaml-form')"
+      @update:chart-values="emit('update:chart-values', $event)"
+      @update:diff-mode="emit('update:diff-mode', $event)"
+    />
   </div>
 </template>
 

@@ -3743,32 +3743,6 @@ fleet:
         label: Pause
     add:
       steps:
-        metadata:
-          label: Metadata
-          title: Specify the Helm Op name and labels/annotations
-          subtext: 'Define metadata details'
-          description: Helm Op basic info
-        chart:
-          label: Chart
-          title: chart
-          subtext: 'Define Helm Chart source details'
-          description: chart
-        values:
-          label: Values
-          title: values
-          subtext: 'Define Helm Values for the chart'
-          description: values
-        targetInfo:
-          label: Target details
-          title: Specify which target to synchronise this repository to
-          subtext: 'Define target details'
-          description: You can configure which clusters will be used as the target of synchronisation with the resources in the repository.
-        advanced:
-          label: Advanced
-          title: Specify advanced settings like authentication credentials and polling
-          subtext: 'Define advanced settings'
-          description: Fleet will use the authentication settings and polling to synchronise the resources contained in it.
-          info: These settings are for advanced usage and optional. You can skip them and finish the creation process.
         selection:
           searchPlaceholder: Search the catalog...
           authBanner: 'Two different resources will be created: a Continuous Delivery secret, and an imagePullSecret that will be copied into every downstream cluster selected in the next step.'
@@ -3790,14 +3764,11 @@ fleet:
           repoError:
             description: 'Please, check your credentials or the repository in the upstream cluster:'
             link: SUSE App Collection
+    advanced:
+      title: Advanced
     appCoConfig:
       chartVersion: Chart version
       name: App Bundle name
-      advanced: Advanced
-    appCoView:
-      chartConfig: Chart config
-      targetDetails: Target details
-      advanced: Advanced
     source:
       title: Source
       selectLabel: Type
@@ -3823,8 +3794,6 @@ fleet:
         label: Version
         placeholder: The Chart version
       release:
-        title: Release
-        label: Name
         placeholder: The Helm release name
         fullLabel: Release Name
     values:
@@ -3871,10 +3840,8 @@ fleet:
       advanced: Advanced
       cluster: Cluster
       clusterGroup: Cluster Group
-      label: Deploy To
       title: Deploy chart to
       labelLocal: Deploy With
-      additionalOptions: Additional Options
       clusterDeploymentSettings: Cluster deployment settings
       clusterDeploymentDescription: "Here you can set a ServiceAccount or force a target Namespace for the deployments."
       clusterDeploymentLink: Bundle Deployment Options
@@ -3908,7 +3875,6 @@ fleet:
     tls:
       insecure: Accept any certificate (insecure)
     auth:
-      title: Authentication
       label: Authentication
       helm: Helm Authentication
       appco: SUSE App Collection Authentication
