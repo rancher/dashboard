@@ -324,7 +324,7 @@ describe('steve: subscribe', () => {
         inError:      jest.fn(),
       };
       let backOffSpy: any;
-      const context = { $socket: {} };
+      const context = {};
 
       const fetchPageResources = actions.fetchPageResources as (
         this: typeof context,
@@ -410,7 +410,7 @@ describe('steve: subscribe', () => {
         it('canFn should return false if socket closed', () => {
           getters.canBackoff.mockReturnValue(false);
           expect(recurseArgs.canFn()).toBe(false);
-          expect(getters.canBackoff).toHaveBeenCalledWith(context.$socket);
+          expect(getters.canBackoff).toHaveBeenCalledWith();
         });
 
         it('canFn should return false if watch not started and not in REVISION_TOO_OLD error', () => {
@@ -455,6 +455,28 @@ describe('steve: subscribe', () => {
   });
 
   describe('getters', () => {
+    describe('backOffId', () => {
+      const obj = { type: 'pod' };
+
+      it.each([
+        ['management', 'fetch', 'management:type=pod,namespace=,id=,selector=,mode=:detail=fetch'],
+        ['cluster', 'fetch', 'cluster:type=pod,namespace=,id=,selector=,mode=:detail=fetch'],
+        ['management', '', 'management:type=pod,namespace=,id=,selector=,mode='],
+      ])('should prefix the %s store name (postfix "%s")', (storeName, postFix, expected) => {
+        expect(getters.backOffId({}, { storeName })(obj, postFix)).toStrictEqual(expected);
+      });
+    });
+
+    describe('canBackoff', () => {
+      it.each([
+        ['connected', true, { socket: { state: 'connected' } }],
+        ['disconnected', false, { socket: { state: 'disconnected' } }],
+        ['missing', false, {}],
+      ])('when the store socket is %s should return %p', (_, expected, state) => {
+        expect(getters.canBackoff(state)()).toBe(expected);
+      });
+    });
+
     describe('nextResourceVersion', () => {
       const myType = 'myType';
       const myId = `myId`;
@@ -702,7 +724,11 @@ describe('steve: subscribe', () => {
         mode:         STEVE_WATCH_MODE.RESOURCE_CHANGES,
       };
 
-      const initStore = () => {
+      const initStore = ({
+        storeName = 'test',
+        storeDispatch = dispatch,
+        canBackoff = (): boolean => true,
+      } = {}) => {
         const state = {
           started:         [],
           inError:         {},
@@ -712,18 +738,18 @@ describe('steve: subscribe', () => {
         const _getters = {
           normalizeType:   (type: string) => type,
           schemaFor:       () => ({}),
-          storeName:       'test',
+          storeName,
           inError:         (...args: any[]) => getters.inError(state)(...args),
           watchStarted:    (...args: any[]) => getters.watchStarted(state)(...args),
-          backOffId:       (...args: any[]) => getters.backOffId()(...args),
-          canBackoff:      () => true,
+          backOffId:       (...args: any[]) => getters.backOffId(state, _getters)(...args),
+          canBackoff,
           listenerManager: state.listenerManager,
           typeRegistered:  () => true,
         };
         const commit = (type: string, ...args: any[]) => (mutations as Record<string, (...args: any[]) => void>)[type](state, ...args);
 
         return {
-          state, dispatch, getters: _getters, rootGetters, commit
+          state, dispatch: storeDispatch, getters: _getters, rootGetters, commit
         };
       };
 
@@ -782,6 +808,52 @@ describe('steve: subscribe', () => {
 
         await cycleFail({
           ctx, msg, obj, revision: 1, tooManyTries: true
+        });
+      });
+
+      describe('multiple stores watching the same type', () => {
+        const failWatch = (ctx: ReturnType<typeof initStore>) => {
+          startWatch({
+            ctx, obj, msg, revision: 1
+          });
+          errorWatch({
+            ctx, obj, msg
+          });
+        };
+
+        it('each store schedules resyncWatch', async() => {
+          const dispatchA = jest.fn();
+          const dispatchB = jest.fn();
+          const ctxA = initStore({ storeName: 'cluster', storeDispatch: dispatchA });
+          const ctxB = initStore({ storeName: 'management', storeDispatch: dispatchB });
+
+          failWatch(ctxA);
+          await waitForBackOff(0);
+          failWatch(ctxB);
+
+          await waitForBackOff(50000);
+          await waitForBackOff(50000);
+
+          expect(dispatchA).toHaveBeenCalledWith('resyncWatch', expect.objectContaining({ resourceType: obj.type }));
+          expect(dispatchB).toHaveBeenCalledWith('resyncWatch', expect.objectContaining({ resourceType: obj.type }));
+        });
+
+        it('a store whose own socket is closed does not schedule resyncWatch', async() => {
+          const dispatchA = jest.fn();
+          const dispatchB = jest.fn();
+          const ctxA = initStore({
+            storeName: 'cluster', storeDispatch: dispatchA, canBackoff: () => false
+          });
+          const ctxB = initStore({ storeName: 'management', storeDispatch: dispatchB });
+
+          failWatch(ctxA);
+          failWatch(ctxB);
+
+          await waitForBackOff(50000);
+          await waitForBackOff(50000);
+
+          expect(dispatchA).not.toHaveBeenCalledWith('resyncWatch', expect.anything());
+          expect(dispatchB).toHaveBeenCalledWith('resyncWatch', expect.objectContaining({ resourceType: obj.type }));
         });
       });
     });
