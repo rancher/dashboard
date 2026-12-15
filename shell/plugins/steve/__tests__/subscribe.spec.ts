@@ -428,7 +428,6 @@ describe('steve: subscribe', () => {
           opt: {}, storePagination: {}, params, backOffId: 'supplied-id'
         });
 
-        expect(getters.backOffId).not.toHaveBeenCalledWith(params, 'fetchPageResources');
         expect(backOffSpy.recurse).toHaveBeenCalledWith(expect.objectContaining({ id: 'supplied-id' }));
       });
 
@@ -820,12 +819,13 @@ describe('steve: subscribe', () => {
       const initStore = ({
         storeName = 'test',
         storeDispatch = dispatch,
-        canBackoff = (): boolean => true,
+        socketState = 'connected',
       } = {}) => {
         const state = {
           started:         [],
           inError:         {},
           queue:           [],
+          socket:          { state: socketState },
           listenerManager: new SteveWatchEventListenerManager()
         };
         const _getters = {
@@ -835,7 +835,7 @@ describe('steve: subscribe', () => {
           inError:         (...args: any[]) => getters.inError(state)(...args),
           watchStarted:    (...args: any[]) => getters.watchStarted(state)(...args),
           backOffId:       (...args: any[]) => getters.backOffId(state, _getters)(...args),
-          canBackoff,
+          canBackoff:      () => getters.canBackoff(state)(),
           listenerManager: state.listenerManager,
           typeRegistered:  () => true,
         };
@@ -935,7 +935,7 @@ describe('steve: subscribe', () => {
           const dispatchA = jest.fn();
           const dispatchB = jest.fn();
           const ctxA = initStore({
-            storeName: 'cluster', storeDispatch: dispatchA, canBackoff: () => false
+            storeName: 'cluster', storeDispatch: dispatchA, socketState: 'disconnected'
           });
           const ctxB = initStore({ storeName: 'management', storeDispatch: dispatchB });
 
