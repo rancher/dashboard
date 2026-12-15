@@ -533,6 +533,8 @@ export default {
 
         if (index >= 0) {
           select.typeAheadPointer = index;
+          // vue-select scrolls to the pointer when it moves, but a dropdown that has just opened isn't laid out yet
+          requestAnimationFrame(() => select.maybeAdjustScroll());
         }
       });
     },

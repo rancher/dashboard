@@ -65,7 +65,7 @@ const props = withDefaults(defineProps<Props>(), {
   required:          false,
 });
 
-const emit = defineEmits<{(e: 'update:value', value: string): void, (e: 'creating'): void, (e: 'cancel'): void}>();
+const emit = defineEmits<{(e: 'update:value', value: string): void, (e: 'creating'): void, (e: 'cancel'): void, (e: 'search', value: string): void, (e: 'open'): void}>();
 
 const store = useStore();
 const { t } = useI18n(store);
@@ -190,6 +190,8 @@ function onSelectChange(val: string) {
       :searchable="true"
       @selecting="onSelecting"
       @update:value="onSelectChange"
+      @search="(search: string) => emit('search', search)"
+      @on-open="emit('open')"
     />
   </div>
 </template>

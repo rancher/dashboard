@@ -189,6 +189,7 @@ const otherNamespaceOptions = computed<SelectOption[]>(() => {
 
 const showOther = ref(false);
 const otherShownMessage = ref('');
+const search = ref('');
 
 const namespaceSelectOptions = computed<SelectOption[]>(() => {
   const sorted = [...realNamespaceOptions.value];
@@ -206,7 +207,8 @@ const namespaceSelectOptions = computed<SelectOption[]>(() => {
     return sorted;
   }
 
-  const otherPart: SelectOption[] = showOther.value ? [
+  // Also while searching, so a search finds a namespace outside the filter, and when the value is one, so it's in view
+  const otherPart: SelectOption[] = showOther.value || search.value || other.some((o) => o.value === namespace.value) ? [
     {
       label: t('namespace.select.other'), kind: 'group', disabled: true
     },
@@ -286,6 +288,15 @@ function onCreating() {
   isCreatingNamespace.value = true;
   dispatchCreateNamespace(true);
   emitNamespaceNewIfChanged(true);
+}
+
+// The select doesn't bring a selected option into view when it opens, and an other namespace can be far down the list
+function onOpen() {
+  const current = namespace.value;
+
+  if (current && otherNamespaceOptions.value.some((o) => o.value === current)) {
+    selectRef.value?.highlightOption(current);
+  }
 }
 
 function onCancel() {
@@ -384,6 +395,8 @@ const isReallyDisabled = computed(() => !!props.forceNamespace || props.disabled
     @update:value="onUpdate"
     @creating="onCreating"
     @cancel="onCancel"
+    @search="search = $event"
+    @open="onOpen"
   />
   <div
     class="sr-only"
