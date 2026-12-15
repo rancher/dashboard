@@ -51,6 +51,13 @@ describe('component: TableOfContents', () => {
     expect(wrapper.find(ICON).exists()).toBe(false);
   });
 
+  it('should label the list without adding a heading to the page', () => {
+    const wrapper = mountToc([{ label: 'Networking', scrollTo: jest.fn() }]);
+
+    expect(wrapper.find('[data-testid="toc-title"]').text()).toStrictEqual('%cruResource.tableOfContents.jumpTo%');
+    expect(wrapper.findAll('h1, h2, h3, h4, h5, h6, [role="heading"]')).toHaveLength(0);
+  });
+
   it('should keep the label in the link alongside the icon', () => {
     const wrapper = mountToc([{
       label: 'Networking', scrollTo: jest.fn(), invalid: true

@@ -17,9 +17,12 @@ const handleScrollTo = (entry, event) => {
 <template>
   <div class="toc-root">
     <div class="toc-container">
-      <h4>
+      <div
+        class="toc-title"
+        data-testid="toc-title"
+      >
         {{ t('cruResource.tableOfContents.jumpTo') }}
-      </h4>
+      </div>
       <ul>
         <li
           v-for="(acc, i) in props.accordions"
@@ -87,9 +90,12 @@ const handleScrollTo = (entry, event) => {
     margin-bottom: var(--gap);
   }
 
-  h4 {
+  // Looks like an H4 without being a heading: it labels the list, it does not start a section of the page
+  .toc-title {
+    color: var(--body-text);
+    font-family: var(--title-font-family, unset);
+    font-size: 16px;
     margin-bottom: 12px;
-    margin-top: 0px
   }
 
   li ul {
