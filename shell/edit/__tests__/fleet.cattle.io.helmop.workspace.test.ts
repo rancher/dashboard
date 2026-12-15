@@ -395,6 +395,25 @@ describe('view: fleet.cattle.io.helmop - workspace', () => {
     }]);
   });
 
+  it('keeps Save off while the sections are off the page', async() => {
+    const { wrapper, value } = mountHelmOp({ spec: { helmSecretName: 'helm-creds' } });
+    let settle: (v: boolean) => void = () => {};
+
+    await flushPromises();
+    mockExists.mockReturnValue(new Promise((resolve) => {
+      settle = resolve;
+    }));
+
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.validationPassed).toBe(false);
+
+    settle(true);
+    await wrapper.vm.workspaceChange;
+    await flushPromises();
+    expect(wrapper.vm.validationPassed).toBe(true);
+  });
+
   it('keeps Save off without a workspace', async() => {
     const { wrapper, value } = mountHelmOp();
 

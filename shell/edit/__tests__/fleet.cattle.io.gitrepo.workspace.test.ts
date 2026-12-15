@@ -298,6 +298,67 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
     });
   });
 
+  it('keeps Save off while the sections are off the page', async() => {
+    const { wrapper, value } = mountGitRepo({ spec: { branch: 'main' } });
+    let settle: (v: boolean) => void = () => {};
+
+    await flushPromises();
+    mockExists.mockReturnValue(new Promise((resolve) => {
+      settle = resolve;
+    }));
+    value.spec.clientSecretName = 'git-creds';
+
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+    expect((wrapper.vm as any).validationPassed).toBe(false);
+
+    settle(true);
+    await (wrapper.vm as any).workspaceChange;
+    await flushPromises();
+    expect((wrapper.vm as any).validationPassed).toBe(true);
+  });
+
+  it('brings the sections back when the move fails, and the save fails with it', async() => {
+    const { wrapper, value } = mountGitRepo();
+
+    mockRetarget.mockRejectedValue(new Error('no clusters'));
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+    await flushPromises();
+
+    expect(wrapper.findComponent(GitRepoTargetSection).exists()).toBe(true);
+
+    const [first] = sortBy((wrapper.vm as any)[BEFORE_SAVE_HOOKS], ['priority', 'name']);
+
+    await expect(first.fn()).rejects.toThrow('no clusters');
+  });
+
+  describe('default OCI storage secret', () => {
+    it('drops the one the old workspace filled in without listing it', async() => {
+      const { wrapper, value } = mountGitRepo();
+
+      wrapper.findComponent(GitRepoAdvancedSection).vm.$emit('oci-default', 'oci-default');
+      value.spec.ociRegistrySecret = 'oci-default';
+      mockExists.mockResolvedValue(false);
+
+      await move(wrapper, value, 'team-a');
+
+      expect(value.spec.ociRegistrySecret).toBeUndefined();
+      expect((wrapper.vm as any).workspaceNotice).toBe('');
+    });
+
+    it('lists one the user picked when the new workspace lacks it', async() => {
+      const { wrapper, value } = mountGitRepo({ spec: { ociRegistrySecret: 'my-oci' } });
+
+      mockExists.mockResolvedValue(false);
+
+      await move(wrapper, value, 'team-a');
+
+      expect(value.spec.ociRegistrySecret).toBeUndefined();
+      expect((wrapper.vm as any).workspaceNotice).toContain('my-oci');
+    });
+  });
+
   it('keeps Save off without a workspace', async() => {
     const { wrapper, value } = mountGitRepo({ spec: { branch: 'main' } });
 

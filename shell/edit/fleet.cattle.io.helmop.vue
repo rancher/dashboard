@@ -217,7 +217,7 @@ export default {
     },
 
     validationPassed() {
-      return this.fvFormIsValid && !!this.value.metadata?.namespace;
+      return this.fvFormIsValid && !!this.value.metadata?.namespace && !this.movingWorkspace;
     },
 
     sourceTypeOptions() {
@@ -355,7 +355,8 @@ export default {
 
         this.movingWorkspace = true;
         this.workspaceChange = move;
-        move.finally(() => {
+        // A failed move fails the save, which waits for it; the sections come back either way
+        move.catch(() => {}).finally(() => {
           if (this.workspaceChange === move) {
             this.movingWorkspace = false;
           }

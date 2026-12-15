@@ -168,6 +168,7 @@ describe('component: FleetOCIStorageSecret', () => {
       await flushPromises();
 
       expect(wrapper.emitted('update:value')?.[0][0]).toBe('secret-1');
+      expect(wrapper.emitted('default')?.[0][0]).toBe('secret-1');
     });
 
     it('select none if default secret not exists', async() => {
