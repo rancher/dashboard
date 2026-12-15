@@ -16,7 +16,6 @@
  *   :selected="[model]"
  *   :active-index="listbox.activeIndex.value"
  *   :label="label"
- *   @activate="listbox.activate"
  *   @choose="choose"
  * />
  */
@@ -36,15 +35,23 @@ const props = defineProps<{
    * The accessible name of the list, usually the field's label.
    */
   label?: string;
+  /**
+   * Lets more than one option be selected. Otherwise selection follows the
+   * active option, as the WAI-ARIA select-only combobox pattern describes,
+   * and `selected` only draws the check.
+   */
   multiselectable?: boolean;
 }>();
 
+// Hovering only highlights an option. The active option moves by keyboard alone,
+// because leaving the combobox chooses it.
 const emit = defineEmits<{
-  activate: [index: number];
   choose: [index: number];
 }>();
 
 const isSelected = (option: RcSelectOption) => props.selected.includes(option.value);
+
+const ariaSelected = (option: RcSelectOption, index: number) => (props.multiselectable ? isSelected(option) : index === props.activeIndex);
 </script>
 
 <template>
@@ -67,9 +74,8 @@ const isSelected = (option: RcSelectOption) => props.selected.includes(option.va
         'rc-select-option-active': index === props.activeIndex,
         'rc-select-option-selected': isSelected(option),
       }"
-      :aria-selected="isSelected(option)"
+      :aria-selected="ariaSelected(option, index)"
       :aria-disabled="option.disabled || undefined"
-      @mousemove="!option.disabled && index !== props.activeIndex && emit('activate', index)"
       @click="!option.disabled && emit('choose', index)"
     >
       <span class="rc-select-option-label">{{ option.label }}</span>
@@ -118,7 +124,7 @@ const isSelected = (option: RcSelectOption) => props.selected.includes(option.va
   line-height: 20px;
   cursor: pointer;
 
-  &.rc-select-option-active {
+  &.rc-select-option-active, &:hover:not([aria-disabled]) {
     background: var(--dropdown-hover-bg);
   }
 

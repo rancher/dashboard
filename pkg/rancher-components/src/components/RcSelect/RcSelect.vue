@@ -119,16 +119,22 @@ const hide = () => {
   open.value = false;
 };
 
-const choose = (index: number) => {
+/**
+ * Sets the value to an option and closes the list. The focus stays on, or
+ * goes back to, the combobox unless the user is leaving it.
+ */
+const choose = (index: number, { refocus = true } = {}) => {
   const option = props.options[index];
 
-  if (!option || option.disabled) {
-    return;
+  if (option && !option.disabled && model.value !== option.value) {
+    model.value = option.value;
   }
 
-  model.value = option.value;
   hide();
-  control.value?.focus();
+
+  if (refocus) {
+    control.value?.focus();
+  }
 };
 
 const toggle = () => {
@@ -144,12 +150,12 @@ const isTypeahead = (event: KeyboardEvent) => event.key.length === 1 && !event.c
 const onClosedKeydown = (event: KeyboardEvent) => {
   switch (event.key) {
   case 'ArrowDown':
-  case 'ArrowUp':
   case 'Enter':
   case ' ':
     event.preventDefault();
     show();
     break;
+  case 'ArrowUp':
   case 'Home':
     event.preventDefault();
     show(listbox.first());
@@ -160,12 +166,10 @@ const onClosedKeydown = (event: KeyboardEvent) => {
     break;
   default:
     if (isTypeahead(event)) {
-      // A closed select-only combobox changes its value as you type, as a native select does
-      const match = listbox.typeahead(event.key);
-
-      if (match >= 0) {
-        model.value = props.options[match].value;
-      }
+      // Typing opens the list rather than changing the value, so the user hears where they are in it
+      event.preventDefault();
+      show();
+      listbox.typeahead(event.key);
     }
   }
 };
@@ -212,7 +216,8 @@ const onOpenKeydown = (event: KeyboardEvent) => {
     hide();
     break;
   case 'Tab':
-    hide();
+    // Chooses the active option, then lets the focus move on
+    choose(listbox.activeIndex.value, { refocus: false });
     break;
   default:
     if (isTypeahead(event)) {
@@ -230,8 +235,13 @@ const onKeydown = (event: KeyboardEvent) => {
   }
 };
 
+// Leaving the combobox with the list open chooses the active option.
+// Escape and a click on the field close it without choosing.
 const onBlur = (event: FocusEvent) => {
-  hide();
+  if (open.value) {
+    choose(listbox.activeIndex.value, { refocus: false });
+  }
+
   validation.onBlur(event);
 };
 
@@ -310,7 +320,7 @@ defineExpose<RcSelectExpose>({
           role="combobox"
           class="rc-select-control rc-field-control"
           :aria-expanded="open && !disabled"
-          :aria-controls="listbox.listboxId"
+          :aria-controls="open ? listbox.listboxId : undefined"
           :aria-activedescendant="open ? listbox.activeId.value : undefined"
           :aria-describedby="describedbyWith(describedby)"
           :aria-invalid="invalid || undefined"
@@ -375,7 +385,6 @@ defineExpose<RcSelectExpose>({
               :selected="[model]"
               :active-index="listbox.activeIndex.value"
               :label="props.label"
-              @activate="listbox.activate"
               @choose="choose"
             />
           </template>

@@ -113,6 +113,12 @@ describe('component: RcSelect', () => {
       expect(combobox().attributes('aria-expanded')).toStrictEqual(expected);
     });
 
+    it('controls nothing while closed, as the list is not in the document', () => {
+      mountSelect();
+
+      expect(combobox().attributes('aria-controls')).toBeUndefined();
+    });
+
     it('points at no option while closed', () => {
       mountSelect({ modelValue: 'apple' });
 
@@ -137,11 +143,20 @@ describe('component: RcSelect', () => {
       expect(combobox().attributes('aria-describedby')?.split(' ')).toContain('extra');
     });
 
-    it('marks the selected option', async() => {
-      mountSelect({ modelValue: 'blueberry' });
-      await openList();
+    it('marks the active option selected, as selection follows focus', async() => {
+      mountSelect({ modelValue: 'apple' });
+      await press('ArrowDown');
+      await press('ArrowDown');
 
       expect(options().map((option) => option.attributes('aria-selected'))).toStrictEqual(['false', 'false', 'true', 'false']);
+    });
+
+    it('checks the chosen option while another is active', async() => {
+      mountSelect({ modelValue: 'apple' });
+      await press('ArrowDown');
+      await press('ArrowDown');
+
+      expect(options().map((option) => option.find('.rc-select-option-check').exists())).toStrictEqual([true, false, false, false]);
     });
 
     it('marks disabled options', async() => {
@@ -164,7 +179,6 @@ describe('component: RcSelect', () => {
   describe('opening from the keyboard', () => {
     it.each([
       ['ArrowDown'],
-      ['ArrowUp'],
       ['Enter'],
       [' '],
     ])('opens on %p at the selected option', async(key) => {
@@ -184,9 +198,10 @@ describe('component: RcSelect', () => {
     });
 
     it.each([
+      ['ArrowUp', 'Apple'],
       ['Home', 'Apple'],
       ['End', 'CherryMiB'],
-    ])('opens on %p at that end', async(key, expected) => {
+    ])('opens on %p at the first or last option', async(key, expected) => {
       mountSelect({ modelValue: 'blueberry' });
 
       await press(key);
@@ -252,13 +267,46 @@ describe('component: RcSelect', () => {
       expect(listener).toHaveBeenCalledWith(expect.objectContaining({ key: 'Escape' }));
     });
 
-    it('closes on Tab', async() => {
-      mountSelect();
+    it('selects the active option and closes on Tab, letting the focus move on', async() => {
+      mountSelect({ modelValue: 'apple' });
 
       await press('ArrowDown');
-      await press('Tab');
+      await press('ArrowDown');
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
 
-      expect(combobox().attributes('aria-expanded')).toStrictEqual('false');
+      combobox().element.dispatchEvent(tab);
+      await flushPromises();
+
+      expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded'), tab.defaultPrevented]).toStrictEqual([[['blueberry']], 'false', false]);
+    });
+
+    it('selects the active option when the focus leaves', async() => {
+      mountSelect({ modelValue: 'apple' });
+
+      await press('ArrowDown');
+      await press('ArrowDown');
+      await combobox().trigger('blur');
+
+      expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([[['blueberry']], 'false']);
+    });
+
+    it('closes without choosing when the field is clicked', async() => {
+      mountSelect({ modelValue: 'apple' });
+
+      await press('ArrowDown');
+      await press('ArrowDown');
+      await combobox().trigger('click');
+
+      expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([undefined, 'false']);
+    });
+
+    it('does not emit when the focus leaves on the chosen option', async() => {
+      mountSelect({ modelValue: 'apple' });
+
+      await press('ArrowDown');
+      await combobox().trigger('blur');
+
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     });
 
     it('moves to a typed option without selecting it', async() => {
@@ -272,20 +320,28 @@ describe('component: RcSelect', () => {
   });
 
   describe('typeahead while closed', () => {
-    it('selects the matching option', async() => {
+    it('opens at the matching option', async() => {
       mountSelect({ modelValue: 'apple' });
 
       await press('b');
 
-      expect(wrapper.emitted('update:modelValue')).toStrictEqual([['blueberry']]);
+      expect([combobox().attributes('aria-expanded'), activeOption()]).toStrictEqual(['true', 'Blueberry']);
     });
 
-    it('leaves the value when nothing matches', async() => {
+    it('does not change the value', async() => {
       mountSelect({ modelValue: 'apple' });
+
+      await press('b');
+
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    });
+
+    it('opens at the selected option when nothing matches', async() => {
+      mountSelect({ modelValue: 'blueberry' });
 
       await press('z');
 
-      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      expect([combobox().attributes('aria-expanded'), activeOption()]).toStrictEqual(['true', 'Blueberry']);
     });
 
     it('ignores shortcuts', async() => {
@@ -293,7 +349,7 @@ describe('component: RcSelect', () => {
 
       await press('b', { ctrlKey: true });
 
-      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      expect(combobox().attributes('aria-expanded')).toStrictEqual('false');
     });
   });
 
@@ -332,13 +388,23 @@ describe('component: RcSelect', () => {
       expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     });
 
-    it('makes a hovered option active', async() => {
-      mountSelect();
+    it('keeps the active option when another is hovered', async() => {
+      mountSelect({ modelValue: 'apple' });
 
       await openList();
       await options()[2].trigger('mousemove');
 
-      expect(activeOption()).toStrictEqual('Blueberry');
+      expect(activeOption()).toStrictEqual('Apple');
+    });
+
+    it('chooses nothing new when a click outside closes the list', async() => {
+      mountSelect({ modelValue: 'apple' });
+
+      await openList();
+      await options()[2].trigger('mousemove');
+      await combobox().trigger('blur');
+
+      expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([undefined, 'false']);
     });
   });
 

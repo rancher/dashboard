@@ -22,7 +22,7 @@ const options: RcSelectOption[] = [
 ];
 ```
 
-Typing jumps to an option by the start of its label, so keep labels short and distinct at the start. Searching or creating options isn't supported yet.
+Typing opens the list at an option by the start of its label, so keep labels short and distinct at the start. Searching or creating options isn't supported yet.
 
 ## Sizes
 
@@ -78,13 +78,16 @@ A template ref exposes `focus()` and `blur()`.
 
 | Key | Closed | Open |
 |---|---|---|
-| Down, Up, Enter, Space | Opens the list at the selected option | Down and Up move; Enter and Space choose and close |
+| Down, Enter, Space | Opens the list at the selected option | Down moves to the next option. Enter and Space choose and close |
+| Up | Opens the list at the first option | Moves to the previous option |
 | Home, End | Opens the list at the first or last option | Moves to the first or last option |
 | Page Up, Page Down | | Moves ten options |
-| A letter | Chooses the next option starting with it | Moves to the next option starting with it |
+| A letter | Opens the list at the next option starting with it | Moves to the next option starting with it |
 | Alt + Up | | Chooses and closes |
 | Escape | | Closes without choosing. A drawer or modal around the select stays open |
-| Tab | Moves on | Closes and moves on |
+| Tab | Moves on | Chooses the active option, closes, and moves on |
+
+Moving through the list doesn't change the value. Enter, Space, Tab, or moving the focus away chooses the active option; Escape or a click on the field closes the list without choosing. Hovering an option only highlights it, so a click outside the list never chooses an option the pointer passed over.
 
 Give every select a label. Where the context makes a visible label redundant, give it an `aria-label` instead:
 
