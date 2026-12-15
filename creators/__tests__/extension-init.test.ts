@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 // Unit tests for how creators/extension/init resolves the @rancher/shell version to scaffold
 // against. The creators package is copied into a throwaway directory so its version — which is
 // what decides the release line — can be set per test, and `npm` is replaced by a shim on PATH
@@ -6,10 +5,10 @@
 //
 // The shape matters: npm 12 wraps every `--json` result in an array where npm 10 and 11 return
 // it directly, and getting that wrong silently pins the wrong Shell.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import { execFileSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 const CREATORS = path.resolve(__dirname, '../extension');
 const NODE_MODULES = path.resolve(__dirname, '../../node_modules');
@@ -98,17 +97,15 @@ const runInit = (options: Options = {}): Run => {
   // the folder the extension would be scaffolded into, so init stops once it has the version
   fs.mkdirSync(path.join(root, 'run/my-ext'), { recursive: true });
 
-  const execOptions = {
-    cwd:      path.join(root, 'run'),
-    encoding: 'utf8',
-    env:      { ...process.env, PATH: `${ path.join(root, 'bin') }${ path.delimiter }${ process.env.PATH }` },
-  };
-
   let code = 0;
   let output = '';
 
   try {
-    output = execFileSync('node', [path.join(root, 'extension/init'), ...args], execOptions);
+    output = execFileSync('node', [path.join(root, 'extension/init'), ...args], {
+      cwd:      path.join(root, 'run'),
+      encoding: 'utf8',
+      env:      { ...process.env, PATH: `${ path.join(root, 'bin') }${ path.delimiter }${ process.env.PATH }` },
+    });
   } catch (e: any) {
     code = e.status;
     output = `${ e.stdout ?? '' }${ e.stderr ?? '' }`;

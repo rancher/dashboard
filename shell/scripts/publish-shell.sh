@@ -49,8 +49,12 @@ function is_ga_line() {
 
   # Highest line rather than first in the file. Entries are added to branches-metadata.json by
   # hand at a branch cut, and `latest` must not depend on where in the file someone put one.
+  #
+  # Only line branches count. The repo also carries patch branches (release-2.7.11,
+  # release-2.6.3-patch1, ...), and an entry for one would either outrank the real line or break
+  # the sort outright, after the package is already on npm.
   topmost=$(jq -r '.branches | to_entries
-    | map(select(.key | startswith("release-")))
+    | map(select(.key | test("^release-2\\.[0-9]+$")))
     | map(select(.value.milestone.eol != true))
     | sort_by(.key | ltrimstr("release-2.") | tonumber)
     | reverse

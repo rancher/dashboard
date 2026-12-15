@@ -82,7 +82,10 @@ validate_update_path() {
   local SHELL_VERSION
   local DIR
 
-  TARGET_LINE=$(jq -r '.branches | keys[] | select(startswith("release-"))' "${BASE_DIR}/branches-metadata.json" \
+  # Only line branches. The repo also carries patch branches (release-2.7.11, release-2.8.0, ...)
+  # and an entry for one would win the sort, leaving a target like 2.17.1 that update/init then
+  # refuses as not a Rancher line.
+  TARGET_LINE=$(jq -r '.branches | keys[] | select(test("^release-2\\.[0-9]+$"))' "${BASE_DIR}/branches-metadata.json" \
     | sed 's/^release-//' | sort -V | tail -1)
   TARGET_MAJOR="2${TARGET_LINE#2.}"
 

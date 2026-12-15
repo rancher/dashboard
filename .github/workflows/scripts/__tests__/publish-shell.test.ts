@@ -22,6 +22,8 @@ interface Fixture {
   lowestLineFirst?: boolean;
   /** a line above the GA one that has reached end of life, so it must be skipped */
   eolAbove?: string;
+  /** patch branch entries, which are not release lines and must not count towards the GA one */
+  patchBranches?: string[];
   /** mark the line being published as retired, so nothing should point `latest` at it */
   gaBranchIsEol?: boolean;
   /** make the metadata fetch fail, the way `curl -f` does on an HTTP error */
@@ -48,6 +50,7 @@ const makeFixture = (fixture: Fixture = {}): string => {
     gaBranch = 'release-2.17',
     lowestLineFirst = false,
     eolAbove,
+    patchBranches = [],
     gaBranchIsEol = false,
     metadataUnreachable = false,
     cutBranches = [],
@@ -99,6 +102,12 @@ const makeFixture = (fixture: Fixture = {}): string => {
     branches[line] = { milestone: { eol: gaBranchIsEol && line === gaBranch } };
   });
   branches['release-2.10'] = { milestone: { eol: true } };
+
+  // branches off a line rather than lines of their own. They have never been in the metadata,
+  // but they exist on the repo and nothing stops one being added.
+  patchBranches.forEach((branch) => {
+    branches[branch] = { milestone: { } };
+  });
 
   write('metadata.json', JSON.stringify({ branches }));
 
@@ -315,6 +324,28 @@ describe('publish-shell.sh', () => {
       expect(run.code).toStrictEqual(0);
       expect(run.output).toContain('2.17 is the GA line');
       expect(latestMoves(run)).toHaveLength(1);
+    });
+
+    it('ignores a patch release branch that sorts above the GA line', () => {
+      // `release-2.17.1` is a branch off 2.17, not a line of its own. Counted as one it outranks
+      // `release-2.17` (17.1 > 17), so 2.17 stops being GA and `latest` never moves again.
+      const run = publish(makeFixture({ patchBranches: ['release-2.17.1'] }), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.output).toContain('2.17 is the GA line');
+      expect(latestMoves(run)).toStrictEqual(['dist-tag add @rancher/shell@217.0.0 latest --registry https://registry.npmjs.org']);
+    });
+
+    it('ignores a patch release branch whose name cannot be read as a number', () => {
+      // `release-2.7.patch1` is the shape that breaks the sort rather than skewing it: jq fails
+      // on `tonumber`, and the publish then exits 1 with a message about unreadable metadata
+      // when the package is already on npm.
+      const run = publish(makeFixture({ patchBranches: ['release-2.7.patch1'] }), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.output).not.toContain('Could not read master\'s branches-metadata.json');
+      expect(run.output).toContain('2.17 is the GA line');
+      expect(latestMoves(run)).toStrictEqual(['dist-tag add @rancher/shell@217.0.0 latest --registry https://registry.npmjs.org']);
     });
 
     it('does not move latest onto a line that has itself been retired', () => {

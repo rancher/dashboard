@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 // Unit tests for creators/extension/update/init — the command an extension author runs to repin
 // `@rancher/shell`, and with a line argument to move the extension onto another Rancher line.
 //
@@ -6,10 +5,10 @@
 // `git` and `yarn` shimmed so nothing reaches the network. The refusals are what matter here:
 // this rewrites files the author owns, and the only thing protecting them is that it stops
 // before writing when it cannot finish.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+import { execFileSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 const CREATORS = path.resolve(__dirname, '../extension');
 const NODE_MODULES = path.resolve(__dirname, '../../node_modules');
