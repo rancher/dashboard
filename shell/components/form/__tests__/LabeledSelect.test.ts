@@ -1271,6 +1271,7 @@ describe('component: LabeledSelect', () => {
       callback: (entries: { isIntersecting: boolean }[]) => void;
       options: { root: Element | null };
       observe = jest.fn();
+      unobserve = jest.fn();
       disconnect = jest.fn();
 
       constructor(callback: (entries: { isIntersecting: boolean }[]) => void, options: { root: Element | null }) {
@@ -1424,13 +1425,6 @@ describe('component: LabeledSelect', () => {
         await wrapper.find('input').trigger('focus');
         await flushPromises();
       };
-
-      beforeEach(() => {
-        // The sentinel is out of view, so a loaded page doesn't load the next
-        jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function(this: Element) {
-          return this.classList.contains('sentinel') ? rect(1000, 1010) : rect(0, 500);
-        });
-      });
 
       it('should show the count and no Load more link', async() => {
         const wrapper = mountSelect();

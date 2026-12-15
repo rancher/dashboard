@@ -23,6 +23,7 @@ const ROW_COUNT = 10;
 class MockIntersectionObserver {
   static instances: MockIntersectionObserver[] = [];
   observe = jest.fn();
+  unobserve = jest.fn();
   disconnect = jest.fn();
 
   constructor(public callback: (entries: { isIntersecting: boolean }[]) => void, public options?: { root: Element | null }) {
@@ -76,16 +77,14 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
   };
 
   /**
-   * A sentinel in a listbox, with the rects the top up reads
+   * A sentinel in a listbox
    */
-  const buildSentinel = (sentinelTop: number, listboxBottom: number) => {
+  const buildSentinel = () => {
     const listbox = document.createElement('ul');
     const sentinel = document.createElement('li');
 
     listbox.setAttribute('role', 'listbox');
     listbox.appendChild(sentinel);
-    listbox.getBoundingClientRect = () => ({ bottom: listboxBottom } as DOMRect);
-    sentinel.getBoundingClientRect = () => ({ top: sentinelTop } as DOMRect);
 
     return { listbox, sentinel };
   };
@@ -142,7 +141,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
   describe('sentinel', () => {
     it('should load the next page and announce it when the sentinel intersects', () => {
       mountComposable();
-      const { sentinel } = buildSentinel(0, 100);
+      const { sentinel } = buildSentinel();
 
       api.observeSentinel(sentinel);
       MockIntersectionObserver.instances[0].callback([{ isIntersecting: true }]);
@@ -153,7 +152,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
 
     it('should not load when the sentinel is not intersecting', () => {
       mountComposable();
-      const { sentinel } = buildSentinel(0, 100);
+      const { sentinel } = buildSentinel();
 
       api.observeSentinel(sentinel);
       MockIntersectionObserver.instances[0].callback([{ isIntersecting: false }]);
@@ -163,7 +162,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
 
     it('should not load or announce while paginating', () => {
       mountComposable();
-      const { sentinel } = buildSentinel(0, 100);
+      const { sentinel } = buildSentinel();
 
       paginating.value = true;
       api.observeSentinel(sentinel);
@@ -175,7 +174,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
 
     it('should not load or announce when there are no more pages', () => {
       mountComposable();
-      const { sentinel } = buildSentinel(0, 100);
+      const { sentinel } = buildSentinel();
 
       canLoadMoreRef.value = false;
       api.observeSentinel(sentinel);
@@ -187,7 +186,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
 
     it('should observe the sentinel with the listbox as root', () => {
       mountComposable();
-      const { sentinel, listbox } = buildSentinel(0, 100);
+      const { sentinel, listbox } = buildSentinel();
 
       api.observeSentinel(sentinel);
 
@@ -197,7 +196,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
 
     it('should disconnect when the sentinel is removed', () => {
       mountComposable();
-      const { sentinel } = buildSentinel(0, 100);
+      const { sentinel } = buildSentinel();
 
       api.observeSentinel(sentinel);
       api.observeSentinel(null);
@@ -206,9 +205,33 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
       expect(MockIntersectionObserver.instances).toHaveLength(1);
     });
 
+    it('should keep the same observer when called again with the same sentinel', () => {
+      mountComposable();
+      const { sentinel } = buildSentinel();
+
+      api.observeSentinel(sentinel);
+      api.observeSentinel(sentinel);
+
+      expect(MockIntersectionObserver.instances).toHaveLength(1);
+      expect(MockIntersectionObserver.instances[0].disconnect).not.toHaveBeenCalled();
+    });
+
+    it('should observe a new sentinel when it replaces the previous one', () => {
+      mountComposable();
+      const { sentinel: first } = buildSentinel();
+      const { sentinel: second } = buildSentinel();
+
+      api.observeSentinel(first);
+      api.observeSentinel(second);
+
+      expect(MockIntersectionObserver.instances).toHaveLength(2);
+      expect(MockIntersectionObserver.instances[0].disconnect).toHaveBeenCalledTimes(1);
+      expect(MockIntersectionObserver.instances[1].observe).toHaveBeenCalledWith(second);
+    });
+
     it('should disconnect on unmount', () => {
       mountComposable();
-      const { sentinel } = buildSentinel(0, 100);
+      const { sentinel } = buildSentinel();
 
       api.observeSentinel(sentinel);
       wrapper.unmount();
@@ -244,7 +267,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
 
     it('should announce that every item is loaded when a next page leaves nothing more to load', async() => {
       mountComposable();
-      const { sentinel } = buildSentinel(150, 100);
+      const { sentinel } = buildSentinel();
 
       api.observeSentinel(sentinel);
       MockIntersectionObserver.instances[0].callback([{ isIntersecting: true }]);
@@ -255,7 +278,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
 
     it('should not announce that every item is loaded after a next page was cancelled', async() => {
       mountComposable();
-      const { sentinel } = buildSentinel(150, 100);
+      const { sentinel } = buildSentinel();
 
       api.observeSentinel(sentinel);
       MockIntersectionObserver.instances[0].callback([{ isIntersecting: true }]);
@@ -266,29 +289,33 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
       expect(announce).toHaveBeenCalledWith('labelSelect.pagination.loading');
     });
 
-    it('should load the next page when the sentinel is in view', async() => {
+    it('should observe the sentinel again so the observer reports whether it is in view', async() => {
       mountComposable();
-      const { sentinel } = buildSentinel(90, 100);
+      const { sentinel } = buildSentinel();
 
       api.observeSentinel(sentinel);
       await finishPaginating();
 
-      expect(loadMore).toHaveBeenCalledTimes(1);
+      expect(MockIntersectionObserver.instances).toHaveLength(1);
+      expect(MockIntersectionObserver.instances[0].unobserve).toHaveBeenCalledWith(sentinel);
+      expect(MockIntersectionObserver.instances[0].observe).toHaveBeenNthCalledWith(2, sentinel);
     });
 
-    it('should not load the next page when the sentinel is out of view', async() => {
+    it('should not observe again when there is no sentinel', async() => {
       mountComposable();
-      const { sentinel } = buildSentinel(150, 100);
+      const { sentinel } = buildSentinel();
 
       api.observeSentinel(sentinel);
+      api.observeSentinel(null);
       await finishPaginating();
 
-      expect(loadMore).toHaveBeenCalledTimes(0);
+      expect(MockIntersectionObserver.instances[0].unobserve).not.toHaveBeenCalled();
+      expect(MockIntersectionObserver.instances[0].observe).toHaveBeenCalledTimes(1);
     });
 
     it('should do nothing while closed', async() => {
       mountComposable();
-      const { sentinel } = buildSentinel(90, 100);
+      const { sentinel } = buildSentinel();
 
       optionCountsRef.value = '10 of 30';
       isOpen.value = false;
@@ -296,7 +323,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
       await finishPaginating();
 
       expect(announce).toHaveBeenCalledTimes(0);
-      expect(loadMore).toHaveBeenCalledTimes(0);
+      expect(MockIntersectionObserver.instances[0].observe).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -345,7 +372,7 @@ describe('composable: useLabeledSelectInfiniteScroll', () => {
   describe('keeping the list still as a page lands', () => {
     // Scrolled so row 2 ('c') is the top row, 10px above the list's top edge. The new page sorts in before it
     const loadNextPageViaSentinel = () => {
-      const { sentinel } = buildSentinel(0, 100);
+      const { sentinel } = buildSentinel();
 
       api.observeSentinel(sentinel);
       MockIntersectionObserver.instances[0].callback([{ isIntersecting: true }]);

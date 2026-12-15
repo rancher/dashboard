@@ -93,6 +93,11 @@ export const useLabeledSelectInfiniteScroll = ({
   };
 
   const observeSentinel = (el: unknown) => {
+    // A function ref is called on every render, not only when the element changes
+    if (el === sentinel) {
+      return;
+    }
+
     observer?.disconnect();
     observer = null;
     sentinel = el instanceof HTMLElement ? el : null;
@@ -107,12 +112,6 @@ export const useLabeledSelectInfiniteScroll = ({
       }
     }, { root: sentinel.closest('[role="listbox"]') });
     observer.observe(sentinel);
-  };
-
-  const sentinelInView = () => {
-    const listbox = sentinel?.closest('[role="listbox"]');
-
-    return !!sentinel && !!listbox && sentinel.getBoundingClientRect().top <= listbox.getBoundingClientRect().bottom;
   };
 
   const loadNextPageOnDown = (down: KeydownHandler, vm: LabeledSelectVueSelect): KeydownHandler => (e) => {
@@ -210,10 +209,13 @@ export const useLabeledSelectInfiniteScroll = ({
     }
     nextPageRequested = false;
 
-    // The sentinel only triggers the observer when it comes into view, so top up a page that didn't push it out
+    // The observer only reports the sentinel as it comes into or goes out of view, and can miss both happening between
+    // two of its checks. Observe it again so it reports where it is now: still in view after a page that didn't push
+    // it out, or back in view after a scroll while the page loaded
     nextTick(() => {
-      if (sentinelInView()) {
-        loadNextPage();
+      if (sentinel) {
+        observer?.unobserve(sentinel);
+        observer?.observe(sentinel);
       }
     });
   });
