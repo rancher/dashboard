@@ -1,10 +1,12 @@
 import { reactive } from 'vue';
-import { mount } from '@vue/test-utils';
-import { _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
+import { flushPromises, mount } from '@vue/test-utils';
+import { _CLONE, _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
 import { SECRET } from '@shell/config/types';
 import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import GitRepo from '@shell/models/fleet.cattle.io.gitrepo';
 import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
+import GitRepoAdvancedSection from '@shell/components/fleet/GitRepoAdvancedSection.vue';
+import GitRepoTargetSection from '@shell/components/fleet/GitRepoTargetSection.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 import { sortBy } from '@shell/utils/sort';
 import { existsInNamespace, retargetToWorkspaceFromStore } from '@shell/utils/fleet-workspace';
@@ -43,7 +45,10 @@ const createStore = (workspace = 'fleet-default') => ({
 });
 
 const mountGitRepo = ({
-  mode = _CREATE, realMode = mode, spec = {}, namespace = 'fleet-default', store = createStore()
+  mode = _CREATE, realMode = mode, spec = {}, namespace = 'fleet-default', store = createStore(),
+  stubs = {
+    GitRepoSourceSection: true, GitRepoTargetSection: true, GitRepoAdvancedSection: true
+  }
 }: any = {}) => {
   const value = reactive(new GitRepo({
     type:         'fleet.cattle.io.gitrepo',
@@ -54,7 +59,9 @@ const mountGitRepo = ({
     status:       {},
     currentRoute: () => {},
   }, {
-    getters:     { schemaFor: () => ({ linkFor: jest.fn() }) },
+    getters: {
+      schemaFor: () => ({ linkFor: jest.fn() }), byId: () => undefined, all: () => []
+    },
     dispatch:    jest.fn(),
     rootState:   { $extension: { getPlugins: () => ({}) } },
     rootGetters: { 'i18n/t': jest.fn() },
@@ -72,9 +79,7 @@ const mountGitRepo = ({
         $route:      { query: { AS: '' }, name: { endsWith: () => false } },
       },
       // These tests are about the page's workspace handling, not what the sections render
-      stubs: {
-        GitRepoSourceSection: true, GitRepoTargetSection: true, GitRepoAdvancedSection: true
-      },
+      stubs: { Loading: true, ...stubs },
     },
   });
 
@@ -223,6 +228,86 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
 
       expect(value.spec.clientSecretName).toBeUndefined();
     });
+
+    it('takes the sections off the page until the move is done, then mounts them on its result', async() => {
+      const { wrapper, value } = mountGitRepo({ spec: { clientSecretName: 'git-creds' } });
+      let settle: (v: boolean) => void = () => {};
+
+      mockExists.mockReturnValue(new Promise((resolve) => {
+        settle = resolve;
+      }));
+
+      value.metadata.namespace = 'team-a';
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('[data-testid="gitrepo-moving-workspace"]').exists()).toBe(true);
+      expect(wrapper.findComponent(GitRepoTargetSection).exists()).toBe(false);
+
+      settle(true);
+      await (wrapper.vm as any).workspaceChange;
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="gitrepo-moving-workspace"]').exists()).toBe(false);
+      expect(wrapper.findComponent(GitRepoTargetSection).exists()).toBe(true);
+    });
+
+    it('keeps the Advanced section open when the sections come back', async() => {
+      const { wrapper, value } = mountGitRepo();
+
+      wrapper.findComponent(GitRepoAdvancedSection).vm.$emit('update:expanded', true);
+      await move(wrapper, value, 'team-a');
+      await flushPromises();
+
+      expect(wrapper.findComponent(GitRepoAdvancedSection).props('expanded')).toBe(true);
+    });
+
+    // The pickers reset themselves on a namespace change; mounted during the move, they undid it
+    it('shows the targets the move kept, and a change to them keeps a removed cluster out', async() => {
+      mockRetarget.mockImplementation((store, targets) => Promise.resolve({
+        targets: (targets || []).filter((target: any) => !target.clusterName), removedClusters: ['c-1'], removedClusterGroups: []
+      }));
+      const { wrapper, value } = mountGitRepo({
+        mode:     _CREATE,
+        realMode: _CLONE,
+        spec:     { targets: [{ clusterName: 'c-1' }, { clusterSelector: { matchLabels: { env: 'dev' } } }] },
+        stubs:    {
+          GitRepoSourceSection:   true,
+          GitRepoAdvancedSection: true,
+          RadioGroup:             true,
+          ClusterSelectionFields: true,
+          TargetsList:            true,
+          RcSection:              { template: '<div><slot /></div>' },
+        },
+      });
+
+      await flushPromises();
+      expect((wrapper.findComponent({ name: 'FleetClusterTargets' }).vm as any).selectedClusters).toStrictEqual(['c-1']);
+
+      await move(wrapper, value, 'team-a');
+      await flushPromises();
+
+      const picker = wrapper.findComponent({ name: 'FleetClusterTargets' }).vm as any;
+
+      expect(value.spec.targets).toStrictEqual([{ clusterSelector: { matchLabels: { env: 'dev' } } }]);
+      expect(picker.selectedClusters).toStrictEqual([]);
+
+      picker.selectClusterGroups(['g-1']);
+      await flushPromises();
+
+      expect(value.spec.targets.some((target: any) => target.clusterName === 'c-1')).toBe(false);
+    });
+  });
+
+  it('keeps Save off without a workspace', async() => {
+    const { wrapper, value } = mountGitRepo({ spec: { branch: 'main' } });
+
+    await flushPromises();
+    expect((wrapper.vm as any).validationPassed).toBe(true);
+
+    value.metadata.namespace = '';
+    await wrapper.vm.$nextTick();
+
+    expect((wrapper.vm as any).validationPassed).toBe(false);
   });
 
   describe('when going back to a workspace', () => {

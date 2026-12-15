@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
 import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
+import HelmOpValuesTab from '@shell/components/fleet/HelmOpValuesTab.vue';
 import { RcSection } from '@components/RcSection';
 import { _CREATE, _VIEW } from '@shell/config/query-params';
 
@@ -61,6 +62,25 @@ describe('component: HelmOpAdvancedSection', () => {
     const wrapper = mountSection({ lockedSecrets: ['fleet-appco-auth-x-image-pull-secret'] });
 
     expect(wrapper.findComponent({ name: 'HelmOpAppCoResourcesSection' }).props('lockedSecrets')).toStrictEqual(['fleet-appco-auth-x-image-pull-secret']);
+  });
+
+  it.each([
+    [true, _VIEW, true],
+    [true, _CREATE, false],
+    [false, _VIEW, false],
+  ])('application collection: %p, mode: %p - should hide the values banner: %p', (isSuseAppCollection, mode, hidden) => {
+    const wrapper = mountSection({ isSuseAppCollection, mode });
+
+    expect(wrapper.findComponent(HelmOpValuesTab).props('hideBanner')).toBe(hidden);
+  });
+
+  it('should tell the page when the Advanced section is opened', async() => {
+    const wrapper = mountSection();
+
+    wrapper.findComponent(RcSection).vm.$emit('update:expanded', true);
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.emitted('update:expanded')).toStrictEqual([[true]]);
   });
 
   it.each([true, false])('should open the Advanced section when expanded is %p', (expanded) => {
