@@ -78,7 +78,8 @@ describe('Fleet GitRepo OCI registry and polling interval', { testIsolation: fal
       // Advanced section - a value below the 15s recommended minimum shows a warning
       gitRepoCreatePage.advancedSection().expand();
       gitRepoCreatePage.setPollingInterval(5);
-      gitRepoCreatePage.pollingIntervalMinimumWarning().should('be.visible');
+      // The warning shows above the field, which typing scrolled to the top of the page
+      gitRepoCreatePage.pollingIntervalMinimumWarning().scrollIntoView().should('be.visible');
 
       // Raising it above the minimum clears the warning
       gitRepoCreatePage.setPollingInterval(30);
