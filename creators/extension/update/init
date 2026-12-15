@@ -7,9 +7,8 @@
 // when a target line is given, as in `--update 2.18` — rewrite the chart annotations on every
 // extension and repin the reusable rancher/dashboard workflows to that line's branch.
 //
-// It deliberately does not copy boilerplate over the author's files. An extension's config
-// drifts from the skeleton on purpose, and an update that overwrites it is a worse outcome
-// than one that leaves it alone.
+// It does not copy boilerplate over the author's files: an extension's config drifts from the
+// skeleton on purpose, and overwriting it is a worse outcome than leaving it alone.
 
 const path = require('path');
 const fs = require('fs-extra');

@@ -4,9 +4,7 @@ set -eo pipefail
 # Validates the creators package shipped on a branch: the chart annotations a scaffolded
 # extension is born with, and the branch its reusable workflows point at.
 #
-# This used to hold a full copy of two of those workflow files inline and diff them, which meant
-# every legitimate edit to a workflow had to be made twice and the third pinned workflow was
-# never checked at all. Instead it now runs the branch's *own* generator in --check mode, so the
+# It runs the branch's own generator in --check mode rather than keeping copies to diff, so the
 # branch validates itself against its own branches-metadata.json and there is nothing to keep in
 # step by hand.
 

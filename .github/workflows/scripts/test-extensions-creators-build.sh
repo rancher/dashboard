@@ -64,12 +64,10 @@ validate_tagged_extension_creator() {
 
 # Exercise the update path as it exists in this checkout.
 #
-# This drives the creators in the working tree rather than a published tag, because the update
-# path is what changed and no release-line creators has been published yet. For the same reason
-# it skips the npm dist-tag resolution that `creators/extension/init` does first: @rancher/shell
-# has no `rancher-2.x` tags on npm yet. app/init, pkg/init and update/init each take the Shell
-# version as an argument, so they can be driven directly. What is under test here is what the
-# update writes, not how the version it writes was resolved.
+# Drives the creators in the working tree rather than a published tag, so the update path is
+# tested as it stands in the branch. It skips `creators/extension/init`, and so the npm dist-tag
+# resolution, by calling app/init, pkg/init and update/init with the Shell version directly:
+# what is under test is what the update writes, not how that version was resolved.
 validate_update_path() {
   echo "*** ***************************************** ***"
   echo "*** Verifying the update path in this checkout ***"

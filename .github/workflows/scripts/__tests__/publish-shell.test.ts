@@ -35,7 +35,7 @@ interface Fixture {
 interface Run {
   code: number;
   output: string;
-  /** every command the npm shim was asked to run, in order */
+  /** every command the npm shim was asked to run, plus the generator marker, in order */
   npm: string[];
 }
 
@@ -78,7 +78,9 @@ const makeFixture = (fixture: Fixture = {}): string => {
   // scaffolding template. Neither has any bearing on the tag a publish lands on, and the
   // generator has tests of its own.
   write('shell/scripts/typegen.sh', '#!/usr/bin/env bash\nexit 0\n', 0o755);
-  write('.github/workflows/scripts/generate-creators-annotations.js', '');
+  // records that it ran, so a publish can assert the generator was invoked and in what order
+  write('.github/workflows/scripts/generate-creators-annotations.js',
+    "require('fs').appendFileSync(process.env.NPM_LOG, 'generate-creators-annotations\\n');");
 
   write('package.json', JSON.stringify({ name: 'dashboard', version: '0.0.0' }));
   write('shell/package.json', JSON.stringify({ name: '@rancher/shell', version: shellVersion }));
@@ -173,6 +175,23 @@ describe('publish-shell.sh', () => {
 
       expect(run.code).toStrictEqual(0);
       expect(publishCall(run)).toContain('--tag rancher-2.17');
+    });
+
+    it('bakes the release line into the creators package before publishing it', () => {
+      // the generator writes the dist-tag, chart annotations and workflow pins into the tarball,
+      // so it has to run before npm sees the package, not after
+      const run = publish(makeFixture(), 'creators-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.npm[0]).toStrictEqual('generate-creators-annotations');
+      expect(run.npm.findIndex((c: string) => c.startsWith('publish'))).toBeGreaterThan(0);
+    });
+
+    it('does not run the creators generator when publishing the Shell', () => {
+      const run = publish(makeFixture(), 'shell-pkg-v217.0.0');
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.npm).not.toContain('generate-creators-annotations');
     });
 
     it('publishes the creators package the same way', () => {

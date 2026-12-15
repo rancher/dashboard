@@ -21,6 +21,8 @@ interface Fixture {
   branches?: Record<string, unknown>;
   /** the ref the shipped workflows are currently pinned to */
   pinnedTo?: string;
+  /** a release branch that exists on origin, which is the signal the publish reads */
+  cutBranchOnOrigin?: string;
 }
 
 interface Run {
@@ -41,6 +43,7 @@ const makeFixture = (fixture: Fixture = {}): string => {
     creatorsVersion = '217.0.0',
     branches = { master: { milestone: { version: 'v2.17.0' }, shell: SHELL_217 } },
     pinnedTo = 'master',
+    cutBranchOnOrigin,
   } = fixture;
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'creators-annotations-'));
@@ -77,6 +80,20 @@ const makeFixture = (fixture: Fixture = {}): string => {
   ].join('\n'));
   // a workflow of the extension's own, which must be left alone
   write(`${ WORKFLOWS_REL }/unit-tests.yml`, 'jobs:\n  test:\n    uses: ./.github/workflows/local.yml\n');
+
+  // the generator asks git whether the release branch exists, the same way the publish does
+  const git = (...args: string[]) => execFileSync('git', args, {
+    cwd: root, encoding: 'utf8', stdio: 'pipe'
+  });
+
+  git('init', '-q', '-b', 'master');
+  git('config', 'user.email', 'tests@rancher.invalid');
+  git('config', 'user.name', 'tests');
+  git('commit', '-q', '--allow-empty', '-m', 'fixture');
+
+  if (cutBranchOnOrigin) {
+    git('update-ref', `refs/remotes/origin/${ cutBranchOnOrigin }`, git('rev-parse', 'HEAD').trim());
+  }
 
   // stands in for the fetch of master's branches-metadata.json
   fs.mkdirSync(path.join(root, 'bin'));
@@ -277,6 +294,8 @@ describe('generate-creators-annotations.js', () => {
 
       expect(run.annotations['catalog.cattle.io/ui-shell-version']).toStrictEqual('>= 3.0.0 < 4.0.0');
       expect(run.pins).toStrictEqual(['master']);
+      // the fixture seeds this as `stale`; reading it back is what proves --check wrote nothing
+      expect(run.baked).toStrictEqual({ line: '0.0', branch: 'stale', distTag: 'stale' });
     });
   });
 
@@ -285,13 +304,62 @@ describe('generate-creators-annotations.js', () => {
       // the throwaway version the verdaccio workflows publish, and a pre-scheme creators
       ['99.99.99'],
       ['3.1.1'],
-    ])('leaves the shipped files alone for %p', (creatorsVersion) => {
+    ])('leaves the annotations and pins alone for %p', (creatorsVersion) => {
       const run = generate(makeFixture({ creatorsVersion }));
 
       expect(run.code).toStrictEqual(0);
       expect(run.output).toContain('names no release line');
       expect(run.annotations['catalog.cattle.io/ui-shell-version']).toStrictEqual('>= 3.0.0 < 4.0.0');
       expect(run.pins).toStrictEqual(['master']);
+    });
+
+    it.each([
+      ['99.99.99'],
+      ['3.1.1'],
+    ])('clears the baked dist-tag for %p, so init matches on its own version', (creatorsVersion) => {
+      // `init` trusts this file over its own version. Left at the last real publish's tag, the
+      // local-registry checks would look up that tag on npm and scaffold against the published
+      // Shell instead of the 99.99.99 they just built — and still pass.
+      const run = generate(makeFixture({ creatorsVersion }));
+
+      expect(run.baked).toStrictEqual({ line: null, branch: null, distTag: null });
+    });
+
+    it('fails --check when the baked tag still names a line', () => {
+      const run = generate(makeFixture({ creatorsVersion: '99.99.99' }), ['--check']);
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('still names a release line');
+      expect(run.baked).toStrictEqual({ line: '0.0', branch: 'stale', distTag: 'stale' });
+    });
+  });
+
+  describe('when the branch exists but the metadata has not caught up', () => {
+    it('refuses rather than baking master\'s tag for a line that has been cut', () => {
+      // The publish reads `origin/release-2.17` for its tag while this reads the metadata. If
+      // the metadata change has not merged, the build would publish under the cut line's tag
+      // while claiming master's — so this is checked rather than left to the cut ordering.
+      const root = makeFixture({ cutBranchOnOrigin: 'release-2.17' });
+      const run = generate(root);
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('release-2.17 exists on origin');
+      expect(run.output).toContain('Merge the metadata change');
+    });
+
+    it('is happy once the metadata knows the branch', () => {
+      // an rc on the cut branch, which is the case the two signals could disagree on
+      const run = generate(makeFixture({
+        creatorsVersion:   '217.0.0-rc.1',
+        cutBranchOnOrigin: 'release-2.17',
+        branches:          {
+          master:         { milestone: { version: 'v2.18.0' } },
+          'release-2.17': { shell: SHELL_217 },
+        }
+      }));
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.baked.distTag).toStrictEqual('rancher-2.17-pre-release');
     });
   });
 });

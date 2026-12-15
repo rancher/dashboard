@@ -49,6 +49,15 @@ function fail(message) {
   process.exit(1);
 }
 
+/** Whether a branch exists on origin — the same signal publish-shell.sh reads for its tag. */
+function gitBranchExists(name) {
+  try {
+    return execFileSync('git', ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${ name }`], { stdio: 'pipe' }) !== null;
+  } catch (e) {
+    return false;
+  }
+}
+
 // 'v2.17.0' -> '2.17'
 function milestoneLine(milestone) {
   const match = String(milestone).match(/^v?(\d+\.\d+)/);
@@ -103,26 +112,34 @@ function annotationsFor(shell) {
   };
 }
 
-// Every file this script would rewrite, as { file, before, after }
-function plan(branch, creatorsVersion) {
-  const changes = [];
-
-  // The npm dist-tag this creators build is published under, which is also the tag its matching
-  // Shell carries. It is baked in rather than worked out when an author scaffolds, because from
-  // 2.17 the tag depends on whether the line has been cut — `217.0.0-rc.1` is master's before
-  // the cut and the release branch's after — and an author has no repository to ask. The branch
-  // that owns the line in the metadata is that answer: master still owning it means not yet cut.
+/**
+ * The npm dist-tag this creators build is published under, which is also the tag its matching
+ * Shell carries. It is baked in rather than worked out when an author scaffolds, because from
+ * 2.17 the tag depends on whether the line has been cut — `217.0.0-rc.1` is master's before the
+ * cut and the release branch's after — and an author has no repository to ask.
+ *
+ * A build with no line gets nulls rather than being left alone. Its tag would otherwise keep
+ * whatever the last real publish baked, and `init` trusts this file over its own version: the
+ * local-registry checks publish `99.99.99`, and a stale `latest-pre-release` here would send
+ * them to the published Shell under that tag instead of the one they just built.
+ */
+function bakedChange(line, branchName, creatorsVersion) {
   const baked = {
-    line,
-    branch:  branch.name,
-    distTag: releaseLineTag(creatorsVersion, branch.name !== 'master')
+    line:    line ?? null,
+    branch:  branchName ?? null,
+    distTag: releaseLineTag(creatorsVersion, branchName !== 'master')
   };
 
-  changes.push({
+  return {
     file:   BAKED_LINE,
     before: fs.existsSync(BAKED_LINE) ? fs.readFileSync(BAKED_LINE, 'utf8') : '',
     after:  `${ JSON.stringify(baked, null, 2) }\n`
-  });
+  };
+}
+
+// Every file this script would rewrite, as { file, before, after }
+function plan(branch, creatorsVersion) {
+  const changes = [bakedChange(line, branch.name, creatorsVersion)];
 
   const template = JSON.parse(fs.readFileSync(TEMPLATE, 'utf8'));
 
@@ -164,9 +181,28 @@ const line = releaseLine(creatorsVersion);
 
 if (!line) {
   // The throwaway version used when publishing to a local registry for tests belongs to no
-  // release line. Leave the files alone rather than failing the build around it — a real
-  // publish cannot reach here, because check-package-tag-version.sh rejects the version first.
-  console.log(`creators version ${ creatorsVersion } names no release line, leaving the shipped files as they are`);
+  // release line. The annotations and workflow pins are left alone rather than failing the
+  // build around them — a real publish cannot reach here, because check-package-tag-version.sh
+  // rejects the version first — but the baked tag is still cleared, for the reason on
+  // bakedChange above.
+  const neutral = [bakedChange(null, null, creatorsVersion)].filter(({ before, after }) => before !== after);
+
+  console.log(`creators version ${ creatorsVersion } names no release line, leaving the annotations and pins as they are`);
+
+  if (check) {
+    if (neutral.length) {
+      console.error(`generate-creators-annotations: ${ path.relative(BASE_DIR, BAKED_LINE) } still names a release line, but ${ creatorsVersion } has none`);
+      process.exit(1);
+    }
+
+    process.exit(0);
+  }
+
+  neutral.forEach(({ file, after }) => {
+    fs.writeFileSync(file, after);
+    console.log(`  cleared the baked dist-tag in ${ path.relative(BASE_DIR, file) }`);
+  });
+
   process.exit(0);
 }
 
@@ -174,6 +210,16 @@ const branch = resolveBranch(line, loadMetadata(local));
 
 if (!branch) {
   fail(`branches-metadata.json has no shell block for ${ line }. Add one to "release-${ line }", or to "master" while master is still building that line.`);
+}
+
+// The publish decides a line's npm tag from whether `origin/release-<line>` exists, while this
+// bakes the tag and the workflow pins from whether the metadata knows that branch. They agree
+// so long as the metadata change merges before anything is tagged on the new branch — but that
+// is an ordering convention, and getting it wrong is silent: the publish would push under
+// `rancher-2.17-pre-release` while the tarball claimed `latest-pre-release` and pinned @master.
+// Checked here rather than assumed, because this is the side that can see both.
+if (branch.name === 'master' && gitBranchExists(`release-${ line }`)) {
+  fail(`release-${ line } exists on origin, but branches-metadata.json still has ${ line } owned by master. The publish would tag this build for the cut branch while baking master's tag and workflow pins into it. Merge the metadata change for release-${ line } first.`);
 }
 
 // Catch a half-finished branch cut, where a milestone moved on to the next line but the shell
