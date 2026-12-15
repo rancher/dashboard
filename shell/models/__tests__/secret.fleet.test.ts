@@ -22,9 +22,11 @@ describe('class Secret (seen from Fleet)', () => {
         product: 'fleet', cluster: '_', resource: VIRTUAL_TYPES.FLEET_SECRETS
       }
     });
+    expect(instance.doneOverride).toStrictEqual(instance.listLocation);
   });
 
   it('should be a plain secret elsewhere', () => {
     expect(secret('explorer').isFleetScoped).toBe(false);
+    expect(secret('explorer').doneOverride).toBeUndefined();
   });
 });

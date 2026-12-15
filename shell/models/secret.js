@@ -746,6 +746,13 @@ export default class Secret extends SteveModel {
     return super.parentLocationOverride;
   }
 
+  /**
+   * After a delete from its page, the default would look for a list route named after Fleet's detail route, which doesn't exist
+   */
+  get doneOverride() {
+    return this.isFleetScoped ? this.listLocation : undefined;
+  }
+
   get groupByProject() {
     if (!this.isProjectScoped) {
       return undefined;
