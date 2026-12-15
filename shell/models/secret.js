@@ -38,6 +38,22 @@ export const TYPES = {
 const certExpiringPeriod = 1000 * 60 * 60 * 24 * 8;
 
 /**
+ * A secret's page in Continuous Delivery > Secrets
+ */
+export function fleetSecretLocation(namespace, name) {
+  return {
+    name:   `c-cluster-product-${ VIRTUAL_TYPES.FLEET_SECRETS }-namespace-id`,
+    params: {
+      product:  FLEET_PRODUCT,
+      cluster:  BLANK_CLUSTER,
+      namespace,
+      resource: VIRTUAL_TYPES.FLEET_SECRETS,
+      id:       name,
+    }
+  };
+}
+
+/**
  * Project Scoped Secret Information
  *
  * There's lots of different weirdnesses with these.
@@ -666,16 +682,7 @@ export default class Secret extends SteveModel {
 
   get detailLocation() {
     if (this.isFleetScoped) {
-      return {
-        name:   `c-cluster-product-${ VIRTUAL_TYPES.FLEET_SECRETS }-namespace-id`,
-        params: {
-          product:   FLEET_PRODUCT,
-          cluster:   BLANK_CLUSTER,
-          namespace: this.metadata?.namespace,
-          resource:  VIRTUAL_TYPES.FLEET_SECRETS,
-          id:        this.metadata?.name,
-        }
-      };
+      return fleetSecretLocation(this.metadata?.namespace, this.metadata?.name);
     }
 
     if (this.isProjectScoped) {

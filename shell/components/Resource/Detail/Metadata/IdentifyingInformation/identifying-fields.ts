@@ -179,6 +179,7 @@ export const useResourceDetails = (resource: any): undefined | ComputedRef<Row[]
           label:         detail.label,
           value:         detail.content,
           valueOverride: extractValueOverride(detail),
+          to:            detail.to,
           dataTestid:    detail.dataTestid
         };
       });
