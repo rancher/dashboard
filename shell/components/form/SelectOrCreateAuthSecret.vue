@@ -284,6 +284,9 @@ export default {
       this.publicKey = this.preSelect?.publicKey || '';
       this.privateKey = this.preSelect?.privateKey || '';
       this.sshKnownHosts = this.preSelect?.sshKnownHosts || '';
+      this.githubAppId = this.preSelect?.githubAppId || '';
+      this.githubAppInstallationId = this.preSelect?.githubAppInstallationId || '';
+      this.githubAppPrivateKey = this.preSelect?.githubAppPrivateKey || '';
     }
 
     this.updateSelectedFromValue();

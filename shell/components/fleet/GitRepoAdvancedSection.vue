@@ -66,6 +66,7 @@ defineProps({
 
 const emit = defineEmits([
   'update:expanded',
+  'oci-default',
   'update:auth',
   'update:cached-auth',
   'update:correct-drift',
@@ -251,6 +252,7 @@ const { t } = useI18n(store);
             :workspace="value.metadata.namespace"
             :mode="mode"
             @update:value="value.spec.ociRegistrySecret=$event"
+            @default="emit('oci-default', $event)"
           />
         </div>
       </div>

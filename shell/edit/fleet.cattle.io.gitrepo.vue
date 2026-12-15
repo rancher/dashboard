@@ -114,7 +114,7 @@ export default {
         },
       ],
       touched:             null,
-      // What the workspace's Policy filled in, so moving workspace swaps it for the new one's
+      // What the workspace filled in (its Policy's credential, its default OCI storage secret), so moving workspace swaps it for the new one's
       policyDefaults:      {},
       workspaceNotice:     '',
       workspaceChange:     null,
@@ -148,7 +148,7 @@ export default {
     },
 
     validationPassed() {
-      return this.fvFormIsValid && !!this.refValue && !!this.value.metadata?.namespace;
+      return this.fvFormIsValid && !!this.refValue && !!this.value.metadata?.namespace && !this.movingWorkspace;
     },
 
     isTls() {
@@ -194,7 +194,8 @@ export default {
 
         this.movingWorkspace = true;
         this.workspaceChange = move;
-        move.finally(() => {
+        // A failed move fails the save, which waits for it; the sections come back either way
+        move.catch(() => {}).finally(() => {
           if (this.workspaceChange === move) {
             this.movingWorkspace = false;
           }
@@ -238,7 +239,7 @@ export default {
 
       if (clientSecretName) {
         set(this.value.spec, 'clientSecretName', clientSecretName);
-        this.policyDefaults = { clientSecretName };
+        this.policyDefaults = { ...this.policyDefaults, clientSecretName };
       }
     },
 
@@ -320,6 +321,10 @@ export default {
       const untouched = sameReference(current, last[field]) || (!!filledIn && current === filledIn);
 
       return untouched ? clone(original[field]) : current;
+    },
+
+    ociDefaultFilled(name) {
+      this.policyDefaults = { ...this.policyDefaults, ociRegistrySecret: name };
     },
 
     updatePaths(value) {
@@ -642,6 +647,7 @@ export default {
           :register-before-hook="registerBeforeHook"
           @update:auth="updateAuth($event.value, $event.key)"
           @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
+          @oci-default="ociDefaultFilled"
           @update:correct-drift="correctDriftEnabled = $event"
           @update:polling-enabled="enablePolling"
           @update:polling-interval="updatePollingInterval"
