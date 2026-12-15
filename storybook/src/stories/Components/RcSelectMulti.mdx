@@ -5,31 +5,35 @@ import * as RcSelectMultiStories from './RcSelectMulti.stories';
 
 # RcSelectMulti
 
-`RcSelectMulti` chooses any number of values from a list of options. It's laid out like [RcSelect](?path=/docs/stories-components-rcselect--docs) and takes the same options. Each selected value shows as a token with a button to remove it.
+`RcSelectMulti` selects any number of values from a list of options. It is laid out like [RcSelect](?path=/docs/stories-components-rcselect--docs) and takes the same options. Each selected value shows as a token with a remove button. Use it when multiple values can be chosen; for a single value, use [RcSelect](?path=/docs/stories-components-rcselect--docs).
 
 <Canvas of={RcSelectMultiStories.Default} />
 
 <Controls of={RcSelectMultiStories.Default} />
 
-## Values
+## Options and values
 
-`v-model` is an array of option values, in the order they were selected, so a new value appears at the end. A value with no matching option still shows, as its raw value, so a value saved earlier isn't dropped when the options change. A selected option that is `disabled` has no remove button and can't be unchecked.
+`v-model` is an array of option values in the order they were selected, so each new value appears at the end. A value with no matching option still shows as its raw value, so a previously saved value is not dropped when the options change. A selected option that is `disabled` has no remove button and cannot be unchecked.
 
-## One line or wrap
+## Layout
 
-By default the field keeps one line. Tokens that don't fit are counted by "+N more", which opens a popover listing them, each with its own remove button. Use this where height is limited.
+By default, the field keeps one line. Tokens that do not fit are counted by "+N more", which opens a popover below it listing those values, each with a remove button. Use this layout where height is limited.
 
-Set `wrap` to let the tokens wrap onto more lines and the field grow:
+Set `wrap` to let tokens wrap onto more lines and the field grow:
 
 <Canvas of={RcSelectMultiStories.Wrap} />
 
 ## Sizes
 
+Match the size to the density of the form. The field and tokens scale; the list keeps one size.
+
 <Canvas of={RcSelectMultiStories.Sizes} />
 
 ## States
 
-In view mode the tokens wrap and have no remove buttons. The design has no view mode for this select yet, so this is a proposal for review.
+Supports edit, disabled, and view modes. In disabled state, "+N more" still opens the popover, without remove buttons. In view mode, tokens always wrap and have no remove buttons (a proposal for review until the design covers view mode).
+
+Mode and disabled state usually come from an enclosing [RcFieldGroup](?path=/docs/stories-components-rcfieldgroup--docs) rather than from each select. A prop set on the select takes precedence.
 
 <Canvas of={RcSelectMultiStories.AllStates} />
 
@@ -37,45 +41,65 @@ In view mode the tokens wrap and have no remove buttons. The design has no view 
 
 ## Validation
 
+`validation-message` appears under the select, above the helper text. A status of `error` sets `aria-invalid` on the select. Validation messages are hidden in view mode.
+
 <Canvas of={RcSelectMultiStories.Validation} />
 
 ## With vee-validate
 
-Give a select a `name` inside `useForm`. The value is an array, so a schema such as `z.array(z.string()).min(1)` requires at least one value.
+Pass `name` inside `useForm`. Because the value is an array, a schema such as `z.array(z.string()).min(1)` requires at least one value.
 
 <Canvas of={RcSelectMultiStories.WithVeeValidate} />
 
 ## Attributes and events
 
-Attributes other than `class` and `style` go to the combobox element. `class` and `style` go on the field.
+Attributes other than `class` and `style` fall through to the combobox element. `class` and `style` apply to the field.
 
 | Emitted | When |
-|---|---|
-| `update:modelValue` | An option was checked or unchecked, a token was removed, or the value was reset. |
-| `remove` | A token's remove button removed its value. |
-| `reset` | The Reset link restored `reset-value`. |
+| --- | --- |
+| `update:modelValue` | An option is checked or unchecked, a token is removed, or the value is reset. |
+| `remove` | A token's remove button removes its value. |
+| `reset` | The Reset link restores `reset-value`. |
 
 A template ref exposes `focus()` and `blur()`.
 
 ## Accessibility
 
-`RcSelectMulti` follows the [select-only combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/) for focus and opening, and the [listbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) for multiple selection. The focus stays on the field while the list is open, and the field is the only Tab stop.
+`RcSelectMulti` follows the [select-only combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/) for focus and opening, and the [listbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) for multiple selection. Focus stays on the combobox while the list is open, and the combobox is the only Tab stop.
+
+### Keyboard
 
 | Key | Closed | Open |
-|---|---|---|
+| --- | --- | --- |
 | Down, Enter, Space | Opens the list at the first selected option | Down moves to the next option. Enter and Space check or uncheck it; the list stays open |
 | Up | Opens the list at the first option | Moves to the previous option |
 | Shift + Down, Shift + Up | | Moves to the next or previous option and checks or unchecks it |
 | Home, End | Opens the list at the first or last option | Moves to the first or last option |
 | Page Up, Page Down | | Moves ten options |
 | A letter | Opens the list at the next option starting with it | Moves to the next option starting with it |
-| Escape, Alt + Up | | Closes. A drawer or modal around the select stays open |
-| Tab | Moves on | Closes and moves on |
+| Escape, Alt + Up | | Closes the list. An enclosing drawer or modal stays open |
+| Tab | Moves focus on | Closes the list and moves focus on |
 
-Each check or uncheck changes the value at once, so closing the list never changes it.
+Each toggle changes the value immediately; Escape, Alt + Up, Tab, and moving focus away only close the list.
 
-The token remove buttons and "+N more" are not in the Tab order: keyboard users uncheck values in the list, which shows every selected value. Screen readers read the selected labels as the field's value, or a count above five values, and announce a removed value.
+Token remove buttons and the "+N more" button have `tabindex` `-1`; keyboard users uncheck values in the list, which shows every selected value.
 
-Give every select a label. Where the context makes a visible label redundant, give it an `aria-label` instead:
+Opening the "+N more" popover moves focus to the first remove button, and those remove buttons are Tab stops. Removing a value focuses the next remove button, or the combobox when none remain. Escape closes the popover and returns focus to the combobox.
+
+### Mouse and pointer
+
+Clicking the field opens or closes the list. Clicking an option checks or unchecks it; the list stays open and focus stays on the combobox. Clicking outside closes the list without changing the value.
+
+Clicking a token's remove button removes its value and moves focus to the combobox. Clicking "+N more" opens the popover below it; clicking outside closes it.
+
+### Screen readers
+
+The listbox has `aria-multiselectable="true"`. Options use `aria-checked` (`true` or `false`), never `aria-selected`.
+
+The combobox's accessible value is the selected labels, comma separated, or a count ("6 selected") above five values. Removing a token announces `<label> removed` through a polite live region.
+
+### Labeling
+
+Give every select a label. Where context makes a visible label redundant, provide an `aria-label` instead:
 
 <Canvas of={RcSelectMultiStories.WithoutVisibleLabel} />
