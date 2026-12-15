@@ -52,6 +52,25 @@ export default {
       type:     Boolean,
       required: true,
     }
+  },
+
+  data() {
+    return {
+      mirrorsValid: true,
+      configsValid: true,
+    };
+  },
+
+  methods: {
+    onMirrorsValidationChanged(valid) {
+      this.mirrorsValid = valid;
+      this.$emit('registry-validation-changed', this.mirrorsValid && this.configsValid);
+    },
+
+    onConfigsValidationChanged(valid) {
+      this.configsValid = valid;
+      this.$emit('registry-validation-changed', this.mirrorsValid && this.configsValid);
+    },
   }
 };
 </script>
@@ -93,6 +112,7 @@ export default {
           class="mt-20"
           :mode="mode"
           @update:value="$emit('input', $event)"
+          @validation-changed="onMirrorsValidationChanged"
         />
         <RegistryConfigs
           :value="value"
@@ -101,7 +121,7 @@ export default {
           :cluster-register-before-hook="registerBeforeHook"
           @update:value="$emit('input', $event)"
           @updateConfigs="$emit('update-configs-changed', $event)"
-          @validation-changed="$emit('registry-validation-changed', $event)"
+          @validation-changed="onConfigsValidationChanged"
         />
       </AdvancedSection>
     </div>
