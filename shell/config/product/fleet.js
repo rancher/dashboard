@@ -108,7 +108,10 @@ export function init(store) {
     exact:      false,
   });
 
-  configureType(VIRTUAL_TYPES.FLEET_SECRETS, { showListMasthead: false, resource: SECRET });
+  // subTypes: the nav counts the workspace's secrets, as the list shows them
+  configureType(VIRTUAL_TYPES.FLEET_SECRETS, {
+    showListMasthead: false, resource: SECRET, subTypes: [SECRET]
+  });
 
   basicType([
     FLEET.DASHBOARD,
