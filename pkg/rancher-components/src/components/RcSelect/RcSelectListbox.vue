@@ -36,9 +36,10 @@ const props = defineProps<{
    */
   label?: string;
   /**
-   * Lets more than one option be selected. Otherwise selection follows the
-   * active option, as the WAI-ARIA select-only combobox pattern describes,
-   * and `selected` only draws the check.
+   * Lets more than one option be selected, marked with `aria-checked`.
+   * Otherwise `aria-selected` follows the active option, as the WAI-ARIA
+   * select-only combobox pattern describes, and `selected` only draws the
+   * check.
    */
   multiselectable?: boolean;
 }>();
@@ -51,7 +52,11 @@ const emit = defineEmits<{
 
 const isSelected = (option: RcSelectOption) => props.selected.includes(option.value);
 
-const ariaSelected = (option: RcSelectOption, index: number) => (props.multiselectable ? isSelected(option) : index === props.activeIndex);
+// APG recommends aria-checked for multiple selection and says not to mix it with
+// aria-selected in one list. If screen readers don't announce aria-checked on
+// the active descendant, fall back to aria-selected for checked options.
+const ariaSelected = (index: number) => (props.multiselectable ? undefined : index === props.activeIndex);
+const ariaChecked = (option: RcSelectOption) => (props.multiselectable ? isSelected(option) : undefined);
 </script>
 
 <template>
@@ -74,7 +79,8 @@ const ariaSelected = (option: RcSelectOption, index: number) => (props.multisele
         'rc-select-option-active': index === props.activeIndex,
         'rc-select-option-selected': isSelected(option),
       }"
-      :aria-selected="ariaSelected(option, index)"
+      :aria-selected="ariaSelected(index)"
+      :aria-checked="ariaChecked(option)"
       :aria-disabled="option.disabled || undefined"
       @click="!option.disabled && emit('choose', index)"
     >

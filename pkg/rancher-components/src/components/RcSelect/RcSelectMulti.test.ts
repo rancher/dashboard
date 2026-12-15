@@ -1,0 +1,481 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import RcSelectMulti from './RcSelectMulti.vue';
+import RcSelectListbox from './RcSelectListbox.vue';
+import type { RcSelectOption, RcSelectOptionValue } from './types';
+
+const OPTIONS: RcSelectOption[] = [
+  { label: 'Apple', value: 'apple' },
+  {
+    label: 'Banana', value: 'banana', disabled: true
+  },
+  { label: 'Blueberry', value: 'blueberry' },
+  { label: 'Cherry', value: 'cherry' },
+];
+
+let wrapper: ReturnType<typeof mount>;
+
+/**
+ * Mounts a select whose v-model updates its own prop, as a parent would.
+ */
+const mountSelect = (props: Record<string, unknown> = {}, { attrs }: { attrs?: Record<string, unknown> } = {}) => {
+  wrapper = mount(RcSelectMulti, {
+    attachTo: document.body,
+    attrs,
+    props:    {
+      options:               OPTIONS,
+      label:                 'Fruit',
+      'onUpdate:modelValue': (value: RcSelectOptionValue[] | undefined) => wrapper.setProps({ modelValue: value }),
+      ...props,
+    },
+  });
+
+  return wrapper;
+};
+
+const combobox = () => wrapper.find('[role="combobox"]');
+
+// floating-vue attaches the list to the document only while it is shown, after a tick
+const press = async(key: string, init: KeyboardEventInit = {}) => {
+  await combobox().trigger('keydown', { key, ...init });
+  await flushPromises();
+};
+
+const openList = async() => {
+  await combobox().trigger('click');
+  await flushPromises();
+};
+
+const options = () => wrapper.findComponent(RcSelectListbox).findAll('[role="option"]');
+
+const activeOption = () => document.getElementById(combobox().attributes('aria-activedescendant') || '')?.textContent?.trim();
+
+const tokenLabels = () => wrapper.findAll('.rc-select-multi-tokens .rc-select-multi-token-label').map((label) => label.text());
+
+const lastValue = () => wrapper.emitted<RcSelectOptionValue[][]>('update:modelValue')?.at(-1)?.[0];
+
+describe('component: RcSelectMulti', () => {
+  afterEach(() => {
+    wrapper?.unmount();
+  });
+
+  describe('tokens', () => {
+    it('shows a token for each value, in the order they were selected', () => {
+      mountSelect({ modelValue: ['cherry', 'apple'] });
+
+      expect(tokenLabels()).toStrictEqual(['Cherry', 'Apple']);
+    });
+
+    it('shows a value with no option as its raw value', () => {
+      mountSelect({ modelValue: ['durian'] });
+
+      expect(tokenLabels()).toStrictEqual(['durian']);
+    });
+
+    it('shows the placeholder while nothing is selected', () => {
+      mountSelect({ placeholder: 'Pick fruit' });
+
+      expect(combobox().text()).toStrictEqual('Pick fruit');
+    });
+
+    it('names each remove button after its value', () => {
+      mountSelect({ modelValue: ['apple'] });
+
+      expect(wrapper.find('.rc-select-multi-token-remove').attributes('aria-label')).toStrictEqual('%component.rcSelectMulti.remove%');
+    });
+
+    it('keeps the remove buttons out of the Tab order', () => {
+      mountSelect({ modelValue: ['apple', 'cherry'] });
+
+      expect(wrapper.findAll('.rc-select-multi-token-remove').map((button) => button.attributes('tabindex'))).toStrictEqual(['-1', '-1']);
+    });
+
+    it('has no remove button for a disabled option', () => {
+      mountSelect({ modelValue: ['banana', 'apple'] });
+
+      expect(wrapper.findAll('.rc-select-multi-token').map((token) => token.find('.rc-select-multi-token-remove').exists())).toStrictEqual([false, true]);
+    });
+  });
+
+  describe('removing a token', () => {
+    it('removes its value', async() => {
+      mountSelect({ modelValue: ['apple', 'cherry'] });
+
+      await wrapper.find('.rc-select-multi-token-remove').trigger('click');
+
+      expect([lastValue(), wrapper.emitted('remove')]).toStrictEqual([['cherry'], [['apple']]]);
+    });
+
+    it('moves the focus to the combobox', async() => {
+      mountSelect({ modelValue: ['apple', 'cherry'] });
+
+      await wrapper.find('.rc-select-multi-token-remove').trigger('click');
+      await flushPromises();
+
+      expect(document.activeElement).toBe(combobox().element);
+    });
+
+    it('announces the removed value', async() => {
+      mountSelect({ modelValue: ['apple'] });
+
+      await wrapper.find('.rc-select-multi-token-remove').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.find('[aria-live="polite"].rc-sr-only').text()).toStrictEqual('%component.rcSelectMulti.removed%');
+    });
+  });
+
+  describe('accessibility', () => {
+    it('labels the combobox with the field label', () => {
+      mountSelect();
+
+      expect(wrapper.find('label').attributes('for')).toStrictEqual(combobox().attributes('id'));
+    });
+
+    it('nests no buttons in the combobox', () => {
+      mountSelect({ modelValue: ['apple', 'cherry'] });
+
+      expect(combobox().find('button').exists()).toBe(false);
+    });
+
+    it('reads the selected labels as the value', () => {
+      mountSelect({ modelValue: ['cherry', 'apple'] });
+
+      expect(combobox().text()).toStrictEqual('Cherry, Apple');
+    });
+
+    it('reads a count when more than five values are selected', () => {
+      const many = Array.from({ length: 6 }, (_, index) => ({ label: `Option ${ index }`, value: index }));
+
+      mountSelect({ options: many, modelValue: many.map((option) => option.value) });
+
+      expect(combobox().text()).toStrictEqual('%component.rcSelectMulti.summary%');
+    });
+
+    it('marks the listbox multiselectable', async() => {
+      mountSelect();
+      await openList();
+
+      expect(wrapper.findComponent(RcSelectListbox).find('[role="listbox"]').attributes('aria-multiselectable')).toStrictEqual('true');
+    });
+
+    it('checks the selected options', async() => {
+      mountSelect({ modelValue: ['cherry'] });
+      await openList();
+
+      expect(options().map((option) => option.attributes('aria-checked'))).toStrictEqual(['false', 'false', 'false', 'true']);
+    });
+
+    it('controls nothing while closed', () => {
+      mountSelect();
+
+      expect(combobox().attributes('aria-controls')).toBeUndefined();
+    });
+
+    it('keeps the field description after the list opens and closes', async() => {
+      mountSelect({ helperText: 'Pick some' });
+      const describedby = combobox().attributes('aria-describedby');
+
+      await press('ArrowDown');
+      await press('Escape');
+
+      expect(combobox().attributes('aria-describedby')).toStrictEqual(describedby);
+    });
+
+    it.each([
+      ['required', { required: true }, 'aria-required'],
+      ['invalid', { validationMessage: 'Required' }, 'aria-invalid'],
+    ])('is marked %s', (_, props, attribute) => {
+      mountSelect(props);
+
+      expect(combobox().attributes(attribute)).toStrictEqual('true');
+    });
+  });
+
+  describe('opening from the keyboard', () => {
+    it.each([
+      ['ArrowDown'],
+      ['Enter'],
+      [' '],
+    ])('opens on %p at the first selected option', async(key) => {
+      mountSelect({ modelValue: ['cherry', 'blueberry'] });
+
+      await press(key);
+
+      expect([combobox().attributes('aria-expanded'), activeOption()]).toStrictEqual(['true', 'Blueberry']);
+    });
+
+    it('opens at the first option when nothing is selected', async() => {
+      mountSelect();
+
+      await press('ArrowDown');
+
+      expect(activeOption()).toStrictEqual('Apple');
+    });
+
+    it.each([
+      ['ArrowUp', 'Apple'],
+      ['Home', 'Apple'],
+      ['End', 'Cherry'],
+    ])('opens on %p at the first or last option', async(key, expected) => {
+      mountSelect({ modelValue: ['blueberry'] });
+
+      await press(key);
+
+      expect(activeOption()).toStrictEqual(expected);
+    });
+
+    it('opens at a typed option without changing the value', async() => {
+      mountSelect();
+
+      await press('c');
+
+      expect([activeOption(), wrapper.emitted('update:modelValue')]).toStrictEqual(['Cherry', undefined]);
+    });
+  });
+
+  describe('when open', () => {
+    it.each([
+      ['Enter'],
+      [' '],
+    ])('checks the active option on %p and stays open', async(key) => {
+      mountSelect({ modelValue: ['cherry'] });
+
+      await press('Home');
+      await press(key);
+
+      expect([lastValue(), combobox().attributes('aria-expanded')]).toStrictEqual([['cherry', 'apple'], 'true']);
+    });
+
+    it('unchecks a checked option', async() => {
+      mountSelect({ modelValue: ['apple', 'cherry'] });
+
+      await press('Home');
+      await press(' ');
+
+      expect(lastValue()).toStrictEqual(['cherry']);
+    });
+
+    it('does not check a disabled option', async() => {
+      mountSelect();
+
+      await press('Home');
+      await options()[1].trigger('click');
+
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    });
+
+    it('moves past disabled options', async() => {
+      mountSelect();
+
+      await press('Home');
+      await press('ArrowDown');
+
+      expect(activeOption()).toStrictEqual('Blueberry');
+    });
+
+    it.each([
+      ['ArrowDown', 'Home', ['blueberry']],
+      ['ArrowUp', 'End', ['blueberry']],
+    ])('moves and checks on Shift + %p', async(key, start, expected) => {
+      mountSelect();
+
+      await press(start);
+      await press(key, { shiftKey: true });
+
+      expect(lastValue()).toStrictEqual(expected);
+    });
+
+    it('does not toggle on Shift + ArrowDown at the last option', async() => {
+      mountSelect({ modelValue: ['cherry'] });
+
+      await press('End');
+      await press('ArrowDown', { shiftKey: true });
+
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    });
+
+    it.each([
+      ['Escape', {}],
+      ['ArrowUp', { altKey: true }],
+      ['Tab', {}],
+    ])('closes on %p without changing the value', async(key, init) => {
+      mountSelect({ modelValue: ['cherry'] });
+
+      await press('Home');
+      await press(key, init);
+
+      expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([undefined, 'false']);
+    });
+
+    it('closes without changing the value when the focus leaves', async() => {
+      mountSelect({ modelValue: ['cherry'] });
+
+      await press('Home');
+      await combobox().trigger('blur');
+
+      expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([undefined, 'false']);
+    });
+
+    it('keeps Escape from reaching a drawer or modal around it', async() => {
+      mountSelect();
+      const listener = jest.fn();
+
+      await press('ArrowDown');
+      document.addEventListener('keydown', listener);
+      await press('Escape');
+      document.removeEventListener('keydown', listener);
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('pointer', () => {
+    it('opens on click', async() => {
+      mountSelect();
+
+      await openList();
+
+      expect(combobox().attributes('aria-expanded')).toStrictEqual('true');
+    });
+
+    it('checks a clicked option and stays open', async() => {
+      mountSelect({ modelValue: ['apple'] });
+
+      await openList();
+      await options()[3].trigger('click');
+
+      expect([lastValue(), combobox().attributes('aria-expanded')]).toStrictEqual([['apple', 'cherry'], 'true']);
+    });
+  });
+
+  describe('"+N more"', () => {
+    const widths = (line: number, token: number, more: number) => {
+      jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function(this: HTMLElement) {
+        return this.classList.contains('rc-select-multi-line') ? line : 0;
+      });
+      jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function(this: HTMLElement) {
+        if (this.classList.contains('rc-select-multi-more-ghost')) {
+          return more;
+        }
+
+        return this.classList.contains('rc-select-multi-token') ? token : 0;
+      });
+    };
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    const visibleTokens = () => wrapper.findAll('.rc-select-multi-tokens .rc-select-multi-token:not(.rc-select-multi-token-hidden)').map((token) => token.text());
+
+    it('shows every token when they fit', async() => {
+      widths(400, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'] });
+      await flushPromises();
+
+      expect([visibleTokens(), wrapper.find('.rc-select-multi-more:not(.rc-select-multi-more-ghost)').exists()]).toStrictEqual([['Apple', 'Blueberry', 'Cherry'], false]);
+    });
+
+    it('hides the tokens that do not fit beside it', async() => {
+      // 50 + 3 + 50 + 3 + 40 = 146 fits; a third token would not leave room
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'] });
+      await flushPromises();
+
+      expect(visibleTokens()).toStrictEqual(['Apple', 'Blueberry']);
+    });
+
+    it('always shows the first token', async() => {
+      widths(30, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry'] });
+      await flushPromises();
+
+      expect(visibleTokens()).toStrictEqual(['Apple']);
+    });
+
+    it('shows every token when wrapping', async() => {
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'], wrap: true });
+      await flushPromises();
+
+      expect(visibleTokens()).toStrictEqual(['Apple', 'Blueberry', 'Cherry']);
+    });
+
+    it('lists the hidden values in a popover', async() => {
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'] });
+      await flushPromises();
+
+      await wrapper.find('button.rc-select-multi-more').trigger('click');
+      await flushPromises();
+
+      expect([wrapper.find('button.rc-select-multi-more').attributes('aria-expanded'), Array.from(document.querySelectorAll('.rc-select-multi-more-list .rc-select-multi-token-label')).map((label) => label.textContent)]).toStrictEqual(['true', ['Cherry']]);
+    });
+
+    it('closes the popover on Escape and returns the focus', async() => {
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'] });
+      await flushPromises();
+      await wrapper.find('button.rc-select-multi-more').trigger('click');
+      await flushPromises();
+
+      document.querySelector('.rc-select-multi-more-list')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await flushPromises();
+
+      expect([wrapper.find('button.rc-select-multi-more').attributes('aria-expanded'), document.activeElement]).toStrictEqual(['false', combobox().element]);
+    });
+  });
+
+  describe('reset', () => {
+    it('shows no Reset link while the value holds the reset values in any order', () => {
+      mountSelect({ modelValue: ['cherry', 'apple'], resetValue: ['apple', 'cherry'] });
+
+      expect(wrapper.find('.rc-field-reset').exists()).toBe(false);
+    });
+
+    it('restores the reset values and moves the focus to the combobox', async() => {
+      mountSelect({ modelValue: ['blueberry'], resetValue: ['apple'] });
+
+      await wrapper.find('.rc-field-reset').trigger('click');
+      await flushPromises();
+
+      expect([lastValue(), document.activeElement]).toStrictEqual([['apple'], combobox().element]);
+    });
+  });
+
+  describe('disabled', () => {
+    it('disables the combobox', () => {
+      mountSelect({ disabled: true });
+
+      expect(combobox().attributes('disabled')).toStrictEqual('');
+    });
+
+    it('has no remove buttons', () => {
+      mountSelect({ disabled: true, modelValue: ['apple'] });
+
+      expect(wrapper.find('.rc-select-multi-token-remove').exists()).toBe(false);
+    });
+  });
+
+  describe('view mode', () => {
+    it('shows the values as tokens without a combobox', () => {
+      mountSelect({ mode: 'view', modelValue: ['apple', 'cherry'] });
+
+      expect([tokenLabels(), wrapper.find('[role="combobox"]').exists(), wrapper.find('.rc-select-multi-token-remove').exists()]).toStrictEqual([['Apple', 'Cherry'], false, false]);
+    });
+
+    it('shows a dash when nothing is selected', () => {
+      mountSelect({ mode: 'view' });
+
+      expect(wrapper.find('.rc-field-box').text()).toStrictEqual('—');
+    });
+  });
+
+  describe('attributes', () => {
+    it('passes attributes to the combobox', () => {
+      mountSelect({}, { attrs: { 'data-testid': 'fruit' } });
+
+      expect(combobox().attributes('data-testid')).toStrictEqual('fruit');
+    });
+  });
+});

@@ -254,7 +254,9 @@ const tooltipSize = computed(() => (props.size === 'small' ? 'small' : 'medium')
   align-items: center;
   gap: var(--rc-field-gap);
   box-sizing: border-box;
-  height: var(--rc-field-height);
+  // A control whose content wraps, such as a multiple select's tokens, sets this to `auto`
+  height: var(--rc-field-box-height, var(--rc-field-height));
+  min-height: var(--rc-field-height);
   padding: 0 var(--rc-field-padding-x);
   border: 1px solid var(--input-border);
   border-radius: var(--border-radius, 4px);

@@ -45,12 +45,32 @@ describe('component: RcSelectListbox', () => {
     expect(selectedStates(wrapper)).toStrictEqual(['false', 'false', 'true']);
   });
 
-  it('selects the selected values when multiselectable', () => {
+  it('marks the listbox multiselectable', () => {
+    const wrapper = mountListbox({ multiselectable: true });
+
+    expect(wrapper.find('[role="listbox"]').attributes('aria-multiselectable')).toStrictEqual('true');
+  });
+
+  it('checks the selected values when multiselectable', () => {
     const wrapper = mountListbox({
       selected: ['apple', 'cherry'], activeIndex: 0, multiselectable: true
     });
 
-    expect([wrapper.find('[role="listbox"]').attributes('aria-multiselectable'), selectedStates(wrapper)]).toStrictEqual(['true', ['true', 'false', 'true']]);
+    expect(wrapper.findAll('[role="option"]').map((option) => option.attributes('aria-checked'))).toStrictEqual(['true', 'false', 'true']);
+  });
+
+  it('does not mix aria-selected with aria-checked when multiselectable', () => {
+    const wrapper = mountListbox({
+      selected: ['apple'], activeIndex: 0, multiselectable: true
+    });
+
+    expect(selectedStates(wrapper)).toStrictEqual([undefined, undefined, undefined]);
+  });
+
+  it('sets no aria-checked when single select', () => {
+    const wrapper = mountListbox({ selected: ['apple'], activeIndex: 0 });
+
+    expect(wrapper.findAll('[role="option"]').map((option) => option.attributes('aria-checked'))).toStrictEqual([undefined, undefined, undefined]);
   });
 
   it('checks the selected values', () => {

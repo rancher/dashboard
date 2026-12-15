@@ -33,6 +33,7 @@ import { useFieldValidation } from '@components/RcField/useFieldValidation';
 import RcIcon from '@components/RcIcon/RcIcon.vue';
 import RcInputAction from '@components/RcInput/RcInputAction.vue';
 import RcSelectListbox from './RcSelectListbox.vue';
+import RcSelectPopper from './RcSelectPopper.vue';
 import { PAGE_STEP, useListbox } from './useListbox';
 import type { RcSelectExpose, RcSelectProps, RcSelectValue } from './types';
 
@@ -363,32 +364,20 @@ defineExpose<RcSelectExpose>({
           />
         </span>
 
-        <!-- floating-vue sets, then removes, aria-describedby on the elements in its default slot.
-             The combobox is a reference node instead, so it keeps the field's description. -->
-        <v-dropdown
-          class="rc-select-popper-anchor"
-          no-auto-focus
-          :triggers="[]"
+        <rc-select-popper
           :shown="open && !disabled"
-          :auto-hide="false"
-          :distance="4"
           :reference-node="fieldBox"
-          :auto-size="true"
-          placement="bottom-start"
-          popper-class="rc-select-popper"
         >
-          <template #popper>
-            <rc-select-listbox
-              :id="listbox.listboxId"
-              :option-id="listbox.optionId"
-              :options="props.options"
-              :selected="[model]"
-              :active-index="listbox.activeIndex.value"
-              :label="props.label"
-              @choose="choose"
-            />
-          </template>
-        </v-dropdown>
+          <rc-select-listbox
+            :id="listbox.listboxId"
+            :option-id="listbox.optionId"
+            :options="props.options"
+            :selected="[model]"
+            :active-index="listbox.activeIndex.value"
+            :label="props.label"
+            @choose="choose"
+          />
+        </rc-select-popper>
       </template>
     </template>
   </rc-field>
@@ -482,10 +471,6 @@ defineExpose<RcSelectExpose>({
   visibility: hidden;
 }
 
-.rc-select-popper-anchor {
-  display: contents;
-}
-
 .rc-sr-only {
   position: absolute;
   width: 1px;
@@ -496,26 +481,3 @@ defineExpose<RcSelectExpose>({
 }
 </style>
 
-<style lang="scss">
-// floating-vue teleports the popper to <body>, out of this component's scope.
-// Its theme and the shell's global popper rule draw a padded, bordered box and
-// an arrow; the listbox draws the menu itself, so the popper only positions it.
-.rc-select-popper.v-popper__popper {
-  border: 0;
-  background: none;
-  box-shadow: none;
-
-  .v-popper__wrapper, .v-popper__inner {
-    overflow: visible;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-  }
-
-  .v-popper__arrow-container {
-    display: none;
-  }
-}
-</style>

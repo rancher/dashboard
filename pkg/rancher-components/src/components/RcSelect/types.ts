@@ -50,3 +50,26 @@ export type RcSelectExpose = {
   focus: () => void;
   blur: () => void;
 };
+
+export type RcSelectMultiProps = Omit<RcFieldProps, 'resettable'> & {
+  options: RcSelectOption[];
+  /**
+   * Registers the select for validation with vee-validate.
+   */
+  name?: string;
+  /**
+   * A hint shown while nothing is selected.
+   */
+  placeholder?: string;
+  /**
+   * The values Reset restores. The Reset link shows while the value holds
+   * other values, in any order.
+   */
+  resetValue?: RcSelectOptionValue[];
+  /**
+   * Wraps the selected values onto more lines, growing the field. Otherwise
+   * the field keeps one line and a "+N more" button lists the values that
+   * don't fit.
+   */
+  wrap?: boolean;
+};
