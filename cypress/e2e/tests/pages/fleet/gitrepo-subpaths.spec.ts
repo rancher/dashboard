@@ -35,13 +35,11 @@ describe('Fleet GitRepo custom paths and subpaths', { testIsolation: false, tags
     gitRepoCreatePage.waitForPage();
 
     cy.createE2EResourceName('git-repo-subpaths').then((name) => {
-      // Metadata step
       gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
         .name()
         .set(name);
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Repository step - add two custom paths
+      // Source section - add two custom paths
       gitRepoCreatePage.setGitRepoUrl(repoInfo.repoUrl);
       gitRepoCreatePage.setBranchName(repoInfo.branch);
 
@@ -53,13 +51,10 @@ describe('Fleet GitRepo custom paths and subpaths', { testIsolation: false, tags
       gitRepoCreatePage.enableSubpaths(0);
       gitRepoCreatePage.setSubpath(0, 'dev', 'fleet-dev.yaml');
 
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
-
-      // Target step - target all clusters
+      // Deploy To section - target all clusters
       gitRepoCreatePage.targetClusterOptions().set(0);
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Advanced step - nothing to change, create the resource
+      // Nothing to change in Advanced, create the resource
       gitRepoCreatePage.resourceDetail().createEditView().create()
         .then(() => {
           reposToDelete.push(`${ workspace }/${ name }`);

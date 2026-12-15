@@ -6,8 +6,9 @@ import { HeaderPo } from '@/cypress/e2e/po/components/header.po';
 // "HelmOp wizard - edit/view/create" - related change:
 // https://github.com/rancher/dashboard/pull/13886
 //
-// Exercises the HelmOp create wizard end to end, then the read-only view of the
+// Exercises the HelmOp create form end to end, then the read-only view of the
 // created resource, then editing it - the create/view/edit lifecycle.
+// The form was a wizard; it is now one page of sections.
 
 const workspace = 'fleet-default';
 const chart = {
@@ -18,7 +19,7 @@ const chart = {
 
 const helmOpsToDelete: string[] = [];
 
-describe('Fleet HelmOp wizard create, view and edit', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, () => {
+describe('Fleet HelmOp form create, view and edit', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, () => {
   const createPage = new FleetApplicationCreatePo();
   const listPage = new FleetApplicationListPagePo();
   const headerPo = new HeaderPo();
@@ -32,7 +33,7 @@ describe('Fleet HelmOp wizard create, view and edit', { testIsolation: false, ta
     });
   });
 
-  it('creates a HelmOp through the wizard', () => {
+  it('creates a HelmOp through the form', () => {
     cy.intercept('POST', '/v1/fleet.cattle.io.helmops').as('createHelmOp');
 
     createPage.goTo();
@@ -43,27 +44,23 @@ describe('Fleet HelmOp wizard create, view and edit', { testIsolation: false, ta
 
     helmOpCreatePage.waitForPage();
 
-    // Metadata step
     helmOpCreatePage.resourceDetail().createEditView().nameNsDescription()
       .name()
       .set(helmOpName);
-    helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
-    // Chart step
+    // Source section
     helmOpCreatePage.setChart(chart.name);
     helmOpCreatePage.setRepository(chart.repository);
     helmOpCreatePage.setVersion(chart.version);
-    helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
-    // Values step - keep defaults
-    helmOpCreatePage.resourceDetail().createEditView().nextPage();
-
-    // Target step - target all clusters (index 0 of the radio group)
-    helmOpCreatePage.setTargetNamespace('default');
+    // Deploy To section - target all clusters (index 0 of the radio group)
     helmOpCreatePage.targetClusterOptions().set(0);
-    helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
-    // Advanced step - create
+    // Advanced section, collapsed until opened: the target namespace is in its cluster deployment settings.
+    // Values are kept as they are.
+    helmOpCreatePage.advancedSection().expand();
+    helmOpCreatePage.setTargetNamespace('default');
+
     helmOpCreatePage.resourceDetail().createEditView().create()
       .then(() => {
         helmOpsToDelete.push(`${ workspace }/${ helmOpName }`);
@@ -109,19 +106,12 @@ describe('Fleet HelmOp wizard create, view and edit', { testIsolation: false, ta
 
     helmOpEditPage.waitForPage('mode=edit');
 
-    // Change the description on the metadata step (stable, no async chart re-fetch)
+    // Change the description (stable, no async chart re-fetch)
     helmOpEditPage.resourceDetail().createEditView().nameNsDescription()
       .description()
       .set(description);
 
-    // The wizard's primary button only becomes "finish" (save) on the last step,
-    // so advance through every step before saving. Steps: metadata, chart, values,
-    // target, advanced.
-    helmOpEditPage.resourceDetail().createEditView().nextPage(); // Chart
-    helmOpEditPage.resourceDetail().createEditView().nextPage(); // Values
-    helmOpEditPage.resourceDetail().createEditView().nextPage(); // Target
-    helmOpEditPage.resourceDetail().createEditView().nextPage(); // Advanced (last)
-    helmOpEditPage.resourceDetail().createEditView().save(); // Finish
+    helmOpEditPage.resourceDetail().createEditView().save();
 
     cy.waitForInterceptWithConflictRetry('@updateHelmOp').then(({ request, response }: any) => {
       expect(response?.statusCode).to.be.oneOf([200, 201]);

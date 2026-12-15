@@ -8,7 +8,7 @@ import { HeaderPo } from '@/cypress/e2e/po/components/header.po';
 // https://github.com/rancher/dashboard/pull/14525
 //
 // Seeds a GitRepo whose target is a cluster match expression, then confirms the
-// edit form loads that match expression on the target step and preserves it when
+// edit form loads that match expression in the Deploy To section and preserves it when
 // the resource is saved again (round-trip of the match-expression targeting).
 
 const fakeProvClusterId = 'target-fake-cluster-id';
@@ -58,17 +58,10 @@ describe('Fleet GitRepo target clusters via match expressions', { testIsolation:
 
     editPage.waitForPage('mode=edit');
 
-    // metadata -> repo -> target
-    editPage.resourceDetail().createEditView().nextPage(); // Repository step
-    editPage.resourceDetail().createEditView().nextPage(); // Target step
-
-    // The seeded match expression is rendered on the target step (clusters mode).
+    // The seeded match expression is rendered in the Deploy To section (clusters mode).
     editPage.self().find('[data-testid="input-match-expression-key-0"]').should('exist');
 
-    // target -> advanced, then finish (the primary button is only "finish" on the
-    // last step, so we must advance to it before saving).
-    editPage.resourceDetail().createEditView().nextPage(); // Advanced step
-    editPage.resourceDetail().createEditView().save(); // Finish
+    editPage.resourceDetail().createEditView().save();
 
     cy.waitForInterceptWithConflictRetry('@updateGitRepo').then(({ request, response }: any) => {
       expect(response?.statusCode).to.be.oneOf([200, 201]);
