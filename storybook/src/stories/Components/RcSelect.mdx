@@ -1,0 +1,91 @@
+import { Meta, Canvas, Controls } from '@storybook/blocks';
+import * as RcSelectStories from './RcSelect.stories';
+
+<Meta of={RcSelectStories} />
+
+# RcSelect
+
+`RcSelect` chooses one value from a list of options. It has a label, helper text, and a validation message, laid out like [RcInput](?path=/docs/stories-components-rcinput--docs). Use it for new forms in place of `LabeledSelect`.
+
+<Canvas of={RcSelectStories.Default} />
+
+<Controls of={RcSelectStories.Default} />
+
+## Options
+
+Each option has a `label` and a `value`. `disabled` shows an option that can't be chosen. `meta` adds secondary text on the right, such as a unit of measurement, shown in the list and after the selected value.
+
+```ts
+const options: RcSelectOption[] = [
+  { label: '512', value: 512, meta: 'MiB' },
+  { label: '1024', value: 1024, meta: 'MiB' },
+];
+```
+
+Typing jumps to an option by the start of its label, so keep labels short and distinct at the start. Searching or creating options isn't supported yet.
+
+## Sizes
+
+Match the size to the density of the form. The field scales; the list keeps one size.
+
+<Canvas of={RcSelectStories.Sizes} />
+
+## States
+
+Each type in edit, disabled, and view mode. In view mode the field chrome is removed and a rail marks the value. Labels and values stay in the same place in every mode.
+
+<Canvas of={RcSelectStories.AllStates} />
+
+Mode and disabled state usually come from an enclosing
+[RcFieldGroup](?path=/docs/stories-components-rcfieldgroup--docs) rather than
+from each select. A prop set on the select always wins.
+
+<Canvas of={RcSelectStories.Focused} />
+
+## Validation
+
+`validation-message` shows under the select, above the helper text. A status of `error` marks the select `aria-invalid`. Messages are hidden in view mode.
+
+<Canvas of={RcSelectStories.Validation} />
+
+## With vee-validate
+
+Give a select a `name` inside `useForm` and the form's schema validates it, as for `RcInput`. The error shows once the select loses the focus or the form is submitted.
+
+<Canvas of={RcSelectStories.WithVeeValidate} />
+
+## Long lists
+
+The list scrolls after about eight options and truncates labels that don't fit.
+
+<Canvas of={RcSelectStories.LongList} />
+
+## Attributes and events
+
+Attributes other than `class` and `style` go to the combobox element, so `data-testid`, `aria-label` and listeners such as `@blur` reach it. `class` and `style` go on the field.
+
+| Emitted | When |
+|---|---|
+| `update:modelValue` | An option was chosen, or the value was cleared (`null`) or reset. |
+| `clear` | The clear button emptied the selection. |
+| `reset` | The Reset link restored `reset-value`. |
+
+A template ref exposes `focus()` and `blur()`.
+
+## Accessibility
+
+`RcSelect` follows the [select-only combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/). The focus stays on the field while the list is open.
+
+| Key | Closed | Open |
+|---|---|---|
+| Down, Up, Enter, Space | Opens the list at the selected option | Down and Up move; Enter and Space choose and close |
+| Home, End | Opens the list at the first or last option | Moves to the first or last option |
+| Page Up, Page Down | | Moves ten options |
+| A letter | Chooses the next option starting with it | Moves to the next option starting with it |
+| Alt + Up | | Chooses and closes |
+| Escape | | Closes without choosing. A drawer or modal around the select stays open |
+| Tab | Moves on | Closes and moves on |
+
+Give every select a label. Where the context makes a visible label redundant, give it an `aria-label` instead:
+
+<Canvas of={RcSelectStories.WithoutVisibleLabel} />

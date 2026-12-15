@@ -24,6 +24,7 @@ export { RcIconTooltip } from './components/RcIconTooltip';
 export {
   RcInput, RcInputPassword, RcInputSearch, RcInputUnit
 } from './components/RcInput';
+export { RcSelect } from './components/RcSelect';
 export { RcContentGroup } from './components/Layout';
 export { RcModal, useModal } from './components/RcModal';
 export { RcProgressBar } from './components/RcProgressBar';

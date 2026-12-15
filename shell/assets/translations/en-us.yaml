@@ -10274,6 +10274,8 @@ component:
   rcInput:
     clear: Clear
     showPassword: Show password
+  rcSelect:
+    clear: Clear selection
   resource:
     detail:
       copyToClipboard:
