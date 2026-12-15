@@ -188,7 +188,7 @@ const otherNamespaceOptions = computed<SelectOption[]>(() => {
 });
 
 const showOther = ref(false);
-const otherShownMessage = ref('');
+const otherShownMessage = computed(() => (showOther.value ? t('namespace.select.otherShown', { count: otherNamespaceOptions.value.length }) : ''));
 const search = ref('');
 
 const namespaceSelectOptions = computed<SelectOption[]>(() => {
@@ -264,7 +264,6 @@ function onUpdate(val: string) {
     // Picking an option closes the dropdown, so open it again with the other namespaces in it. Wait for the key event
     // to finish: focus back in the search before Enter's keypress would submit the form the select is in
     showOther.value = true;
-    otherShownMessage.value = t('namespace.select.otherShown', { count: otherNamespaceOptions.value.length });
     const firstOther = otherNamespaceOptions.value[0]?.value;
 
     setTimeout(() => {
@@ -373,36 +372,38 @@ const isReallyDisabled = computed(() => !!props.forceNamespace || props.disabled
 </script>
 
 <template>
-  <LabeledSelectWithCreate
-    ref="selectRef"
-    :value="namespace"
-    :name="name"
-    :clearable="createAllowedHere"
-    :options="namespaceSelectOptions"
-    :disabled="isReallyDisabled"
-    :mode="mode"
-    :label="label"
-    :label-key="labelKey"
-    :placeholder="t(placeholder)"
-    :create-label="t('namespace.createNamespace')"
-    :create-placeholder="t(createPlaceholder)"
-    :create-allowed="createAllowedHere"
-    :loading="loadingNamespacesAllowingCreate"
-    :rules="rules"
-    :append-to-body="appendToBody"
-    :require-dirty="requireDirty"
-    :required="required"
-    @update:value="onUpdate"
-    @creating="onCreating"
-    @cancel="onCancel"
-    @search="search = $event"
-    @open="onOpen"
-  />
-  <div
-    class="sr-only"
-    role="status"
-    aria-live="polite"
-  >
-    {{ otherShownMessage }}
+  <div>
+    <LabeledSelectWithCreate
+      ref="selectRef"
+      :value="namespace"
+      :name="name"
+      :clearable="createAllowedHere"
+      :options="namespaceSelectOptions"
+      :disabled="isReallyDisabled"
+      :mode="mode"
+      :label="label"
+      :label-key="labelKey"
+      :placeholder="t(placeholder)"
+      :create-label="t('namespace.createNamespace')"
+      :create-placeholder="t(createPlaceholder)"
+      :create-allowed="createAllowedHere"
+      :loading="loadingNamespacesAllowingCreate"
+      :rules="rules"
+      :append-to-body="appendToBody"
+      :require-dirty="requireDirty"
+      :required="required"
+      @update:value="onUpdate"
+      @creating="onCreating"
+      @cancel="onCancel"
+      @search="search = $event"
+      @open="onOpen"
+    />
+    <div
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+    >
+      {{ otherShownMessage }}
+    </div>
   </div>
 </template>
