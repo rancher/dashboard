@@ -229,6 +229,54 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
       expect(value.spec.clientSecretName).toBeUndefined();
     });
 
+    it('finishes one change before starting the next, so a slow first one does not undo the second', async() => {
+      const { wrapper, value } = mountGitRepo({ spec: { helmSecretName: 'helm-creds' } });
+      let release: () => void = () => {};
+
+      mockExists.mockImplementation((store, type, workspace) => Promise.resolve(workspace === 'team-a'));
+      mockRetarget.mockImplementationOnce((store, targets) => new Promise((resolve) => {
+        release = () => resolve({
+          targets, removedClusters: [], removedClusterGroups: []
+        });
+      }));
+
+      value.metadata.namespace = 'fleet-local';
+      await wrapper.vm.$nextTick();
+      await flushPromises();
+      value.metadata.namespace = 'team-a';
+      await wrapper.vm.$nextTick();
+      await flushPromises();
+      release();
+      await (wrapper.vm as any).workspaceChange;
+      await flushPromises();
+
+      expect(value.spec.helmSecretName).toBe('helm-creds');
+      expect((wrapper.vm as any).workspaceNotice).toBe('');
+    });
+
+    it('skips a change whose workspace was changed again before its turn', async() => {
+      const { wrapper, value } = mountGitRepo();
+      let release: () => void = () => {};
+
+      mockRetarget.mockImplementationOnce((store, targets) => new Promise((resolve) => {
+        release = () => resolve({
+          targets, removedClusters: [], removedClusterGroups: []
+        });
+      }));
+
+      for (const workspace of ['fleet-local', 'team-a', 'team-b']) {
+        value.metadata.namespace = workspace;
+        await wrapper.vm.$nextTick();
+        await flushPromises();
+      }
+      release();
+      await (wrapper.vm as any).workspaceChange;
+      await flushPromises();
+
+      expect(mockRetarget.mock.calls.map(([, , workspace]) => workspace)).toStrictEqual(['fleet-local', 'team-b']);
+      expect((wrapper.vm as any).movingWorkspace).toBe(false);
+    });
+
     it('takes the sections off the page until the move is done, then mounts them on its result', async() => {
       const { wrapper, value } = mountGitRepo({ spec: { clientSecretName: 'git-creds' } });
       let settle: (v: boolean) => void = () => {};

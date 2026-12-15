@@ -189,8 +189,11 @@ export default {
     'value.metadata.namespace'(neu, old) {
       if ( this.isCreate && neu && old && neu !== old ) {
         // The target and secret pickers reset themselves when the namespace changes, which would undo
-        // the move: take the sections off the page until it is done, then mount them on its result
-        const move = this.moveToWorkspace(neu);
+        // the move: take the sections off the page until it is done, then mount them on its result.
+        // Moves run one after another, and one whose workspace was changed again before its turn is skipped
+        const move = (this.workspaceChange || Promise.resolve())
+          .catch(() => {})
+          .then(() => (this.value.metadata.namespace === neu ? this.moveToWorkspace(neu) : undefined));
 
         this.movingWorkspace = true;
         this.workspaceChange = move;
