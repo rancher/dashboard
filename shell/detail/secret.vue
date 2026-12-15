@@ -10,9 +10,6 @@ import { useStore } from 'vuex';
 import { computed } from 'vue';
 import Masthead from '@shell/components/Resource/Detail/Masthead/index.vue';
 import { useDefaultMastheadProps } from '@shell/components/Resource/Detail/Masthead/composable';
-import Tab from '@shell/components/Tabbed/Tab.vue';
-import FleetSecretUsedBy from '@shell/components/fleet/FleetSecretUsedBy.vue';
-import { useI18n } from '@shell/composables/useI18n';
 
 const store = useStore();
 
@@ -25,12 +22,6 @@ const secret = props.value;
 
 if (secret.isProjectScoped) {
   store.dispatch('management/find', { id: secret.projectId, type: MANAGEMENT.PROJECT });
-}
-
-const { t } = useI18n(store);
-
-if (secret.isFleetScoped) {
-  secret.fetchFleetUses();
 }
 
 const defaultMastheadProps = useDefaultMastheadProps(secret);
@@ -48,17 +39,6 @@ const secretDataTabProps = useSecretDataTabDefaultProps(secret);
         :value="secret"
         :schema="schema"
       >
-        <Tab
-          v-if="secret.isFleetScoped"
-          name="fleet-used-by"
-          :label="t('fleet.secrets.usedBy.title')"
-          :weight="2"
-        >
-          <FleetSecretUsedBy
-            :uses="secret.fleetUses"
-            effect="change"
-          />
-        </Tab>
         <SecretDataTab
           v-bind="secretDataTabProps"
           :weight="1"

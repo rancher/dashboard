@@ -79,24 +79,4 @@ describe('class FleetPolicy', () => {
       });
     });
   });
-
-  describe('secretReferences', () => {
-    it('should name its default credentials and the ones it allows', () => {
-      const instance = policy({
-        gitRepo: { defaultClientSecretName: 'git-default', allowedClientSecretNames: ['git-allowed'] },
-        helmOp:  { defaultHelmSecretName: 'helm-default', allowedHelmSecretNames: ['helm-allowed'] },
-      });
-
-      expect(instance.secretReferences).toStrictEqual([
-        { name: 'git-default', role: 'gitDefault' },
-        { name: 'helm-default', role: 'helmDefault' },
-        { name: 'git-allowed', role: 'allowed' },
-        { name: 'helm-allowed', role: 'allowed' },
-      ]);
-    });
-
-    it('should name nothing when it sets no credentials', () => {
-      expect(policy().secretReferences).toStrictEqual([]);
-    });
-  });
 });

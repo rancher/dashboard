@@ -30,9 +30,7 @@ import GenericData from '@shell/edit/secret/generic';
 import RegistryData from '@shell/edit/secret/registry';
 import SshData from '@shell/edit/secret/ssh';
 import TlsData from '@shell/edit/secret/tls';
-import { Checkbox } from '@components/Form/Checkbox';
 import { fleetWorkspaceOptions } from '@shell/utils/fleet-workspace';
-import FleetSecretUsedBy from '@shell/components/fleet/FleetSecretUsedBy.vue';
 
 const dataComponents = {
   basic:    BasicData,
@@ -60,8 +58,6 @@ export default {
 
   components: {
     Banner,
-    Checkbox,
-    FleetSecretUsedBy,
     LabeledInput,
     LabeledSelect,
     Loading,
@@ -121,10 +117,6 @@ export default {
   },
 
   async fetch() {
-    if (this.isFleetScoped && this.mode !== _CREATE) {
-      await this.value.fetchFleetUses();
-    }
-
     if ( this.isCloud ) {
       this.nodeDrivers = await this.$store.dispatch('management/findAll', { type: MANAGEMENT.NODE_DRIVER });
     }
@@ -196,7 +188,6 @@ export default {
     return {
       isCloud,
       isFleetScoped,
-      forceUpdateUsers:  false,
       isProjectScoped:   false,
       nodeDrivers:       null,
       secretTypes,
@@ -204,12 +195,6 @@ export default {
       initialSecretType: this.value._type,
       projectName:       null,
     };
-  },
-
-  created() {
-    if (this.isFleetScoped) {
-      this.registerAfterHook(this.forceUpdateFleetUsers, 'fleet-secret-force-update');
-    }
   },
 
   computed: {
@@ -223,14 +208,6 @@ export default {
         namespaceOptions:       fleetWorkspaceOptions(this.$store.state?.allWorkspaces, this.$store.state?.allNamespaces).map((opt) => opt.value),
         namespaceCreateAllowed: false,
       };
-    },
-
-    fleetUses() {
-      return this.isFleetScoped && !this.isCreate ? this.value.fleetUses : [];
-    },
-
-    fleetAppBundles() {
-      return this.isFleetScoped && !this.isCreate ? this.value.fleetAppBundles : [];
     },
 
     clusterId() {
@@ -523,19 +500,6 @@ export default {
       }
     },
 
-    // Fleet doesn't watch every secret an App Bundle uses (a HelmOp's Helm credentials), so offer to redeploy them now
-    async forceUpdateFleetUsers() {
-      if (!this.forceUpdateUsers) {
-        return;
-      }
-
-      await Promise.all(this.fleetAppBundles.map((resource) => {
-        resource.spec.forceSyncGeneration = (resource.spec.forceSyncGeneration || 1) + 1;
-
-        return resource.save();
-      }));
-    },
-
     redirectAfterCancel() {
       this.$router.replace(this.doneLocationOverride);
     }
@@ -575,26 +539,6 @@ export default {
       @error="e=>errors = e"
       @cancel="redirectAfterCancel"
     >
-      <div
-        v-if="fleetUses.length"
-        class="mb-20"
-        data-testid="fleet-secret-edit-usage"
-      >
-        <Banner color="info">
-          {{ fleetAppBundles.length ? t('fleet.secrets.edit.used', { count: fleetAppBundles.length }, true) : t('fleet.secrets.edit.policyOnly', {}, true) }}
-        </Banner>
-        <FleetSecretUsedBy
-          :uses="fleetUses"
-          effect="change"
-        />
-        <Checkbox
-          v-if="fleetAppBundles.length && isEdit"
-          v-model:value="forceUpdateUsers"
-          class="mt-10"
-          :label="t('fleet.secrets.edit.forceUpdate', {}, true)"
-          data-testid="fleet-secret-force-update"
-        />
-      </div>
       <NameNsDescription
         v-if="!isProjectScoped"
         v-bind="fleetNamespaceProps"

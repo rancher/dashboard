@@ -3330,88 +3330,6 @@ fileSelectorTextArea:
   dropToReplace: Dropping the file here will replace any existing content
 
 fleet:
-  secrets:
-    label: Secrets
-    role:
-      gitAuth: Git credentials
-      gitHelmAuth: Helm repository credentials
-      gitHelmAuthPaths: Helm credentials per path
-      ociStorage: OCI storage
-      ociStorageDefault: OCI storage, by Fleet's default name
-      webhook: Webhook secret
-      helmAuth: Helm repository credentials
-      helmAuthDefault: Helm repository credentials, from the Policy default
-      downstream: Copied to its clusters
-      values: Helm values
-      gitDefault: Default Git credentials for new GitRepos
-      helmDefault: Default Helm credentials for new HelmOps
-      allowed: In the list of allowed credentials
-    usedBy:
-      title: Used by
-      empty: Nothing in this workspace uses this secret. Deleting it doesn't affect any App Bundle.
-      unreadable: "Your role can't read {types}, so this list may be missing some."
-      headers:
-        as: Uses it as
-        change: When the secret changes
-        delete: When the secret is deleted
-    effect:
-      change:
-        gitAuth: "Fleet watches it: it checks the repository again with the new value right away, and builds again when there's a new commit."
-        gitHelmAuth: "Fleet watches it: any change starts a new build right away."
-        gitHelmAuthPaths: "Fleet watches it: any change starts a new build right away."
-        ociStorage: "Not watched: used by its next build."
-        ociStorageDefault: "Not watched: used by its next build."
-        webhook: Used for the next webhook call.
-        helmAuth: "Not watched: the copy on each of its clusters is refreshed on its next reconcile and used on its next deployment."
-        helmAuthDefault: "Not watched: like its own Helm credentials, it's used on its next deployment."
-        downstream: "Fleet watches it: the copy on each cluster is updated and the release redeployed."
-        values: "Read from the copy on each cluster at its next deployment."
-        gitDefault: "Nothing to redo: GitRepos that got the default already name the secret themselves."
-        helmDefault: "Its HelmOps use the new value on their next deployment."
-        allowed: Nothing changes.
-      delete:
-        gitAuth: "Its next build fails (Accepted: secret not found). A private repository also stops being polled at once."
-        gitHelmAuth: "No new build: Fleet refuses to start one (Accepted: error validating external secrets)."
-        gitHelmAuthPaths: "No new build: Fleet refuses to start one."
-        ociStorage: "Its next build fails: the secret it names is gone."
-        ociStorageDefault: "Its bundles go back to being stored in the cluster, without an error."
-        webhook: Webhook calls are rejected; polling still works.
-        helmAuth: "Version polling fails and new clusters can't pull the chart. Clusters with a copy keep it until their next deployment. What's deployed keeps running."
-        helmAuthDefault: "It loses its Helm credentials, as if it had named this secret itself."
-        downstream: "Nothing shows in its status: Fleet logs an error and retries. Copies on the clusters stay; new clusters don't get one."
-        values: "The copies on the clusters stay until the deployment goes."
-        gitDefault: "New GitRepos that name no credentials get a secret that no longer exists."
-        helmDefault: "Every HelmOp that names no Helm credentials loses them."
-        allowed: The allow list keeps a name that no longer exists.
-    edit:
-      used: "{count, plural, one {An App Bundle uses} other {# App Bundles use}} this secret. Each one uses a new value the next time Fleet reads it."
-      policyOnly: Only Policies use this secret, to hand it to App Bundles that name no credentials. Changing it changes what they hand out.
-      forceUpdate: Force update the App Bundles that use it after saving, so they use the new value now
-    remove:
-      intro: "You are about to delete {count, plural, one {a secret} other {# secrets}} from the workspace {workspace}: {names}."
-      more: "+{count} more"
-      loading: "Reading what uses them in {workspace}…"
-      inUse: "{count, plural, one {It is in use.} other {# of them are in use.}} The App Bundles keep running what they deployed, but Fleet can't deploy their changes until they use another secret."
-      policyOnly: "{count, plural, one {A Policy hands it out} other {Policies hand out # of them}} to App Bundles that name no credentials. After the delete, they get a name that no longer exists."
-      unused: "{count, plural, one {Nothing in the workspace uses it.} other {Nothing in the workspace uses them.}}"
-      unusedSome: "Nothing in the workspace uses the other {count}."
-      confirm: "Secrets in use: type {name} to confirm."
-    create:
-      basic:
-        label: Username and password
-        description: For Git over HTTPS, a Helm repository, or SUSE Application Collection.
-      ssh:
-        label: SSH key
-        description: For Git over SSH.
-      githubApp:
-        label: GitHub App
-        description: For GitHub repositories, with a GitHub App instead of a personal token.
-      registry:
-        label: Registry
-        description: To pull images. App Bundles copy it to their clusters.
-      generic:
-        label: Other
-        description: Helm values, or files that App Bundles copy to their clusters.
   settings:
     label: Continuous Delivery
     title: Continuous Delivery Settings
@@ -4118,6 +4036,24 @@ fleet:
       allowList: Select or enter names
   configMaps:
     label: Config Maps
+  secrets:
+    label: Secrets
+    create:
+      basic:
+        label: Username and password
+        description: For Git over HTTPS, a Helm repository, or SUSE Application Collection.
+      ssh:
+        label: SSH key
+        description: For Git over SSH.
+      githubApp:
+        label: GitHub App
+        description: For GitHub repositories, with a GitHub App instead of a personal token.
+      registry:
+        label: Registry
+        description: To pull images. App Bundles copy it to their clusters.
+      generic:
+        label: Other
+        description: Helm values, or files that App Bundles copy to their clusters.
 footer:
   docs: Docs
   download: Download CLI
