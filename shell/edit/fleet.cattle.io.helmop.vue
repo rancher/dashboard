@@ -137,6 +137,10 @@ export default {
       workspaceChange:     null,
       // The references as they were before the first workspace change, and as the last change left them
       workspaceReferences: null,
+      // The sections are off the page while a workspace change resolves their references
+      movingWorkspace:     false,
+      // Kept here so the Advanced section stays open when the sections come back after a workspace change
+      advancedExpanded:    this.mode === _VIEW,
     };
   },
 
@@ -224,6 +228,10 @@ export default {
 
     showPolling() {
       return this.sourceType === SOURCE_TYPE.REPO && !this.isSuseAppCollection;
+    },
+
+    validationPassed() {
+      return this.fvFormIsValid && !!this.value.metadata?.namespace;
     },
 
     sourceTypeOptions() {
@@ -370,8 +378,22 @@ export default {
 
     'value.metadata.namespace'(neu, old) {
       if (this.isCreate && !this.isSuseAppCollection && neu && old && neu !== old) {
-        this.workspaceChange = this.moveToWorkspace(neu);
+        // The target, secret and values pickers reset themselves when the namespace changes, which would
+        // undo the move: take the sections off the page until it is done, then mount them on its result
+        const move = this.moveToWorkspace(neu);
+
+        this.movingWorkspace = true;
+        this.workspaceChange = move;
+        move.finally(() => {
+          if (this.workspaceChange === move) {
+            this.movingWorkspace = false;
+          }
+        });
       }
+    },
+
+    isView(neu) {
+      this.advancedExpanded = neu;
     },
   },
 
@@ -888,7 +910,7 @@ export default {
     :mode="mode"
     :resource="value"
     :subtypes="[]"
-    :validation-passed="fvFormIsValid"
+    :validation-passed="validationPassed"
     :errors="errors"
     :cancel-event="true"
     :show-toc="true"
@@ -930,63 +952,72 @@ export default {
         data-testid="helmop-workspace-notice"
       />
 
-      <HelmOpSourceSection
-        :value="value"
-        :mode="mode"
-        :source-type="sourceType"
-        :source-type-options="sourceTypeOptions"
-        :fv-get-and-report-path-rules="fvGetAndReportPathRules"
-        :register-before-hook="registerBeforeHook"
-        :temp-cached-values="tempCachedValues"
-        data-testid="helmop-source-section"
-        @update:source-type="onSourceTypeSelect"
-        @update:auth="updateAuth($event.value, $event.key)"
-        @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
-      />
+      <div
+        v-if="movingWorkspace"
+        class="helmop-form-moving"
+        data-testid="helmop-moving-workspace"
+      >
+        <Loading mode="relative" />
+      </div>
+      <template v-else>
+        <HelmOpSourceSection
+          :value="value"
+          :mode="mode"
+          :source-type="sourceType"
+          :source-type-options="sourceTypeOptions"
+          :fv-get-and-report-path-rules="fvGetAndReportPathRules"
+          :register-before-hook="registerBeforeHook"
+          :temp-cached-values="tempCachedValues"
+          data-testid="helmop-source-section"
+          @update:source-type="onSourceTypeSelect"
+          @update:auth="updateAuth($event.value, $event.key)"
+          @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
+        />
 
-      <HelmOpTargetSection
-        :value="value"
-        :real-mode="realMode"
-        :targets-created="targetsCreated"
-        data-testid="helmop-target-section"
-        @update:targets="updateTargets"
-        @targets-created="targetsCreated=$event"
-      />
+        <HelmOpTargetSection
+          :value="value"
+          :real-mode="realMode"
+          :targets-created="targetsCreated"
+          data-testid="helmop-target-section"
+          @update:targets="updateTargets"
+          @targets-created="targetsCreated=$event"
+        />
 
-      <HelmOpAdvancedSection
-        :value="value"
-        :mode="mode"
-        :real-mode="realMode"
-        :expanded="isView"
-        :correct-drift-enabled="correctDriftEnabled"
-        :downstream-secrets-list="downstreamSecretsList"
-        :downstream-config-maps-list="downstreamConfigMapsList"
-        :chart-values="chartValues"
-        :chart-values-init="chartValuesInit"
-        :chart-defaults="chartDefaults"
-        :chart-defaults-loading="chartDefaultsLoading"
-        :yaml-form="yamlForm"
-        :yaml-form-options="yamlFormOptions"
-        :yaml-diff-mode-options="yamlDiffModeOptions"
-        :is-yaml-diff="isYamlDiff"
-        :editor-mode="editorMode"
-        :diff-mode="diffMode"
-        :is-real-mode-edit="isRealModeEdit"
-        :show-polling="showPolling"
-        :is-polling-enabled="isPollingEnabled"
-        :polling-interval="pollingInterval"
-        :show-polling-interval-min-value-warning="showPollingIntervalMinValueWarning"
-        :enable-polling-tooltip="enablePollingTooltip"
-        :is-null-or-static-version="isNullOrStaticVersion"
-        @update:correct-drift="correctDriftEnabled = $event"
-        @update:downstream-resources="updateDownstreamResources($event.kind, $event.list)"
-        @update:yaml-form="updateYamlForm"
-        @update:chart-values="updateChartValues"
-        @update:diff-mode="diffMode = $event"
-        @toggle-polling="togglePolling"
-        @update:polling-interval="updatePollingInterval"
-        @update:validate-polling-interval="validatePollingInterval"
-      />
+        <HelmOpAdvancedSection
+          v-model:expanded="advancedExpanded"
+          :value="value"
+          :mode="mode"
+          :real-mode="realMode"
+          :correct-drift-enabled="correctDriftEnabled"
+          :downstream-secrets-list="downstreamSecretsList"
+          :downstream-config-maps-list="downstreamConfigMapsList"
+          :chart-values="chartValues"
+          :chart-values-init="chartValuesInit"
+          :chart-defaults="chartDefaults"
+          :chart-defaults-loading="chartDefaultsLoading"
+          :yaml-form="yamlForm"
+          :yaml-form-options="yamlFormOptions"
+          :yaml-diff-mode-options="yamlDiffModeOptions"
+          :is-yaml-diff="isYamlDiff"
+          :editor-mode="editorMode"
+          :diff-mode="diffMode"
+          :is-real-mode-edit="isRealModeEdit"
+          :show-polling="showPolling"
+          :is-polling-enabled="isPollingEnabled"
+          :polling-interval="pollingInterval"
+          :show-polling-interval-min-value-warning="showPollingIntervalMinValueWarning"
+          :enable-polling-tooltip="enablePollingTooltip"
+          :is-null-or-static-version="isNullOrStaticVersion"
+          @update:correct-drift="correctDriftEnabled = $event"
+          @update:downstream-resources="updateDownstreamResources($event.kind, $event.list)"
+          @update:yaml-form="updateYamlForm"
+          @update:chart-values="updateChartValues"
+          @update:diff-mode="diffMode = $event"
+          @toggle-polling="togglePolling"
+          @update:polling-interval="updatePollingInterval"
+          @update:validate-polling-interval="validatePollingInterval"
+        />
+      </template>
     </div>
   </CruResource>
 </template>
@@ -996,5 +1027,10 @@ export default {
     display: flex;
     flex-direction: column;
     gap: var(--gap-md);
+  }
+
+  .helmop-form-moving {
+    position: relative;
+    min-height: 120px;
   }
 </style>

@@ -70,6 +70,7 @@ const props = withDefaults(defineProps<{
 
 // eslint-disable-next-line func-call-spacing
 const emit = defineEmits<{
+  (e: 'update:expanded', value: boolean): void;
   (e: 'update:correct-drift', value: boolean): void;
   (e: 'update:downstream-resources', value: { kind: string; list: string[] }): void;
   (e: 'update:yaml-form'): void;
@@ -93,6 +94,8 @@ const valuesTabRef = ref<{ refreshYaml?:() => void } | null>(null);
 watch(() => props.expanded, (expanded) => {
   advancedExpanded.value = expanded;
 });
+
+watch(advancedExpanded, (expanded) => emit('update:expanded', expanded));
 
 // The values editor measures itself on mount, which it can't do while a collapsed section hides it
 watch([advancedExpanded, valuesExpanded], ([advanced, values]) => {
@@ -252,6 +255,7 @@ watch([advancedExpanded, valuesExpanded], ([advanced, values]) => {
         :diff-mode="diffMode"
         :is-real-mode-edit="isRealModeEdit"
         :hide-title="true"
+        :hide-banner="isSuseAppCollection && isView"
         :is-suse-app-collection="isSuseAppCollection"
         :bg-border="true"
         :compact="true"
