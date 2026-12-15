@@ -15,6 +15,7 @@ import type { Validator } from '@shell/utils/validators/formRules/index';
 defineOptions({ name: 'LabeledSelectWithCreate' });
 
 type FocusableInput = { focus: () => void };
+type OpenableSelect = { forceOpen: () => void, focusSearch: () => void, highlightOption: (value: string) => void };
 
 interface Props {
   value?: string | null;
@@ -72,6 +73,22 @@ const { t } = useI18n(store);
 const creating = ref(false);
 const newValue = ref('');
 const inputRef = ref<FocusableInput | null>(null);
+const selectRef = ref<OpenableSelect | null>(null);
+
+defineExpose({
+  /**
+   * Open the dropdown, e.g. again after picking an option that closed it
+   */
+  forceOpen:       () => selectRef.value?.forceOpen(),
+  /**
+   * Move keyboard focus to the dropdown's search input
+   */
+  focusSearch:     () => selectRef.value?.focusSearch(),
+  /**
+   * Move the keyboard pointer to the option with this value
+   */
+  highlightOption: (value: string) => selectRef.value?.highlightOption(value),
+});
 
 const createLabelText = computed(() => props.createLabel || t('generic.createNew'));
 
@@ -156,6 +173,7 @@ function onSelectChange(val: string) {
     <!-- Select mode -->
     <LabeledSelect
       v-else
+      ref="selectRef"
       :name="name"
       :value="value ?? undefined"
       :label="labelKey ? t(labelKey) : label"
