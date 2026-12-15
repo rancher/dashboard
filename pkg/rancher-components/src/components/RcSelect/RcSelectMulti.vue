@@ -700,7 +700,8 @@ defineExpose<RcSelectExpose>({
   display: flex;
   flex: 1 1 0;
   align-items: center;
-  gap: 4px;
+  // TOKEN_GAP, so the measured fit matches the layout
+  gap: 3px;
   min-width: 0;
   // Figma pads the tokens 4px from the border, less than the field's text
   margin-left: calc(var(--rc-select-multi-line-padding-x) - var(--rc-field-padding-x));

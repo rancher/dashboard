@@ -51,8 +51,11 @@ const onUpdateShown = (shown: boolean) => {
 </script>
 
 <template>
+  <!-- Inline, because a scoped style doesn't reach floating-vue's root element.
+       Without it the anchor is a flex item in the field and adds a gap. -->
   <v-dropdown
     class="rc-select-popper-anchor"
+    style="display: contents;"
     no-auto-focus
     :triggers="[]"
     :shown="props.shown"
@@ -70,12 +73,6 @@ const onUpdateShown = (shown: boolean) => {
     </template>
   </v-dropdown>
 </template>
-
-<style lang="scss" scoped>
-.rc-select-popper-anchor {
-  display: contents;
-}
-</style>
 
 <style lang="scss">
 // floating-vue teleports the popper to <body>, out of this component's scope.
