@@ -315,6 +315,32 @@ describe('view: fleet.cattle.io.helmop - workspace', () => {
     expect(value.spec.downstreamResources).toBeUndefined();
   });
 
+  it('finishes one change before starting the next, so a slow first one does not undo the second', async() => {
+    const { wrapper, value } = mountHelmOp({ spec: { helmSecretName: 'helm-creds' } });
+    let release: () => void = () => {};
+
+    mockExists.mockImplementation((store, type, workspace) => Promise.resolve(workspace === 'team-a'));
+    mockRetarget.mockImplementationOnce((store, targets) => new Promise((resolve) => {
+      release = () => resolve({
+        targets, removedClusters: [], removedClusterGroups: []
+      });
+    }));
+
+    value.metadata.namespace = 'fleet-local';
+    await wrapper.vm.$nextTick();
+    await flushPromises();
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+    await flushPromises();
+    release();
+    await (wrapper.vm as any).workspaceChange;
+    await flushPromises();
+
+    expect(value.spec.helmSecretName).toBe('helm-creds');
+    expect((wrapper.vm as any).workspaceNotice).toBe('');
+    expect((wrapper.vm as any).movingWorkspace).toBe(false);
+  });
+
   it('takes the sections off the page until the move is done, then mounts them on its result', async() => {
     const { wrapper, value } = mountHelmOp({ spec: { helmSecretName: 'helm-creds' } });
     let settle: (v: boolean) => void = () => {};
