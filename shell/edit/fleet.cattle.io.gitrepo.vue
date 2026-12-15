@@ -118,6 +118,10 @@ export default {
       policyDefaults:      {},
       workspaceNotice:     '',
       workspaceChange:     null,
+      // The sections are off the page while a workspace change resolves their references
+      movingWorkspace:     false,
+      // Kept here so the Advanced section stays open when the sections come back after a workspace change
+      advancedExpanded:    this.mode === _VIEW,
       // The references as they were before the first workspace change, and as the last change left them
       workspaceReferences: null,
     };
@@ -144,7 +148,7 @@ export default {
     },
 
     validationPassed() {
-      return this.fvFormIsValid && !!this.refValue;
+      return this.fvFormIsValid && !!this.refValue && !!this.value.metadata?.namespace;
     },
 
     isTls() {
@@ -184,8 +188,22 @@ export default {
 
     'value.metadata.namespace'(neu, old) {
       if ( this.isCreate && neu && old && neu !== old ) {
-        this.workspaceChange = this.moveToWorkspace(neu);
+        // The target and secret pickers reset themselves when the namespace changes, which would undo
+        // the move: take the sections off the page until it is done, then mount them on its result
+        const move = this.moveToWorkspace(neu);
+
+        this.movingWorkspace = true;
+        this.workspaceChange = move;
+        move.finally(() => {
+          if (this.workspaceChange === move) {
+            this.movingWorkspace = false;
+          }
+        });
       }
+    },
+
+    isView(neu) {
+      this.advancedExpanded = neu;
     },
   },
 
@@ -570,58 +588,67 @@ export default {
         data-testid="gitrepo-workspace-notice"
       />
 
-      <GitRepoSourceSection
-        :value="value"
-        :mode="mode"
-        :ref-type="ref"
-        :ref-value="refValue"
-        :touched="touched"
-        :fv-get-and-report-path-rules="fvGetAndReportPathRules"
-        :register-before-hook="registerBeforeHook"
-        :temp-cached-values="tempCachedValues"
-        :is-github-dot-com-repository="isGithubDotComRepository"
-        :is-basic-auth-selected="isBasicAuthSelected"
-        :is-tls="isTls"
-        :tls-mode="tlsMode"
-        :tls-options="tlsOptions"
-        :ca-bundle="caBundle"
-        :specify-option="_SPECIFY"
-        data-testid="gitrepo-source-section"
-        @update:ref="changeRef"
-        @update:paths="updatePaths"
-        @touched="touched=$event"
-        @update:auth="updateAuth($event.value, $event.key)"
-        @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
-        @update:tls-mode="updateTlsMode"
-        @update:ca-bundle="caBundle = $event"
-      />
+      <div
+        v-if="movingWorkspace"
+        class="gitrepo-form-moving"
+        data-testid="gitrepo-moving-workspace"
+      >
+        <Loading mode="relative" />
+      </div>
+      <template v-else>
+        <GitRepoSourceSection
+          :value="value"
+          :mode="mode"
+          :ref-type="ref"
+          :ref-value="refValue"
+          :touched="touched"
+          :fv-get-and-report-path-rules="fvGetAndReportPathRules"
+          :register-before-hook="registerBeforeHook"
+          :temp-cached-values="tempCachedValues"
+          :is-github-dot-com-repository="isGithubDotComRepository"
+          :is-basic-auth-selected="isBasicAuthSelected"
+          :is-tls="isTls"
+          :tls-mode="tlsMode"
+          :tls-options="tlsOptions"
+          :ca-bundle="caBundle"
+          :specify-option="_SPECIFY"
+          data-testid="gitrepo-source-section"
+          @update:ref="changeRef"
+          @update:paths="updatePaths"
+          @touched="touched=$event"
+          @update:auth="updateAuth($event.value, $event.key)"
+          @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
+          @update:tls-mode="updateTlsMode"
+          @update:ca-bundle="caBundle = $event"
+        />
 
-      <GitRepoTargetSection
-        :value="value"
-        :real-mode="realMode"
-        :targets-created="targetsCreated"
-        data-testid="gitrepo-target-section"
-        @update:targets="updateTargets"
-        @created="targetsCreated=$event"
-      />
+        <GitRepoTargetSection
+          :value="value"
+          :real-mode="realMode"
+          :targets-created="targetsCreated"
+          data-testid="gitrepo-target-section"
+          @update:targets="updateTargets"
+          @created="targetsCreated=$event"
+        />
 
-      <GitRepoAdvancedSection
-        :value="value"
-        :mode="mode"
-        :expanded="isView"
-        :display-helm-repo-url-regex="displayHelmRepoUrlRegex"
-        :temp-cached-values="tempCachedValues"
-        :correct-drift-enabled="correctDriftEnabled"
-        :polling-interval="pollingInterval"
-        :show-polling-interval-warning="showPollingIntervalWarning"
-        :register-before-hook="registerBeforeHook"
-        @update:auth="updateAuth($event.value, $event.key)"
-        @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
-        @update:correct-drift="correctDriftEnabled = $event"
-        @update:polling-enabled="enablePolling"
-        @update:polling-interval="updatePollingInterval"
-        @update:validate-polling-interval="validatePollingInterval"
-      />
+        <GitRepoAdvancedSection
+          v-model:expanded="advancedExpanded"
+          :value="value"
+          :mode="mode"
+          :display-helm-repo-url-regex="displayHelmRepoUrlRegex"
+          :temp-cached-values="tempCachedValues"
+          :correct-drift-enabled="correctDriftEnabled"
+          :polling-interval="pollingInterval"
+          :show-polling-interval-warning="showPollingIntervalWarning"
+          :register-before-hook="registerBeforeHook"
+          @update:auth="updateAuth($event.value, $event.key)"
+          @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
+          @update:correct-drift="correctDriftEnabled = $event"
+          @update:polling-enabled="enablePolling"
+          @update:polling-interval="updatePollingInterval"
+          @update:validate-polling-interval="validatePollingInterval"
+        />
+      </template>
     </div>
   </CruResource>
 </template>
@@ -631,5 +658,10 @@ export default {
     display: flex;
     flex-direction: column;
     gap: var(--gap-md);
+  }
+
+  .gitrepo-form-moving {
+    position: relative;
+    min-height: 120px;
   }
 </style>

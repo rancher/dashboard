@@ -65,6 +65,7 @@ defineProps({
 });
 
 const emit = defineEmits([
+  'update:expanded',
   'update:auth',
   'update:cached-auth',
   'update:correct-drift',
@@ -85,6 +86,7 @@ const { t } = useI18n(store);
     expandable
     :expanded="expanded"
     data-testid="gitrepo-advanced-section"
+    @update:expanded="emit('update:expanded', $event)"
   >
     <RcSection
       :title="t('fleet.gitRepo.resources.label')"
