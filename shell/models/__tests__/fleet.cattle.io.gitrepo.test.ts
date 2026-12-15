@@ -1,5 +1,12 @@
 import GitRepo from '@shell/models/fleet.cattle.io.gitrepo.js';
 
+const secretLocation = (name: string) => ({
+  name:   'c-cluster-product-fleetsecret-namespace-id',
+  params: {
+    product: 'fleet', cluster: '_', namespace: 'fleet-default', resource: 'fleetsecret', id: name
+  }
+});
+
 const status = {
   commit:     'foo',
   conditions: [
@@ -180,6 +187,49 @@ describe('class GitRepo', () => {
 
       expect(data.metadata.namespace).toBe('team-a');
       expect(data.spec.correctDrift).toStrictEqual(correctDrift);
+    });
+  });
+
+  describe('secret links', () => {
+    const gitRepo = (spec: object, canReadSecrets = true) => new GitRepo({ metadata: { name: 'repo', namespace: 'fleet-default' }, spec }, {
+      rootGetters: {
+        'i18n/t':               (key: string) => key,
+        'management/schemaFor': () => (canReadSecrets ? {} : undefined),
+      }
+    });
+
+    it('should list the secrets it names, by what it uses them for', () => {
+      const instance = gitRepo({
+        clientSecretName: 'git', helmSecretName: 'helm', helmSecretNameForPaths: 'paths', ociRegistrySecret: 'oci', webhookSecret: 'hook'
+      });
+
+      expect(instance.secretReferences).toStrictEqual([
+        { labelKey: 'fleet.gitRepo.auth.git', name: 'git' },
+        { labelKey: 'fleet.gitRepo.auth.helm', name: 'helm' },
+        { labelKey: 'fleet.secrets.reference.helmForPaths', name: 'paths' },
+        { labelKey: 'fleet.gitRepo.ociStorageSecret.label', name: 'oci' },
+        { labelKey: 'fleet.secrets.reference.webhook', name: 'hook' },
+      ]);
+    });
+
+    it('should name no secret when it uses none', () => {
+      expect(gitRepo({ repo: 'https://example.com/repo.git' }).details).toStrictEqual([]);
+    });
+
+    it('should link each one to its page in Continuous Delivery > Secrets', () => {
+      expect(gitRepo({ clientSecretName: 'git' }).details).toStrictEqual([
+        {
+          label: 'fleet.gitRepo.auth.git', content: 'git', to: secretLocation('git')
+        }
+      ]);
+    });
+
+    it('should only name them when the user cannot read secrets', () => {
+      expect(gitRepo({ clientSecretName: 'git' }, false).details).toStrictEqual([
+        {
+          label: 'fleet.gitRepo.auth.git', content: 'git', to: undefined
+        }
+      ]);
     });
   });
 });

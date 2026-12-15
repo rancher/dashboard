@@ -4036,6 +4036,10 @@ fleet:
     label: Config Maps
   secrets:
     label: Secrets
+    reference:
+      helmForPaths: Helm Paths Authentication
+      webhook: Webhook Secret
+      synced: Synced to Clusters
     create:
       basic:
         label: Username and password

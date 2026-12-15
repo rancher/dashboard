@@ -1,13 +1,14 @@
 import { matching, convertSelectorObj, matches } from '@shell/utils/selector';
 import isEmpty from 'lodash/isEmpty';
 import { escapeHtml, ucFirst } from '@shell/utils/string';
-import { FLEET, MANAGEMENT } from '@shell/config/types';
+import { FLEET, MANAGEMENT, SECRET } from '@shell/config/types';
 import { FLEET as FLEET_ANNOTATIONS } from '@shell/config/labels-annotations';
 import { addObject, addObjects, findBy } from '@shell/utils/array';
 import SteveModel from '@shell/plugins/steve/steve-class';
 import { mapStateToEnum, primaryDisplayStatusFromCount, STATES_ENUM } from '@shell/plugins/dashboard-store/resource-class';
 import FleetUtils from '@shell/utils/fleet';
 import { HARVESTER_CONTAINER } from '@shell/store/features';
+import { fleetSecretLocation } from '@shell/models/secret';
 
 function normalizeStateCounts(data) {
   if (isEmpty(data)) {
@@ -316,6 +317,29 @@ export default class FleetApplication extends SteveModel {
       ...super._detailLocation,
       name: this.meta.detailLocation || super._detailLocation.name
     };
+  }
+
+  /**
+   * The secrets of its workspace it names, as { labelKey, name }
+   */
+  get secretReferences() {
+    return [];
+  }
+
+  /**
+   * Its secrets, each linking to its page in Continuous Delivery > Secrets when the user can read secrets
+   */
+  get details() {
+    const canReadSecrets = !!this.$rootGetters['management/schemaFor'](SECRET);
+
+    return [
+      ...super.details,
+      ...this.secretReferences.map(({ labelKey, name }) => ({
+        label:   this.t(labelKey),
+        content: name,
+        to:      canReadSecrets ? fleetSecretLocation(this.metadata?.namespace, name) : undefined,
+      })),
+    ];
   }
 
   get doneOverride() {
