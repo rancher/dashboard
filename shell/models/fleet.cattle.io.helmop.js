@@ -1,5 +1,5 @@
 import { parse } from '@shell/utils/url';
-import { insertAt, uniq } from '@shell/utils/array';
+import { insertAt } from '@shell/utils/array';
 import { set } from '@shell/utils/object';
 import { SOURCE_TYPE } from '@shell/config/product/fleet';
 import FleetUtils from '@shell/utils/fleet';
@@ -7,7 +7,6 @@ import { FLEET } from '@shell/config/types';
 import { CATALOG, FLEET as FLEET_ANNOTATIONS } from '@shell/config/labels-annotations';
 import FleetApplication from '@shell/models/fleet-application';
 import { SUSE_APP_COLLECTION_REPO_URL, SUSE_APPCO_DISPLAY_NAME } from '@shell/utils/fleet-appco';
-import { fleetPolicyDefaults } from '@shell/utils/fleet-policy';
 
 export default class HelmOp extends FleetApplication {
   get isSuseAppCollectionFromUI() {
@@ -218,32 +217,6 @@ export default class HelmOp extends FleetApplication {
 
   get bundleDeployments() {
     return this.$getters['matching'](FLEET.BUNDLE_DEPLOYMENT, { [FLEET_ANNOTATIONS.HELM_NAME]: this.name });
-  }
-
-  /**
-   * The Helm credentials Fleet gives this HelmOp when it names none: the default of its workspace's Policies
-   */
-  get policyHelmSecretName() {
-    const policies = this.$rootGetters['management/schemaFor'](FLEET.POLICY) ? this.$rootGetters['management/all'](FLEET.POLICY) : [];
-
-    return fleetPolicyDefaults(policies, [], this.metadata?.namespace).helmSecretName;
-  }
-
-  get secretReferences() {
-    const spec = this.spec || {};
-    const levels = [spec, ...(spec.targets || [])];
-    const copied = uniq(levels.flatMap((level) => (level.downstreamResources || [])
-      .filter((resource) => resource.kind === 'Secret')
-      .map((resource) => resource.name)));
-    // The agent reads valuesFrom on each downstream cluster, so a workspace secret only counts when it's copied there
-    const values = uniq(levels.flatMap((level) => (level.helm?.valuesFrom || []).map((from) => from.secretKeyRef?.name)))
-      .filter((name) => copied.includes(name));
-
-    return [
-      spec.helmSecretName ? { name: spec.helmSecretName, role: 'helmAuth' } : { name: this.policyHelmSecretName, role: 'helmAuthDefault' },
-      ...copied.map((name) => ({ name, role: 'downstream' })),
-      ...values.map((name) => ({ name, role: 'values' })),
-    ].filter((reference) => !!reference.name);
   }
 
   get fullDetailPageOverride() {

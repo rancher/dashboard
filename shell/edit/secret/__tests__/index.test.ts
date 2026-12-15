@@ -166,32 +166,5 @@ describe('component: CruSecret', () => {
       expect(wrapper.vm.value._type).toBe(TYPES.OPAQUE);
       expect(Object.keys(wrapper.vm.value.data)).toStrictEqual(['github_app_id', 'github_app_installation_id', 'github_app_private_key']);
     });
-
-    it('should load what uses the secret when editing it', async() => {
-      const fetchFleetUses = jest.fn(() => Promise.resolve([]));
-      const wrapper = createFleetWrapper({
-        _type: TYPES.BASIC, fetchFleetUses, fleetUses: [], fleetAppBundles: []
-      }, _EDIT);
-
-      await (CruSecret as any).fetch.call(wrapper.vm);
-
-      expect(fetchFleetUses).toHaveBeenCalledTimes(1);
-    });
-
-    it('should force update the App Bundles that use it after saving, only when asked', async() => {
-      const appBundle = { spec: { forceSyncGeneration: 2 }, save: jest.fn(() => Promise.resolve()) };
-      const wrapper = createFleetWrapper({
-        _type: TYPES.BASIC, fetchFleetUses: jest.fn(), fleetUses: [{ role: 'helmAuth', resource: appBundle }], fleetAppBundles: [appBundle]
-      }, _EDIT);
-
-      await wrapper.vm.forceUpdateFleetUsers();
-      expect(appBundle.save).not.toHaveBeenCalled();
-
-      wrapper.vm.forceUpdateUsers = true;
-      await wrapper.vm.forceUpdateFleetUsers();
-
-      expect(appBundle.spec.forceSyncGeneration).toBe(3);
-      expect(appBundle.save).toHaveBeenCalledTimes(1);
-    });
   });
 });
