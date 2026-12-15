@@ -164,7 +164,7 @@ function onSelectChange(val: string) {
         >
           <i
             v-clean-tooltip="t('generic.cancel')"
-            class="icon icon-close align-value"
+            class="icon icon-close"
           />
         </button>
       </template>
@@ -201,7 +201,9 @@ button {
   all: unset;
   display: flex;
   align-items: center;
-  align-self: flex-end;
+  // Centre on the typed text, below the space the input keeps for its label
+  align-self: stretch;
+  padding-top: $input-padding-lg;
   cursor: pointer;
 }
 

@@ -439,36 +439,9 @@ export default {
 </template>
 
 <style lang="scss" scoped>
-button {
-  all: unset;
-  height: 0;
-  position: relative;
-  top: -35px;
-  float: right;
-  margin-right: 7px;
-
-  cursor: pointer;
-
-  .align-value {
-    padding-top: 7px;
-  }
-}
-
 .row {
   &.name-ns-description {
     max-height: $input-height;
-  }
-
-  .namespace-select :deep() {
-    .labeled-select {
-      min-width: 40%;
-
-      .v-select.inline {
-        &.vs--single {
-          padding-bottom: 2px;
-        }
-      }
-    }
   }
 
   &.flip-direction {
