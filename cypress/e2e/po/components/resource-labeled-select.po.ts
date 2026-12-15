@@ -34,6 +34,16 @@ export default class ResourceLabeledSelectPo extends LabeledSelectPo {
   }
 
   /**
+   * Open or close the select, once it's enabled. It's disabled while ResourceLabeledSelect fetches, which can still be
+   * the case after its first page has landed, and a click on it then is dropped
+   */
+  toggle() {
+    this.self().should('not.have.class', 'vs--disabled');
+
+    return super.toggle();
+  }
+
+  /**
    * Answer the select's page requests from the given resources instead of the API: the page each asks for (`page`,
    * `pagesize`), keeping only those whose name contains its `metadata.name~` filter. Other filters are ignored
    */
