@@ -249,6 +249,21 @@ describe('backOff', () => {
       expect(newDelayedFn).not.toHaveBeenCalled(); // The next call should still be delayed
     });
 
+    it('should not execute if reset while the delay is pending', async() => {
+      const delayedFn = jest.fn();
+      const id = 'reset-pending';
+
+      await backOff.execute({
+        id, description: 'Reset Pending', delayedFn
+      });
+
+      backOff.reset(id);
+      jest.advanceTimersByTime(1000);
+      await Promise.resolve();
+
+      expect(delayedFn).toHaveBeenCalledTimes(0);
+    });
+
     it('should save metadata', async() => {
       const delayedFn = jest.fn();
       const id = 'exp-backoff';
@@ -468,6 +483,76 @@ describe('backOff', () => {
 
       await expect(promise).rejects.toThrow('Skipping (canFn test failed)');
       expect(delayedFn).not.toHaveBeenCalled();
+    });
+
+    it('should skip if canFn returns false after the delay', async() => {
+      const delayedFn = jest.fn();
+      const canFn = jest.fn()
+        .mockResolvedValueOnce(true)
+        .mockResolvedValue(false);
+
+      const promise = backOff.recurse({
+        id: 'recurse-canfn-after-delay', description: 'Recurse CanFn After Delay', delayedFn, continueOnError: async() => false, canFn
+      });
+
+      await iterationLoop(1);
+
+      await expect(promise).rejects.toThrow('Skipping (canFn test failed)');
+      expect(delayedFn).toHaveBeenCalledTimes(0);
+    });
+
+    it('should skip if a previous recurse with the same id is still running', async() => {
+      const delayedFn = jest.fn().mockResolvedValue('success');
+      const id = 'recurse-running';
+
+      const first = backOff.recurse({
+        id, description: 'Recurse Running', delayedFn, continueOnError: async() => false
+      });
+      const second = backOff.recurse({
+        id, description: 'Recurse Running', delayedFn, continueOnError: async() => false
+      });
+
+      await expect(second).rejects.toThrow('Skipping (previous recurse back off process still running)');
+
+      await iterationLoop(1);
+
+      expect(await first).toBe('success');
+      expect(delayedFn).toHaveBeenCalledTimes(1);
+    });
+
+    it('should return undefined after max retries if delayedFn never returns a result', async() => {
+      const delayedFn = jest.fn().mockResolvedValue(undefined);
+      const retries = 3;
+
+      const promise = backOff.recurse({
+        id: 'recurse-no-result', description: 'Recurse No Result', delayedFn, continueOnError: async() => false, retries
+      });
+
+      await iterationLoop(1);
+      await iterationLoop(250);
+      await iterationLoop(1000);
+
+      expect(await promise).toBeUndefined();
+      expect(delayedFn).toHaveBeenCalledTimes(retries);
+    });
+
+    describe('aborting', () => {
+      it('should abort if reset during the delay', async() => {
+        const delayedFn = jest.fn();
+        const id = 'recurse-reset';
+
+        const promise = backOff.recurse({
+          id, description: 'Recurse Reset', delayedFn, continueOnError: async() => false
+        });
+
+        await handlePromises();
+        backOff.reset(id);
+        jest.advanceTimersByTime(1);
+        await handlePromises();
+
+        await expect(promise).rejects.toThrow('Aborting (backoff was reset, do not continue to process)');
+        expect(delayedFn).toHaveBeenCalledTimes(0);
+      });
     });
   });
 });

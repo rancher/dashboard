@@ -968,7 +968,7 @@ const defaultActions = {
         metadata:    { revision },
         description: `Fetching resources for ${ type }. Triggered by web socket`,
         canFn:       () => {
-          if (!getters.canBackoff(this.$socket)) {
+          if (!getters.canBackoff()) {
             console.info(`Aborting subscribe request to update '${ type }' with revision '${ currentRevision.revision }' (socket closed). `); // eslint-disable-line no-console
 
             return false;
@@ -1313,7 +1313,7 @@ const defaultActions = {
       backOff.execute({
         id:          backOffId,
         description: `Invalid watch revision, re-syncing`,
-        canFn:       () => getters.canBackoff(this.$socket),
+        canFn:       () => getters.canBackoff(),
         delayedFn:   () => dispatch('resyncWatch', {
           ...msg,
           backOffId: undefined,
@@ -1628,17 +1628,17 @@ const defaultGetters = {
    * @param obj - the usual id/namespace/selector, etc,
    * @param postFix - something else to uniquely id this back-off
    */
-  backOffId: () => (obj, postFix) => {
-    return `${ keyForSubscribe(obj) }${ postFix ? `:detail=${ postFix }` : '' }`;
+  backOffId: (state, getters) => (obj, postFix) => {
+    return `${ getters.storeName }:${ keyForSubscribe(obj) }${ postFix ? `:detail=${ postFix }` : '' }`;
   },
 
   /**
    * Can the back off process run?
    *
-   * If we're not connected no.
+   * If this store's socket isn't connected no.
    */
-  canBackoff: () => ($socket) => {
-    return $socket.state === EVENT_CONNECTED;
+  canBackoff: (state) => () => {
+    return state.socket?.state === EVENT_CONNECTED;
   },
 
   inError: (state) => (obj) => {
