@@ -1,20 +1,18 @@
-import type { StorybookConfig } from '@storybook/vue3-webpack5';
+import type { StorybookConfigWebpack } from '@storybook/builder-webpack5';
 import NodePolyfillPlugin from 'node-polyfill-webpack-plugin';
 import fs from 'fs';
-import path, { join, dirname } from 'path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'path';
 import webpack from 'webpack';
 import remarkGfm from 'remark-gfm';
 import { colorUsage, unpaintedVariables } from './color-usage';
 
-const baseFolder = path.resolve(__dirname, '..', '..');
+// Storybook loads this file as ESM, which has no `__dirname` or `require`
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
 
-/**
- * This function is used to resolve the absolute path of a package.
- * It is needed in projects that use Yarn PnP or are set up within a monorepo.
- */
-function getAbsolutePath(value: string): any {
-  return dirname(require.resolve(join(value, 'package.json')));
-}
+const baseFolder = path.resolve(__dirname, '..', '..');
 
 const sassLoader = {
   loader:  'sass-loader',
@@ -101,7 +99,8 @@ const webpackLoaders = [
 ];
 
 const webpackPlugins = [
-  new NodePolyfillPlugin() as any,
+  // `process` is opt-in, and Storybook 9+ no longer provides it. `shell/plugins/shortkey.js` reads `process.env`
+  new NodePolyfillPlugin({ additionalAliases: ['process'] }) as any,
   // BREAKING CHANGE: webpack < 5 used to include polyfills for node.js core modules by default.
   new webpack.NormalModuleReplacementPlugin(/js-modal|xterm|diff2html/, replaceModulePath),
   new webpack.DefinePlugin({
@@ -110,24 +109,38 @@ const webpackPlugins = [
   }),
 ];
 
-const config: StorybookConfig = {
-  framework: {
-    name:    getAbsolutePath('@storybook/vue3-webpack5'),
-    options: {}
-  },
+const config: StorybookConfigWebpack = {
+  // Storybook no longer publishes a Vue 3 webpack framework, see ./vue3-webpack5/preset.mjs
+  framework:  path.join(__dirname, 'vue3-webpack5'),
   staticDirs: ['../public', '../../shell/assets'],
   stories:    [
     '../src/**/*.mdx',
     '../src/**/*.stories.@(js|jsx|mjs|ts|tsx)'
   ],
+  storySorts: [
+    (a, b) => {
+      const order = ['Welcome', 'Foundation', 'Form', 'Components', 'Examples'];
+      const rank = (title: string) => {
+        const index = order.indexOf(title.split('/')[0]);
+
+        return index === -1 ? order.length : index;
+      };
+
+      if (a.title === b.title) {
+        return 0;
+      }
+
+      return rank(a.title) - rank(b.title) || a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
+    },
+  ],
   addons: [
-    getAbsolutePath('@storybook/addon-onboarding'),
-    getAbsolutePath('@storybook/addon-links'),
-    getAbsolutePath('@storybook/addon-essentials'),
-    getAbsolutePath('@storybook/addon-interactions'),
+    '@storybook/addon-onboarding',
+    '@storybook/addon-links',
     '@storybook/addon-webpack5-compiler-babel',
-    getAbsolutePath('@storybook/addon-themes'),
-    getAbsolutePath('storybook-addon-pseudo-states'),
+    '@storybook/addon-themes',
+    'storybook-addon-pseudo-states',
+    // Serves the component and docs tools to AI agents at /mcp. Its test tools need `@storybook/addon-vitest`, which only works with Vite
+    '@storybook/addon-mcp',
     // Add support for table generation from markdown using MDX files
     {
       name:    '@storybook/addon-docs',

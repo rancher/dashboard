@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/vue3';
 import Tab from '@shell/components/Tabbed/Tab';
 import Tabbed from '@shell/components/Tabbed';
-import { vueRouter } from 'storybook-vue3-router';
+import { getCurrentInstance } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
 
 const meta: Meta<typeof Tabbed> = {
   component: Tabbed,
@@ -36,8 +37,18 @@ export const Default: Story = {
   },
 };
 
+// Tabbed reads `$route` and `$router`, so install a router before the story renders
 Default.decorators = [
-  vueRouter()
+  () => ({
+    setup() {
+      const app = getCurrentInstance()?.appContext.app;
+
+      if (app && !app.config.globalProperties.$router) {
+        app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] }));
+      }
+    },
+    template: '<story />',
+  }),
 ];
 
 export const Editable: Story = {

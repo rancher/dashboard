@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3';
-import { useArgs } from '@storybook/preview-api';
+import { useArgs } from 'storybook/preview-api';
 import { ref } from 'vue';
 import { RcModal, useModal, type RcModalSize } from '@components/RcModal';
 import { RcButton } from '@components/RcButton';
