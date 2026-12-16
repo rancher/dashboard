@@ -117,6 +117,34 @@ describe('component: RcSection', () => {
     });
   });
 
+  describe('headingLevel prop', () => {
+    it('should render the title as plain text without it', () => {
+      const wrapper = mount(RcSection, { props: defaultProps });
+
+      expect(wrapper.find('.title').findAll('h2, h3, h4, h5, h6')).toHaveLength(0);
+      expect(wrapper.find('.title').text()).toBe('Test title');
+    });
+
+    it.each([2, 3, 4, 5, 6] as const)('should render the title as an h%s heading', (headingLevel) => {
+      const wrapper = mount(RcSection, { props: { ...defaultProps, headingLevel } });
+      const heading = wrapper.find(`.title h${ headingLevel }`);
+
+      expect(heading.exists()).toBe(true);
+      expect(heading.classes()).toContain('title-heading');
+      expect(heading.text()).toBe('Test title');
+    });
+
+    it('should leave a title slot as it is', () => {
+      const wrapper = mount(RcSection, {
+        props: { ...defaultProps, headingLevel: 2 },
+        slots: { title: '<span class="custom">Custom</span>' },
+      });
+
+      expect(wrapper.find('.title h2').exists()).toBe(false);
+      expect(wrapper.find('.title .custom').text()).toBe('Custom');
+    });
+  });
+
   describe('expandable behavior', () => {
     it('should render toggle button when expandable is true', () => {
       const wrapper = mount(RcSection, { props: { ...defaultProps, expandable: true } });

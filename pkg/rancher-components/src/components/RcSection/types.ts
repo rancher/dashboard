@@ -100,4 +100,10 @@ export interface RcSectionProps {
    * The section title text. Can also be provided via the `title` slot.
    */
   title?: string;
+
+  /**
+   * Renders the `title` as a heading of this level (h2 to h6), looking the same, so the page's
+   * outline follows its sections. Without it the title is plain text.
+   */
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
 }

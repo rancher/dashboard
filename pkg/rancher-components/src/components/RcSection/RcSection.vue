@@ -185,7 +185,16 @@ function toggle() {
         </RcButton>
         <div class="title">
           <slot name="title">
-            {{ props.title }}
+            <component
+              :is="`h${ props.headingLevel }`"
+              v-if="props.headingLevel"
+              class="title-heading"
+            >
+              {{ props.title }}
+            </component>
+            <template v-else>
+              {{ props.title }}
+            </template>
           </slot>
           <div
             v-if="$slots.counter"
@@ -309,6 +318,14 @@ function toggle() {
   font-size: 18px;
   line-height: 1.2;
   color: var(--body-text, inherit);
+}
+
+// The heading keeps the title's look instead of the global heading styles
+.title-heading {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
 }
 
 .counter {
