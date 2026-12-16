@@ -293,13 +293,15 @@ const tooltipSize = computed(() => (props.size === 'small' ? 'small' : 'medium')
     background: none;
     cursor: auto;
 
+    // 2px beyond the value at each end, however tall it is: a line of text, tags, or
+    // tags wrapped onto several lines
     &::before {
       content: '';
       position: absolute;
       top: calc(var(--rc-field-value-offset) - 2px);
+      bottom: calc(var(--rc-field-value-offset) - 2px);
       left: 0;
       width: 3px;
-      height: calc(var(--rc-field-line-height) + 4px);
       background-color: var(--input-border);
     }
   }
