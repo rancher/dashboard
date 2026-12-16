@@ -33,6 +33,7 @@ import RcField from '@components/RcField/RcField.vue';
 import { useFieldValidation } from '@components/RcField/useFieldValidation';
 import RcIcon from '@components/RcIcon/RcIcon.vue';
 import RcTag from '@components/Pill/RcTag/RcTag.vue';
+import RcButton from '@components/RcButton/RcButton.vue';
 import RcSelectListbox from './RcSelectListbox.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
 import { PAGE_STEP, useListbox } from './useListbox';
@@ -300,7 +301,9 @@ const announceRemoved = async(label: string) => {
 };
 
 const moreOpen = ref(false);
-const moreButton = ref<HTMLButtonElement | null>(null);
+const moreButtonComponent = ref<InstanceType<typeof RcButton> | null>(null);
+// floating-vue anchors the popover to an element, not a component
+const moreButton = computed<HTMLElement | null>(() => moreButtonComponent.value?.$el ?? null);
 const moreList = ref<HTMLElement | null>(null);
 
 const closeMore = ({ refocus = false } = {}) => {
@@ -559,10 +562,12 @@ defineExpose<RcSelectExpose>({
               </rc-tag>
             </li>
           </ul>
-          <button
+          <rc-button
             v-if="hiddenTokens.length"
-            ref="moreButton"
+            ref="moreButtonComponent"
             type="button"
+            variant="link"
+            size="inherit"
             tabindex="-1"
             class="rc-select-multi-more"
             :aria-expanded="moreOpen"
@@ -570,8 +575,8 @@ defineExpose<RcSelectExpose>({
             @mousedown.prevent
             @click="toggleMore"
           >
-            {{ t('component.rcSelectMulti.more', { count: hiddenTokens.length }) }}
-          </button>
+            <span class="rc-select-multi-more-text">{{ t('component.rcSelectMulti.more', { count: hiddenTokens.length }) }}</span>
+          </rc-button>
           <!-- Measures the widest "+N more" -->
           <span
             ref="moreGhost"
@@ -784,43 +789,26 @@ defineExpose<RcSelectExpose>({
 }
 
 .rc-select-multi-more {
-  min-height: 0;
-  margin: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  font: inherit;
-  line-height: inherit;
-  cursor: pointer;
-  pointer-events: auto;
-}
+  --rc-button-padding: 0 0 0 var(--rc-select-multi-token-padding-x);
 
-.rc-select-multi-more {
-  min-height: 0;
-  margin: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  font: inherit;
-  line-height: inherit;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.rc-select-multi-more {
   flex: none;
-  padding: 0 0 0 var(--rc-select-multi-token-padding-x);
-  color: var(--link);
-  font-size: var(--rc-select-multi-token-font-size);
   white-space: nowrap;
+  pointer-events: auto;
 
-  .rc-field-disabled & {
-    color: var(--input-disabled-text);
-  }
-
+  // The ghost is a plain span, so it takes the padding RcButton gives the button
   &.rc-select-multi-more-ghost {
     position: absolute;
     visibility: hidden;
+    padding: var(--rc-button-padding);
+  }
+}
+
+// On the text, not the button: RcButton's size="inherit" sets the button's font
+.rc-select-multi-more-text, .rc-select-multi-more-ghost {
+  font-size: var(--rc-select-multi-token-font-size);
+
+  .rc-field-disabled & {
+    color: var(--input-disabled-text);
   }
 }
 
