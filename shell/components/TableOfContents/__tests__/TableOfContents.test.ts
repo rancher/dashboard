@@ -51,10 +51,13 @@ describe('component: TableOfContents', () => {
     expect(wrapper.find(ICON).exists()).toBe(false);
   });
 
-  it('should label the list without adding a heading to the page', () => {
+  it('should be a navigation named by its title, without adding a heading to the page', () => {
     const wrapper = mountToc([{ label: 'Networking', scrollTo: jest.fn() }]);
+    const title = wrapper.find('[data-testid="toc-title"]');
 
-    expect(wrapper.find('[data-testid="toc-title"]').text()).toStrictEqual('%cruResource.tableOfContents.jumpTo%');
+    expect(title.text()).toStrictEqual('%cruResource.tableOfContents.jumpTo%');
+    expect(wrapper.find('nav').attributes('aria-labelledby')).toStrictEqual(title.attributes('id'));
+    expect(title.attributes('id')).toBeTruthy();
     expect(wrapper.findAll('h1, h2, h3, h4, h5, h6, [role="heading"]')).toHaveLength(0);
   });
 
