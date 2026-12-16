@@ -117,6 +117,41 @@ const toggleMore = (closeList: () => void) => {
   moreOpen.value = !moreOpen.value;
 };
 
+/**
+ * The popover is rendered at the end of the page, so Tab would leave it for
+ * the end of the page rather than the field after the select. It closes when
+ * the focus leaves it instead:
+ * - Tab from the last remove button moves the focus to the combobox and lets
+ *   the browser carry on from there, to whatever follows the select.
+ * - Shift+Tab from the first remove button returns the focus to the combobox.
+ */
+const onMoreKeydown = (event: KeyboardEvent) => {
+  if (event.key !== 'Tab') {
+    return;
+  }
+
+  const buttons = removeButtonsInMore();
+  const index = buttons.indexOf(event.target as HTMLButtonElement);
+
+  if (event.shiftKey && index === 0) {
+    event.preventDefault();
+    closeMore({ refocus: true });
+  } else if (!event.shiftKey && index === buttons.length - 1) {
+    closeMore({ refocus: true });
+  }
+};
+
+// Any other move of the focus out of the popover, such as a screen reader
+// command, closes it. A removed button takes the focus with it (no
+// `relatedTarget`); `remove` moves it on.
+const onMoreFocusout = (event: FocusEvent) => {
+  const next = event.relatedTarget;
+
+  if (next instanceof Node && !moreList.value?.contains(next)) {
+    closeMore();
+  }
+};
+
 // floating-vue emits `apply-show` while the popover is still hidden, and a hidden
 // element can't take the focus. It unhides it on the next frame.
 const onMoreShown = () => requestAnimationFrame(() => requestAnimationFrame(() => removeButtonsInMore()[0]?.focus()));
@@ -358,6 +393,8 @@ defineExpose<RcSelectExpose>({
             class="rc-select-multi-more-list"
             :aria-label="t('component.rcSelectMulti.moreValues')"
             @keydown.esc.stop.prevent="closeMore({ refocus: true })"
+            @keydown="onMoreKeydown"
+            @focusout="onMoreFocusout"
           >
             <li
               v-for="token in hiddenTokens"

@@ -84,7 +84,7 @@ Each toggle changes the value immediately; Escape, Alt + Up, Tab, and moving foc
 
 Token remove buttons and the "+N more" button have `tabindex` `-1`; keyboard users uncheck values in the list, which shows every selected value.
 
-Opening the "+N more" popover moves focus to the first remove button, and those remove buttons are Tab stops. Removing a value focuses the next remove button, or the combobox when none remain. Escape closes the popover and returns focus to the combobox.
+Opening the "+N more" popover moves focus to the first remove button, and those remove buttons are Tab stops. Removing a value focuses the next remove button, or the combobox when none remain. Escape closes the popover and returns focus to the combobox. The popover also closes when focus leaves it: Tab from the last remove button moves on to whatever follows the select, and Shift+Tab from the first returns focus to the combobox.
 
 ### Mouse and pointer
 

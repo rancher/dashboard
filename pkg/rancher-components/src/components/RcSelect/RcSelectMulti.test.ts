@@ -480,6 +480,78 @@ describe('component: RcSelectMulti', () => {
 
       expect([wrapper.find('button.rc-select-multi-more').attributes('aria-expanded'), document.activeElement]).toStrictEqual(['false', combobox().element]);
     });
+
+    describe('when the focus leaves the popover', () => {
+      // Two values hidden, so the popover has two remove buttons
+      const openMore = async() => {
+        widths(150, 50, 40);
+        // "date" has no option, so it keeps a remove button like the others
+        mountSelect({ modelValue: ['apple', 'blueberry', 'cherry', 'date'] });
+        await flushPromises();
+        await wrapper.find('button.rc-select-multi-more').trigger('click');
+        await flushPromises();
+
+        // Through `aria-controls`: popovers of earlier tests may still be in the document
+        const list = document.getElementById(wrapper.find('button.rc-select-multi-more').attributes('aria-controls') || '');
+
+        return Array.from(list?.querySelectorAll<HTMLButtonElement>('.rc-tag-close') ?? []);
+      };
+
+      const tab = async(target: HTMLElement, shiftKey = false) => {
+        const event = new KeyboardEvent('keydown', {
+          key: 'Tab', shiftKey, bubbles: true, cancelable: true
+        });
+
+        target.dispatchEvent(event);
+        await flushPromises();
+
+        return event;
+      };
+
+      const isOpen = () => wrapper.find('button.rc-select-multi-more').attributes('aria-expanded');
+
+      it('closes on Tab from the last remove button and lets the browser move on from the combobox', async() => {
+        const buttons = await openMore();
+        const event = await tab(buttons[buttons.length - 1]);
+
+        expect([isOpen(), document.activeElement, event.defaultPrevented]).toStrictEqual(['false', combobox().element, false]);
+      });
+
+      it('closes on Shift+Tab from the first remove button and returns the focus to the combobox', async() => {
+        const buttons = await openMore();
+        const event = await tab(buttons[0], true);
+
+        expect([isOpen(), document.activeElement, event.defaultPrevented]).toStrictEqual(['false', combobox().element, true]);
+      });
+
+      it('stays open on Tab between remove buttons', async() => {
+        const buttons = await openMore();
+        const event = await tab(buttons[0]);
+
+        expect([buttons.length, isOpen(), event.defaultPrevented]).toStrictEqual([2, 'true', false]);
+      });
+
+      it('closes when the focus moves to an element outside it', async() => {
+        const buttons = await openMore();
+        const outside = document.createElement('button');
+
+        document.body.appendChild(outside);
+        buttons[0].dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }));
+        await flushPromises();
+        outside.remove();
+
+        expect(isOpen()).toStrictEqual('false');
+      });
+
+      it('stays open when the focus moves to another remove button', async() => {
+        const buttons = await openMore();
+
+        buttons[0].dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: buttons[1] }));
+        await flushPromises();
+
+        expect(isOpen()).toStrictEqual('true');
+      });
+    });
   });
 
   describe('reset', () => {
