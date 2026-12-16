@@ -19,6 +19,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
+      # The update path is driven straight from the checkout, so app/init, pkg/init and
+      # update/init run as plain scripts rather than out of an installed package. They require
+      # fs-extra, which only resolves if the creators package's own dependencies are present.
+      - name: Install creators dependencies
+        shell: bash
+        run: npm install --no-audit --no-fund --prefix creators/extension creators/extension
+
       - name: Retrieve Shell and Creators versions
         run: .github/workflows/scripts/test-extensions-creators-build.sh
         id: test-extensions-and-creators

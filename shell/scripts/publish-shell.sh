@@ -49,8 +49,12 @@ function is_ga_line() {
 
   # Highest line rather than first in the file. Entries are added to branches-metadata.json by
   # hand at a branch cut, and `latest` must not depend on where in the file someone put one.
+  #
+  # Only line branches count. The repo also carries patch branches (release-2.7.11,
+  # release-2.6.3-patch1, ...), and an entry for one would either outrank the real line or break
+  # the sort outright, after the package is already on npm.
   topmost=$(jq -r '.branches | to_entries
-    | map(select(.key | startswith("release-")))
+    | map(select(.key | test("^release-2\\.[0-9]+$")))
     | map(select(.value.milestone.eol != true))
     | sort_by(.key | ltrimstr("release-2.") | tonumber)
     | reverse
@@ -209,6 +213,12 @@ case $PKG_NAME in
     ;;
   "creators")
     echo "Publishing only Creators pkg via tagged release"
+
+    # Bake this release line's chart annotations into the scaffolding template, so that an
+    # extension created from this creators build declares the line it was built for without
+    # needing to reach for branches-metadata.json at scaffold time. Runs before the dry-run
+    # version rewrite below, which would otherwise hide which line this is.
+    node "${BASE_DIR}/.github/workflows/scripts/generate-creators-annotations.js"
 
     # with the changes in https://github.com/rancher/dashboard/pull/16166/files#diff-d954ab41ef46f7fdbaaf6d8c2bc715ad2cc823a829317b6ff93a3c94a92811f1
     #  with NPM 11.3 --dry--run now does additional checks, one of them is the version number

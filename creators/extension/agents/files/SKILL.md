@@ -340,8 +340,9 @@ Three things that fail **silently** and aren't flagged as hazards in the docs:
 
 Version gating, display name and icon live in `pkg/<name>/package.json` under `rancher.annotations`. Full reference, including which Rancher version introduced each annotation: [`configuration`](https://extensions.rancher.io/extensions/next/configuration). See also [`advanced/version-compatibility`](https://extensions.rancher.io/extensions/next/advanced/version-compatibility).
 
-Two things worth knowing up front:
-- **`catalog.cattle.io/ui-extensions-version` is mandatory from Rancher 2.10** — without it the extension is not loaded at all. Pin the major you built against.
+Three things worth knowing up front:
+- **`catalog.cattle.io/ui-shell-version` is the mandatory gate from Rancher 2.17** — it is the only annotation Rancher compares from 2.17 onwards, and an extension without it is not loaded at all. The Shell major is the Rancher line with the dot removed, so an extension built against a 2.17 Shell declares `>= 217.0.0 < 220.0.0`. `npm init @rancher/extension` writes it for you from the release line it was published for — don't hand-write it unless you know why.
+- **`catalog.cattle.io/ui-extensions-version` is the gate up to and including 2.16**, and is mandatory there. Keep it *only* if the extension also has to load on 2.16 or below; one targeting 2.17 and up doesn't need it. If it is the only one present and its range intersects `>= 3.0.0 < 4.0.0`, Rancher reads it as `>= 217.0.0 < 220.0.0` — so the extension keeps loading on 2.17 to 2.19 and **stops at 2.20**. A range that never claimed 3.x (`< 3.0.0`, `>= 4.0.0`) gets no such inference and is refused outright.
 - Bump `catalog.cattle.io/rancher-version` to `>= 2.15.0-0` if you use the Product Registration API (rule #1).
 
 Some annotations used by shipped extensions aren't in the docs table (`prime-only`, `certified`, `experimental`) — grep the official repos if you need one. For Prime-gated features also guard at runtime: `if (!extension.environment.isPrime) { return; }`
