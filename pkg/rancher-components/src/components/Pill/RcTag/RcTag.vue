@@ -79,10 +79,13 @@ const onCloseMousedown = (event: MouseEvent) => {
         max-width: 100%;
         min-width: 0;
         min-height: 0;
-        height: var(--rc-tag-height);
+        // A container can set --rc-tag-block-size to fit the tags to its own line, such
+        // as a line of text beside them. The padding and font keep the size's values.
+        height: var(--rc-tag-block-size, var(--rc-tag-height));
         padding: 0 calc(var(--rc-tag-padding-x) - 1px);
         font-size: var(--rc-tag-font-size);
-        line-height: 1.4;
+        // No taller than the inside of the tag, so its text isn't clipped
+        line-height: min(1.4em, calc(var(--rc-tag-block-size, var(--rc-tag-height)) - 2px));
 
         .rc-tag-label {
             display: block;

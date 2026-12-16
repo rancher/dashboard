@@ -16,6 +16,8 @@ Use the RcTag component to group or visually highlight some text.
 
 <Canvas of={RcTagStories.Sizes} />
 
+To fit sized tags to a line of text beside them, set `--rc-tag-block-size` on a container to that line's height. The tags keep their size's padding and font, and their text stays inside them. `RcSelectMulti` does this in view mode, so its tags line up with the text of the view fields beside it.
+
 ## Close button
 
 `show-close` adds a close button, named by `close-aria-label`, that emits `close`. The button is disabled while the tag is `disabled`.
