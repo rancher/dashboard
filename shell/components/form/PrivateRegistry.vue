@@ -282,6 +282,7 @@ watch(() => props.skipPullSecrets, (neu) => {
           v-if="!localSkipPullSecrets && !hasMultipleExistingPullSecrets"
           :value="pullSecret"
           :namespace="namespace"
+          :allow-ssh="isCharts"
           :allow-rke="!isCharts"
           :vertical="!isCharts"
           :in-store="inStore"
