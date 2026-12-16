@@ -38,20 +38,31 @@ export type RcSelectProps = Omit<RcFieldProps, 'resettable'> & {
   clearable?: boolean;
   /**
    * The value Reset restores. The Reset link shows while the value differs
+   * from it.
+   */
+  resetValue?: RcSelectValue;
+};
+
+/**
+ * Props of RcSelectBase, the engine RcSelect and RcSelectMulti are built on.
+ * Internal to Rancher Components: not exported.
+ */
+export type RcSelectBaseProps = Omit<RcSelectProps, 'resetValue'> & {
+  /**
+   * The value Reset restores. The Reset link shows while the value differs
    * from it, or with `multiple`, while it holds other values in any order.
    */
   resetValue?: RcSelectValue | RcSelectOptionValue[];
   /**
    * Selects any number of options. The value is an array, Space and Enter
-   * check or uncheck the active option, and the list stays open. The field
-   * shows the selected labels, or how many there are; use RcSelectMulti to
-   * show them as tokens.
+   * check or uncheck the active option, and the list stays open.
    */
   multiple?: boolean;
 };
 
 /**
- * What the `value` slot of RcSelect receives.
+ * What the `value` slot of RcSelectBase receives. Internal to Rancher
+ * Components: not exported.
  */
 export type RcSelectValueSlotProps = {
   /** The selected values, in the order they were selected. */

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A multiple choice select that shows each selected value as a token with a
- * button to remove it. It is an RcSelect with `multiple`: the same keys,
+ * button to remove it. It shares RcSelect's engine, so it has the same keys,
  * validation and field, with the listbox pattern's multiple selection.
  *
  * Tokens that don't fit on one line are listed by a "+N more" button, unless
@@ -26,7 +26,7 @@ import {
 } from 'vue';
 import RcTag from '@components/Pill/RcTag/RcTag.vue';
 import RcButton from '@components/RcButton/RcButton.vue';
-import RcSelect from './RcSelect.vue';
+import RcSelectBase from './RcSelectBase.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
 import type { RcSelectExpose, RcSelectMultiProps, RcSelectOptionValue, RcSelectValue } from './types';
 
@@ -57,7 +57,7 @@ const emit = defineEmits<{
   remove: [value: RcSelectOptionValue];
 }>();
 
-// `wrap` is this component's own; the rest are RcSelect's
+// `wrap` is this component's own; the rest are the base's
 const selectProps = computed(() => {
   const { wrap: _wrap, ...rest } = props;
 
@@ -247,7 +247,7 @@ defineExpose<RcSelectExpose>({
 </script>
 
 <template>
-  <rc-select
+  <rc-select-base
     ref="select"
     v-bind="selectProps"
     :model-value="model"
@@ -380,7 +380,7 @@ defineExpose<RcSelectExpose>({
         </rc-select-popper>
       </template>
     </template>
-  </rc-select>
+  </rc-select-base>
 </template>
 
 <style lang="scss" scoped>
