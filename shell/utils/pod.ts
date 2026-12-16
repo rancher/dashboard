@@ -7,8 +7,8 @@ import { POD_LAST_RESTART_FIELD, POD_RESTART_FIELD } from '@shell/types/resource
  * Vai can sort on parts of a pod's restarts field, but these paths can't be read in the browser
  */
 const VAI_ONLY_SORT_FIELDS: { [field: string]: string } = {
-  [POD_RESTART_FIELD]:      'restartsCount',
-  [POD_LAST_RESTART_FIELD]: 'restartsLaster',
+  [POD_RESTART_FIELD]:      'restartsCountSort',
+  [POD_LAST_RESTART_FIELD]: 'restartsLastSort',
 };
 
 /**
