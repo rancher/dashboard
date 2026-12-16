@@ -12,6 +12,25 @@ const requiredSetup = () => {
 
 describe('component: SelectOrCreateAuthSecret', () => {
   it.each([
+    [undefined, true],
+    [true, true],
+    [false, false],
+  ])('with topMargin %p, should space the picker from what is above it: %p', (topMargin, spaced) => {
+    const wrapper = mount(SelectOrCreateAuthSecret, {
+      ...requiredSetup(),
+      props: {
+        mode:               _EDIT,
+        namespace:          'default',
+        value:              {},
+        registerBeforeHook: () => {},
+        ...(topMargin === undefined ? {} : { topMargin }),
+      },
+    });
+
+    expect(wrapper.find('.select-or-create-auth-secret > div').classes().includes('mt-20')).toBe(spaced);
+  });
+
+  it.each([
     ['display', true],
     ['not display', false],
     ['not display', undefined], // prop's default value is used
