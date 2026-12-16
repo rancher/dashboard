@@ -144,10 +144,18 @@ describe('Deploy RKE2 cluster using node driver on Amazon EC2', { tags: ['@manag
 
     // check Architecture
     // testing https://github.com/rancher/dashboard/issues/10831
-    clusterList.list().version(this.rke2Ec2ClusterName).should('contain.text', '—').and('not.contain.text', 'Mixed');
+    // the column shows '—' while provisioning, and '<version> <arch>' once the cluster is already Active
+    clusterList.list().version(this.rke2Ec2ClusterName).should(($el) => {
+      const text = $el.text();
 
-    // check states
-    clusterList.list().state(this.rke2Ec2ClusterName).should('contain.text', 'Updating');
+      expect(text).to.not.contain('Mixed');
+      expect(text).to.match(/—|amd64|arm64/);
+    });
+
+    // check states: the cluster may already be Active by the time we get here
+    clusterList.list().state(this.rke2Ec2ClusterName).should(($el) => {
+      expect(['Updating', 'Active']).to.include($el.text().trim());
+    });
     clusterList.list().state(this.rke2Ec2ClusterName).contains('Active', VERY_LONG_TIMEOUT_OPT);
 
     // check k8s version
@@ -405,6 +413,8 @@ describe('Deploy RKE2 cluster using node driver on Amazon EC2', { tags: ['@manag
     ClusterManagerListPagePo.navTo();
     clusterList.waitForPage();
     cy.intercept('DELETE', `/v1/provisioning.cattle.io.clusters/fleet-default/${ this.rke2Ec2ClusterName }`).as('deleteRke2Cluster');
+    // the list can take a while to show the cluster after navigating
+    clusterList.sortableTable().rowElementWithName(this.rke2Ec2ClusterName, LONG_TIMEOUT_OPT).should('be.visible');
     clusterList.list().actionMenu(this.rke2Ec2ClusterName).getMenuItem('Delete').click();
 
     const promptRemove = new PromptRemove();
@@ -651,6 +661,8 @@ describe('Deploy RKE2 cluster using node driver on Amazon EC2', { tags: ['@manag
     cy.deleteRancherResource('v1', 'provisioning.cattle.io.clusters', clusterId, false);
     if (removeCloudCred) {
       //  delete cloud cred
+      // the cluster delete is async: wait until it is gone, otherwise the cloud credential is still "referenced" and delete returns 422
+      cy.waitForRancherResource('v1', 'provisioning.cattle.io.clusters', clusterId, (resp) => resp.status === 404, 200, { failOnStatusCode: false });
       cy.deleteRancherResource('v3', 'cloudCredentials', cloudcredentialId);
     }
 

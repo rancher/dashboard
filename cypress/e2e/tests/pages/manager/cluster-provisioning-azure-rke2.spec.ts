@@ -5,7 +5,7 @@ import ClusterManagerDetailRke2AzurePagePo from '@/cypress/e2e/po/detail/provisi
 import PromptRemove from '@/cypress/e2e/po/prompts/promptRemove.po';
 import LoadingPo from '@/cypress/e2e/po/components/loading.po';
 import TabbedPo from '@/cypress/e2e/po/components/tabbed.po';
-import { VERY_LONG_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
+import { LONG_TIMEOUT_OPT, MEDIUM_TIMEOUT_OPT, VERY_LONG_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
 import { qase } from '@/cypress/support/qase';
 
 // will only run this in jenkins pipeline where cloud credentials are stored
@@ -169,8 +169,10 @@ describe('Deploy RKE2 cluster using node driver on Azure', { testIsolation: fals
     ClusterManagerListPagePo.navTo();
     clusterList.waitForPage();
 
-    // check states
-    clusterList.list().state(this.rke2AzureClusterName).should('contain.text', 'Updating');
+    // check states: the cluster may already be Active by the time we get here
+    clusterList.list().state(this.rke2AzureClusterName).should(($el) => {
+      expect(['Updating', 'Active']).to.include($el.text().trim());
+    });
     clusterList.list().state(this.rke2AzureClusterName).contains('Active', VERY_LONG_TIMEOUT_OPT);
 
     // check k8s version
@@ -203,7 +205,7 @@ describe('Deploy RKE2 cluster using node driver on Azure', { testIsolation: fals
     ClusterManagerListPagePo.navTo();
     clusterList.waitForPage();
     clusterList.goToDetailsPage(this.rke2AzureClusterName, '.cluster-link a');
-    clusterDetails.waitForPage(null, 'machine-pools');
+    clusterDetails.waitForPage(null, 'machine-pools', MEDIUM_TIMEOUT_OPT);
     clusterDetails.selectTab(tabbedPo, '[data-testid="btn-events"]');
     clusterDetails.waitForPage(null, 'events');
     clusterDetails.recentEventsList().checkTableIsEmpty();
@@ -243,6 +245,8 @@ describe('Deploy RKE2 cluster using node driver on Azure', { testIsolation: fals
     ClusterManagerListPagePo.navTo();
     clusterList.waitForPage();
     cy.intercept('DELETE', `/v1/provisioning.cattle.io.clusters/fleet-default/${ this.rke2AzureClusterName }`).as('deleteRke2Cluster');
+    // the list can take a while to show the cluster after navigating
+    clusterList.sortableTable().rowElementWithName(this.rke2AzureClusterName, LONG_TIMEOUT_OPT).should('be.visible');
     clusterList.list().actionMenu(this.rke2AzureClusterName).getMenuItem('Delete').click();
 
     const promptRemove = new PromptRemove();
@@ -252,7 +256,10 @@ describe('Deploy RKE2 cluster using node driver on Azure', { testIsolation: fals
     cy.wait('@deleteRke2Cluster').its('response.statusCode').should('eq', 200);
 
     clusterList.waitForPage();
-    clusterList.list().state(this.rke2AzureClusterName).should('contain.text', 'Removing');
+    // state can still read 'Reconciling' briefly before it flips to 'Removing'
+    clusterList.list().state(this.rke2AzureClusterName).should(($el) => {
+      expect(['Reconciling', 'Removing']).to.include($el.text().trim());
+    });
     clusterList.sortableTable().rowElements(VERY_LONG_TIMEOUT_OPT).should(($rows) => {
       const tableText = Cypress.$.makeArray<any>($rows).map((row) => row.innerText).join(' ');
 
@@ -265,6 +272,8 @@ describe('Deploy RKE2 cluster using node driver on Azure', { testIsolation: fals
     cy.deleteRancherResource('v1', 'provisioning.cattle.io.clusters', clusterId, false);
     if (removeCloudCred) {
       //  delete cloud cred
+      // the cluster delete is async: wait until it is gone, otherwise the cloud credential is still "referenced" and delete returns 422
+      cy.waitForRancherResource('v1', 'provisioning.cattle.io.clusters', clusterId, (resp) => resp.status === 404, 200, { failOnStatusCode: false });
       cy.deleteRancherResource('v3', 'cloudCredentials', cloudcredentialId, false);
     }
   });
