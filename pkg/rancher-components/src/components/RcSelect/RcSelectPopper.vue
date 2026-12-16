@@ -2,12 +2,12 @@
 import { onBeforeUnmount, watch } from 'vue';
 
 /**
- * Positions a select's floating content below its field, using floating-vue
- * as a positioner only: the content draws its own box.
+ * Positions a select's floating content below its field using floating-vue for
+ * positioning only; the content renders its own box.
  *
- * The anchor is passed as `reference-node` rather than put in floating-vue's
- * default slot, because floating-vue sets, then removes, `aria-describedby`
- * on the elements in that slot, which would drop the field's description.
+ * Pass the anchor via `reference-node` instead of floating-vue's default slot.
+ * floating-vue sets and removes `aria-describedby` on elements in that slot,
+ * which would drop the field's description.
  *
  * This is designed to construct selects and should not be commonly used for
  * Dashboard feature development.
@@ -29,7 +29,7 @@ const props = withDefaults(defineProps<{
    */
   autoSize?: boolean;
   /**
-   * Closes the content on a click outside it, by emitting `hide`.
+   * Emits `hide` when the user clicks outside the content.
    */
   autoHide?: boolean;
 }>(), {
@@ -40,11 +40,11 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   hide: [];
   /**
-   * The content is in the document and positioned.
+   * Emitted when the content is in the document and positioned.
    */
   shown: [];
   /**
-   * The content has finished fading out after `shown` turned false.
+   * Emitted after the content finishes fading out when `shown` becomes false.
    */
   hidden: [];
 }>();

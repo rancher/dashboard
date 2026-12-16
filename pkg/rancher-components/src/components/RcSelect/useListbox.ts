@@ -8,8 +8,8 @@ export const TYPEAHEAD_RESET_MS = 500;
 export const PAGE_STEP = 10;
 
 /**
- * The options of a select's `options` in order, with groups opened up. The
- * listbox numbers options by their place in this list.
+ * Flattens a select's `options` into a single ordered list across groups. The
+ * listbox indexes options by their position in this list.
  *
  * @param items - Options and groups of options.
  * @returns Every option, in order.
@@ -17,13 +17,13 @@ export const PAGE_STEP = 10;
 export const flattenOptions = (items: RcSelectItem[]): RcSelectOption[] => items.flatMap((item) => (isRcSelectOptionGroup(item) ? item.options : [item]));
 
 /**
- * Tracks the active option of a listbox the way the WAI-ARIA select-only
- * combobox pattern describes: arrow keys, Home, End, Page Up and Page Down
- * move it past disabled options, and typing moves it to the next option whose
- * label starts with what was typed.
+ * Tracks the active option of a listbox following the WAI-ARIA select-only
+ * combobox pattern. Arrow keys, Home, End, Page Up, and Page Down skip
+ * disabled options, and typing moves to the next option whose label starts
+ * with the typed text.
  *
- * The listbox does not take the focus. The combobox points at the active
- * option with `aria-activedescendant`.
+ * The listbox does not take focus. The combobox points to the active option
+ * with `aria-activedescendant`.
  *
  * Example:
  *
@@ -33,8 +33,8 @@ export const flattenOptions = (items: RcSelectItem[]): RcSelectOption[] => items
  * listbox.move(1);
  * const match = listbox.typeahead('b');
  *
- * @param options - The options, as a value, ref or getter.
- * @returns The listbox id, the active option and the functions that move it.
+ * @param options - The options, as a value, ref, or getter.
+ * @returns The listbox id, the active option, and the functions that move it.
  */
 export const useListbox = (options: MaybeRefOrGetter<RcSelectOption[]>) => {
   const listboxId = `rc-listbox-${ useId() }`;

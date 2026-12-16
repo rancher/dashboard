@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * A single choice select with a label, helper text, and validation message.
- * It follows the WAI-ARIA select-only combobox pattern: the field keeps the
- * focus, arrow keys move through the options, and typing jumps to an option
- * by its label.
+ * A single-choice select with a label, helper text, and validation message.
+ * It follows the WAI-ARIA select-only combobox pattern: the field keeps focus,
+ * arrow keys move through the options, and typing jumps to an option by its
+ * label.
  *
  * Attributes other than `class` and `style` go to the combobox element.
  *
@@ -52,7 +52,7 @@ const emit = defineEmits<{
   loadMore: [];
 }>();
 
-// The base is single choice here, so it never sets an array
+// The base is single-choice here, so it never sets an array
 const onUpdate = (value: RcSelectValue | RcSelectOptionValue[]) => {
   model.value = Array.isArray(value) ? value[0] : value;
 };

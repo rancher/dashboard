@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * A multiple choice select that shows each selected value as a token with a
- * button to remove it. It shares RcSelect's engine, so it has the same keys,
- * validation and field, with the listbox pattern's multiple selection.
+ * A multiple-choice select that displays each selected value as a removable
+ * token. It shares RcSelect's base implementation, so it has the same keyboard
+ * navigation, validation, and field layout, with multiple selection from the
+ * listbox pattern.
  *
- * Tokens that don't fit on one line are listed by a "+N more" button, unless
+ * Tokens that don't fit on one line collapse into a "+N more" button unless
  * `wrap` lets the field grow.
  *
  * Attributes other than `class` and `style` go to the combobox element.
@@ -59,7 +60,7 @@ const emit = defineEmits<{
   loadMore: [];
 }>();
 
-// `wrap` is this component's own; the rest are the base's
+// `wrap` belongs to this component; forward the remaining props to RcSelectBase
 const selectProps = computed(() => {
   const { wrap: _wrap, ...rest } = props;
 
@@ -129,12 +130,12 @@ const onMoreHidden = () => {
 };
 
 /**
- * The popover is rendered at the end of the page, so Tab would leave it for
- * the end of the page rather than the field after the select. It closes when
- * the focus leaves it instead:
- * - Tab from the last remove button moves the focus to the combobox and lets
- *   the browser carry on from there, to whatever follows the select.
- * - Shift+Tab from the first remove button returns the focus to the combobox.
+ * Closes the popover when Tab or Shift+Tab leaves it. Because the popover
+ * renders at the end of the document, default Tab navigation would move to the
+ * end of the page instead of the next field:
+ * - Tab from the last remove button moves focus to the combobox so the browser
+ *   advances to whatever follows the select.
+ * - Shift+Tab from the first remove button returns focus to the combobox.
  */
 const onMoreKeydown = (event: KeyboardEvent) => {
   if (event.key !== 'Tab') {
@@ -152,9 +153,8 @@ const onMoreKeydown = (event: KeyboardEvent) => {
   }
 };
 
-// Any other move of the focus out of the popover, such as a screen reader
-// command, closes it. A removed button takes the focus with it (no
-// `relatedTarget`); `remove` moves it on.
+// Close the popover on any other focus exit (such as a screen reader command).
+// When a remove button is removed, `relatedTarget` is null and `remove` restores focus.
 const onMoreFocusout = (event: FocusEvent) => {
   const next = event.relatedTarget;
 
@@ -163,9 +163,9 @@ const onMoreFocusout = (event: FocusEvent) => {
   }
 };
 
-// floating-vue emits `apply-show` while the popover is still hidden, and a hidden
-// element can't take the focus. It unhides it on the next frame. By then the
-// popover may already be closing, and its buttons must not take the focus back.
+// floating-vue emits `apply-show` while the popover is still hidden and
+// unfocusable, then unhides it on the next frame. Check `moreOpen` so a
+// closing popover's buttons don't steal focus back.
 const onMoreShown = () => requestAnimationFrame(() => requestAnimationFrame(() => {
   if (moreOpen.value) {
     removeButtonsInMore()[0]?.focus();
@@ -173,9 +173,9 @@ const onMoreShown = () => requestAnimationFrame(() => requestAnimationFrame(() =
 }));
 
 /**
- * Removes a selected value. The token's remove button goes with it, so the
- * focus moves to the next remove button in the "+N more" popover, or to the
- * combobox.
+ * Removes a selected value. Because the token's remove button is removed with
+ * it, focus moves to the next remove button in the "+N more" popover or back
+ * to the combobox.
  */
 const remove = async(value: RcSelectOptionValue, { fromMore = false } = {}) => {
   const token = tokens.value.find((candidate) => candidate.value === value);
@@ -197,14 +197,14 @@ const remove = async(value: RcSelectOptionValue, { fromMore = false } = {}) => {
   }
 };
 
-// The token row lets clicks through to the combobox under it, except on tokens,
-// whose close buttons must take them. A click on the rest of a token does what
-// a click on the field does.
+// The token row passes clicks through to the combobox underneath, except on
+// tokens so their close buttons work. Clicking elsewhere on a token acts like
+// a click on the field.
 const isCloseButton = (event: Event) => event.target instanceof Element && !!event.target.closest('.rc-tag-close');
 
 const onTokenMousedown = (event: MouseEvent) => {
   if (!isCloseButton(event)) {
-    // Keeps the focus on the combobox, as a click on the field would
+    // Keep focus on the combobox, matching a click on the field
     event.preventDefault();
   }
 };
@@ -216,8 +216,8 @@ const onTokenClick = (event: MouseEvent, disabled: boolean, toggleList: () => vo
   }
 };
 
-// How many tokens fit on one line beside "+N more". The rest stay rendered,
-// hidden, so they can still be measured.
+// Track how many tokens fit on one line beside "+N more". Overflowing tokens
+// stay rendered but hidden so they can still be measured.
 const line = ref<HTMLElement | null>(null);
 const tokenEls = ref<HTMLElement[]>([]);
 const moreGhost = ref<HTMLElement | null>(null);
@@ -233,7 +233,7 @@ const measure = () => {
   const available = line.value?.clientWidth ?? 0;
   const widths = tokenEls.value.slice(0, tokens.value.length).map((el) => Math.max(el.offsetWidth, el.scrollWidth));
 
-  // Without layout (no width yet, or jsdom) every token shows
+  // Without layout (no width yet, or in jsdom), show every token
   if (props.wrap || !available) {
     visibleCount.value = tokens.value.length;
 
@@ -256,7 +256,7 @@ const measure = () => {
     count++;
   }
 
-  // The first token always shows, truncated if it's wider than the field
+  // Always show the first token, truncating it if it's wider than the field
   visibleCount.value = Math.max(1, count);
 };
 
@@ -272,7 +272,7 @@ watch([tokens, () => props.wrap, () => props.size], () => nextTick(measure), { d
 
 let resizeObserver: ResizeObserver | undefined;
 
-// Re-measures when the field resizes, or a token does, as when the web font loads
+// Re-measure when the field or a token resizes (for example, when the web font loads)
 const observe = () => {
   resizeObserver?.disconnect();
   [line.value, ...tokenEls.value.slice(0, tokens.value.length)].forEach((el) => el && resizeObserver?.observe(el));
@@ -394,8 +394,8 @@ defineExpose<RcSelectExpose>({
           aria-live="polite"
         >{{ removedLabel ? t('component.rcSelectMulti.removed', { label: removedLabel }) : '' }}</span>
 
-        <!-- Mounted on opening, as floating-vue reads the reference node once, when it
-             mounts. Unmounted once it has faded out after closing. -->
+        <!-- Mount on open because floating-vue reads the reference node once on
+             mount, and unmount after the close fade finishes. -->
         <rc-select-popper
           v-if="moreMounted && hiddenTokens.length"
           :shown="moreOpen"
@@ -461,13 +461,13 @@ defineExpose<RcSelectExpose>({
   }
 }
 
-// Over the combobox, letting clicks through except on its buttons
+// Sits over the combobox and passes clicks through except on its buttons
 .rc-select-multi-line {
   position: relative;
   display: flex;
   flex: 1 1 0;
   align-items: center;
-  // TOKEN_GAP, so the measured fit matches the layout
+  // Matches TOKEN_GAP so measured fit matches layout
   gap: 3px;
   min-width: 0;
   // Figma pads the tokens 4px from the border, less than the field's text
@@ -493,7 +493,7 @@ defineExpose<RcSelectExpose>({
   }
 
   &.rc-select-multi-tokens-view {
-    // As tall as a line of text, so a view field lines up with the text fields beside it
+    // Match a line of text so a view field aligns with adjacent text fields
     --rc-tag-block-size: var(--rc-field-line-height);
 
     margin-left: calc(var(--rc-select-multi-line-padding-x) - var(--rc-field-padding-x));
@@ -502,7 +502,7 @@ defineExpose<RcSelectExpose>({
 
 .rc-select-multi-token {
   display: flex;
-  // Keeps its width so "+N more" counts what doesn't fit; a token alone shrinks to the field
+  // Keep natural width so "+N more" counts overflow; a lone token shrinks to fit the field
   flex: none;
   min-width: 0;
   max-width: 100%;
@@ -530,7 +530,7 @@ defineExpose<RcSelectExpose>({
   }
 }
 
-// A disabled field is the tag's own gray, so the tag takes the disabled border color (Figma)
+// A disabled field matches the tag's gray, so the tag uses the disabled border color (Figma)
 .rc-field-disabled .rc-select-multi-tag.rc-tag.inactive {
   border-color: var(--input-disabled-border);
   background: var(--input-disabled-border);
@@ -552,7 +552,7 @@ defineExpose<RcSelectExpose>({
   }
 }
 
-// On the text, not the button: RcButton's size="inherit" sets the button's font
+// Applied to the text rather than the button because RcButton's size="inherit" sets the button's font
 .rc-select-multi-more-text, .rc-select-multi-more-ghost {
   font-size: var(--rc-select-multi-token-font-size);
 
@@ -561,7 +561,7 @@ defineExpose<RcSelectExpose>({
   }
 }
 
-// The "+N more" popover, drawn like the Popover menu
+// The "+N more" popover, styled like the Popover menu
 .rc-select-multi-more-list {
   display: flex;
   flex-direction: column;

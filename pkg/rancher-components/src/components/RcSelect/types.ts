@@ -6,13 +6,13 @@ export type RcSelectValue = RcSelectOptionValue | null | undefined;
 
 export type RcSelectOption = {
   /**
-   * The text shown for the option and for the value once it is selected.
-   * Typeahead matches the start of it.
+   * Text shown for the option and for the selected value. Typeahead matches
+   * from the start of this text.
    */
   label: string;
   value: RcSelectOptionValue;
   /**
-   * Shows the option but keeps it from being selected.
+   * Disables the option so it stays visible but cannot be selected.
    */
   disabled?: boolean;
   /**
@@ -28,7 +28,7 @@ export type RcSelectOption = {
  */
 export type RcSelectOptionGroup = {
   /**
-   * The heading. It isn't an option and can't be chosen.
+   * Group heading text. It is not selectable.
    */
   label: string;
   options: RcSelectOption[];
@@ -39,7 +39,7 @@ export type RcSelectOptionGroup = {
 };
 
 /**
- * An entry of a select's `options`: an option, or a group of them.
+ * An entry in a select's `options`: either a single option or an option group.
  */
 export type RcSelectItem = RcSelectOption | RcSelectOptionGroup;
 
@@ -50,14 +50,13 @@ export const isRcSelectOptionGroup = (item: RcSelectItem): item is RcSelectOptio
  */
 export type RcSelectPagingProps = {
   /**
-   * Shows that options are loading, at the end of the list.
+   * Shows a loading indicator at the end of the list.
    */
   loading?: boolean;
   /**
-   * There are more options to load. The select emits `load-more` when the list
-   * is scrolled to its end, when Down Arrow passes the last option, and while
-   * the options don't fill the list. Add the next page to the end of
-   * `options`.
+   * Indicates that more options can be loaded. The select emits `load-more`
+   * when scrolled to the end, when Down Arrow passes the last option, or when
+   * options don't fill the list. Append the next page to `options`.
    */
   hasMore?: boolean;
 };
@@ -76,36 +75,36 @@ export type RcSelectProps = Omit<RcFieldProps, 'resettable'> & RcSelectPagingPro
    */
   placeholder?: string;
   /**
-   * Shows a button to clear the selection when there is one.
+   * Shows a button to clear the selection when a value is selected.
    */
   clearable?: boolean;
   /**
-   * The value Reset restores. The Reset link shows while the value differs
-   * from it.
+   * Value restored by Reset. The Reset link appears while the current value
+   * differs from it.
    */
   resetValue?: RcSelectValue;
 };
 
 /**
- * Props of RcSelectBase, the engine RcSelect and RcSelectMulti are built on.
- * Internal to Rancher Components: not exported.
+ * Props for RcSelectBase, the shared base for RcSelect and RcSelectMulti.
+ * Internal to Rancher Components and not exported.
  */
 export type RcSelectBaseProps = Omit<RcSelectProps, 'resetValue'> & {
   /**
-   * The value Reset restores. The Reset link shows while the value differs
-   * from it, or with `multiple`, while it holds other values in any order.
+   * Value restored by Reset. The Reset link appears while the current value
+   * differs from it. With `multiple`, the order of the values doesn't count.
    */
   resetValue?: RcSelectValue | RcSelectOptionValue[];
   /**
-   * Selects any number of options. The value is an array, Space and Enter
+   * Allows selecting multiple options. The value is an array, Space and Enter
    * check or uncheck the active option, and the list stays open.
    */
   multiple?: boolean;
 };
 
 /**
- * What the `value` slot of RcSelectBase receives. Internal to Rancher
- * Components: not exported.
+ * Props passed to RcSelectBase's `value` slot. Internal to Rancher Components
+ * and not exported.
  */
 export type RcSelectValueSlotProps = {
   /** The selected values, in the order they were selected. */
@@ -143,14 +142,14 @@ export type RcSelectMultiProps = Omit<RcFieldProps, 'resettable'> & RcSelectPagi
    */
   placeholder?: string;
   /**
-   * The values Reset restores. The Reset link shows while the value holds
-   * other values, in any order.
+   * Values restored by Reset. The Reset link appears while the selected
+   * values differ from them. Their order doesn't count.
    */
   resetValue?: RcSelectOptionValue[];
   /**
-   * Wraps the selected values onto more lines, growing the field. Otherwise
-   * the field keeps one line and a "+N more" button lists the values that
-   * don't fit.
+   * Wraps selected values onto multiple lines, growing the field. Otherwise,
+   * the field stays on one line and a "+N more" button lists overflowing
+   * values.
    */
   wrap?: boolean;
 };

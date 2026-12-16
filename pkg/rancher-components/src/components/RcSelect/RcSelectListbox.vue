@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * The options list of a select, drawn as the design system's Popover menu.
- * The combobox that owns it keeps the focus and tracks the active option with
- * {@link useListbox}, so the list only renders and reports pointer input.
+ * Options list for a select, styled as the design system's Popover menu. The
+ * owning combobox keeps focus and tracks the active option with
+ * {@link useListbox}, so this component only renders options and reports
+ * pointer input.
  *
  * This is designed to construct selects and should not be commonly used for
  * Dashboard feature development.
@@ -27,15 +28,15 @@ import {
   isRcSelectOptionGroup, type RcSelectItem, type RcSelectOption, type RcSelectOptionGroup, type RcSelectOptionValue
 } from './types';
 
-// Within this distance of the end, the list asks for more options
+// Request more options when scrolled within this distance of the end
 const END_THRESHOLD = 36;
 
 const props = defineProps<{
   id: string;
   optionId:(index: number) => string;
   /**
-   * Options and groups of options. Options are numbered in order, groups
-   * opened up, as `optionId` and `activeIndex` count them.
+   * Options and option groups. Options are indexed sequentially across
+   * flattened groups, matching `optionId` and `activeIndex`.
    */
   options: RcSelectItem[];
   /**
@@ -48,10 +49,9 @@ const props = defineProps<{
    */
   label?: string;
   /**
-   * Lets more than one option be selected, marked with `aria-checked`.
-   * Otherwise `aria-selected` follows the active option, as the WAI-ARIA
-   * select-only combobox pattern describes, and `selected` only draws the
-   * check.
+   * Allows multiple options to be selected, marked with `aria-checked`.
+   * Otherwise, `aria-selected` follows the active option per the WAI-ARIA
+   * select-only combobox pattern, and `selected` only renders the checkmark.
    */
   multiselectable?: boolean;
   /**
@@ -65,7 +65,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   choose: [index: number];
   /**
-   * The list is scrolled to its end, or its options don't fill it.
+   * Emitted when the list scrolls to its end or its options don't fill it.
    */
   end: [];
 }>();
@@ -75,7 +75,7 @@ type Section = {
   entries: { option: RcSelectOption; index: number }[];
 };
 
-// Runs of ungrouped options and each group, with every option's place in the flat list
+// Runs of ungrouped options and groups, with each option's flat index
 const sections = computed(() => {
   const result: Section[] = [];
   let index = 0;
@@ -136,7 +136,7 @@ watch(() => props.activeIndex, () => nextTick(scrollToActive));
 onMounted(() => {
   // A first page that doesn't fill the list can't be scrolled to load the next
   checkEnd();
-  // Opening at the selected option: show it. The popper lays the list out on the next frame.
+  // Show the initially selected option once the popper lays out the list on the next frame.
   requestAnimationFrame(scrollToActive);
 });
 watch(() => [props.options, props.loading], () => nextTick(checkEnd));
@@ -151,7 +151,7 @@ const ariaChecked = (option: RcSelectOption) => (props.multiselectable ? isSelec
 </script>
 
 <template>
-  <!-- The combobox keeps the focus, so a press here must not take it -->
+  <!-- Prevent pointer presses from stealing focus from the combobox -->
   <div
     :id="props.id"
     ref="root"

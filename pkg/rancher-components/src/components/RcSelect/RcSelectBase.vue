@@ -1,26 +1,26 @@
 <script setup lang="ts">
 /**
- * The engine of RcSelect and RcSelectMulti: a select with a label, helper
+ * Shared base for RcSelect and RcSelectMulti: a select with a label, helper
  * text, and validation message, following the WAI-ARIA select-only combobox
- * pattern. The field keeps the focus, arrow keys move through the options,
- * and typing jumps to an option by its label.
+ * pattern. The field keeps focus, arrow keys move through the options, and
+ * typing jumps to an option by its label.
  *
- * Internal to Rancher Components: it is not exported. Use RcSelect or
- * RcSelectMulti.
+ * Internal to Rancher Components and not exported. Use RcSelect or
+ * RcSelectMulti instead.
  *
- * With `multiple` it adds the listbox pattern's multiple selection: the value
- * is an array, Space or Enter checks or unchecks the active option, and the
- * list stays open.
+ * With `multiple`, it adds multiple selection from the listbox pattern: the
+ * value is an array, Space or Enter checks or unchecks the active option, and
+ * the list stays open.
  *
- * The `value` slot draws the value in place of the label, as RcSelectMulti
- * does with tokens. It goes outside the combobox, so it can hold buttons; the
- * combobox then covers the field and reads the value to screen readers only.
- * Content in the slot must let clicks through to the combobox
+ * The `value` slot renders the value in place of the label, as RcSelectMulti
+ * does with tokens. It sits outside the combobox so it can hold buttons; the
+ * combobox then covers the field and exposes the value to screen readers only.
+ * Slot content must pass clicks through to the combobox
  * (`pointer-events: none`) or call `focus` and `toggle` itself.
  *
- * With `hasMore` it loads options a page at a time: it emits `load-more` when
- * the list reaches its end, and Down Arrow moves on to the new options once
- * they arrive.
+ * With `hasMore`, it loads options one page at a time: it emits `load-more`
+ * when the list reaches its end, and Down Arrow advances to the new options
+ * once they arrive.
  *
  * Attributes other than `class` and `style` go to the combobox element.
  */
@@ -100,26 +100,26 @@ const toValues = (value: RcSelectValue | RcSelectOptionValue[]) => {
 // In the order they were selected
 const values = computed(() => toValues(model.value));
 
-// Groups opened up: the listbox numbers options in this order
+// Flattened across groups: the listbox numbers options in this order
 const options = computed(() => flattenOptions(props.options));
 
 const labelOf = (value: RcSelectOptionValue) => options.value.find((option) => option.value === value)?.label ?? String(value);
 
-// The single choice, for its label and meta
+// Selected option in single-choice mode, for its label and meta
 const selected = computed(() => (props.multiple ? undefined : options.value.find((option) => option.value === model.value)));
 
-// A single value with no option, such as one on a page not loaded yet, shows as
-// itself rather than as empty. An empty string counts only as an option's value.
+// Display an unmatched single value (such as one on an unloaded page) as its
+// raw value instead of empty. An empty string counts only if an option has it.
 const unmatchedSingle = computed(() => !props.multiple && !selected.value && model.value !== null && model.value !== undefined && model.value !== '');
 
 const hasValue = computed(() => (props.multiple ? values.value.length > 0 : !!selected.value || unmatchedSingle.value));
 
 const hasValueSlot = computed(() => !!slots.value);
 
-// The value as text: shown, unless the `value` slot draws it, and read by the combobox
+// Value as text: displayed unless the `value` slot renders it, and read by the combobox
 const valueText = computed(() => (props.multiple || unmatchedSingle.value ? values.value.map(labelOf).join(', ') : selected.value?.label) || undefined);
 
-// Under a `value` slot only screen readers hear the text, so a long list becomes a count
+// With a `value` slot, only screen readers read the text, so a long list becomes a count
 const readsCount = computed(() => hasValueSlot.value && values.value.length > SUMMARY_LIMIT);
 
 const resettable = computed(() => {
@@ -164,7 +164,7 @@ const hide = () => {
 };
 
 /**
- * Checks or unchecks an option, with `multiple`. The list stays open.
+ * Checks or unchecks an option in `multiple` mode and keeps the list open.
  */
 const toggleOption = (index: number) => {
   const option = options.value[index];
@@ -177,9 +177,9 @@ const toggleOption = (index: number) => {
 };
 
 /**
- * Sets the value to an option and closes the list. The focus stays on, or
- * goes back to, the combobox unless the user is leaving it. With `multiple`,
- * checks or unchecks the option instead.
+ * Selects an option and closes the list, keeping or returning focus to the
+ * combobox unless the user is leaving it. With `multiple`, checks or unchecks
+ * the option instead.
  */
 const choose = (index: number, { refocus = true } = {}) => {
   if (props.multiple) {
@@ -202,9 +202,9 @@ const choose = (index: number, { refocus = true } = {}) => {
 };
 
 /**
- * Leaving the combobox, by Tab or a click elsewhere, chooses the active option
- * of a single select. Every toggle of a multiple select has already changed the
- * value, so leaving it only closes the list.
+ * Selects the active option when leaving a single select via Tab or an outside
+ * click. In a multiple select, toggles already update the value, so leaving
+ * only closes the list.
  */
 const leave = () => {
   if (props.multiple) {
@@ -272,7 +272,7 @@ const loadMore = () => {
 };
 
 /**
- * Moves the active option forward, or at the last option asks for more.
+ * Moves the active option forward, or requests more options at the end of the list.
  */
 const moveDown = (step: number) => {
   if (props.hasMore && listbox.activeIndex.value === listbox.last()) {
@@ -285,7 +285,7 @@ const moveDown = (step: number) => {
   listbox.move(step);
 };
 
-// What a polite live region reads while the list is open: loading, then how many options there are
+// Status read by a polite live region while open: loading, then the loaded option count
 const announcement = ref<'loading' | 'loaded' | 'allLoaded' | null>(null);
 
 watch(() => props.loading, (loading, wasLoading) => {
@@ -349,13 +349,13 @@ const onOpenKeydown = (event: KeyboardEvent) => {
     choose(listbox.activeIndex.value);
     break;
   case 'Escape':
-    // Only the select closes, not a drawer or modal around it
+    // Close only the select, not an enclosing drawer or modal
     event.preventDefault();
     event.stopPropagation();
     hide();
     break;
   case 'Tab':
-    // Lets the focus move on
+    // Let focus move on
     leave();
     break;
   default:
@@ -606,7 +606,7 @@ defineExpose<RcSelectExpose>({
     cursor: not-allowed;
   }
 
-  // Under the `value` slot's content, so a click anywhere but one of its buttons opens the list
+  // Sits under the `value` slot so clicks outside its buttons open the list
   &.rc-select-control-cover {
     position: absolute;
     inset: 0;
@@ -633,8 +633,8 @@ defineExpose<RcSelectExpose>({
   position: relative;
   display: flex;
   flex: none;
-  // Over the field's gap before it and padding after it, as the combobox covers the
-  // padding before it, so every point of the field opens the list
+  // Extends over the preceding field gap and trailing padding (matching how the
+  // combobox covers the leading padding) so clicking anywhere in the field opens the list
   align-self: stretch;
   align-items: center;
   margin: 0 calc(-1 * var(--rc-field-padding-x)) 0 calc(-1 * var(--rc-field-gap));

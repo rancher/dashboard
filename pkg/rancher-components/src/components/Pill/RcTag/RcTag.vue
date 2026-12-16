@@ -67,9 +67,9 @@ const onCloseMousedown = (event: MouseEvent) => {
     line-height: 20px;
     color: var(--body-text);
 
-    // Figma Rancher-DS, Multiple choice token (1819:6952). The padding is the
-    // design's less the 1px border.
-    // Without a size, the label adds no box, so the tag lays out its content as before
+    // Figma Rancher-DS, Multiple choice token (1819:6952). Padding subtracts
+    // the 1px border from the design value.
+    // Without a size, the label adds no layout box so the tag lays out content as before
     .rc-tag-label {
         display: contents;
     }
@@ -79,12 +79,12 @@ const onCloseMousedown = (event: MouseEvent) => {
         max-width: 100%;
         min-width: 0;
         min-height: 0;
-        // A container can set --rc-tag-block-size to fit the tags to its own line, such
-        // as a line of text beside them. The padding and font keep the size's values.
+        // A container can set --rc-tag-block-size to match its line height (for example,
+        // text beside the tags) while keeping the size's padding and font.
         height: var(--rc-tag-block-size, var(--rc-tag-height));
         padding: 0 calc(var(--rc-tag-padding-x) - 1px);
         font-size: var(--rc-tag-font-size);
-        // No taller than the inside of the tag, so its text isn't clipped
+        // Cap line-height to the tag's inner height so text isn't clipped
         line-height: min(1.4em, calc(var(--rc-tag-block-size, var(--rc-tag-height)) - 2px));
 
         .rc-tag-label {

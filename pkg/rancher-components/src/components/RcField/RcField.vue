@@ -254,7 +254,7 @@ const tooltipSize = computed(() => (props.size === 'small' ? 'small' : 'medium')
   align-items: center;
   gap: var(--rc-field-gap);
   box-sizing: border-box;
-  // A control whose content wraps, such as a multiple select's tokens, sets this to `auto`
+  // Controls with wrapping content (such as multiple-select tokens) set this to `auto`
   height: var(--rc-field-box-height, var(--rc-field-height));
   min-height: var(--rc-field-height);
   padding: 0 var(--rc-field-padding-x);
@@ -293,8 +293,8 @@ const tooltipSize = computed(() => (props.size === 'small' ? 'small' : 'medium')
     background: none;
     cursor: auto;
 
-    // 2px beyond the value at each end, however tall it is: a line of text, tags, or
-    // tags wrapped onto several lines
+    // Extend 2px beyond the value at top and bottom, regardless of height
+    // (single line of text, tags, or wrapped tags)
     &::before {
       content: '';
       position: absolute;
