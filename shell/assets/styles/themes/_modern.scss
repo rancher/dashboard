@@ -728,15 +728,15 @@ BODY, .theme-light {
 
   --rc-bar-status-error: var(--error);
   --rc-bar-status-warning: var(--warning);
-  --rc-bar-status-unknown: #BCC0D1;
+  --rc-bar-status-unknown: #bcc0d1;
   --rc-bar-status-info: var(--info);
   --rc-bar-status-success: var(--success);
 
-  --rc-bar-severity-critical: #A30000;
-  --rc-bar-severity-high: #E03231;
-  --rc-bar-severity-medium: #FD8D0D;
-  --rc-bar-severity-low: #FADA38;
-  --rc-bar-severity-none: #C3C6D5;
+  --rc-bar-severity-critical: #a30000;
+  --rc-bar-severity-high: #e03231;
+  --rc-bar-severity-medium: #fd8d0d;
+  --rc-bar-severity-low: #fada38;
+  --rc-bar-severity-none: #c3c6d5;
 
   --rc-bar-track: #{$grey-20};
   --rc-bar-active-sweep: #{$lightest};

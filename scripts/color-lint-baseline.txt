@@ -1,6 +1,6 @@
 # Auto-generated color lint baseline. Do not edit by hand.
 # Regenerate with: yarn lint:colors:baseline
-# Total colors: 524
+# Total colors: 530
 pkg/rancher-components/src/components/RcButtonSplit/RcButtonSplit.vue:149: rgba(255, 255, 255, 0.3)
 pkg/rancher-components/src/components/RcCodeMirror/RcCodeMirror.vue:486: #F5F7FA
 pkg/rancher-components/src/components/RcCodeMirror/RcCodeMirror.vue:487: #E0E0E0
@@ -195,205 +195,211 @@ shell/assets/styles/themes/_modern.scss:340: darken($warning, 25%)
 shell/assets/styles/themes/_modern.scss:341: contrast-color(darken($warning, 25%))
 shell/assets/styles/themes/_modern.scss:343: rgba($warning, 0.15)
 shell/assets/styles/themes/_modern.scss:344: rgba($warning, 0.05)
-shell/assets/styles/themes/_modern.scss:368: contrast-color($error)
-shell/assets/styles/themes/_modern.scss:369: darken($error, 10%)
-shell/assets/styles/themes/_modern.scss:370: saturate($lightest, 20%)
-shell/assets/styles/themes/_modern.scss:371: darken($error, 25%)
-shell/assets/styles/themes/_modern.scss:372: contrast-color(darken($error, 25%))
-shell/assets/styles/themes/_modern.scss:374: rgba($error, 0.15)
-shell/assets/styles/themes/_modern.scss:375: rgba($error, 0.05)
-shell/assets/styles/themes/_modern.scss:399: contrast-color($disabled)
-shell/assets/styles/themes/_modern.scss:400: darken($disabled, 10%)
-shell/assets/styles/themes/_modern.scss:401: saturate($lightest, 20%)
-shell/assets/styles/themes/_modern.scss:402: darken($disabled, 25%)
-shell/assets/styles/themes/_modern.scss:403: contrast-color(darken($disabled, 25%))
-shell/assets/styles/themes/_modern.scss:405: rgba($disabled, 0.15)
-shell/assets/styles/themes/_modern.scss:406: rgba($disabled, 0.05)
-shell/assets/styles/themes/_modern.scss:455: darken($medium, 10%)
-shell/assets/styles/themes/_modern.scss:466: lighten($lightest, 10%)
-shell/assets/styles/themes/_modern.scss:489: rgba($lighter, 0.75)
-shell/assets/styles/themes/_modern.scss:490: rgba(38, 42, 64, 0.35)
-shell/assets/styles/themes/_modern.scss:491: rgba($medium, 0.85)
-shell/assets/styles/themes/_modern.scss:495: darken($disabled, 40%)
-shell/assets/styles/themes/_modern.scss:499: rgba($drag-over, 0.9)
-shell/assets/styles/themes/_modern.scss:500: rgba($drag-over, 0)
-shell/assets/styles/themes/_modern.scss:518: #ffffff
-shell/assets/styles/themes/_modern.scss:528: darken($light, 2%)
-shell/assets/styles/themes/_modern.scss:531: darken($disabled, 60%)
-shell/assets/styles/themes/_modern.scss:532: darken($disabled, 40%)
-shell/assets/styles/themes/_modern.scss:534: darken($medium, 10%)
-shell/assets/styles/themes/_modern.scss:535: darken($medium, 15%)
-shell/assets/styles/themes/_modern.scss:537: darken($medium, 25%)
-shell/assets/styles/themes/_modern.scss:544: darken($grey-0, 5%)
-shell/assets/styles/themes/_modern.scss:555: #EEEFF5
-shell/assets/styles/themes/_modern.scss:564: rgba($warning, 0.8)
-shell/assets/styles/themes/_modern.scss:569: mix($light, $lighter, 15%)
-shell/assets/styles/themes/_modern.scss:577: rgba($darkest, 0.3)
-shell/assets/styles/themes/_modern.scss:582: rgba($error, 0.75)
-shell/assets/styles/themes/_modern.scss:583: rgba($error, 0.3)
-shell/assets/styles/themes/_modern.scss:585: rgba($success, 0.3)
-shell/assets/styles/themes/_modern.scss:586: rgba($success, 0.5)
-shell/assets/styles/themes/_modern.scss:587: rgba($success, 0.25)
-shell/assets/styles/themes/_modern.scss:588: rgba($warning, 0.5)
-shell/assets/styles/themes/_modern.scss:601: 61, 152, 211
-shell/assets/styles/themes/_modern.scss:604: 255, 255, 255, 0.15
-shell/assets/styles/themes/_modern.scss:623: 150, 189, 127
-shell/assets/styles/themes/_modern.scss:624: 190, 211, 172
-shell/assets/styles/themes/_modern.scss:625: 238, 226, 176
-shell/assets/styles/themes/_modern.scss:626: 218, 195, 66
-shell/assets/styles/themes/_modern.scss:627: 249, 186, 171
-shell/assets/styles/themes/_modern.scss:628: 239, 90, 83
-shell/assets/styles/themes/_modern.scss:630: 180, 210, 30
-shell/assets/styles/themes/_modern.scss:631: 225, 45, 74
-shell/assets/styles/themes/_modern.scss:632: 212, 66, 148
-shell/assets/styles/themes/_modern.scss:633: 0, 169, 217
-shell/assets/styles/themes/_modern.scss:634: 244, 136, 68
-shell/assets/styles/themes/_modern.scss:635: 0, 147, 128
-shell/assets/styles/themes/_modern.scss:636: 136, 81, 165
-shell/assets/styles/themes/_modern.scss:637: 45, 47, 149
-shell/assets/styles/themes/_modern.scss:638: 255, 235, 0
-shell/assets/styles/themes/_modern.scss:640: blue($success)
-shell/assets/styles/themes/_modern.scss:640: green($success)
-shell/assets/styles/themes/_modern.scss:640: red($success)
-shell/assets/styles/themes/_modern.scss:641: blue($info)
-shell/assets/styles/themes/_modern.scss:641: green($info)
-shell/assets/styles/themes/_modern.scss:641: red($info)
-shell/assets/styles/themes/_modern.scss:642: blue($warning)
-shell/assets/styles/themes/_modern.scss:642: green($warning)
-shell/assets/styles/themes/_modern.scss:642: red($warning)
-shell/assets/styles/themes/_modern.scss:643: blue($error)
-shell/assets/styles/themes/_modern.scss:643: green($error)
-shell/assets/styles/themes/_modern.scss:643: red($error)
-shell/assets/styles/themes/_modern.scss:644: blue($disabled)
-shell/assets/styles/themes/_modern.scss:644: green($disabled)
-shell/assets/styles/themes/_modern.scss:644: red($disabled)
-shell/assets/styles/themes/_modern.scss:647: #FEA424
-shell/assets/styles/themes/_modern.scss:648: #614EA2
-shell/assets/styles/themes/_modern.scss:651: #ffffff
-shell/assets/styles/themes/_modern.scss:654: black
-shell/assets/styles/themes/_modern.scss:656: rgba(var(--sizzle-1), 1)
-shell/assets/styles/themes/_modern.scss:657: white
-shell/assets/styles/themes/_modern.scss:659: rgba(var(--sizzle-2), 1)
-shell/assets/styles/themes/_modern.scss:660: white
-shell/assets/styles/themes/_modern.scss:662: rgba(var(--sizzle-3), 1)
-shell/assets/styles/themes/_modern.scss:663: white
-shell/assets/styles/themes/_modern.scss:665: rgba(var(--sizzle-4), 1)
-shell/assets/styles/themes/_modern.scss:666: white
-shell/assets/styles/themes/_modern.scss:668: rgba(var(--sizzle-5), 1)
-shell/assets/styles/themes/_modern.scss:669: white
-shell/assets/styles/themes/_modern.scss:671: rgba(var(--sizzle-6), 1)
-shell/assets/styles/themes/_modern.scss:672: white
-shell/assets/styles/themes/_modern.scss:674: rgba(var(--sizzle-7), 1)
-shell/assets/styles/themes/_modern.scss:675: white
-shell/assets/styles/themes/_modern.scss:677: rgba(var(--sizzle-8), 1)
-shell/assets/styles/themes/_modern.scss:678: white
-shell/assets/styles/themes/_modern.scss:692: #B13333
-shell/assets/styles/themes/_modern.scss:693: #7C0015
-shell/assets/styles/themes/_modern.scss:695: #473900
-shell/assets/styles/themes/_modern.scss:696: #FFE47A
-shell/assets/styles/themes/_modern.scss:697: #E5A200
-shell/assets/styles/themes/_modern.scss:699: #007032
-shell/assets/styles/themes/_modern.scss:700: #CEE4D7
-shell/assets/styles/themes/_modern.scss:701: #1F7043
-shell/assets/styles/themes/_modern.scss:705: #2673A6
-shell/assets/styles/themes/_modern.scss:710: #1D61CE
-shell/assets/styles/themes/_modern.scss:749: darken($warning, 60%)
-shell/assets/styles/themes/_modern.scss:751: rgba($success, 0.10)
-shell/assets/styles/themes/_modern.scss:754: rgba($info, 0.10)
-shell/assets/styles/themes/_modern.scss:758: #FFFFFF
-shell/assets/styles/themes/_modern.scss:768: #171C22
-shell/assets/styles/themes/_modern.scss:771: #1b1c21
-shell/assets/styles/themes/_modern.scss:774: #27292e
-shell/assets/styles/themes/_modern.scss:780: #6c6c76
-shell/assets/styles/themes/_modern.scss:783: #b6b6c2
-shell/assets/styles/themes/_modern.scss:786: #ffffff
-shell/assets/styles/themes/_modern.scss:789: #EEEFF4
-shell/assets/styles/themes/_modern.scss:791: #008F40
-shell/assets/styles/themes/_modern.scss:792: #EAC431
-shell/assets/styles/themes/_modern.scss:793: #C63434
-shell/assets/styles/themes/_modern.scss:794: #1F67DB
-shell/assets/styles/themes/_modern.scss:803: #DCDEE7
-shell/assets/styles/themes/_modern.scss:804: #25282F
-shell/assets/styles/themes/_modern.scss:806: #6C7A8F
-shell/assets/styles/themes/_modern.scss:808: #1E3C73
-shell/assets/styles/themes/_modern.scss:810: #4B4F6B
-shell/assets/styles/themes/_modern.scss:812: #38404B
-shell/assets/styles/themes/_modern.scss:813: #9BBFFD
-shell/assets/styles/themes/_modern.scss:817: #162D59
-shell/assets/styles/themes/_modern.scss:839: darken($primary-50, 5%)
-shell/assets/styles/themes/_modern.scss:852: #FFFAFA
-shell/assets/styles/themes/_modern.scss:853: darken($dark, 10%)
-shell/assets/styles/themes/_modern.scss:854: saturate($lightest, 20%)
-shell/assets/styles/themes/_modern.scss:855: darken($dark, 25%)
-shell/assets/styles/themes/_modern.scss:856: contrast-color(darken($dark, 25%))
-shell/assets/styles/themes/_modern.scss:858: rgba($dark, 0.15)
-shell/assets/styles/themes/_modern.scss:859: rgba($dark, 0.05)
-shell/assets/styles/themes/_modern.scss:860: rgba($darker, 1)
-shell/assets/styles/themes/_modern.scss:861: rgba($darker, 0)
-shell/assets/styles/themes/_modern.scss:863: #8F8F9C
-shell/assets/styles/themes/_modern.scss:864: #B6B6C2
-shell/assets/styles/themes/_modern.scss:867: #FFFAFA
-shell/assets/styles/themes/_modern.scss:884: hsl(from var(--primary) h s calc(l + 10))
-shell/assets/styles/themes/_modern.scss:887: #333
-shell/assets/styles/themes/_modern.scss:889: lighten($body-bg, 10%)
-shell/assets/styles/themes/_modern.scss:895: darken($disabled, 10%)
-shell/assets/styles/themes/_modern.scss:906: lighten($darkest, 5%)
-shell/assets/styles/themes/_modern.scss:915: rgba($darkest, 0.75)
-shell/assets/styles/themes/_modern.scss:916: rgba(47, 51, 61, .75)
-shell/assets/styles/themes/_modern.scss:917: rgba($darkest, 0.9)
-shell/assets/styles/themes/_modern.scss:921: lighten($disabled, 50%)
-shell/assets/styles/themes/_modern.scss:925: rgba($drag-over, 0.9)
-shell/assets/styles/themes/_modern.scss:926: rgba($drag-over, 0)
-shell/assets/styles/themes/_modern.scss:928: mix($medium, $dark, 10%)
-shell/assets/styles/themes/_modern.scss:949: darken($dark, 3%)
-shell/assets/styles/themes/_modern.scss:952: darken($lightest, 50%)
-shell/assets/styles/themes/_modern.scss:953: darken($lighter, 30%)
-shell/assets/styles/themes/_modern.scss:954: darken($disabled, 30%)
-shell/assets/styles/themes/_modern.scss:955: darken($medium, 30%)
-shell/assets/styles/themes/_modern.scss:956: darken($disabled, 10%)
-shell/assets/styles/themes/_modern.scss:964: #171C22
-shell/assets/styles/themes/_modern.scss:966: #171C22
-shell/assets/styles/themes/_modern.scss:968: lighten($body-bg, 5%)
-shell/assets/styles/themes/_modern.scss:969: #3f4350
-shell/assets/styles/themes/_modern.scss:987: mix($medium, $dark, 20%)
-shell/assets/styles/themes/_modern.scss:995: rgba($darkest, 0.3)
-shell/assets/styles/themes/_modern.scss:1000: rgba($error, 0.75)
-shell/assets/styles/themes/_modern.scss:1001: rgba($error, 0.3)
-shell/assets/styles/themes/_modern.scss:1003: rgba($success, 0.3)
-shell/assets/styles/themes/_modern.scss:1004: rgba($success, 0.5)
-shell/assets/styles/themes/_modern.scss:1005: rgba($success, 0.25)
-shell/assets/styles/themes/_modern.scss:1006: rgba($warning, 0.5)
-shell/assets/styles/themes/_modern.scss:1007: rgba($warning, 1)
-shell/assets/styles/themes/_modern.scss:1011: mix($medium, $dark, 10%)
-shell/assets/styles/themes/_modern.scss:1018: black
-shell/assets/styles/themes/_modern.scss:1022: 74, 75, 82, 0.5
-shell/assets/styles/themes/_modern.scss:1039: rgba(255, 255, 255, 0.3)
-shell/assets/styles/themes/_modern.scss:1040: 75, 95, 64
-shell/assets/styles/themes/_modern.scss:1041: 150, 189, 127
-shell/assets/styles/themes/_modern.scss:1042: 218, 195, 66
-shell/assets/styles/themes/_modern.scss:1043: 109, 98, 33
-shell/assets/styles/themes/_modern.scss:1044: 239, 90, 83
-shell/assets/styles/themes/_modern.scss:1045: 120, 45, 42
-shell/assets/styles/themes/_modern.scss:1055: #F43434
-shell/assets/styles/themes/_modern.scss:1056: #FF8080
-shell/assets/styles/themes/_modern.scss:1058: #662E00
-shell/assets/styles/themes/_modern.scss:1059: #FFCA4D
-shell/assets/styles/themes/_modern.scss:1060: #F2870D
-shell/assets/styles/themes/_modern.scss:1062: #00FF32
-shell/assets/styles/themes/_modern.scss:1063: #354240
-shell/assets/styles/themes/_modern.scss:1064: #4DFF70
-shell/assets/styles/themes/_modern.scss:1068: #ACD2EC
-shell/assets/styles/themes/_modern.scss:1071: #4B4F6B
-shell/assets/styles/themes/_modern.scss:1106: #FFAC99
-shell/assets/styles/themes/_modern.scss:1107: contrast-color($warning)
-shell/assets/styles/themes/_modern.scss:1109: rgba($success, 10%)
-shell/assets/styles/themes/_modern.scss:1110: #00B752
-shell/assets/styles/themes/_modern.scss:1112: #ffcc00
-shell/assets/styles/themes/_modern.scss:1113: darken($warning, 60%)
-shell/assets/styles/themes/_modern.scss:1115: rgba($info, 30%)
-shell/assets/styles/themes/_modern.scss:1116: lighten($info, 50%)
-shell/assets/styles/themes/_modern.scss:1119: #FFFFFF
-shell/assets/styles/themes/_modern.scss:1121: #301D1D
+shell/assets/styles/themes/_modern.scss:369: contrast-color($error)
+shell/assets/styles/themes/_modern.scss:370: darken($error, 10%)
+shell/assets/styles/themes/_modern.scss:371: saturate($lightest, 20%)
+shell/assets/styles/themes/_modern.scss:372: darken($error, 25%)
+shell/assets/styles/themes/_modern.scss:373: contrast-color(darken($error, 25%))
+shell/assets/styles/themes/_modern.scss:375: rgba($error, 0.15)
+shell/assets/styles/themes/_modern.scss:376: rgba($error, 0.05)
+shell/assets/styles/themes/_modern.scss:400: contrast-color($disabled)
+shell/assets/styles/themes/_modern.scss:401: darken($disabled, 10%)
+shell/assets/styles/themes/_modern.scss:402: saturate($lightest, 20%)
+shell/assets/styles/themes/_modern.scss:403: darken($disabled, 25%)
+shell/assets/styles/themes/_modern.scss:404: contrast-color(darken($disabled, 25%))
+shell/assets/styles/themes/_modern.scss:406: rgba($disabled, 0.15)
+shell/assets/styles/themes/_modern.scss:407: rgba($disabled, 0.05)
+shell/assets/styles/themes/_modern.scss:456: darken($medium, 10%)
+shell/assets/styles/themes/_modern.scss:467: lighten($lightest, 10%)
+shell/assets/styles/themes/_modern.scss:490: rgba($lighter, 0.75)
+shell/assets/styles/themes/_modern.scss:491: rgba(38, 42, 64, 0.35)
+shell/assets/styles/themes/_modern.scss:492: rgba($medium, 0.85)
+shell/assets/styles/themes/_modern.scss:496: darken($disabled, 40%)
+shell/assets/styles/themes/_modern.scss:500: rgba($drag-over, 0.9)
+shell/assets/styles/themes/_modern.scss:501: rgba($drag-over, 0)
+shell/assets/styles/themes/_modern.scss:519: #ffffff
+shell/assets/styles/themes/_modern.scss:529: darken($light, 2%)
+shell/assets/styles/themes/_modern.scss:532: darken($disabled, 60%)
+shell/assets/styles/themes/_modern.scss:533: darken($disabled, 40%)
+shell/assets/styles/themes/_modern.scss:535: darken($medium, 10%)
+shell/assets/styles/themes/_modern.scss:536: darken($medium, 15%)
+shell/assets/styles/themes/_modern.scss:538: darken($medium, 25%)
+shell/assets/styles/themes/_modern.scss:545: darken($grey-0, 5%)
+shell/assets/styles/themes/_modern.scss:556: #EEEFF5
+shell/assets/styles/themes/_modern.scss:565: rgba($warning, 0.8)
+shell/assets/styles/themes/_modern.scss:570: mix($light, $lighter, 15%)
+shell/assets/styles/themes/_modern.scss:578: rgba($darkest, 0.3)
+shell/assets/styles/themes/_modern.scss:583: rgba($error, 0.75)
+shell/assets/styles/themes/_modern.scss:584: rgba($error, 0.3)
+shell/assets/styles/themes/_modern.scss:586: rgba($success, 0.3)
+shell/assets/styles/themes/_modern.scss:587: rgba($success, 0.5)
+shell/assets/styles/themes/_modern.scss:588: rgba($success, 0.25)
+shell/assets/styles/themes/_modern.scss:589: rgba($warning, 0.5)
+shell/assets/styles/themes/_modern.scss:602: 61, 152, 211
+shell/assets/styles/themes/_modern.scss:605: 255, 255, 255, 0.15
+shell/assets/styles/themes/_modern.scss:624: 150, 189, 127
+shell/assets/styles/themes/_modern.scss:625: 190, 211, 172
+shell/assets/styles/themes/_modern.scss:626: 238, 226, 176
+shell/assets/styles/themes/_modern.scss:627: 218, 195, 66
+shell/assets/styles/themes/_modern.scss:628: 249, 186, 171
+shell/assets/styles/themes/_modern.scss:629: 239, 90, 83
+shell/assets/styles/themes/_modern.scss:631: 180, 210, 30
+shell/assets/styles/themes/_modern.scss:632: 225, 45, 74
+shell/assets/styles/themes/_modern.scss:633: 212, 66, 148
+shell/assets/styles/themes/_modern.scss:634: 0, 169, 217
+shell/assets/styles/themes/_modern.scss:635: 244, 136, 68
+shell/assets/styles/themes/_modern.scss:636: 0, 147, 128
+shell/assets/styles/themes/_modern.scss:637: 136, 81, 165
+shell/assets/styles/themes/_modern.scss:638: 45, 47, 149
+shell/assets/styles/themes/_modern.scss:639: 255, 235, 0
+shell/assets/styles/themes/_modern.scss:641: blue($success)
+shell/assets/styles/themes/_modern.scss:641: green($success)
+shell/assets/styles/themes/_modern.scss:641: red($success)
+shell/assets/styles/themes/_modern.scss:642: blue($info)
+shell/assets/styles/themes/_modern.scss:642: green($info)
+shell/assets/styles/themes/_modern.scss:642: red($info)
+shell/assets/styles/themes/_modern.scss:643: blue($warning)
+shell/assets/styles/themes/_modern.scss:643: green($warning)
+shell/assets/styles/themes/_modern.scss:643: red($warning)
+shell/assets/styles/themes/_modern.scss:644: blue($error)
+shell/assets/styles/themes/_modern.scss:644: green($error)
+shell/assets/styles/themes/_modern.scss:644: red($error)
+shell/assets/styles/themes/_modern.scss:645: blue($disabled)
+shell/assets/styles/themes/_modern.scss:645: green($disabled)
+shell/assets/styles/themes/_modern.scss:645: red($disabled)
+shell/assets/styles/themes/_modern.scss:648: #FEA424
+shell/assets/styles/themes/_modern.scss:649: #614EA2
+shell/assets/styles/themes/_modern.scss:652: #ffffff
+shell/assets/styles/themes/_modern.scss:655: black
+shell/assets/styles/themes/_modern.scss:657: rgba(var(--sizzle-1), 1)
+shell/assets/styles/themes/_modern.scss:658: white
+shell/assets/styles/themes/_modern.scss:660: rgba(var(--sizzle-2), 1)
+shell/assets/styles/themes/_modern.scss:661: white
+shell/assets/styles/themes/_modern.scss:663: rgba(var(--sizzle-3), 1)
+shell/assets/styles/themes/_modern.scss:664: white
+shell/assets/styles/themes/_modern.scss:666: rgba(var(--sizzle-4), 1)
+shell/assets/styles/themes/_modern.scss:667: white
+shell/assets/styles/themes/_modern.scss:669: rgba(var(--sizzle-5), 1)
+shell/assets/styles/themes/_modern.scss:670: white
+shell/assets/styles/themes/_modern.scss:672: rgba(var(--sizzle-6), 1)
+shell/assets/styles/themes/_modern.scss:673: white
+shell/assets/styles/themes/_modern.scss:675: rgba(var(--sizzle-7), 1)
+shell/assets/styles/themes/_modern.scss:676: white
+shell/assets/styles/themes/_modern.scss:678: rgba(var(--sizzle-8), 1)
+shell/assets/styles/themes/_modern.scss:679: white
+shell/assets/styles/themes/_modern.scss:693: #B13333
+shell/assets/styles/themes/_modern.scss:694: #7C0015
+shell/assets/styles/themes/_modern.scss:696: #473900
+shell/assets/styles/themes/_modern.scss:697: #FFE47A
+shell/assets/styles/themes/_modern.scss:698: #E5A200
+shell/assets/styles/themes/_modern.scss:700: #007032
+shell/assets/styles/themes/_modern.scss:701: #CEE4D7
+shell/assets/styles/themes/_modern.scss:702: #1F7043
+shell/assets/styles/themes/_modern.scss:706: #2673A6
+shell/assets/styles/themes/_modern.scss:711: #1D61CE
+shell/assets/styles/themes/_modern.scss:731: #bcc0d1
+shell/assets/styles/themes/_modern.scss:735: #a30000
+shell/assets/styles/themes/_modern.scss:736: #e03231
+shell/assets/styles/themes/_modern.scss:737: #fd8d0d
+shell/assets/styles/themes/_modern.scss:738: #fada38
+shell/assets/styles/themes/_modern.scss:739: #c3c6d5
+shell/assets/styles/themes/_modern.scss:765: darken($warning, 60%)
+shell/assets/styles/themes/_modern.scss:767: rgba($success, 0.10)
+shell/assets/styles/themes/_modern.scss:770: rgba($info, 0.10)
+shell/assets/styles/themes/_modern.scss:774: #FFFFFF
+shell/assets/styles/themes/_modern.scss:784: #171C22
+shell/assets/styles/themes/_modern.scss:787: #1b1c21
+shell/assets/styles/themes/_modern.scss:790: #27292e
+shell/assets/styles/themes/_modern.scss:796: #6c6c76
+shell/assets/styles/themes/_modern.scss:799: #b6b6c2
+shell/assets/styles/themes/_modern.scss:802: #ffffff
+shell/assets/styles/themes/_modern.scss:805: #EEEFF4
+shell/assets/styles/themes/_modern.scss:807: #008F40
+shell/assets/styles/themes/_modern.scss:808: #EAC431
+shell/assets/styles/themes/_modern.scss:809: #C63434
+shell/assets/styles/themes/_modern.scss:810: #1F67DB
+shell/assets/styles/themes/_modern.scss:819: #DCDEE7
+shell/assets/styles/themes/_modern.scss:820: #25282F
+shell/assets/styles/themes/_modern.scss:822: #6C7A8F
+shell/assets/styles/themes/_modern.scss:824: #1E3C73
+shell/assets/styles/themes/_modern.scss:826: #4B4F6B
+shell/assets/styles/themes/_modern.scss:828: #38404B
+shell/assets/styles/themes/_modern.scss:829: #9BBFFD
+shell/assets/styles/themes/_modern.scss:833: #162D59
+shell/assets/styles/themes/_modern.scss:855: darken($primary-50, 5%)
+shell/assets/styles/themes/_modern.scss:868: #FFFAFA
+shell/assets/styles/themes/_modern.scss:869: darken($dark, 10%)
+shell/assets/styles/themes/_modern.scss:870: saturate($lightest, 20%)
+shell/assets/styles/themes/_modern.scss:871: darken($dark, 25%)
+shell/assets/styles/themes/_modern.scss:872: contrast-color(darken($dark, 25%))
+shell/assets/styles/themes/_modern.scss:874: rgba($dark, 0.15)
+shell/assets/styles/themes/_modern.scss:875: rgba($dark, 0.05)
+shell/assets/styles/themes/_modern.scss:876: rgba($darker, 1)
+shell/assets/styles/themes/_modern.scss:877: rgba($darker, 0)
+shell/assets/styles/themes/_modern.scss:879: #8F8F9C
+shell/assets/styles/themes/_modern.scss:880: #B6B6C2
+shell/assets/styles/themes/_modern.scss:883: #FFFAFA
+shell/assets/styles/themes/_modern.scss:900: hsl(from var(--primary) h s calc(l + 10))
+shell/assets/styles/themes/_modern.scss:903: #333
+shell/assets/styles/themes/_modern.scss:905: lighten($body-bg, 10%)
+shell/assets/styles/themes/_modern.scss:911: darken($disabled, 10%)
+shell/assets/styles/themes/_modern.scss:922: lighten($darkest, 5%)
+shell/assets/styles/themes/_modern.scss:931: rgba($darkest, 0.75)
+shell/assets/styles/themes/_modern.scss:932: rgba(47, 51, 61, .75)
+shell/assets/styles/themes/_modern.scss:933: rgba($darkest, 0.9)
+shell/assets/styles/themes/_modern.scss:937: lighten($disabled, 50%)
+shell/assets/styles/themes/_modern.scss:941: rgba($drag-over, 0.9)
+shell/assets/styles/themes/_modern.scss:942: rgba($drag-over, 0)
+shell/assets/styles/themes/_modern.scss:944: mix($medium, $dark, 10%)
+shell/assets/styles/themes/_modern.scss:965: darken($dark, 3%)
+shell/assets/styles/themes/_modern.scss:968: darken($lightest, 50%)
+shell/assets/styles/themes/_modern.scss:969: darken($lighter, 30%)
+shell/assets/styles/themes/_modern.scss:970: darken($disabled, 30%)
+shell/assets/styles/themes/_modern.scss:971: darken($medium, 30%)
+shell/assets/styles/themes/_modern.scss:972: darken($disabled, 10%)
+shell/assets/styles/themes/_modern.scss:980: #171C22
+shell/assets/styles/themes/_modern.scss:982: #171C22
+shell/assets/styles/themes/_modern.scss:984: lighten($body-bg, 5%)
+shell/assets/styles/themes/_modern.scss:985: #3f4350
+shell/assets/styles/themes/_modern.scss:1003: mix($medium, $dark, 20%)
+shell/assets/styles/themes/_modern.scss:1011: rgba($darkest, 0.3)
+shell/assets/styles/themes/_modern.scss:1016: rgba($error, 0.75)
+shell/assets/styles/themes/_modern.scss:1017: rgba($error, 0.3)
+shell/assets/styles/themes/_modern.scss:1019: rgba($success, 0.3)
+shell/assets/styles/themes/_modern.scss:1020: rgba($success, 0.5)
+shell/assets/styles/themes/_modern.scss:1021: rgba($success, 0.25)
+shell/assets/styles/themes/_modern.scss:1022: rgba($warning, 0.5)
+shell/assets/styles/themes/_modern.scss:1023: rgba($warning, 1)
+shell/assets/styles/themes/_modern.scss:1027: mix($medium, $dark, 10%)
+shell/assets/styles/themes/_modern.scss:1034: black
+shell/assets/styles/themes/_modern.scss:1038: 74, 75, 82, 0.5
+shell/assets/styles/themes/_modern.scss:1055: rgba(255, 255, 255, 0.3)
+shell/assets/styles/themes/_modern.scss:1056: 75, 95, 64
+shell/assets/styles/themes/_modern.scss:1057: 150, 189, 127
+shell/assets/styles/themes/_modern.scss:1058: 218, 195, 66
+shell/assets/styles/themes/_modern.scss:1059: 109, 98, 33
+shell/assets/styles/themes/_modern.scss:1060: 239, 90, 83
+shell/assets/styles/themes/_modern.scss:1061: 120, 45, 42
+shell/assets/styles/themes/_modern.scss:1071: #F43434
+shell/assets/styles/themes/_modern.scss:1072: #FF8080
+shell/assets/styles/themes/_modern.scss:1074: #662E00
+shell/assets/styles/themes/_modern.scss:1075: #FFCA4D
+shell/assets/styles/themes/_modern.scss:1076: #F2870D
+shell/assets/styles/themes/_modern.scss:1078: #00FF32
+shell/assets/styles/themes/_modern.scss:1079: #354240
+shell/assets/styles/themes/_modern.scss:1080: #4DFF70
+shell/assets/styles/themes/_modern.scss:1084: #ACD2EC
+shell/assets/styles/themes/_modern.scss:1087: #4B4F6B
+shell/assets/styles/themes/_modern.scss:1122: #FFAC99
+shell/assets/styles/themes/_modern.scss:1123: contrast-color($warning)
+shell/assets/styles/themes/_modern.scss:1126: rgba($success, 10%)
+shell/assets/styles/themes/_modern.scss:1127: #00B752
+shell/assets/styles/themes/_modern.scss:1129: #ffcc00
+shell/assets/styles/themes/_modern.scss:1130: darken($warning, 60%)
+shell/assets/styles/themes/_modern.scss:1132: rgba($info, 30%)
+shell/assets/styles/themes/_modern.scss:1133: lighten($info, 50%)
+shell/assets/styles/themes/_modern.scss:1136: #FFFFFF
+shell/assets/styles/themes/_modern.scss:1138: #301D1D
 shell/assets/styles/themes/_suse.scss:2: #30BA78
 shell/assets/styles/themes/_suse.scss:3: #4DD192
 shell/assets/styles/themes/_suse.scss:4: #72EEB3
@@ -446,16 +452,16 @@ shell/components/TableViews/TableViewControls.vue:692: color-mix(in srgb, var(--
 shell/components/TableViews/TableViewControls.vue:702: color-mix(in srgb, var(--primary) 14%, transparent)
 shell/components/TableViews/TableViewControls.vue:704: rgba(0, 0, 0, 0.28)
 shell/components/TableViews/TableViewQueryInput.vue:1235: color-mix(in srgb, var(--active, var(--primary)) 12%, transparent)
-shell/components/TableViews/TableViewTabs.vue:1520: color-mix(in srgb, var(--primary) 14%, transparent)
-shell/components/TableViews/TableViewTabs.vue:1521: rgba(0, 0, 0, 0.28)
-shell/components/TableViews/TableViewTabs.vue:1533: color-mix(in srgb, var(--primary) 15%, transparent)
-shell/components/TableViews/TableViewTabs.vue:1679: color-mix(in srgb, var(--body-text) 8%, transparent)
+shell/components/TableViews/TableViewTabs.vue:1581: color-mix(in srgb, var(--primary) 14%, transparent)
+shell/components/TableViews/TableViewTabs.vue:1582: rgba(0, 0, 0, 0.28)
+shell/components/TableViews/TableViewTabs.vue:1594: color-mix(in srgb, var(--primary) 15%, transparent)
+shell/components/TableViews/TableViewTabs.vue:1740: color-mix(in srgb, var(--body-text) 8%, transparent)
 shell/components/fleet/dashboard/ResourceCard.vue:56: #DAC342
 shell/components/form/FileImageSelector.vue:116: white
 shell/components/form/GitPicker.vue:572: rgba(112, 128, 144, 0.1)
 shell/components/form/GitPicker.vue:583: #3c3c3c
 shell/components/form/GitPicker.vue:587: #fff
-shell/components/form/LabeledSelect.vue:980: #fff
+shell/components/form/LabeledSelect.vue:1035: #fff
 shell/components/formatter/ClusterLink.vue:113: red
 shell/components/formatter/ImagePercentageBar.vue:75: darken(#EBEEF5, 15%)
 shell/components/graph/Circle.vue:162: red
