@@ -8,7 +8,6 @@ import { HeaderPo } from '@/cypress/e2e/po/components/header.po';
 //
 // Exercises the HelmOp create form end to end, then the read-only view of the
 // created resource, then editing it - the create/view/edit lifecycle.
-// The form was a wizard; it is now one page of sections.
 
 const workspace = 'fleet-default';
 const chart = {
@@ -28,7 +27,7 @@ describe('Fleet HelmOp form create, view and edit', { testIsolation: false, tags
 
   before(() => {
     cy.login();
-    cy.createE2EResourceName('helmop-wizard').then((name) => {
+    cy.createE2EResourceName('helmop-lifecycle').then((name) => {
       helmOpName = name;
     });
   });
