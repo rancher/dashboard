@@ -178,6 +178,53 @@ describe('class Pod', () => {
     });
   });
 
+  describe('restartsCountSort', () => {
+    it.each([
+      ['a restarted pod', '12 (3h38m ago)', 12],
+      ['a pod that has not restarted', '0', 0],
+      ['no restarts field', undefined, 0],
+    ])('should be a number for %s', (_, restarts, expected) => {
+      const pod = createPod({ metadata: { fields: ['name', '1/1', 'Running', restarts] } });
+
+      expect(pod.restartsCountSort).toStrictEqual(expected);
+    });
+
+    it('should sort 2 before 12', () => {
+      const twelve = createPod({ metadata: { fields: ['a', '1/1', 'Running', '12 (5m ago)'] } });
+      const two = createPod({ metadata: { fields: ['b', '1/1', 'Running', '2 (5m ago)'] } });
+
+      expect(two.restartsCountSort).toBeLessThan(twelve.restartsCountSort);
+    });
+  });
+
+  describe('restartsLastSort', () => {
+    it.each([
+      ['seconds', '4 (45s ago)', 45 * 1000],
+      ['hours and minutes', '4 (3h38m ago)', ((3 * 60) + 38) * 60 * 1000],
+      ['days and hours', '4 (2d5h ago)', ((2 * 24) + 5) * 60 * 60 * 1000],
+    ])('should be how long ago the pod last restarted in ms, given %s', (_, restarts, expected) => {
+      const pod = createPod({ metadata: { fields: ['name', '1/1', 'Running', restarts] } });
+
+      expect(pod.restartsLastSort).toStrictEqual(expected);
+    });
+
+    it.each([
+      ['a pod that has not restarted', '0'],
+      ['no restarts field', undefined],
+    ])('should sort %s after every restarted pod', (_, restarts) => {
+      const pod = createPod({ metadata: { fields: ['name', '1/1', 'Running', restarts] } });
+
+      expect(pod.restartsLastSort).toStrictEqual(Infinity);
+    });
+
+    it('should sort a recent restart before an older one', () => {
+      const recent = createPod({ metadata: { fields: ['a', '1/1', 'Running', '1 (90s ago)'] } });
+      const older = createPod({ metadata: { fields: ['b', '1/1', 'Running', '1 (5m ago)'] } });
+
+      expect(recent.restartsLastSort).toBeLessThan(older.restartsLastSort);
+    });
+  });
+
   describe('node row in details', () => {
     const nodeName = 'ip-172-31-13-111';
 

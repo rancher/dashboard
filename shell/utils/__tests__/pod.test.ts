@@ -45,9 +45,9 @@ describe('podTableHeaders', () => {
     });
 
     it.each([
-      ['restarts', ['restartsCount', 'metadata.name']],
-      ['lastRestart', ['restartsLaster', 'metadata.name']],
-    ])('should rewrite the %s sort to the field the browser can read, keeping other entries in order', (name, expected) => {
+      ['restarts', ['restartsCountSort', 'metadata.name']],
+      ['lastRestart', ['restartsLastSort', 'metadata.name']],
+    ])('should rewrite the %s sort to the getter that sorts like vai, keeping other entries in order', (name, expected) => {
       expect(headers().find((h: any) => h.name === name)?.sort).toStrictEqual(expected);
     });
 
