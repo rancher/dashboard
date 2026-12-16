@@ -248,6 +248,12 @@ describe('component: SelectOrCreateAuthSecret', () => {
     const githubAppSecret = secret('Opaque', 'gh-app', { isGithubApp: true });
     const rkeSecret = secret('rke.cattle.io/auth-config', 'rke');
 
+    const dockerSecret = secret('kubernetes.io/dockerconfigjson', 'docker');
+    const s3Credential = {
+      id: 'cattle-global-data:cc-s3', provider: 's3', nameDisplay: 's3', providerDisplay: 'S3'
+    };
+    const otherS3Credential = { ...s3Credential, id: 'cattle-global-data:cc-other' };
+
     const matchingSetup = (props: any, selected: any = AUTH_TYPE._NONE, secrets: any = { allSecrets: [sshSecret, basicSecret, githubAppSecret] }) => mount(SelectOrCreateAuthSecret, {
       ...requiredSetup(),
       props: {
@@ -308,9 +314,7 @@ describe('component: SelectOrCreateAuthSecret', () => {
     ])('should list S3 cloud credentials for matchingAuthTypes %p: %p', (matchingAuthTypes, listed) => {
       const wrapper = matchingSetup({ allowS3: true, matchingAuthTypes }, AUTH_TYPE._NONE, {
         allSecrets:    [],
-        allCloudCreds: [{
-          id: 'cattle-global-data:cc-s3', provider: 's3', nameDisplay: 's3', providerDisplay: 'S3'
-        }]
+        allCloudCreds: [s3Credential]
       });
 
       expect(optionValues(wrapper).includes('cattle-global-data:cc-s3')).toBe(listed);
@@ -321,6 +325,58 @@ describe('component: SelectOrCreateAuthSecret', () => {
 
       expect(optionValues(wrapper)).toStrictEqual([AUTH_TYPE._SSH, AUTH_TYPE._NONE, 'default/ssh', 'default/basic']);
       expect((wrapper.vm as any).options.find((o: any) => o.value === 'default/basic').label).toStrictEqual('basic (type: preview)');
+    });
+
+    it('should keep only the selected S3 cloud credential when S3 is not a matching auth type', () => {
+      const wrapper = matchingSetup({ allowS3: true, matchingAuthTypes: [AUTH_TYPE._SSH] }, s3Credential.id, { allSecrets: [sshSecret], allCloudCreds: [s3Credential, otherS3Credential] });
+
+      expect(optionValues(wrapper)).toStrictEqual([AUTH_TYPE._SSH, AUTH_TYPE._NONE, 'default/ssh', s3Credential.id]);
+    });
+
+    it('should list every S3 cloud credential without matching auth types', () => {
+      const wrapper = matchingSetup({ allowS3: true }, AUTH_TYPE._NONE, { allSecrets: [], allCloudCreds: [s3Credential, otherS3Credential] });
+
+      expect(optionValues(wrapper)).toStrictEqual(expect.arrayContaining([s3Credential.id, otherS3Credential.id]));
+    });
+
+    it.each([
+      [[AUTH_TYPE._SSH], true],
+      [[AUTH_TYPE._S3], false],
+    ])('should show the mismatch warning for a selected S3 cloud credential with matchingAuthTypes %p: %p', (matchingAuthTypes, shown) => {
+      const wrapper = matchingSetup({
+        allowS3: true, matchingAuthTypes, mismatchWarningKey: 'some.warning'
+      }, s3Credential.id, { allSecrets: [sshSecret], allCloudCreds: [s3Credential] });
+
+      expect(wrapper.find('[data-testid="auth-secret-mismatch-warning"]').exists()).toBe(shown);
+    });
+
+    it('should not show the mismatch warning for a matching secret when S3 cloud credentials are loaded', () => {
+      const wrapper = matchingSetup({
+        allowS3: true, matchingAuthTypes: [AUTH_TYPE._SSH], mismatchWarningKey: 'some.warning'
+      }, 'default/ssh', { allSecrets: [sshSecret], allCloudCreds: [s3Credential] });
+
+      expect(wrapper.find('[data-testid="auth-secret-mismatch-warning"]').exists()).toBe(false);
+    });
+
+    it('should not list cloud credentials of other providers', () => {
+      const wrapper = matchingSetup({ allowS3: true }, AUTH_TYPE._NONE, { allSecrets: [], allCloudCreds: [{ ...s3Credential, provider: 'azure' }] });
+
+      expect(optionValues(wrapper)).not.toContain(s3Credential.id);
+    });
+
+    it.each([
+      ['no create option is offered', [], false],
+      ['a create option is offered', [AUTH_TYPE._SSH], true],
+    ])('should, when %s (matchingAuthTypes %p), show the divider: %p', (_, matchingAuthTypes, shown) => {
+      const wrapper = matchingSetup({ matchingAuthTypes });
+
+      expect((wrapper.vm as any).options.some((o: any) => o.kind === 'divider')).toBe(shown);
+    });
+
+    it('should list image pull secrets when they are the matching auth type', () => {
+      const wrapper = matchingSetup({ fixedImagePullSecret: true, matchingAuthTypes: [AUTH_TYPE._IMAGE_PULL_SECRET] }, AUTH_TYPE._NONE, { allSecrets: [dockerSecret] });
+
+      expect(optionValues(wrapper)).toStrictEqual([AUTH_TYPE._IMAGE_PULL_SECRET, AUTH_TYPE._NONE, 'default/docker']);
     });
 
     it('should keep a selected create option of another type', () => {
@@ -339,13 +395,14 @@ describe('component: SelectOrCreateAuthSecret', () => {
       ['none', AUTH_TYPE._NONE, [AUTH_TYPE._SSH], 'some.warning', false],
       ['a secret that is not loaded', 'default/missing', [AUTH_TYPE._SSH], 'some.warning', false],
       ['an Opaque secret that is not a GitHub App', 'default/plain', [AUTH_TYPE._SSH], 'some.warning', false],
-      ['a secret of a type with no auth type', 'default/docker', [AUTH_TYPE._SSH], 'some.warning', false],
+      ['an image pull secret', 'default/docker', [AUTH_TYPE._SSH], 'some.warning', true],
+      ['a secret of a type with no auth type', 'default/tls', [AUTH_TYPE._SSH], 'some.warning', false],
       ['a secret of another type without a warning key', 'default/basic', [AUTH_TYPE._SSH], null, false],
       ['a secret without matching types', 'default/basic', null, 'some.warning', false],
     ])('should show the mismatch warning for %s: %p', (_, selected, matchingAuthTypes, mismatchWarningKey, shown) => {
       const plainSecret = secret('Opaque', 'plain', { isGithubApp: false });
-      const dockerSecret = secret('kubernetes.io/dockerconfigjson', 'docker');
-      const wrapper = matchingSetup({ matchingAuthTypes, mismatchWarningKey }, selected, { allSecrets: [sshSecret, basicSecret, githubAppSecret, rkeSecret, plainSecret, dockerSecret] });
+      const tlsSecret = secret('kubernetes.io/tls', 'tls');
+      const wrapper = matchingSetup({ matchingAuthTypes, mismatchWarningKey }, selected, { allSecrets: [sshSecret, basicSecret, githubAppSecret, rkeSecret, plainSecret, dockerSecret, tlsSecret] });
 
       expect(wrapper.find('[data-testid="auth-secret-mismatch-warning"]').exists()).toBe(shown);
     });
@@ -354,6 +411,12 @@ describe('component: SelectOrCreateAuthSecret', () => {
       const wrapper = matchingSetup({ matchingAuthTypes: [AUTH_TYPE._SSH], mismatchWarningKey: 'some.warning' }, 'default/basic');
 
       expect(wrapper.findComponent({ name: 'Banner' }).props('labelKey')).toStrictEqual('some.warning');
+    });
+
+    it('should announce the mismatch warning as a status', () => {
+      const wrapper = matchingSetup({ matchingAuthTypes: [AUTH_TYPE._SSH], mismatchWarningKey: 'some.warning' }, 'default/basic');
+
+      expect(wrapper.find('[data-testid="auth-secret-mismatch-warning"]').attributes('role')).toStrictEqual('status');
     });
   });
 });

@@ -370,6 +370,23 @@ export default {
       return types;
     },
 
+    s3CloudCreds() {
+      return this.allCloudCreds.filter((x) => ['aws', 's3'].includes(x.provider));
+    },
+
+    offeredAuthTypes() {
+      const allowed = {
+        [AUTH_TYPE._SSH]:               this.allowSsh,
+        [AUTH_TYPE._BASIC]:             this.allowBasic,
+        [AUTH_TYPE._S3]:                this.allowS3,
+        [AUTH_TYPE._RKE]:               this.allowRke,
+        [AUTH_TYPE._IMAGE_PULL_SECRET]: this.fixedImagePullSecret,
+        [AUTH_TYPE._GITHUB_APP]:        this.allowGithubApp,
+      };
+
+      return CREATABLE_AUTH_TYPES.filter((type) => allowed[type] && (!this.matchingAuthTypes || this.matchingAuthTypes.includes(type) || this.selected === type));
+    },
+
     /**
      * Fitler secrets given their namespace and required secret type
      *
@@ -423,9 +440,9 @@ export default {
         };
       });
 
-      if (this.allowS3 && this.isOffered(AUTH_TYPE._S3)) {
-        const more = this.allCloudCreds
-          .filter((x) => ['aws', 's3'].includes(x.provider))
+      if (this.allowS3) {
+        const more = this.s3CloudCreds
+          .filter((x) => !this.matchingAuthTypes || x.id === this.selected || this.matchingAuthTypes.includes(AUTH_TYPE._S3))
           .map((x) => {
             return {
               label: `${ x.nameDisplay } (${ x.providerDisplay })`,
@@ -472,7 +489,7 @@ export default {
         });
       }
 
-      if (this.allowSsh || this.allowS3 || this.allowBasic || this.allowRke || this.allowGithubApp || this.fixedImagePullSecret) {
+      if (this.offeredAuthTypes.length) {
         out.unshift({
           label:    'divider',
           disabled: true,
@@ -480,7 +497,7 @@ export default {
         });
       }
 
-      if ( this.allowGithubApp && this.isOffered(AUTH_TYPE._GITHUB_APP) ) {
+      if ( this.offeredAuthTypes.includes(AUTH_TYPE._GITHUB_APP) ) {
         out.unshift({
           label: this.t('selectOrCreateAuthSecret.createGithubApp'),
           value: AUTH_TYPE._GITHUB_APP,
@@ -488,7 +505,7 @@ export default {
         });
       }
 
-      if ( this.allowSsh && this.isOffered(AUTH_TYPE._SSH) ) {
+      if ( this.offeredAuthTypes.includes(AUTH_TYPE._SSH) ) {
         out.unshift({
           label: this.t('selectOrCreateAuthSecret.createSsh'),
           value: AUTH_TYPE._SSH,
@@ -496,7 +513,7 @@ export default {
         });
       }
 
-      if ( this.allowS3 && this.isOffered(AUTH_TYPE._S3) ) {
+      if ( this.offeredAuthTypes.includes(AUTH_TYPE._S3) ) {
         out.unshift({
           label: this.t('selectOrCreateAuthSecret.createS3'),
           value: AUTH_TYPE._S3,
@@ -504,7 +521,7 @@ export default {
         });
       }
 
-      if ( this.allowBasic && this.isOffered(AUTH_TYPE._BASIC) ) {
+      if ( this.offeredAuthTypes.includes(AUTH_TYPE._BASIC) ) {
         out.unshift({
           label: this.t('selectOrCreateAuthSecret.createBasic'),
           value: AUTH_TYPE._BASIC,
@@ -513,7 +530,7 @@ export default {
       }
 
       // Note here about order
-      if ( this.allowRke && this.isOffered(AUTH_TYPE._RKE) ) {
+      if ( this.offeredAuthTypes.includes(AUTH_TYPE._RKE) ) {
         out.unshift({
           label: this.t('selectOrCreateAuthSecret.createRKE'),
           value: AUTH_TYPE._RKE,
@@ -521,7 +538,7 @@ export default {
         });
       }
 
-      if ( this.fixedImagePullSecret && this.isOffered(AUTH_TYPE._IMAGE_PULL_SECRET) ) {
+      if ( this.offeredAuthTypes.includes(AUTH_TYPE._IMAGE_PULL_SECRET) ) {
         out.unshift({
           label: this.t('selectOrCreateAuthSecret.createImagePullSecret'),
           value: AUTH_TYPE._IMAGE_PULL_SECRET,
@@ -539,6 +556,10 @@ export default {
     selectedAuthType() {
       if (CREATABLE_AUTH_TYPES.includes(this.selected)) {
         return this.selected;
+      }
+
+      if (this.s3CloudCreds.some((x) => x.id === this.selected)) {
+        return AUTH_TYPE._S3;
       }
 
       const secret = (this.allSecrets || this.filteredSecrets || []).find((x) => x.id === this.selected);
@@ -607,10 +628,6 @@ export default {
   },
 
   methods: {
-    isOffered(authType) {
-      return !this.matchingAuthTypes || this.matchingAuthTypes.includes(authType) || this.selected === authType;
-    },
-
     authTypeOf(secret) {
       switch (secret._type) {
       case SECRET_TYPES.SSH:
@@ -619,6 +636,8 @@ export default {
         return AUTH_TYPE._BASIC;
       case SECRET_TYPES.RKE_AUTH_CONFIG:
         return AUTH_TYPE._RKE;
+      case SECRET_TYPES.DOCKER_JSON:
+        return AUTH_TYPE._IMAGE_PULL_SECRET;
       case SECRET_TYPES.OPAQUE:
         return secret.isGithubApp ? AUTH_TYPE._GITHUB_APP : null;
       default:
@@ -961,6 +980,7 @@ export default {
     <Banner
       v-if="showMismatchWarning"
       color="warning"
+      role="status"
       :label-key="mismatchWarningKey"
       data-testid="auth-secret-mismatch-warning"
     />
