@@ -285,6 +285,8 @@ function onUpdate(val: string) {
 }
 
 function onCreating() {
+  // The select is swapped for the create input, so it won't tell us its search was cleared
+  search.value = '';
   isCreatingNamespace.value = true;
   dispatchCreateNamespace(true);
   emitNamespaceNewIfChanged(true);
