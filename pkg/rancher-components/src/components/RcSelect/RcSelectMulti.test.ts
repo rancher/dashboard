@@ -49,7 +49,7 @@ const options = () => wrapper.findComponent(RcSelectListbox).findAll('[role="opt
 
 const activeOption = () => document.getElementById(combobox().attributes('aria-activedescendant') || '')?.textContent?.trim();
 
-const tokenLabels = () => wrapper.findAll('.rc-select-multi-tokens .rc-select-multi-token-label').map((label) => label.text());
+const tokenLabels = () => wrapper.findAll('.rc-select-multi-tokens .rc-tag-label').map((label) => label.text());
 
 const lastValue = () => wrapper.emitted<RcSelectOptionValue[][]>('update:modelValue')?.at(-1)?.[0];
 
@@ -80,19 +80,53 @@ describe('component: RcSelectMulti', () => {
     it('names each remove button after its value', () => {
       mountSelect({ modelValue: ['apple'] });
 
-      expect(wrapper.find('.rc-select-multi-token-remove').attributes('aria-label')).toStrictEqual('%component.rcSelectMulti.remove%');
+      expect(wrapper.find('.rc-tag-close').attributes('aria-label')).toStrictEqual('%component.rcSelectMulti.remove%');
     });
 
     it('keeps the remove buttons out of the Tab order', () => {
       mountSelect({ modelValue: ['apple', 'cherry'] });
 
-      expect(wrapper.findAll('.rc-select-multi-token-remove').map((button) => button.attributes('tabindex'))).toStrictEqual(['-1', '-1']);
+      expect(wrapper.findAll('.rc-tag-close').map((button) => button.attributes('tabindex'))).toStrictEqual(['-1', '-1']);
     });
 
     it('has no remove button for a disabled option', () => {
       mountSelect({ modelValue: ['banana', 'apple'] });
 
-      expect(wrapper.findAll('.rc-select-multi-token').map((token) => token.find('.rc-select-multi-token-remove').exists())).toStrictEqual([false, true]);
+      expect(wrapper.findAll('.rc-select-multi-token').map((token) => token.find('.rc-tag-close').exists())).toStrictEqual([false, true]);
+    });
+  });
+
+  describe('clicking a token', () => {
+    it('opens the list from its label', async() => {
+      mountSelect({ modelValue: ['apple'] });
+
+      await wrapper.find('.rc-select-multi-tokens .rc-tag-label').trigger('click');
+      await flushPromises();
+
+      expect([combobox().attributes('aria-expanded'), document.activeElement]).toStrictEqual(['true', combobox().element]);
+    });
+
+    it('does not open the list from its remove button', async() => {
+      mountSelect({ modelValue: ['apple', 'cherry'] });
+
+      await wrapper.find('.rc-tag-close').trigger('click');
+      await flushPromises();
+
+      expect(combobox().attributes('aria-expanded')).toStrictEqual('false');
+    });
+
+    it('does not open the list when disabled', async() => {
+      mountSelect({ modelValue: ['apple'], disabled: true });
+
+      await wrapper.find('.rc-select-multi-tokens .rc-tag-label').trigger('click');
+
+      expect(combobox().attributes('aria-expanded')).toStrictEqual('false');
+    });
+
+    it('sizes the tokens like the field', () => {
+      mountSelect({ modelValue: ['apple'], size: 'large' });
+
+      expect(wrapper.find('.rc-select-multi-tokens .rc-tag').classes()).toContain('rc-tag-large');
     });
   });
 
@@ -100,7 +134,7 @@ describe('component: RcSelectMulti', () => {
     it('removes its value', async() => {
       mountSelect({ modelValue: ['apple', 'cherry'] });
 
-      await wrapper.find('.rc-select-multi-token-remove').trigger('click');
+      await wrapper.find('.rc-tag-close').trigger('click');
 
       expect([lastValue(), wrapper.emitted('remove')]).toStrictEqual([['cherry'], [['apple']]]);
     });
@@ -108,7 +142,7 @@ describe('component: RcSelectMulti', () => {
     it('moves the focus to the combobox', async() => {
       mountSelect({ modelValue: ['apple', 'cherry'] });
 
-      await wrapper.find('.rc-select-multi-token-remove').trigger('click');
+      await wrapper.find('.rc-tag-close').trigger('click');
       await flushPromises();
 
       expect(document.activeElement).toBe(combobox().element);
@@ -117,7 +151,7 @@ describe('component: RcSelectMulti', () => {
     it('announces the removed value', async() => {
       mountSelect({ modelValue: ['apple'] });
 
-      await wrapper.find('.rc-select-multi-token-remove').trigger('click');
+      await wrapper.find('.rc-tag-close').trigger('click');
       await flushPromises();
 
       expect(wrapper.find('[aria-live="polite"].rc-sr-only').text()).toStrictEqual('%component.rcSelectMulti.removed%');
@@ -409,7 +443,29 @@ describe('component: RcSelectMulti', () => {
       await wrapper.find('button.rc-select-multi-more').trigger('click');
       await flushPromises();
 
-      expect([wrapper.find('button.rc-select-multi-more').attributes('aria-expanded'), Array.from(document.querySelectorAll('.rc-select-multi-more-list .rc-select-multi-token-label')).map((label) => label.textContent)]).toStrictEqual(['true', ['Cherry']]);
+      expect([wrapper.find('button.rc-select-multi-more').attributes('aria-expanded'), Array.from(document.querySelectorAll('.rc-select-multi-more-list .rc-tag-label')).map((label) => label.textContent)]).toStrictEqual(['true', ['Cherry']]);
+    });
+
+    it.each(['small', 'large'])('sizes the popover tokens like the field (%s)', async(size) => {
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'], size });
+      await flushPromises();
+
+      await wrapper.find('button.rc-select-multi-more').trigger('click');
+      await flushPromises();
+
+      expect(document.querySelector('.rc-select-multi-more-list .rc-tag')?.classList.contains(`rc-tag-${ size }`)).toBe(true);
+    });
+
+    it('keeps the popover remove buttons in the Tab order', async() => {
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'] });
+      await flushPromises();
+
+      await wrapper.find('button.rc-select-multi-more').trigger('click');
+      await flushPromises();
+
+      expect(document.querySelector('.rc-select-multi-more-list .rc-tag-close')?.getAttribute('tabindex')).toBeNull();
     });
 
     it('closes the popover on Escape and returns the focus', async() => {
@@ -453,7 +509,7 @@ describe('component: RcSelectMulti', () => {
     it('has no remove buttons', () => {
       mountSelect({ disabled: true, modelValue: ['apple'] });
 
-      expect(wrapper.find('.rc-select-multi-token-remove').exists()).toBe(false);
+      expect(wrapper.find('.rc-tag-close').exists()).toBe(false);
     });
   });
 
@@ -461,7 +517,7 @@ describe('component: RcSelectMulti', () => {
     it('shows the values as tokens without a combobox', () => {
       mountSelect({ mode: 'view', modelValue: ['apple', 'cherry'] });
 
-      expect([tokenLabels(), wrapper.find('[role="combobox"]').exists(), wrapper.find('.rc-select-multi-token-remove').exists()]).toStrictEqual([['Apple', 'Cherry'], false, false]);
+      expect([tokenLabels(), wrapper.find('[role="combobox"]').exists(), wrapper.find('.rc-tag-close').exists()]).toStrictEqual([['Apple', 'Cherry'], false, false]);
     });
 
     it('shows a dash when nothing is selected', () => {

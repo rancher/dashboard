@@ -32,6 +32,7 @@ import {
 import RcField from '@components/RcField/RcField.vue';
 import { useFieldValidation } from '@components/RcField/useFieldValidation';
 import RcIcon from '@components/RcIcon/RcIcon.vue';
+import RcTag from '@components/Pill/RcTag/RcTag.vue';
 import RcSelectListbox from './RcSelectListbox.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
 import { PAGE_STEP, useListbox } from './useListbox';
@@ -310,7 +311,7 @@ const closeMore = ({ refocus = false } = {}) => {
   }
 };
 
-const removeButtonsInMore = () => Array.from(moreList.value?.querySelectorAll<HTMLButtonElement>('.rc-select-multi-token-remove') ?? []);
+const removeButtonsInMore = () => Array.from(moreList.value?.querySelectorAll<HTMLButtonElement>('.rc-tag-close') ?? []);
 
 const toggleMore = () => {
   hide();
@@ -328,7 +329,7 @@ const onMoreShown = () => requestAnimationFrame(() => requestAnimationFrame(() =
  */
 const remove = async(value: RcSelectOptionValue, { fromMore = false } = {}) => {
   const token = tokens.value.find((candidate) => candidate.value === value);
-  const position = fromMore ? removeButtonsInMore().findIndex((button) => button.dataset.value === String(value)) : -1;
+  const position = fromMore ? hiddenTokens.value.findIndex((candidate) => candidate.value === value) : -1;
 
   model.value = values.value.filter((candidate) => candidate !== value);
   emit('remove', value);
@@ -343,6 +344,25 @@ const remove = async(value: RcSelectOptionValue, { fromMore = false } = {}) => {
   } else {
     closeMore();
     control.value?.focus();
+  }
+};
+
+// The token row lets clicks through to the combobox under it, except on tokens,
+// whose close buttons must take them. A click on the rest of a token does what
+// a click on the field does.
+const isCloseButton = (event: Event) => event.target instanceof Element && !!event.target.closest('.rc-tag-close');
+
+const onTokenMousedown = (event: MouseEvent) => {
+  if (!isCloseButton(event)) {
+    // Keeps the focus on the combobox, as a click on the field would
+    event.preventDefault();
+  }
+};
+
+const onTokenClick = (event: MouseEvent, disabled: boolean) => {
+  if (!disabled && !isCloseButton(event)) {
+    control.value?.focus();
+    toggleOpen();
   }
 };
 
@@ -462,7 +482,13 @@ defineExpose<RcSelectExpose>({
             :key="token.value"
             class="rc-select-multi-token"
           >
-            <span class="rc-select-multi-token-label">{{ token.label }}</span>
+            <rc-tag
+              type="inactive"
+              :size="props.size"
+              class="rc-select-multi-tag"
+            >
+              {{ token.label }}
+            </rc-tag>
           </li>
         </ul>
         <span v-else>{{ EMPTY_VALUE }}</span>
@@ -515,23 +541,22 @@ defineExpose<RcSelectExpose>({
                 'rc-select-multi-token-hidden': index >= visibleCount,
                 'rc-select-multi-token-shrink': visibleCount === 1,
               }"
+              @mousedown="onTokenMousedown"
+              @click="onTokenClick($event, disabled)"
             >
-              <span class="rc-select-multi-token-label">{{ token.label }}</span>
-              <!-- Not a Tab stop: keyboard users uncheck the value in the list -->
-              <button
-                v-if="!disabled && !token.locked"
-                type="button"
-                tabindex="-1"
-                class="rc-select-multi-token-remove"
-                :aria-label="t('component.rcSelectMulti.remove', { label: token.label })"
-                @mousedown.prevent
-                @click="remove(token.value)"
+              <!-- The close button is not a Tab stop: keyboard users uncheck the value in the list -->
+              <rc-tag
+                type="inactive"
+                :size="props.size"
+                :disabled="disabled"
+                :show-close="!disabled && !token.locked"
+                :close-focusable="false"
+                :close-aria-label="t('component.rcSelectMulti.remove', { label: token.label })"
+                class="rc-select-multi-tag"
+                @close="remove(token.value)"
               >
-                <rc-icon
-                  type="close"
-                  size="inherit"
-                />
-              </button>
+                {{ token.label }}
+              </rc-tag>
             </li>
           </ul>
           <button
@@ -605,20 +630,17 @@ defineExpose<RcSelectExpose>({
               :key="token.value"
               class="rc-select-multi-token"
             >
-              <span class="rc-select-multi-token-label">{{ token.label }}</span>
-              <button
-                v-if="!disabled && !token.locked"
-                type="button"
-                class="rc-select-multi-token-remove"
-                :data-value="token.value"
-                :aria-label="t('component.rcSelectMulti.remove', { label: token.label })"
-                @click="remove(token.value, { fromMore: true })"
+              <rc-tag
+                type="inactive"
+                :size="props.size"
+                :disabled="disabled"
+                :show-close="!disabled && !token.locked"
+                :close-aria-label="t('component.rcSelectMulti.remove', { label: token.label })"
+                class="rc-select-multi-tag"
+                @close="remove(token.value, { fromMore: true })"
               >
-                <rc-icon
-                  type="close"
-                  size="inherit"
-                />
-              </button>
+                {{ token.label }}
+              </rc-tag>
             </li>
           </ul>
         </rc-select-popper>
@@ -630,24 +652,18 @@ defineExpose<RcSelectExpose>({
 <style lang="scss" scoped>
 // Multiple choice select (Figma Rancher-DS 1819:6883)
 .rc-select-multi {
-  --rc-select-multi-token-height: 24px;
   --rc-select-multi-token-padding-x: 8px;
   --rc-select-multi-token-font-size: 14px;
-  --rc-select-multi-remove-size: 12px;
   --rc-select-multi-line-padding-x: 4px;
 
   &.rc-field-small {
-    --rc-select-multi-token-height: 16px;
     --rc-select-multi-token-padding-x: 4px;
     --rc-select-multi-token-font-size: 12px;
-    --rc-select-multi-remove-size: 10px;
   }
 
   &.rc-field-large {
-    --rc-select-multi-token-height: 32px;
     --rc-select-multi-token-padding-x: 12px;
     --rc-select-multi-token-font-size: 16px;
-    --rc-select-multi-remove-size: 14px;
   }
 
   &.rc-select-multi-wrap, &.rc-field-view {
@@ -734,22 +750,8 @@ defineExpose<RcSelectExpose>({
   display: flex;
   // Keeps its width so "+N more" counts what doesn't fit; a token alone shrinks to the field
   flex: none;
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
   min-width: 0;
-  height: var(--rc-select-multi-token-height);
-  padding: 0 var(--rc-select-multi-token-padding-x);
-  border-radius: 4px;
-  background: var(--rc-inactive-background);
-  color: var(--input-text);
-  font-size: var(--rc-select-multi-token-font-size);
-  line-height: 1.4;
-
-  .rc-field-disabled & {
-    background: var(--input-disabled-border);
-    color: var(--input-disabled-text);
-  }
+  max-width: 100%;
 
   &.rc-select-multi-token-shrink {
     flex: 0 1 auto;
@@ -757,7 +759,15 @@ defineExpose<RcSelectExpose>({
 
   .rc-select-multi-wrap &, .rc-select-multi-tokens-view & {
     flex: 0 1 auto;
-    max-width: 100%;
+  }
+
+  .rc-select-multi-line & {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .rc-field-disabled .rc-select-multi-line & {
+    cursor: not-allowed;
   }
 
   &.rc-select-multi-token-hidden {
@@ -766,14 +776,14 @@ defineExpose<RcSelectExpose>({
   }
 }
 
-.rc-select-multi-token-label {
-  overflow: hidden;
-  min-width: 0;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+// A disabled field is the tag's own gray, so the tag takes the disabled border color (Figma)
+.rc-field-disabled .rc-select-multi-tag.rc-tag.inactive {
+  border-color: var(--input-disabled-border);
+  background: var(--input-disabled-border);
+  color: var(--input-disabled-text);
 }
 
-.rc-select-multi-token-remove, .rc-select-multi-more {
+.rc-select-multi-more {
   min-height: 0;
   margin: 0;
   border: 0;
@@ -785,16 +795,16 @@ defineExpose<RcSelectExpose>({
   pointer-events: auto;
 }
 
-.rc-select-multi-token-remove {
-  display: flex;
-  flex: none;
-  padding: 0;
-  color: inherit;
-  font-size: var(--rc-select-multi-remove-size);
-
-  &:focus-visible {
-    @include focus-outline;
-  }
+.rc-select-multi-more {
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .rc-select-multi-more {
