@@ -207,13 +207,19 @@ const namespaceSelectOptions = computed<SelectOption[]>(() => {
     return sorted;
   }
 
-  // Also while searching, so a search finds a namespace outside the filter, and when the value is one, so it's in view
-  const otherPart: SelectOption[] = showOther.value || search.value || other.some((o) => o.value === namespace.value) ? [
+  const otherGroup: SelectOption[] = [
     {
       label: t('namespace.select.other'), kind: 'group', disabled: true
     },
     ...other
-  ] : [
+  ];
+
+  if (!realNamespaceOptions.value.length) {
+    return [...sorted, ...otherGroup];
+  }
+
+  // Also while searching, so a search finds a namespace outside the filter, and when the value is one, so it's in view
+  const otherPart: SelectOption[] = showOther.value || search.value || other.some((o) => o.value === namespace.value) ? otherGroup : [
     {
       label: t('namespace.select.showOther', { count: other.length }), value: SHOW_OTHER, kind: 'highlighted'
     }
