@@ -57,11 +57,8 @@ const byLabelHeading = computed(() => {
 });
 
 const groupHeading = computed(() => {
-  if (isAppco.value) {
-    return 'h4';
-  }
-
-  return props.compact ? 'h4' : 'h3';
+  // The compact pickers sit in a section of the page: the appco one in its own Clusters section
+  return isAppco.value ? 'h4' : 'h3';
 });
 
 const addButtonClass = computed(() => (isAppco.value ? 'mmt-3' : 'mmt-4'));
@@ -167,7 +164,7 @@ defineExpose({ focusMatchExpression });
     <div :class="{ 'mmt-8': !isAppco }">
       <component
         :is="groupHeading"
-        :class="{ 'm-0': !isAppco }"
+        :class="{ 'm-0': !isAppco, 'compact-heading': compact && !isAppco }"
       >
         {{ t('fleet.clusterTargets.clusterGroups.title') }}
       </component>
@@ -189,6 +186,11 @@ defineExpose({ focusMatchExpression });
 </template>
 
 <style lang="scss" scoped>
+  // A compact heading keeps the H4 size
+  .compact-heading {
+    font-size: 16px;
+  }
+
   .appco-select-clusters {
     display: flex;
     flex-direction: column;

@@ -12,7 +12,7 @@ import { RcIcon } from '@components/RcIcon';
 import NameNsDescription from '@shell/components/form/NameNsDescription';
 import AppChartCardSubHeader from '@shell/pages/c/_cluster/apps/charts/AppChartCardSubHeader';
 import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
-import HelmOpTargetSection from '@shell/components/fleet/HelmOpTargetSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import SelectOrCreateAuthSecret from '@shell/components/form/SelectOrCreateAuthSecret';
 import AppCoVersionSelect from '@shell/components/fleet/AppCoVersionSelect.vue';
 import { _VIEW, _CREATE, _EDIT } from '@shell/config/query-params';
@@ -217,9 +217,9 @@ const isEdit = computed(() => props.mode === _EDIT);
         </div>
         <div class="chart-header-info">
           <div class="chart-header-title-row">
-            <h3 class="chart-header-title">
+            <h2 class="chart-header-title">
               {{ selectedChartName }}
-            </h3>
+            </h2>
             <RcIcon
               v-if="isDeprecated"
               v-clean-tooltip="t('generic.deprecated')"
@@ -353,13 +353,14 @@ const isEdit = computed(() => props.mode === _EDIT);
         />
       </div>
     </div>
-    <HelmOpTargetSection
+    <FleetTargetSection
+      :title="t('fleet.helmOp.target.title')"
       :value="value"
       :real-mode="realMode"
       :targets-created="targetsCreated"
       data-testid="appco-config-rcsection-target"
       @update:targets="emit('update:targets', $event)"
-      @targets-created="emit('targets-created', $event)"
+      @created="emit('targets-created', $event)"
     />
 
     <HelmOpAdvancedSection

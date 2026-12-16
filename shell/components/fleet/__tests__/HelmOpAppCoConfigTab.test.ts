@@ -1,6 +1,7 @@
 import { shallowMount } from '@vue/test-utils';
 import HelmOpAppCoConfigTab from '@shell/components/fleet/HelmOpAppCoConfigTab.vue';
 import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import { _EDIT } from '@shell/config/query-params';
 
 describe('component: HelmOpAppCoConfigTab', () => {
@@ -95,7 +96,7 @@ describe('component: HelmOpAppCoConfigTab', () => {
     });
   });
 
-  it('should pass the chart defaults and their loading state to the values section', () => {
+  it('should pass the chart defaults and their loading state to the Advanced section', () => {
     const chartDefaults = { replicaCount: 1 };
     const wrapper = shallowMount(HelmOpAppCoConfigTab, {
       props: {
@@ -110,9 +111,15 @@ describe('component: HelmOpAppCoConfigTab', () => {
       }
     });
 
-    const valuesTab = wrapper.findComponent({ name: 'HelmOpValuesTab' });
+    const advancedSection = wrapper.findComponent({ name: 'HelmOpAdvancedSection' });
 
-    expect(valuesTab.props('chartDefaults')).toStrictEqual(chartDefaults);
-    expect(valuesTab.props('chartDefaultsLoading')).toBe(true);
+    expect(advancedSection.props('chartDefaults')).toStrictEqual(chartDefaults);
+    expect(advancedSection.props('chartDefaultsLoading')).toBe(true);
+  });
+
+  it('should title its targets section with the chart wording', () => {
+    const wrapper = mountWithSecrets([]);
+
+    expect(wrapper.findComponent(FleetTargetSection).props('title')).toContain('fleet.helmOp.target.title');
   });
 });

@@ -19,7 +19,7 @@ import FleetUtils from '@shell/utils/fleet';
 import { HARVESTER_CONTAINER } from '@shell/store/features';
 import { Banner } from '@components/Banner';
 import GitRepoSourceSection from '@shell/components/fleet/GitRepoSourceSection.vue';
-import GitRepoTargetSection from '@shell/components/fleet/GitRepoTargetSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import GitRepoAdvancedSection from '@shell/components/fleet/GitRepoAdvancedSection.vue';
 import NameNsDescription from '@shell/components/form/NameNsDescription';
 
@@ -44,7 +44,7 @@ export default {
     CruResource,
     Loading,
     GitRepoSourceSection,
-    GitRepoTargetSection,
+    FleetTargetSection,
     GitRepoAdvancedSection,
     NameNsDescription,
   },
@@ -140,7 +140,7 @@ export default {
 
     isGithubDotComRepository() {
       // It needs to be specifically https://github.com, if different it could have something like https://company-intranet.github.com/ or https://company.com/github.com/
-      return this.value.spec.repo?.toLowerCase().includes('https://github.com');
+      return !!this.value.spec.repo?.toLowerCase().includes('https://github.com');
     },
 
     isBasicAuthSelected() {
@@ -629,7 +629,8 @@ export default {
           @update:ca-bundle="caBundle = $event"
         />
 
-        <GitRepoTargetSection
+        <FleetTargetSection
+          :title="t('fleet.gitRepo.target.label')"
           :value="value"
           :real-mode="realMode"
           :targets-created="targetsCreated"

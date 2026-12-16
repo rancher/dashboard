@@ -58,7 +58,15 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['update:source-type', 'update:auth', 'update:cached-auth']);
+// What the auth picker reports: a secret it picked, by name or by namespace and name, or nothing for none or a new one
+type AuthValue = string | { namespace: string; name: string } | null;
+
+// eslint-disable-next-line func-call-spacing
+const emit = defineEmits<{
+  (e: 'update:source-type', value: string): void;
+  (e: 'update:auth', value: { value: AuthValue; key: 'helmSecretName' }): void;
+  (e: 'update:cached-auth', value: { value: Record<string, string>; key: 'helmSecretName' }): void;
+}>();
 
 const store = useStore();
 const { t } = useI18n(store);
@@ -72,8 +80,8 @@ const isSelectable = (option: { disabled?: boolean }) => !option.disabled;
     :title="t('fleet.helmOp.source.title')"
     mode="with-header"
     :type="SECTION_TYPE.PRIMARY"
+    :heading-level="2"
     :expandable="false"
-    class="helmop-source-section"
   >
     <RcContentGroup>
       <div
@@ -180,6 +188,7 @@ const isSelectable = (option: { disabled?: boolean }) => !option.disabled;
 
     <RcContentGroup>
       <SelectOrCreateAuthSecret
+        :top-margin="false"
         data-testid="helmop-helm-auth"
         :value="value.spec.helmSecretName"
         :register-before-hook="registerBeforeHook"
@@ -217,10 +226,3 @@ const isSelectable = (option: { disabled?: boolean }) => !option.disabled;
     </div>
   </RcSection>
 </template>
-
-<style lang="scss" scoped>
-  // The section already spaces its content; the spacing utilities are !important
-  .helmop-source-section :deep() .select-or-create-auth-secret > .mt-20:first-child {
-    margin-top: 0 !important;
-  }
-</style>

@@ -3673,12 +3673,6 @@ fleet:
       branchPlaceholder: e.g. master
       revisionLabel: Tag or Commit Hash
       revisionPlaceholder: e.g. v1.0.0
-    serviceAccount:
-      label: Service Account Name
-      placeholder: "Optional: Use a service account in the target clusters"
-    targetNamespace:
-      label: Target Namespace
-      placeholder: "Optional: Require all resources to be in this namespace"
     target:
       selectLabel: Target
       advanced: Advanced
@@ -3829,12 +3823,10 @@ fleet:
         loading: Loading ConfigMaps and Secrets
     serviceAccount:
       label: Service Account Name
-      placeholder: "Optional: Use a service account in the target clusters"
       compactPlaceholder: "Use a service account in the selected clusters"
       compactDescription: "When provided, this ServiceAccount will be used to perform the deployment."
     targetNamespace:
       label: Target Namespace
-      placeholder: "Optional: Require all resources to be in this namespace"
       compactPlaceholder: "Require all resources to be in this namespace"
       compactDescription: "This will assign all resources to the specified namespace. If any cluster scoped resource exists, the deployment will fail."
     target:
@@ -3842,6 +3834,7 @@ fleet:
       advanced: Advanced
       cluster: Cluster
       clusterGroup: Cluster Group
+      label: Deploy To
       title: Deploy chart to
       labelLocal: Deploy With
       clusterDeploymentSettings: Cluster deployment settings

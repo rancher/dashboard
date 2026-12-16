@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import type { PropType } from 'vue';
-import { useStore } from 'vuex';
-import { useI18n } from '@shell/composables/useI18n';
 import { RcSection, SECTION_TYPE } from '@components/RcSection';
 import FleetClusterTargets, { type Cluster } from '@shell/components/fleet/FleetClusterTargets/index.vue';
 import type { Target, TargetMode } from '@shell/types/fleet';
 
-interface GitRepoTargetValue {
+interface FleetTargetValue {
   metadata: { namespace: string };
   spec: { targets?: Target[] };
-  targetClusters: Cluster[];
+  targetClusters?: Cluster[];
 }
 
 defineProps({
+  title: {
+    type:     String,
+    required: true
+  },
   value: {
-    type:     Object as PropType<GitRepoTargetValue>,
+    type:     Object as PropType<FleetTargetValue>,
     required: true
   },
   realMode: {
@@ -27,18 +29,20 @@ defineProps({
   }
 });
 
-const emit = defineEmits(['update:targets', 'created']);
-
-const store = useStore();
-const { t } = useI18n(store);
+// eslint-disable-next-line func-call-spacing
+const emit = defineEmits<{
+  (e: 'update:targets', value: Target[]): void;
+  (e: 'created', value: TargetMode): void;
+}>();
 </script>
 
 <template>
   <RcSection
-    :title="t('fleet.gitRepo.target.label')"
+    :title="title"
     mode="with-header"
     :type="SECTION_TYPE.PRIMARY"
     :expandable="false"
+    :heading-level="2"
   >
     <FleetClusterTargets
       :targets="value.spec.targets"

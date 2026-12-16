@@ -10,7 +10,7 @@ import { RcSection, SECTION_TYPE } from '@components/RcSection';
 import Labels from '@shell/components/form/Labels';
 import UnitInput from '@shell/components/form/UnitInput';
 import HelmOpAppCoResourcesSection from '@shell/components/fleet/HelmOpAppCoResourcesSection.vue';
-import HelmOpTargetOptionsSection from '@shell/components/fleet/HelmOpTargetOptionsSection.vue';
+import FleetTargetOptionsSection from '@shell/components/fleet/FleetTargetOptionsSection.vue';
 import HelmOpValuesTab from '@shell/components/fleet/HelmOpValuesTab.vue';
 
 type HelmOpAdvancedValue = {
@@ -111,6 +111,7 @@ watch([advancedExpanded, valuesExpanded], ([advanced, values]) => {
     :title="t('fleet.helmOp.advanced.title')"
     mode="with-header"
     :type="SECTION_TYPE.PRIMARY"
+    :heading-level="2"
     expandable
     :data-testid="testid('advanced')"
   >
@@ -133,6 +134,7 @@ watch([advancedExpanded, valuesExpanded], ([advanced, values]) => {
       :title="t('fleet.helmOp.resources.label')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       :data-testid="testid('resources')"
@@ -154,14 +156,14 @@ watch([advancedExpanded, valuesExpanded], ([advanced, values]) => {
       :title="t('fleet.helmOp.target.clusterDeploymentSettings')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       :data-testid="testid('target-options')"
     >
-      <HelmOpTargetOptionsSection
+      <FleetTargetOptionsSection
         :value="value"
         :mode="mode"
-        :compact="true"
         :data-testid="testid('target-options-section')"
       />
     </RcSection>
@@ -171,6 +173,7 @@ watch([advancedExpanded, valuesExpanded], ([advanced, values]) => {
       :title="t('fleet.helmOp.polling.label')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       :data-testid="testid('polling')"
@@ -215,6 +218,7 @@ watch([advancedExpanded, valuesExpanded], ([advanced, values]) => {
       :title="t('generic.labelsAndAnnotations', {}, true)"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       :data-testid="testid('labels')"
@@ -235,6 +239,7 @@ watch([advancedExpanded, valuesExpanded], ([advanced, values]) => {
       :title="t('fleet.helmOp.values.title')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :data-testid="testid('values')"
     >
