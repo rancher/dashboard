@@ -448,11 +448,11 @@ describe('namespaceSelect', () => {
 
     const toMap = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { id }]));
 
-    const otherSetup = (productIds: string[] = [...FILTERED, ...OTHERS], request: jest.Mock = jest.fn()) => {
+    const otherSetup = (productIds: string[] = [...FILTERED, ...OTHERS], request: jest.Mock = jest.fn(), filterIds: string[] = FILTERED) => {
       const store = createStore({
         getters: {
           'i18n/t':            () => (text: string) => text,
-          namespaces:          () => () => toMap(FILTERED),
+          namespaces:          () => () => toMap(filterIds),
           productNamespaces:   () => () => toMap(productIds),
           currentCluster:      () => ({ canUpdate: true }),
           currentStore:        () => () => 'cluster',
@@ -469,8 +469,8 @@ describe('namespaceSelect', () => {
       return { global: { provide: { store }, stubs: { LabeledSelectWithCreate: SelectStub } } };
     };
 
-    const mountOther = (props: object = {}, productIds?: string[], request?: jest.Mock) => shallowMount(NamespaceSelect, {
-      ...otherSetup(productIds, request),
+    const mountOther = (props: object = {}, productIds?: string[], request?: jest.Mock, filterIds?: string[]) => shallowMount(NamespaceSelect, {
+      ...otherSetup(productIds, request, filterIds),
       props: { noDefaultNamespace: true, ...props },
     });
 
@@ -483,7 +483,11 @@ describe('namespaceSelect', () => {
       label: 'namespace.select.other', kind: 'group', disabled: true
     };
     const DIVIDER = {
-      label: 'divider', kind: 'divider', disabled: true
+      label: 'namespace-select-other-divider', kind: 'divider', disabled: true
+    };
+    const HIDE_OTHER = '__hide_other__';
+    const hideRow = {
+      label: 'namespace.select.hideOther', value: HIDE_OTHER, kind: 'highlighted'
     };
     const showRow = (count: number) => ({
       label: `namespace.select.showOther-{"count":${ count }}`, value: SHOW_OTHER, kind: 'highlighted'
@@ -535,7 +539,7 @@ describe('namespaceSelect', () => {
       wrapper.findComponent(SelectStub).vm.$emit('update:value', SHOW_OTHER);
       await nextTick();
 
-      expect(optionsOf(wrapper)).toStrictEqual([GROUP_IN_FILTER, opt('ns-1'), opt('ns-2'), DIVIDER, GROUP_OTHER, opt('other-a'), opt('other-b')]);
+      expect(optionsOf(wrapper)).toStrictEqual([GROUP_IN_FILTER, opt('ns-1'), opt('ns-2'), DIVIDER, hideRow, GROUP_OTHER, opt('other-a'), opt('other-b')]);
     });
 
     it('announces how many other namespaces are shown when the show row is picked', async() => {
@@ -684,6 +688,149 @@ describe('namespaceSelect', () => {
       wrapper.findComponent(SelectStub).vm.$emit('open');
 
       expect(exposed.highlightOption.mock.calls).toStrictEqual([]);
+    });
+
+    describe.each<{ desc: string, expand: boolean }>([
+      { desc: 'collapsed', expand: false },
+      { desc: 'expanded', expand: true },
+    ])('option labels when $desc', ({ expand }) => {
+      const mountWithState = async() => {
+        const wrapper = mountOther({ value: 'ns-1' });
+
+        if (expand) {
+          wrapper.findComponent(SelectStub).vm.$emit('update:value', SHOW_OTHER);
+          await nextTick();
+        }
+
+        return optionsOf(wrapper).map(({ label }: { label: string }) => label);
+      };
+
+      it('does not share a label between two options', async() => {
+        const labels = await mountWithState();
+
+        expect(new Set(labels).size).toStrictEqual(labels.length);
+      });
+
+      it('does not use the label LabeledSelectWithCreate adds for its own divider', async() => {
+        const labels = await mountWithState();
+
+        expect(labels).not.toContain('divider');
+      });
+    });
+
+    describe('hiding the other namespaces again', () => {
+      const pickShowRowThenHide = async() => {
+        jest.useFakeTimers();
+        const wrapper = mountOther({ value: 'ns-1' });
+        const select = wrapper.findComponent(SelectStub);
+
+        select.vm.$emit('update:value', SHOW_OTHER);
+        await nextTick();
+        jest.runAllTimers();
+        exposed.forceOpen.mockClear();
+        exposed.focusSearch.mockClear();
+        exposed.highlightOption.mockClear();
+        select.vm.$emit('update:value', HIDE_OTHER);
+        await nextTick();
+
+        return wrapper;
+      };
+
+      it('goes back to the collapsed list when the hide row is picked', async() => {
+        const wrapper = await pickShowRowThenHide();
+
+        expect(optionsOf(wrapper)).toStrictEqual([GROUP_IN_FILTER, opt('ns-1'), opt('ns-2'), DIVIDER, showRow(2)]);
+      });
+
+      it('keeps the value when the hide row is picked', async() => {
+        const wrapper = await pickShowRowThenHide();
+
+        expect(wrapper.findComponent(SelectStub).props('value')).toStrictEqual('ns-1');
+      });
+
+      it('does not emit update:value when the hide row is picked', async() => {
+        const wrapper = await pickShowRowThenHide();
+
+        expect(wrapper.emitted('update:value')).toBeUndefined();
+      });
+
+      it('clears the announcement when the hide row is picked', async() => {
+        const wrapper = await pickShowRowThenHide();
+
+        expect(wrapper.find('[role="status"]').text()).toStrictEqual('');
+      });
+
+      it.each(['forceOpen', 'focusSearch'] as const)('calls %s once the timer fires after the hide row is picked', async(method) => {
+        await pickShowRowThenHide();
+        jest.runAllTimers();
+
+        expect(exposed[method]).toHaveBeenCalledWith();
+      });
+
+      it('highlights the show row once the timer fires after the hide row is picked', async() => {
+        await pickShowRowThenHide();
+        jest.runAllTimers();
+
+        expect(exposed.highlightOption).toHaveBeenCalledWith(SHOW_OTHER);
+      });
+    });
+
+    it('has no hide row when the other namespaces are expanded and the user then searches', async() => {
+      const wrapper = mountOther();
+      const select = wrapper.findComponent(SelectStub);
+
+      select.vm.$emit('update:value', SHOW_OTHER);
+      await nextTick();
+      select.vm.$emit('search', 'oth');
+      await nextTick();
+
+      expect(optionsOf(wrapper)).toStrictEqual([GROUP_IN_FILTER, opt('ns-1'), opt('ns-2'), DIVIDER, GROUP_OTHER, opt('other-a'), opt('other-b')]);
+    });
+
+    it('has no hide row when the other namespaces are expanded and the value is an other namespace', async() => {
+      const wrapper = mountOther();
+
+      wrapper.findComponent(SelectStub).vm.$emit('update:value', SHOW_OTHER);
+      await nextTick();
+      await wrapper.setProps({ value: 'other-b' });
+
+      expect(optionsOf(wrapper)).toStrictEqual([GROUP_IN_FILTER, opt('ns-1'), opt('ns-2'), DIVIDER, GROUP_OTHER, opt('other-a'), opt('other-b')]);
+    });
+
+    it('goes back to the collapsed list when a search is followed by creating a namespace and cancelling', async() => {
+      const wrapper = mountOther({ value: 'ns-1' });
+      const select = wrapper.findComponent(SelectStub);
+
+      select.vm.$emit('search', 'oth');
+      await nextTick();
+      select.vm.$emit('creating');
+      select.vm.$emit('cancel');
+      await nextTick();
+
+      expect(optionsOf(wrapper)).toStrictEqual([GROUP_IN_FILTER, opt('default'), opt('ns-1'), opt('ns-2'), DIVIDER, showRow(2)]);
+    });
+
+    describe('with no namespace in the filter', () => {
+      it('lists only the other group and its namespaces', () => {
+        const wrapper = mountOther({}, OTHERS, undefined, []);
+
+        expect(optionsOf(wrapper)).toStrictEqual([GROUP_OTHER, opt('other-a'), opt('other-b')]);
+      });
+
+      it('lists a value that is not a known namespace, then the other group', () => {
+        const wrapper = mountOther({ value: 'brand-new-ns' }, OTHERS, undefined, []);
+
+        expect(optionsOf(wrapper)).toStrictEqual([opt('brand-new-ns'), GROUP_OTHER, opt('other-a'), opt('other-b')]);
+      });
+
+      it('lists only the other group when the create-permission check allows none of the filtered namespaces', async() => {
+        const request = jest.fn().mockResolvedValue({ data: [...FILTERED, ...OTHERS].map((id) => ({ id, resourcePermissions: { secret: OTHERS.includes(id) ? { create: 'url' } : {} } })) });
+        const wrapper = mountOther({ resourceType: 'secret' }, undefined, request);
+
+        await flushPromises();
+
+        expect(optionsOf(wrapper)).toStrictEqual([GROUP_OTHER, opt('other-a'), opt('other-b')]);
+      });
     });
   });
 });
