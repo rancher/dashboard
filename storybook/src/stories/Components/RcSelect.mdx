@@ -22,6 +22,8 @@ const options: RcSelectOption[] = [
 ];
 ```
 
+A value with no matching option, such as one on a page that hasn't loaded yet, shows as the raw value rather than as empty. `null`, `undefined`, and an empty string with no matching option show the placeholder.
+
 Typing opens the list at an option matching the start of its label, so keep labels short and distinct at the start. Searching and creating options are not supported.
 
 `clearable` shows a Clear button while there is a value. Clear sets the value to `null`, emits `clear`, and moves focus to the combobox. The Reset link restores `reset-value`, emits `reset`, and moves focus to the combobox.

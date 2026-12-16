@@ -61,6 +61,24 @@ describe('component: RcSelect', () => {
   });
 
   describe('value', () => {
+    it('shows a value with no matching option as itself, such as one not loaded yet', () => {
+      mountSelect({ modelValue: 'kale', placeholder: 'Select a fruit' });
+
+      expect(wrapper.find('.rc-select-value').text()).toStrictEqual('kale');
+    });
+
+    it.each([null, undefined, ''])('shows the placeholder for %p with no matching option', (modelValue) => {
+      mountSelect({ modelValue, placeholder: 'Select a fruit' });
+
+      expect(wrapper.find('.rc-select-placeholder').text()).toStrictEqual('Select a fruit');
+    });
+
+    it('shows an option whose value is an empty string as selected', () => {
+      mountSelect({ modelValue: '', options: [{ label: 'None', value: '' }, ...OPTIONS] });
+
+      expect(wrapper.find('.rc-select-value').text()).toStrictEqual('None');
+    });
+
     it('shows the label of the selected option', () => {
       mountSelect({ modelValue: 'blueberry' });
 
@@ -689,6 +707,21 @@ describe('component: RcSelect', () => {
       await flushPromises();
 
       expect(wrapper.find('[aria-live="polite"]').text()).toStrictEqual('');
+    });
+  });
+
+  describe('chevron', () => {
+    it.each([
+      ['while the list is open', true],
+      ['while the list is closed', false],
+    ])('points up only %s', async(_, opened) => {
+      mountSelect();
+
+      if (opened) {
+        await openList();
+      }
+
+      expect(wrapper.find('.rc-select-chevron').classes('rc-select-chevron-open')).toStrictEqual(opened);
     });
   });
 });

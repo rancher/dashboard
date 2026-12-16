@@ -107,12 +107,17 @@ const labelOf = (value: RcSelectOptionValue) => options.value.find((option) => o
 
 // The single choice, for its label and meta
 const selected = computed(() => (props.multiple ? undefined : options.value.find((option) => option.value === model.value)));
-const hasValue = computed(() => (props.multiple ? values.value.length > 0 : !!selected.value));
+
+// A single value with no option, such as one on a page not loaded yet, shows as
+// itself rather than as empty. An empty string counts only as an option's value.
+const unmatchedSingle = computed(() => !props.multiple && !selected.value && model.value !== null && model.value !== undefined && model.value !== '');
+
+const hasValue = computed(() => (props.multiple ? values.value.length > 0 : !!selected.value || unmatchedSingle.value));
 
 const hasValueSlot = computed(() => !!slots.value);
 
 // The value as text: shown, unless the `value` slot draws it, and read by the combobox
-const valueText = computed(() => (props.multiple ? values.value.map(labelOf).join(', ') : selected.value?.label) || undefined);
+const valueText = computed(() => (props.multiple || unmatchedSingle.value ? values.value.map(labelOf).join(', ') : selected.value?.label) || undefined);
 
 // Under a `value` slot only screen readers hear the text, so a long list becomes a count
 const readsCount = computed(() => hasValueSlot.value && values.value.length > SUMMARY_LIMIT);
@@ -522,6 +527,7 @@ defineExpose<RcSelectExpose>({
             type="chevron-down"
             size="inherit"
             class="rc-select-chevron"
+            :class="{ 'rc-select-chevron-open': open && !disabled }"
             @mousedown.prevent
             @click="onEndClick(disabled)"
           />
@@ -646,6 +652,16 @@ defineExpose<RcSelectExpose>({
 
 .rc-select-chevron {
   font-size: var(--rc-field-font-size);
+  transition: transform 150ms ease-in-out;
+
+  // Points up while the list is open, as LabeledSelect's does
+  &.rc-select-chevron-open {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 .rc-select-chevron-spacer {
