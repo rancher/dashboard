@@ -27,9 +27,11 @@ const meta: Meta<typeof RcSelectMulti> = {
     },
     options: {
       control:     { type: 'object' },
-      description: 'The options, each with a `label`, a `value`, and optionally `disabled` and `meta`.',
+      description: 'The options, each with a `label`, a `value`, and optionally `disabled` and `meta`. An entry with its own `options` is a group under a `label` heading.',
     },
-    size: {
+    loading: { control: { type: 'boolean' }, description: 'Shows a loading row at the end of the list.' },
+    hasMore: { control: { type: 'boolean' }, description: 'There are more options to load. The select emits `load-more` when the list reaches its end.' },
+    size:    {
       options:     SIZES,
       control:     { type: 'select' },
       description: 'Matches the density of the form. The tokens scale with the field. The list does not.',

@@ -15,6 +15,8 @@ import * as RcSelectMultiStories from './RcSelectMulti.stories';
 
 `v-model` is an array of option values in the order they were selected, so each new value appears at the end. A value with no matching option still shows as its raw value, so a previously saved value is not dropped when the options change. A selected option that is `disabled` has no remove button and cannot be unchecked.
 
+Options can be grouped under headings, and loaded a page at a time with `has-more`, `loading` and `load-more`, as in [RcSelect](?path=/docs/stories-components-rcselect--docs).
+
 ## Layout
 
 By default, the field keeps one line. Tokens that do not fit are counted by "+N more", which opens a popover below it listing those values, each with a remove button. Use this layout where height is limited.
@@ -60,6 +62,7 @@ Attributes other than `class` and `style` fall through to the combobox element. 
 | `update:modelValue` | An option is checked or unchecked, a token is removed, or the value is reset. |
 | `remove` | A token's remove button removes its value. |
 | `reset` | The Reset link restores `reset-value`. |
+| `load-more` | With `has-more`, the list needs more options. Not emitted while `loading`. |
 
 A template ref exposes `focus()` and `blur()`.
 

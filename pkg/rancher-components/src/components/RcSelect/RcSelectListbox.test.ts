@@ -109,4 +109,105 @@ describe('component: RcSelectListbox', () => {
 
     expect(event.defaultPrevented).toBe(true);
   });
+
+  describe('groups', () => {
+    const GROUPED = [
+      {
+        label: 'Fruit', meta: '2', options: [{ label: 'Apple', value: 'apple' }, { label: 'Cherry', value: 'cherry' }]
+      },
+      { label: 'Vegetables', options: [{ label: 'Leek', value: 'leek' }] },
+    ];
+
+    it('labels each group with its heading', () => {
+      const wrapper = mountListbox({ options: GROUPED });
+
+      const headings = wrapper.findAll('[role="group"]').map((group) => wrapper.find(`#${ group.attributes('aria-labelledby') }`).text());
+
+      expect(headings).toStrictEqual(['Fruit', 'Vegetables']);
+    });
+
+    it('numbers the options across groups', () => {
+      const wrapper = mountListbox({ options: GROUPED });
+
+      expect(wrapper.findAll('[role="option"]').map((option) => option.attributes('id'))).toStrictEqual(['list-0', 'list-1', 'list-2']);
+    });
+
+    it('does not make the heading an option', () => {
+      const wrapper = mountListbox({ options: GROUPED });
+
+      expect(wrapper.findAll('[role="option"]').map((option) => option.text())).toStrictEqual(['Apple', 'Cherry', 'Leek']);
+    });
+
+    it('chooses an option in a later group by its place in the list', async() => {
+      const wrapper = mountListbox({ options: GROUPED });
+
+      await wrapper.findAll('[role="option"]')[2].trigger('click');
+
+      expect(wrapper.emitted('choose')).toStrictEqual([[2]]);
+    });
+
+    it('keeps ungrouped options out of the accessibility tree as a group', () => {
+      const wrapper = mountListbox();
+
+      expect(wrapper.findAll('.rc-select-section').map((section) => section.attributes('role'))).toStrictEqual(['presentation']);
+    });
+  });
+
+  describe('loading', () => {
+    it('shows a loading row and marks the list busy', () => {
+      const wrapper = mountListbox({ loading: true });
+
+      expect([wrapper.find('.rc-select-loading').exists(), wrapper.find('[role="listbox"]').attributes('aria-busy')]).toStrictEqual([true, 'true']);
+    });
+
+    it('hides the loading row from screen readers', () => {
+      const wrapper = mountListbox({ loading: true });
+
+      expect(wrapper.find('.rc-select-loading').attributes('aria-hidden')).toStrictEqual('true');
+    });
+
+    it('is not busy while nothing loads', () => {
+      const wrapper = mountListbox();
+
+      expect([wrapper.find('.rc-select-loading').exists(), wrapper.find('[role="listbox"]').attributes('aria-busy')]).toStrictEqual([false, undefined]);
+    });
+  });
+
+  describe('end', () => {
+    const size = (el: Element, { scrollHeight, clientHeight, scrollTop }: Record<string, number>) => {
+      Object.defineProperty(el, 'scrollHeight', { configurable: true, value: scrollHeight });
+      Object.defineProperty(el, 'clientHeight', { configurable: true, value: clientHeight });
+      Object.defineProperty(el, 'scrollTop', { configurable: true, value: scrollTop });
+    };
+
+    it('reports the end when the options do not fill the list', () => {
+      const wrapper = mountListbox();
+
+      expect(wrapper.emitted('end')).toStrictEqual([[]]);
+    });
+
+    it('reports the end when the list is scrolled to it', async() => {
+      const wrapper = mountListbox();
+      const list = wrapper.find('[role="listbox"]');
+
+      size(list.element, {
+        scrollHeight: 1000, clientHeight: 320, scrollTop: 660
+      });
+      await list.trigger('scroll');
+
+      expect(wrapper.emitted('end')).toHaveLength(2);
+    });
+
+    it('does not report the end while the list is scrolled above it', async() => {
+      const wrapper = mountListbox();
+      const list = wrapper.find('[role="listbox"]');
+
+      size(list.element, {
+        scrollHeight: 1000, clientHeight: 320, scrollTop: 100
+      });
+      await list.trigger('scroll');
+
+      expect(wrapper.emitted('end')).toHaveLength(1);
+    });
+  });
 });

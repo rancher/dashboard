@@ -28,6 +28,7 @@ import RcTag from '@components/Pill/RcTag/RcTag.vue';
 import RcButton from '@components/RcButton/RcButton.vue';
 import RcSelectBase from './RcSelectBase.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
+import { flattenOptions } from './useListbox';
 import type { RcSelectExpose, RcSelectMultiProps, RcSelectOptionValue, RcSelectValue } from './types';
 
 const EMPTY_VALUE = '—';
@@ -55,6 +56,7 @@ const model = defineModel<RcSelectOptionValue[]>();
 const emit = defineEmits<{
   reset: [];
   remove: [value: RcSelectOptionValue];
+  loadMore: [];
 }>();
 
 // `wrap` is this component's own; the rest are the base's
@@ -76,7 +78,7 @@ const values = computed(() => model.value ?? []);
 // In the order they were selected. A value with no option keeps its raw value
 // as its label, so a value saved earlier isn't dropped when the options change.
 const tokens = computed(() => values.value.map((value) => {
-  const option = props.options.find((candidate) => candidate.value === value);
+  const option = flattenOptions(props.options).find((candidate) => candidate.value === value);
 
   return {
     value,
@@ -153,8 +155,13 @@ const onMoreFocusout = (event: FocusEvent) => {
 };
 
 // floating-vue emits `apply-show` while the popover is still hidden, and a hidden
-// element can't take the focus. It unhides it on the next frame.
-const onMoreShown = () => requestAnimationFrame(() => requestAnimationFrame(() => removeButtonsInMore()[0]?.focus()));
+// element can't take the focus. It unhides it on the next frame. By then the
+// popover may already be closing, and its buttons must not take the focus back.
+const onMoreShown = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+  if (moreOpen.value) {
+    removeButtonsInMore()[0]?.focus();
+  }
+}));
 
 /**
  * Removes a selected value. The token's remove button goes with it, so the
@@ -290,6 +297,7 @@ defineExpose<RcSelectExpose>({
     :class="['rc-select-multi', { 'rc-select-multi-wrap': props.wrap }]"
     @update:model-value="onUpdate"
     @reset="emit('reset')"
+    @load-more="emit('loadMore')"
   >
     <template #value="{ isView, disabled, toggle, close }">
       <template v-if="isView">

@@ -49,6 +49,7 @@ const model = defineModel<RcSelectValue>();
 const emit = defineEmits<{
   clear: [];
   reset: [];
+  loadMore: [];
 }>();
 
 // The base is single choice here, so it never sets an array
@@ -72,5 +73,6 @@ defineExpose<RcSelectExpose>({
     @update:model-value="onUpdate"
     @clear="emit('clear')"
     @reset="emit('reset')"
+    @load-more="emit('loadMore')"
   />
 </template>

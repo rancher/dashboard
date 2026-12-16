@@ -561,4 +561,134 @@ describe('component: RcSelect', () => {
       expect(document.activeElement).toStrictEqual(combobox().element);
     });
   });
+
+  describe('groups', () => {
+    const GROUPED = [
+      { label: 'Fruit', options: [{ label: 'Apple', value: 'apple' }, { label: 'Cherry', value: 'cherry' }] },
+      { label: 'Vegetables', options: [{ label: 'Leek', value: 'leek' }] },
+    ];
+
+    it('moves from the last option of a group to the first of the next', async() => {
+      mountSelect({ options: GROUPED, modelValue: 'cherry' });
+      await openList();
+
+      await press('ArrowDown');
+
+      expect(activeOption()).toStrictEqual('Leek');
+    });
+
+    it('finds an option in a later group by typing', async() => {
+      mountSelect({ options: GROUPED });
+      await openList();
+
+      await press('l');
+
+      expect(activeOption()).toStrictEqual('Leek');
+    });
+
+    it('chooses an option in a later group', async() => {
+      mountSelect({ options: GROUPED });
+      await openList();
+
+      await press('End');
+      await press('Enter');
+
+      expect(wrapper.find('.rc-select-value').text()).toStrictEqual('Leek');
+    });
+  });
+
+  describe('paging', () => {
+    const PAGE: RcSelectOption[] = [{ label: 'Apple', value: 'apple' }, { label: 'Cherry', value: 'cherry' }];
+
+    const loadMoreCount = () => wrapper.emitted('loadMore')?.length ?? 0;
+
+    it('asks for more when the options do not fill the list', async() => {
+      mountSelect({ options: PAGE, hasMore: true });
+      await openList();
+
+      expect(loadMoreCount()).toStrictEqual(1);
+    });
+
+    it('asks for more when Down Arrow passes the last option, without moving', async() => {
+      mountSelect({ options: PAGE, hasMore: true });
+      await openList();
+      await press('End');
+      const before = loadMoreCount();
+
+      await press('ArrowDown');
+
+      expect([loadMoreCount() - before, activeOption()]).toStrictEqual([1, 'Cherry']);
+    });
+
+    it('moves on to the first new option once the page arrives', async() => {
+      mountSelect({ options: PAGE, hasMore: true });
+      await openList();
+      await press('End');
+      await press('ArrowDown');
+
+      await wrapper.setProps({ options: [...PAGE, { label: 'Leek', value: 'leek' }] });
+      await flushPromises();
+
+      expect(activeOption()).toStrictEqual('Leek');
+    });
+
+    it('stays on the active option when a page arrives without Down Arrow', async() => {
+      mountSelect({ options: PAGE, hasMore: true });
+      await openList();
+
+      await wrapper.setProps({ options: [...PAGE, { label: 'Leek', value: 'leek' }] });
+      await flushPromises();
+
+      expect(activeOption()).toStrictEqual('Apple');
+    });
+
+    it.each([
+      ['while loading', { hasMore: true, loading: true }],
+      ['when there is no more', { hasMore: false }],
+    ])('does not ask for more %s', async(_, props) => {
+      mountSelect({ options: PAGE, ...props });
+      await openList();
+      await press('End');
+
+      await press('ArrowDown');
+
+      expect(loadMoreCount()).toStrictEqual(0);
+    });
+
+    it('asks for more when the list reaches its end', async() => {
+      mountSelect({ options: PAGE, hasMore: true });
+      await openList();
+      const before = loadMoreCount();
+
+      wrapper.findComponent(RcSelectListbox).vm.$emit('end');
+      await flushPromises();
+
+      expect(loadMoreCount() - before).toStrictEqual(1);
+    });
+
+    it.each([
+      ['loading', { loading: true }, '%component.rcSelect.loading%'],
+      ['the count after a page', { loading: false, hasMore: true }, '%component.rcSelect.loaded%'],
+      ['that everything is loaded', { loading: false, hasMore: false }, '%component.rcSelect.allLoaded%'],
+    ])('announces %s', async(_, props, text) => {
+      mountSelect({
+        options: PAGE, hasMore: true, loading: props.loading === false
+      });
+      await openList();
+
+      await wrapper.setProps(props);
+      await flushPromises();
+
+      expect(wrapper.find('[aria-live="polite"]').text()).toStrictEqual(text);
+    });
+
+    it('announces nothing while the list is closed', async() => {
+      mountSelect({ options: PAGE, hasMore: true });
+
+      await wrapper.setProps({ loading: true });
+      await flushPromises();
+
+      expect(wrapper.find('[aria-live="polite"]').text()).toStrictEqual('');
+    });
+  });
 });

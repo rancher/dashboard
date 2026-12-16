@@ -490,6 +490,8 @@ describe('component: RcSelectMulti', () => {
         await flushPromises();
         await wrapper.find('button.rc-select-multi-more').trigger('click');
         await flushPromises();
+        // The first remove button takes the focus two frames after the popover shows
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
         // Through `aria-controls`: popovers of earlier tests may still be in the document
         const list = document.getElementById(wrapper.find('button.rc-select-multi-more').attributes('aria-controls') || '');
@@ -604,6 +606,14 @@ describe('component: RcSelectMulti', () => {
       mountSelect({}, { attrs: { 'data-testid': 'fruit' } });
 
       expect(combobox().attributes('data-testid')).toStrictEqual('fruit');
+    });
+  });
+
+  describe('groups', () => {
+    it('labels a token from an option in a group', () => {
+      mountSelect({ options: [{ label: 'Fruit', options: [{ label: 'Cherry', value: 'cherry' }] }], modelValue: ['cherry'] });
+
+      expect(wrapper.findAll('.rc-select-multi-token').map((token) => token.text())).toStrictEqual(['Cherry']);
     });
   });
 });

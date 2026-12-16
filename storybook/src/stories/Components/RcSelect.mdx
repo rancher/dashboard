@@ -60,6 +60,27 @@ The list scrolls after about eight options. Long labels are truncated with an el
 
 <Canvas of={RcSelectStories.LongList} />
 
+## Groups
+
+An entry with its own `options` is a group, shown under its `label` as a heading. The heading is not an option: arrow keys and typing move between the options of every group as one list. `meta` on a group adds text on the right of the heading, such as a count. Put every option in a group once one is grouped, as the design does not mix the two.
+
+```ts
+const options: RcSelectItem[] = [
+  { label: 'In current filter', options: [{ label: 'default', value: 'default' }] },
+  { label: 'Other namespaces', meta: '3', options: [{ label: 'kube-system', value: 'kube-system' }] },
+];
+```
+
+<Canvas of={RcSelectStories.Groups} />
+
+## Loading more options
+
+For options that come a page at a time, set `has-more` while there are more and listen for `load-more`. The select emits it when the list is scrolled to its end, when Down Arrow passes the last option, and while the options don't fill the list. Add the next page to the end of `options` and set `loading` while it loads. Once the page arrives, Down Arrow moves on to its first option.
+
+The select does not fetch, filter, or keep the options: the caller does, so it works with any source.
+
+<Canvas of={RcSelectStories.LoadingMore} />
+
 ## Attributes and events
 
 Attributes other than `class` and `style` fall through to the combobox element, including `data-testid`, `aria-label`, and listeners such as `@blur`. `class` and `style` apply to the field.
@@ -69,6 +90,7 @@ Attributes other than `class` and `style` fall through to the combobox element, 
 | `update:modelValue` | An option is chosen, or the value is cleared (`null`) or reset. |
 | `clear` | The Clear button empties the selection. |
 | `reset` | The Reset link restores `reset-value`. |
+| `load-more` | With `has-more`, the list needs more options. Not emitted while `loading`. |
 
 A template ref exposes `focus()` and `blur()`.
 
@@ -96,6 +118,8 @@ Moving through the list does not change the value. Enter, Space, Alt + Up, Tab, 
 Clicking the field opens the list; clicking it again closes the list without choosing. Clicking an option chooses it, closes the list, and keeps focus on the combobox. Hovering an option only highlights it and never changes which option is active, so a click outside the list never chooses an option the pointer passed over.
 
 ### Screen readers
+
+While `loading`, the list is marked `aria-busy`, and a polite live region announces loading, then how many options there are, or that all have loaded. Groups are `role="group"`, labelled by their heading.
 
 The active option is tracked with `aria-activedescendant`. `aria-selected` follows the active option; a visual-only check mark marks the chosen value.
 

@@ -1,5 +1,5 @@
 import { ref } from 'vue';
-import { useListbox, TYPEAHEAD_RESET_MS } from './useListbox';
+import { flattenOptions, useListbox, TYPEAHEAD_RESET_MS } from './useListbox';
 import type { RcSelectOption } from './types';
 
 jest.mock('vue', () => ({ ...jest.requireActual('vue'), useId: () => 'test' }));
@@ -182,6 +182,20 @@ describe('composable: useListbox', () => {
       const matches = ['t', 'e', 's', 't'].map((char) => listbox.typeahead(char));
 
       expect(matches).toStrictEqual([-1, -1, -1, -1]);
+    });
+  });
+
+  describe('flattenOptions', () => {
+    it('opens up groups in order', () => {
+      expect(flattenOptions([
+        { label: 'Apple', value: 'apple' },
+        { label: 'Vegetables', options: [{ label: 'Leek', value: 'leek' }, { label: 'Kale', value: 'kale' }] },
+        { label: 'Cherry', value: 'cherry' },
+      ]).map((option) => option.value)).toStrictEqual(['apple', 'leek', 'kale', 'cherry']);
+    });
+
+    it('returns an empty list for no options', () => {
+      expect(flattenOptions([])).toStrictEqual([]);
     });
   });
 });

@@ -40,9 +40,11 @@ const meta: Meta<typeof RcSelect> = {
     },
     options: {
       control:     { type: 'object' },
-      description: 'The options, each with a `label`, a `value`, and optionally `disabled` and `meta` (secondary text such as a unit).',
+      description: 'The options, each with a `label`, a `value`, and optionally `disabled` and `meta` (secondary text such as a unit). An entry with its own `options` is a group under a `label` heading.',
     },
-    size: {
+    loading: { control: { type: 'boolean' }, description: 'Shows a loading row at the end of the list.' },
+    hasMore: { control: { type: 'boolean' }, description: 'There are more options to load. The select emits `load-more` when the list reaches its end.' },
+    size:    {
       options:     SIZES,
       control:     { type: 'select' },
       description: 'Matches the density of the form. The label, helper text and validation message scale with the field. The list does not.',
@@ -217,6 +219,59 @@ export const LongList: Story = {
       };
     },
     template: `<div style="${ column }"><RcSelect v-model="value" :options="options" label="Region" helper-text="The list scrolls; long labels are truncated." /></div>`,
+  }),
+};
+
+const NAMESPACES = {
+  current: ['default', 'monitoring'],
+  other:   ['cattle-system', 'fleet-default', 'kube-system'],
+};
+
+export const Groups: Story = {
+  render: () => ({
+    components: { RcSelect },
+    setup() {
+      return {
+        value:   ref('default'),
+        options: [
+          { label: 'In current filter', options: NAMESPACES.current.map((value) => ({ label: value, value })) },
+          {
+            label: 'Other namespaces', meta: `${ NAMESPACES.other.length }`, options: NAMESPACES.other.map((value) => ({ label: value, value }))
+          },
+        ],
+      };
+    },
+    template: `<div style="${ column }"><RcSelect v-model="value" :options="options" label="Namespace" /></div>`,
+  }),
+};
+
+const ALL_CONFIG_MAPS = Array.from({ length: 95 }, (_, index) => `config-map-${ String(index + 1).padStart(2, '0') }`);
+
+export const LoadingMore: Story = {
+  render: () => ({
+    components: { RcSelect },
+    setup() {
+      const options = ref<{ label: string; value: string }[]>([]);
+      const loading = ref(false);
+      const hasMore = ref(true);
+
+      // Stands in for a paginated API: 20 options a page, after a short wait
+      const loadMore = () => {
+        loading.value = true;
+        setTimeout(() => {
+          const next = ALL_CONFIG_MAPS.slice(options.value.length, options.value.length + 20);
+
+          options.value = [...options.value, ...next.map((value) => ({ label: value, value }))];
+          hasMore.value = options.value.length < ALL_CONFIG_MAPS.length;
+          loading.value = false;
+        }, 600);
+      };
+
+      return {
+        value: ref(null), options, loading, hasMore, loadMore
+      };
+    },
+    template: `<div style="${ column }"><RcSelect v-model="value" :options="options" :loading="loading" :has-more="hasMore" label="Config map" placeholder="Select a config map" helper-text="Loads 20 at a time as the list scrolls or Down Arrow passes the end." @load-more="loadMore" /></div>`,
   }),
 };
 

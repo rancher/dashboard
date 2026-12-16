@@ -1,11 +1,20 @@
 import {
   computed, ref, toValue, useId, type MaybeRefOrGetter
 } from 'vue';
-import type { RcSelectOption } from './types';
+import { isRcSelectOptionGroup, type RcSelectItem, type RcSelectOption } from './types';
 
 export const TYPEAHEAD_RESET_MS = 500;
 
 export const PAGE_STEP = 10;
+
+/**
+ * The options of a select's `options` in order, with groups opened up. The
+ * listbox numbers options by their place in this list.
+ *
+ * @param items - Options and groups of options.
+ * @returns Every option, in order.
+ */
+export const flattenOptions = (items: RcSelectItem[]): RcSelectOption[] => items.flatMap((item) => (isRcSelectOptionGroup(item) ? item.options : [item]));
 
 /**
  * Tracks the active option of a listbox the way the WAI-ARIA select-only

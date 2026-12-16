@@ -18,6 +18,10 @@
  * Content in the slot must let clicks through to the combobox
  * (`pointer-events: none`) or call `focus` and `toggle` itself.
  *
+ * With `hasMore` it loads options a page at a time: it emits `load-more` when
+ * the list reaches its end, and Down Arrow moves on to the new options once
+ * they arrive.
+ *
  * Attributes other than `class` and `style` go to the combobox element.
  */
 import {
@@ -29,7 +33,7 @@ import RcIcon from '@components/RcIcon/RcIcon.vue';
 import RcInputAction from '@components/RcInput/RcInputAction.vue';
 import RcSelectListbox from './RcSelectListbox.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
-import { PAGE_STEP, useListbox } from './useListbox';
+import { flattenOptions, PAGE_STEP, useListbox } from './useListbox';
 import type {
   RcSelectBaseProps, RcSelectExpose, RcSelectOptionValue, RcSelectValue, RcSelectValueSlotProps
 } from './types';
@@ -61,6 +65,7 @@ const model = defineModel<RcSelectValue | RcSelectOptionValue[]>();
 const emit = defineEmits<{
   clear: [];
   reset: [];
+  loadMore: [];
 }>();
 
 defineSlots<{
@@ -95,10 +100,13 @@ const toValues = (value: RcSelectValue | RcSelectOptionValue[]) => {
 // In the order they were selected
 const values = computed(() => toValues(model.value));
 
-const labelOf = (value: RcSelectOptionValue) => props.options.find((option) => option.value === value)?.label ?? String(value);
+// Groups opened up: the listbox numbers options in this order
+const options = computed(() => flattenOptions(props.options));
+
+const labelOf = (value: RcSelectOptionValue) => options.value.find((option) => option.value === value)?.label ?? String(value);
 
 // The single choice, for its label and meta
-const selected = computed(() => (props.multiple ? undefined : props.options.find((option) => option.value === model.value)));
+const selected = computed(() => (props.multiple ? undefined : options.value.find((option) => option.value === model.value)));
 const hasValue = computed(() => (props.multiple ? values.value.length > 0 : !!selected.value));
 
 const hasValueSlot = computed(() => !!slots.value);
@@ -129,7 +137,7 @@ const validation = useFieldValidation({
   validationStatus:  () => props.validationStatus,
 });
 
-const listbox = useListbox(() => props.options);
+const listbox = useListbox(options);
 
 const control = ref<HTMLButtonElement | null>(null);
 const open = ref(false);
@@ -150,7 +158,7 @@ watch(listbox.activeIndex, () => {
 });
 
 const show = (index?: number) => {
-  const firstSelected = props.options.findIndex((option) => !option.disabled && values.value.includes(option.value));
+  const firstSelected = options.value.findIndex((option) => !option.disabled && values.value.includes(option.value));
 
   listbox.activate(index ?? (firstSelected >= 0 ? firstSelected : listbox.first()));
   open.value = true;
@@ -158,13 +166,15 @@ const show = (index?: number) => {
 
 const hide = () => {
   open.value = false;
+  advanceOnLoad = false;
+  announcement.value = null;
 };
 
 /**
  * Checks or unchecks an option, with `multiple`. The list stays open.
  */
 const toggleOption = (index: number) => {
-  const option = props.options[index];
+  const option = options.value[index];
 
   if (!option || option.disabled) {
     return;
@@ -185,7 +195,7 @@ const choose = (index: number, { refocus = true } = {}) => {
     return;
   }
 
-  const option = props.options[index];
+  const option = options.value[index];
 
   if (option && !option.disabled && model.value !== option.value) {
     model.value = option.value;
@@ -259,6 +269,47 @@ const onClosedKeydown = (event: KeyboardEvent) => {
   }
 };
 
+// Down Arrow on the last option asks for the next page, then moves on to it once it arrives
+let advanceOnLoad = false;
+
+const loadMore = () => {
+  if (props.hasMore && !props.loading) {
+    emit('loadMore');
+  }
+};
+
+/**
+ * Moves the active option forward, or at the last option asks for more.
+ */
+const moveDown = (step: number) => {
+  if (props.hasMore && listbox.activeIndex.value === listbox.last()) {
+    advanceOnLoad = true;
+    loadMore();
+
+    return;
+  }
+
+  listbox.move(step);
+};
+
+// What a polite live region reads while the list is open: loading, then how many options there are
+const announcement = ref<'loading' | 'loaded' | 'allLoaded' | null>(null);
+
+watch(() => props.loading, (loading, wasLoading) => {
+  if (loading) {
+    announcement.value = 'loading';
+  } else if (wasLoading) {
+    announcement.value = props.hasMore ? 'loaded' : 'allLoaded';
+  }
+});
+
+watch(() => options.value.length, (length, before) => {
+  if (advanceOnLoad && open.value && length > before) {
+    listbox.move(1);
+  }
+  advanceOnLoad = false;
+});
+
 const onOpenKeydown = (event: KeyboardEvent) => {
   switch (event.key) {
   case 'ArrowDown':
@@ -266,7 +317,7 @@ const onOpenKeydown = (event: KeyboardEvent) => {
     if (props.multiple && event.shiftKey) {
       moveAndToggle(1);
     } else {
-      listbox.move(1);
+      moveDown(1);
     }
     break;
   case 'ArrowUp':
@@ -293,7 +344,7 @@ const onOpenKeydown = (event: KeyboardEvent) => {
     break;
   case 'PageDown':
     event.preventDefault();
-    listbox.move(PAGE_STEP);
+    moveDown(PAGE_STEP);
     break;
   case 'PageUp':
     event.preventDefault();
@@ -360,8 +411,8 @@ const onEndClick = (disabled: boolean) => {
   }
 };
 
-watch(() => props.options, () => {
-  if (open.value && listbox.activeIndex.value >= props.options.length) {
+watch(options, () => {
+  if (open.value && listbox.activeIndex.value >= options.value.length) {
     listbox.activate(listbox.first());
   }
 });
@@ -496,13 +547,19 @@ defineExpose<RcSelectExpose>({
             :id="listbox.listboxId"
             :option-id="listbox.optionId"
             :options="props.options"
+            :loading="props.loading"
             :selected="values"
             :active-index="listbox.activeIndex.value"
             :label="props.label"
             :multiselectable="props.multiple"
             @choose="choose"
+            @end="loadMore"
           />
         </rc-select-popper>
+        <span
+          class="rc-sr-only"
+          aria-live="polite"
+        >{{ open && announcement ? t(`component.rcSelect.${ announcement }`, { count: options.length }) : '' }}</span>
       </template>
     </template>
   </rc-field>

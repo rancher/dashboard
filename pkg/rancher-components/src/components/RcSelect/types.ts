@@ -22,8 +22,51 @@ export type RcSelectOption = {
   meta?: string;
 };
 
-export type RcSelectProps = Omit<RcFieldProps, 'resettable'> & {
+/**
+ * Options shown under a heading. Put every option in a group once one is
+ * grouped: the design doesn't mix grouped and ungrouped options in one list.
+ */
+export type RcSelectOptionGroup = {
+  /**
+   * The heading. It isn't an option and can't be chosen.
+   */
+  label: string;
   options: RcSelectOption[];
+  /**
+   * Secondary text on the right of the heading, such as a count.
+   */
+  meta?: string;
+};
+
+/**
+ * An entry of a select's `options`: an option, or a group of them.
+ */
+export type RcSelectItem = RcSelectOption | RcSelectOptionGroup;
+
+export const isRcSelectOptionGroup = (item: RcSelectItem): item is RcSelectOptionGroup => 'options' in item;
+
+/**
+ * Props for options that load a page at a time, such as from a paginated API.
+ */
+export type RcSelectPagingProps = {
+  /**
+   * Shows that options are loading, at the end of the list.
+   */
+  loading?: boolean;
+  /**
+   * There are more options to load. The select emits `load-more` when the list
+   * is scrolled to its end, when Down Arrow passes the last option, and while
+   * the options don't fill the list. Add the next page to the end of
+   * `options`.
+   */
+  hasMore?: boolean;
+};
+
+export type RcSelectProps = Omit<RcFieldProps, 'resettable'> & RcSelectPagingProps & {
+  /**
+   * The options, or groups of options under headings.
+   */
+  options: RcSelectItem[];
   /**
    * Registers the select for validation with vee-validate.
    */
@@ -86,8 +129,11 @@ export type RcSelectExpose = {
   blur: () => void;
 };
 
-export type RcSelectMultiProps = Omit<RcFieldProps, 'resettable'> & {
-  options: RcSelectOption[];
+export type RcSelectMultiProps = Omit<RcFieldProps, 'resettable'> & RcSelectPagingProps & {
+  /**
+   * The options, or groups of options under headings.
+   */
+  options: RcSelectItem[];
   /**
    * Registers the select for validation with vee-validate.
    */
