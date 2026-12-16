@@ -14,7 +14,8 @@ import type { Validator } from '@shell/utils/validators/formRules/index';
  * A self-contained namespace selector that:
  *  - Reads namespaces from the Vuex store (or accepts overrides)
  *  - Prepends a "Create new namespace" option when the user has permission
- *  - Lists namespaces outside the header's namespace filter in their own group, behind a "Show N other namespaces" option
+ *  - Lists namespaces outside the header's namespace filter in their own group, behind a "Show N other namespaces" /
+ *    "Hide other namespaces" option
  *  - Delegates the create/select UI to LabeledSelectWithCreate
  *  - Emits `update:value` (the namespace string) and `isNamespaceNew`
  */
@@ -35,6 +36,7 @@ interface NormalizedNamespace extends RawNamespace {
 type Mapper = (ns: NormalizedNamespace) => SelectOption;
 
 const SHOW_OTHER = '__show_other__';
+const HIDE_OTHER = '__hide_other__';
 
 interface Props {
   value?: string | null;
@@ -218,12 +220,21 @@ const namespaceSelectOptions = computed<SelectOption[]>(() => {
     return [...sorted, ...otherGroup];
   }
 
-  // Also while searching, so a search finds a namespace outside the filter, and when the value is one, so it's in view
-  const otherPart: SelectOption[] = showOther.value || search.value || other.some((o) => o.value === namespace.value) ? otherGroup : [
-    {
+  // Also shown while searching, so a search finds a namespace outside the filter, and when the value is one, so it's in view
+  const otherForced = !!search.value || other.some((o) => o.value === namespace.value);
+  let otherPart: SelectOption[];
+
+  if (otherForced) {
+    otherPart = otherGroup;
+  } else if (showOther.value) {
+    otherPart = [{
+      label: t('namespace.select.hideOther'), value: HIDE_OTHER, kind: 'highlighted'
+    }, ...otherGroup];
+  } else {
+    otherPart = [{
       label: t('namespace.select.showOther', { count: other.length }), value: SHOW_OTHER, kind: 'highlighted'
-    }
-  ];
+    }];
+  }
 
   return [
     {
@@ -267,17 +278,17 @@ const isCreatingNamespace = ref(false);
 const selectRef = ref<InstanceType<typeof LabeledSelectWithCreate> | null>(null);
 
 function onUpdate(val: string) {
-  if (val === SHOW_OTHER) {
-    // Picking an option closes the dropdown, so open it again with the other namespaces in it. Wait for the key event
-    // to finish: focus back in the search before Enter's keypress would submit the form the select is in
-    showOther.value = true;
-    const firstOther = otherNamespaceOptions.value[0]?.value;
+  if (val === SHOW_OTHER || val === HIDE_OTHER) {
+    // Picking an option closes the dropdown, so open it again with the other namespaces shown or hidden. Wait for the
+    // key event to finish: focus back in the search before Enter's keypress would submit the form the select is in
+    showOther.value = val === SHOW_OTHER;
+    const highlight = showOther.value ? otherNamespaceOptions.value[0]?.value : SHOW_OTHER;
 
     setTimeout(() => {
       selectRef.value?.forceOpen();
       selectRef.value?.focusSearch();
-      if (firstOther) {
-        selectRef.value?.highlightOption(firstOther);
+      if (highlight) {
+        selectRef.value?.highlightOption(highlight);
       }
     });
 
