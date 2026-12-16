@@ -213,6 +213,7 @@ export default {
               :types="[TLS]"
               :namespace="value.metadata.namespace"
               secret-name-label="TLS Secret"
+              :data-testid="`registry-tls-secret-${i}`"
             />
 
             <LabeledInput
