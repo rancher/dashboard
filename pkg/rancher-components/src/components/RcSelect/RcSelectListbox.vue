@@ -109,8 +109,36 @@ const checkEnd = () => {
   }
 };
 
-// A first page that doesn't fill the list can't be scrolled to load the next
-onMounted(checkEnd);
+/**
+ * Scrolls the list, and only the list, so the active option is in view. The
+ * page itself must not scroll.
+ */
+const scrollToActive = () => {
+  const list = root.value;
+  const option = props.activeIndex >= 0 ? document.getElementById(props.optionId(props.activeIndex)) : null;
+
+  if (!list || !option) {
+    return;
+  }
+
+  const listRect = list.getBoundingClientRect();
+  const optionRect = option.getBoundingClientRect();
+
+  if (optionRect.top < listRect.top) {
+    list.scrollTop -= listRect.top - optionRect.top;
+  } else if (optionRect.bottom > listRect.bottom) {
+    list.scrollTop += optionRect.bottom - listRect.bottom;
+  }
+};
+
+watch(() => props.activeIndex, () => nextTick(scrollToActive));
+
+onMounted(() => {
+  // A first page that doesn't fill the list can't be scrolled to load the next
+  checkEnd();
+  // Opening at the selected option: show it. The popper lays the list out on the next frame.
+  requestAnimationFrame(scrollToActive);
+});
 watch(() => [props.options, props.loading], () => nextTick(checkEnd));
 
 const isSelected = (option: RcSelectOption) => props.selected.includes(option.value);

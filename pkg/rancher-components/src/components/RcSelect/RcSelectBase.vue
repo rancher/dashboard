@@ -25,7 +25,7 @@
  * Attributes other than `class` and `style` go to the combobox element.
  */
 import {
-  computed, nextTick, ref, useAttrs, useSlots, watch
+  computed, ref, useAttrs, useSlots, watch
 } from 'vue';
 import RcField from '@components/RcField/RcField.vue';
 import { useFieldValidation } from '@components/RcField/useFieldValidation';
@@ -144,18 +144,6 @@ const open = ref(false);
 
 // The menu lines up with the field's border, not with the button inside it
 const fieldBox = () => control.value?.closest('.rc-field-box') ?? control.value;
-
-watch(listbox.activeIndex, () => {
-  if (open.value) {
-    nextTick(() => {
-      const id = listbox.activeId.value;
-      const option = id ? document.getElementById(id) : null;
-
-      // `scrollIntoView` is missing in jsdom
-      option?.scrollIntoView?.({ block: 'nearest' });
-    });
-  }
-});
 
 const show = (index?: number) => {
   const firstSelected = options.value.findIndex((option) => !option.disabled && values.value.includes(option.value));

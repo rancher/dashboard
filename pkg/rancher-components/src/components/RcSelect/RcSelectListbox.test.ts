@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import RcSelectListbox from './RcSelectListbox.vue';
 import type { RcSelectOption } from './types';
 
@@ -208,6 +208,58 @@ describe('component: RcSelectListbox', () => {
       await list.trigger('scroll');
 
       expect(wrapper.emitted('end')).toHaveLength(1);
+    });
+  });
+
+  describe('scrolling to the active option', () => {
+    // jsdom has no layout: the list shows 0–100px, and each option is 40px tall in list order
+    const layout = (list: HTMLElement, scrollTop = 0) => {
+      Object.defineProperty(list, 'scrollTop', {
+        configurable: true, writable: true, value: scrollTop
+      });
+      list.getBoundingClientRect = () => ({ top: 0, bottom: 100 } as DOMRect);
+      list.querySelectorAll<HTMLElement>('[role="option"]').forEach((option, index) => {
+        option.getBoundingClientRect = () => ({ top: index * 40 - list.scrollTop, bottom: (index + 1) * 40 - list.scrollTop } as DOMRect);
+      });
+    };
+
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+    it('shows the active option when the list opens', async() => {
+      const wrapper = mount(RcSelectListbox, {
+        attachTo: document.body,
+        props:    {
+          id: 'list', optionId: (index: number) => `list-${ index }`, options: OPTIONS, selected: [], activeIndex: 2
+        },
+      });
+      const list = wrapper.find('[role="listbox"]').element as HTMLElement;
+
+      layout(list);
+      await nextFrame();
+
+      expect(list.scrollTop).toStrictEqual(20);
+      wrapper.unmount();
+    });
+
+    it.each([
+      ['below the list', 0, 2, 20],
+      ['above the list', 80, 0, 0],
+      ['already in view', 0, 1, 0],
+    ])('scrolls only the list to an active option %s', async(_, scrollTop, activeIndex, expected) => {
+      const wrapper = mount(RcSelectListbox, {
+        attachTo: document.body,
+        props:    {
+          id: 'list', optionId: (index: number) => `list-${ index }`, options: OPTIONS, selected: [], activeIndex: -1
+        },
+      });
+      const list = wrapper.find('[role="listbox"]').element as HTMLElement;
+
+      layout(list, scrollTop);
+      await wrapper.setProps({ activeIndex });
+      await flushPromises();
+
+      expect(list.scrollTop).toStrictEqual(expected);
+      wrapper.unmount();
     });
   });
 });
