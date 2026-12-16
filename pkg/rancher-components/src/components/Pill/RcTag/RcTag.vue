@@ -1,32 +1,54 @@
 <script setup lang="ts">
 import RcButton from '@components/RcButton/RcButton.vue';
+import RcIcon from '@components/RcIcon/RcIcon.vue';
 import { RcTagProps } from './types';
 
 const props = withDefaults(defineProps<RcTagProps>(), {
-  disabled: false, showClose: false, highlight: undefined
+  disabled: false, showClose: false, highlight: undefined, size: undefined, closeFocusable: true
 });
 const emit = defineEmits(['close']);
+
+const onCloseMousedown = (event: MouseEvent) => {
+  if (!props.closeFocusable) {
+    event.preventDefault();
+  }
+};
 </script>
 
 <template>
   <div
     class="rc-tag"
-    :class="{[props.type]: true, disabled: props.disabled, highlight: props.highlight}"
+    :class="{
+      [props.type]: true,
+      disabled: props.disabled,
+      highlight: props.highlight,
+      [`rc-tag-${ props.size }`]: !!props.size,
+    }"
   >
-    <slot name="default" />
+    <span class="rc-tag-label"><slot name="default" /></span>
     <RcButton
       v-if="props.showClose"
       variant="ghost"
+      size="inherit"
+      class="rc-tag-close"
       :aria-label="props.closeAriaLabel"
+      :disabled="props.disabled"
+      :tabindex="props.closeFocusable ? undefined : -1"
+      @mousedown="onCloseMousedown"
       @click="emit('close')"
     >
-      <i class="icon icon-close" />
+      <RcIcon
+        type="close"
+        size="inherit"
+      />
     </RcButton>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .rc-tag {
+    --rc-tag-close-size: 12px;
+
     display: inline-flex;
     min-height: 24px;
     padding: 2px 8px;
@@ -45,21 +67,63 @@ const emit = defineEmits(['close']);
     line-height: 20px;
     color: var(--body-text);
 
-    button {
-      $size: 12px;
-      padding: 0;
-      line-height: $size;
-      min-height: $size;
-      background: none;
+    // Figma Rancher-DS, Multiple choice token (1819:6952). The padding is the
+    // design's less the 1px border.
+    &.rc-tag-small, &.rc-tag-medium, &.rc-tag-large {
+        box-sizing: border-box;
+        max-width: 100%;
+        min-width: 0;
+        min-height: 0;
+        height: var(--rc-tag-height);
+        padding: 0 calc(var(--rc-tag-padding-x) - 1px);
+        font-size: var(--rc-tag-font-size);
+        line-height: 1.4;
 
-      &, .icon-close {
-        width: $size;
-        height: $size;
-        font-size: $size;
+        .rc-tag-label {
+            overflow: hidden;
+            min-width: 0;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+    }
+
+    &.rc-tag-small {
+        --rc-tag-height: 16px;
+        --rc-tag-padding-x: 4px;
+        --rc-tag-font-size: 12px;
+        --rc-tag-close-size: 10px;
+    }
+
+    &.rc-tag-medium {
+        --rc-tag-height: 24px;
+        --rc-tag-padding-x: 8px;
+        --rc-tag-font-size: 14px;
+        --rc-tag-close-size: 12px;
+    }
+
+    &.rc-tag-large {
+        --rc-tag-height: 32px;
+        --rc-tag-padding-x: 12px;
+        --rc-tag-font-size: 16px;
+        --rc-tag-close-size: 14px;
+    }
+
+    .rc-tag-close {
+      flex: none;
+      padding: 0;
+      line-height: var(--rc-tag-close-size);
+      min-height: var(--rc-tag-close-size);
+      background: none;
+      color: inherit;
+
+      &, .rc-icon {
+        width: var(--rc-tag-close-size);
+        height: var(--rc-tag-close-size);
+        font-size: var(--rc-tag-close-size);
       }
     }
 
-    &.disabled button {
+    &.disabled .rc-tag-close {
       cursor: not-allowed;
     }
 

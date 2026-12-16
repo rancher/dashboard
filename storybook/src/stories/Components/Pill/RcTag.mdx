@@ -9,3 +9,16 @@ Use the RcTag component to group or visually highlight some text.
 <Canvas of={RcTagStories.Example} layout="centered" />
 
 <Controls of={RcTagStories.Example} />
+
+## Sizes
+
+`size` matches the tag to a field of the same size, as the tokens of `RcSelectMulti` do. A sized tag keeps one line and truncates its label with an ellipsis. Without `size`, the tag keeps its original size and lets its content wrap.
+
+<Canvas of={RcTagStories.Sizes} />
+
+## Close button
+
+`show-close` adds a close button, named by `close-aria-label`, that emits `close`. The button is disabled while the tag is `disabled`.
+
+The close button is a Tab stop unless `close-focusable` is `false`. Set that only where the keyboard has another way to remove the tag, such as the options list of `RcSelectMulti`. A press on the button then leaves the focus where it was.
+
