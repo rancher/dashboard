@@ -615,7 +615,7 @@ export default {
     }
 
     if ( opt.force !== true && getters['haveSelector'](type, selector)) {
-      return getters.all(type);
+      return getters.matching( type, selector, namespace );
     }
 
     // Optimisation - We can pretend like we've fetched a specific selectors worth instead of replacing ALL pods with only SOME

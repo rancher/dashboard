@@ -134,7 +134,7 @@ describe('dashboard-store: getters', () => {
       expect(gettersMock.all).toHaveBeenCalledWith(type);
     });
 
-    it('returns all resources if store has the specific selector cached', () => {
+    it('returns matching resources if store has the specific selector cached', () => {
       const state = {};
       const rootState = {};
       const gettersMock = {
@@ -143,13 +143,13 @@ describe('dashboard-store: getters', () => {
         all:           jest.fn().mockReturnValue(allResources),
         haveSelector:  jest.fn().mockReturnValue(true),
         haveAll:       jest.fn(),
-        matching:      jest.fn(),
+        matching:      jest.fn().mockReturnValue(matchingResources),
       };
 
       const result = matchingLabelSelector(state, gettersMock, rootState)(type, labelSelector, namespace);
 
-      expect(result).toStrictEqual(allResources);
-      expect(gettersMock.haveSelector).toHaveBeenCalledWith(type, selectorString);
+      expect(result).toStrictEqual(matchingResources);
+      expect(gettersMock.matching).toHaveBeenCalledWith(type, selectorString, namespace);
     });
 
     it('returns matching resources if store has a page (subset)', () => {
