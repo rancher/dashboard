@@ -5,7 +5,7 @@ import * as RcSelectMultiStories from './RcSelectMulti.stories';
 
 # RcSelectMulti
 
-`RcSelectMulti` selects any number of values from a list of options. It is laid out like [RcSelect](?path=/docs/stories-components-rcselect--docs) and takes the same options. Each selected value shows as a token with a remove button. Use it when multiple values can be chosen; for a single value, use [RcSelect](?path=/docs/stories-components-rcselect--docs).
+`RcSelectMulti` selects any number of values from a list of options. It is [RcSelect](?path=/docs/stories-components-rcselect--docs) with `multiple`, so it takes the same options, keys and field props, and draws the values through RcSelect's `value` slot. Each selected value shows as a token with a remove button. Use it when multiple values can be chosen; for a single value, use [RcSelect](?path=/docs/stories-components-rcselect--docs).
 
 <Canvas of={RcSelectMultiStories.Default} />
 

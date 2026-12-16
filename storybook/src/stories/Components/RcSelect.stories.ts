@@ -65,6 +65,7 @@ const meta: Meta<typeof RcSelect> = {
     tooltip:     { control: { type: 'text' }, description: 'Content for the info icon beside the label.' },
     required:    { control: { type: 'boolean' }, description: 'Marks the label and sets `aria-required` on the select.' },
     clearable:   { control: { type: 'boolean' }, description: 'Shows a button that clears the selection while there is one.' },
+    multiple:    { control: { type: 'boolean' }, description: 'Selects any number of options; the value is an array. Use RcSelectMulti to show the values as tokens.' },
     resetValue:  { control: { type: 'text' }, description: 'Shows a Reset link that restores this value while the value differs from it.' },
 
     validationMessage: { control: { type: 'text' }, description: 'A message under the select. Hidden in view mode.' },
@@ -95,6 +96,18 @@ export const Default: Story = {
     helperText:  'Where the cluster\'s nodes run.',
     tooltip:     'The region cannot be changed after the cluster is created.',
     required:    true,
+  },
+};
+
+export const Multiple: Story = {
+  ...Default,
+  args: {
+    modelValue:  ['us-east-1'],
+    options:     REGIONS,
+    label:       'Regions',
+    placeholder: 'Select regions',
+    multiple:    true,
+    clearable:   true,
   },
 };
 

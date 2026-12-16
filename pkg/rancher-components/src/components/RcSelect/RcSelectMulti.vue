@@ -1,18 +1,13 @@
 <script setup lang="ts">
 /**
- * A multiple choice select with a label, helper text, and validation message.
- * It follows the WAI-ARIA select-only combobox pattern for focus and keys,
- * with the listbox pattern's multiple selection: Space or Enter checks or
- * unchecks the active option, and the list stays open.
+ * A multiple choice select that shows each selected value as a token with a
+ * button to remove it. It is an RcSelect with `multiple`: the same keys,
+ * validation and field, with the listbox pattern's multiple selection.
  *
- * Each selected value shows as a token with a button to remove it. Tokens
- * that don't fit on one line are listed by a "+N more" button, unless `wrap`
- * lets the field grow.
+ * Tokens that don't fit on one line are listed by a "+N more" button, unless
+ * `wrap` lets the field grow.
  *
  * Attributes other than `class` and `style` go to the combobox element.
- *
- * The select registers validation with the form when given a `name` inside
- * vee-validate's `useForm`.
  *
  * Example:
  *
@@ -27,27 +22,18 @@
  * />
  */
 import {
-  computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, watch
+  computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch
 } from 'vue';
-import RcField from '@components/RcField/RcField.vue';
-import { useFieldValidation } from '@components/RcField/useFieldValidation';
-import RcIcon from '@components/RcIcon/RcIcon.vue';
 import RcTag from '@components/Pill/RcTag/RcTag.vue';
 import RcButton from '@components/RcButton/RcButton.vue';
-import RcSelectListbox from './RcSelectListbox.vue';
+import RcSelect from './RcSelect.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
-import { PAGE_STEP, useListbox } from './useListbox';
-import type { RcSelectExpose, RcSelectMultiProps, RcSelectOptionValue } from './types';
+import type { RcSelectExpose, RcSelectMultiProps, RcSelectOptionValue, RcSelectValue } from './types';
 
 const EMPTY_VALUE = '—';
 
-// Above this many values the combobox reads a count instead of every label
-const SUMMARY_LIMIT = 5;
-
 // Space between tokens, and between the last token and "+N more" (Figma)
 const TOKEN_GAP = 3;
-
-defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(defineProps<RcSelectMultiProps>(), {
   mode:              undefined,
@@ -71,21 +57,19 @@ const emit = defineEmits<{
   remove: [value: RcSelectOptionValue];
 }>();
 
-const attrs = useAttrs();
-
-const controlAttrs = computed(() => {
-  const {
-    class: _class, style: _style, 'aria-describedby': _describedby, ...rest
-  } = attrs;
+// `wrap` is this component's own; the rest are RcSelect's
+const selectProps = computed(() => {
+  const { wrap: _wrap, ...rest } = props;
 
   return rest;
 });
 
-const describedbyWith = (fieldDescribedby: string | undefined) => {
-  const ids = [fieldDescribedby, attrs['aria-describedby'] as string | undefined].filter(Boolean);
-
-  return ids.length ? ids.join(' ') : undefined;
+const onUpdate = (value: RcSelectValue | RcSelectOptionValue[]) => {
+  model.value = Array.isArray(value) ? value : [];
 };
+
+const select = ref<RcSelectExpose | null>(null);
+const moreId = useId();
 
 const values = computed(() => model.value ?? []);
 
@@ -100,196 +84,6 @@ const tokens = computed(() => values.value.map((value) => {
     locked: !!option?.disabled,
   };
 }));
-
-const summary = computed(() => (tokens.value.length > SUMMARY_LIMIT ? undefined : tokens.value.map((token) => token.label).join(', ')));
-
-const resettable = computed(() => {
-  if (props.resetValue === undefined) {
-    return false;
-  }
-
-  const reset = new Set(props.resetValue);
-
-  return values.value.length !== reset.size || values.value.some((value) => !reset.has(value));
-});
-
-const validation = useFieldValidation({
-  name:              () => props.name,
-  value:             model,
-  validationMessage: () => props.validationMessage,
-  validationStatus:  () => props.validationStatus,
-});
-
-const listbox = useListbox(() => props.options);
-
-const control = ref<HTMLButtonElement | null>(null);
-const open = ref(false);
-
-// The menu lines up with the field's border, not with the combobox inside it
-const fieldBox = () => control.value?.closest('.rc-field-box') ?? control.value;
-
-watch(listbox.activeIndex, () => {
-  if (open.value) {
-    nextTick(() => {
-      const id = listbox.activeId.value;
-      const option = id ? document.getElementById(id) : null;
-
-      // `scrollIntoView` is missing in jsdom
-      option?.scrollIntoView?.({ block: 'nearest' });
-    });
-  }
-});
-
-const firstSelectedIndex = () => props.options.findIndex((option) => !option.disabled && values.value.includes(option.value));
-
-const show = (index?: number) => {
-  const selected = firstSelectedIndex();
-
-  listbox.activate(index ?? (selected >= 0 ? selected : listbox.first()));
-  open.value = true;
-};
-
-const hide = () => {
-  open.value = false;
-};
-
-const toggleOpen = () => {
-  if (open.value) {
-    hide();
-  } else {
-    show();
-  }
-};
-
-/**
- * Checks or unchecks an option. The list stays open.
- */
-const toggleOption = (index: number) => {
-  const option = props.options[index];
-
-  if (!option || option.disabled) {
-    return;
-  }
-
-  model.value = values.value.includes(option.value) ? values.value.filter((value) => value !== option.value) : [...values.value, option.value];
-};
-
-const moveAndToggle = (step: number) => {
-  const before = listbox.activeIndex.value;
-
-  listbox.move(step);
-
-  // At either end the active option doesn't move, so it isn't toggled again
-  if (listbox.activeIndex.value !== before) {
-    toggleOption(listbox.activeIndex.value);
-  }
-};
-
-const isTypeahead = (event: KeyboardEvent) => event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
-
-const onClosedKeydown = (event: KeyboardEvent) => {
-  switch (event.key) {
-  case 'ArrowDown':
-  case 'Enter':
-  case ' ':
-    event.preventDefault();
-    show();
-    break;
-  case 'ArrowUp':
-  case 'Home':
-    event.preventDefault();
-    show(listbox.first());
-    break;
-  case 'End':
-    event.preventDefault();
-    show(listbox.last());
-    break;
-  default:
-    if (isTypeahead(event)) {
-      event.preventDefault();
-      show();
-      listbox.typeahead(event.key);
-    }
-  }
-};
-
-const onOpenKeydown = (event: KeyboardEvent) => {
-  switch (event.key) {
-  case 'ArrowDown':
-    event.preventDefault();
-    if (event.shiftKey) {
-      moveAndToggle(1);
-    } else {
-      listbox.move(1);
-    }
-    break;
-  case 'ArrowUp':
-    event.preventDefault();
-    if (event.altKey) {
-      hide();
-    } else if (event.shiftKey) {
-      moveAndToggle(-1);
-    } else {
-      listbox.move(-1);
-    }
-    break;
-  case 'Home':
-    event.preventDefault();
-    listbox.activate(listbox.first());
-    break;
-  case 'End':
-    event.preventDefault();
-    listbox.activate(listbox.last());
-    break;
-  case 'PageDown':
-    event.preventDefault();
-    listbox.move(PAGE_STEP);
-    break;
-  case 'PageUp':
-    event.preventDefault();
-    listbox.move(-PAGE_STEP);
-    break;
-  case 'Enter':
-  case ' ':
-    event.preventDefault();
-    toggleOption(listbox.activeIndex.value);
-    break;
-  case 'Escape':
-    // Only the select closes, not a drawer or modal around it
-    event.preventDefault();
-    event.stopPropagation();
-    hide();
-    break;
-  case 'Tab':
-    // Every toggle has already changed the value, so leaving only closes the list
-    hide();
-    break;
-  default:
-    if (isTypeahead(event)) {
-      event.preventDefault();
-      listbox.typeahead(event.key);
-    }
-  }
-};
-
-const onKeydown = (event: KeyboardEvent) => {
-  if (open.value) {
-    onOpenKeydown(event);
-  } else {
-    onClosedKeydown(event);
-  }
-};
-
-const onBlur = (event: FocusEvent) => {
-  hide();
-  validation.onBlur(event);
-};
-
-watch(() => props.options, () => {
-  if (open.value && listbox.activeIndex.value >= props.options.length) {
-    listbox.activate(listbox.first());
-  }
-});
 
 // Read by a polite live region. Cleared first so removing the same label twice is announced twice.
 const removedLabel = ref<string | null>(null);
@@ -306,18 +100,20 @@ const moreButtonComponent = ref<InstanceType<typeof RcButton> | null>(null);
 const moreButton = computed<HTMLElement | null>(() => moreButtonComponent.value?.$el ?? null);
 const moreList = ref<HTMLElement | null>(null);
 
+const focus = () => select.value?.focus();
+
 const closeMore = ({ refocus = false } = {}) => {
   moreOpen.value = false;
 
   if (refocus) {
-    control.value?.focus();
+    focus();
   }
 };
 
 const removeButtonsInMore = () => Array.from(moreList.value?.querySelectorAll<HTMLButtonElement>('.rc-tag-close') ?? []);
 
-const toggleMore = () => {
-  hide();
+const toggleMore = (closeList: () => void) => {
+  closeList();
   moreOpen.value = !moreOpen.value;
 };
 
@@ -346,7 +142,7 @@ const remove = async(value: RcSelectOptionValue, { fromMore = false } = {}) => {
     remaining[Math.min(position, remaining.length - 1)].focus();
   } else {
     closeMore();
-    control.value?.focus();
+    focus();
   }
 };
 
@@ -362,18 +158,11 @@ const onTokenMousedown = (event: MouseEvent) => {
   }
 };
 
-const onTokenClick = (event: MouseEvent, disabled: boolean) => {
+const onTokenClick = (event: MouseEvent, disabled: boolean, toggleList: () => void) => {
   if (!disabled && !isCloseButton(event)) {
-    control.value?.focus();
-    toggleOpen();
+    focus();
+    toggleList();
   }
-};
-
-const reset = () => {
-  model.value = [...(props.resetValue ?? [])];
-  emit('reset');
-  // The Reset link goes away once the value matches
-  control.value?.focus();
 };
 
 // How many tokens fit on one line beside "+N more". The rest stay rendered,
@@ -452,29 +241,22 @@ onMounted(() => {
 onBeforeUnmount(() => resizeObserver?.disconnect());
 
 defineExpose<RcSelectExpose>({
-  focus: () => control.value?.focus(),
-  blur:  () => control.value?.blur(),
+  focus,
+  blur: () => select.value?.blur(),
 });
 </script>
 
 <template>
-  <rc-field
-    :id="props.id"
-    :class="['rc-select-multi', attrs.class, { 'rc-select-multi-wrap': props.wrap }]"
-    :style="attrs.style"
-    :mode="props.mode"
-    :disabled="props.disabled"
-    :size="props.size"
-    :label="props.label"
-    :required="props.required"
-    :tooltip="props.tooltip"
-    :helper-text="props.helperText"
-    :validation-message="validation.message.value"
-    :validation-status="validation.status.value"
-    :resettable="resettable"
-    @reset="reset"
+  <rc-select
+    ref="select"
+    v-bind="selectProps"
+    :model-value="model"
+    multiple
+    :class="['rc-select-multi', { 'rc-select-multi-wrap': props.wrap }]"
+    @update:model-value="onUpdate"
+    @reset="emit('reset')"
   >
-    <template #default="{ id, describedby, invalid, required, disabled, isView }">
+    <template #value="{ isView, disabled, toggle, close }">
       <template v-if="isView">
         <ul
           v-if="tokens.length"
@@ -497,36 +279,6 @@ defineExpose<RcSelectExpose>({
         <span v-else>{{ EMPTY_VALUE }}</span>
       </template>
       <template v-else>
-        <!-- Covers the whole box, under the tokens, so a click anywhere but a button opens the list -->
-        <button
-          :id="id"
-          ref="control"
-          v-bind="controlAttrs"
-          type="button"
-          role="combobox"
-          class="rc-select-multi-control rc-field-control"
-          :aria-expanded="open && !disabled"
-          :aria-controls="open ? listbox.listboxId : undefined"
-          :aria-activedescendant="open ? listbox.activeId.value : undefined"
-          :aria-describedby="describedbyWith(describedby)"
-          :aria-invalid="invalid || undefined"
-          :aria-required="required || undefined"
-          :disabled="disabled"
-          @click="toggleOpen"
-          @keydown="onKeydown"
-          @blur="onBlur"
-        >
-          <span
-            v-if="!tokens.length"
-            class="rc-select-multi-placeholder"
-          >{{ props.placeholder }}</span>
-          <span
-            v-else
-            class="rc-sr-only"
-          >{{ summary ?? t('component.rcSelectMulti.summary', { count: tokens.length }) }}</span>
-        </button>
-
-        <!-- Outside the combobox: an interactive element must not be nested in one -->
         <div
           ref="line"
           class="rc-select-multi-line"
@@ -545,7 +297,7 @@ defineExpose<RcSelectExpose>({
                 'rc-select-multi-token-shrink': visibleCount === 1,
               }"
               @mousedown="onTokenMousedown"
-              @click="onTokenClick($event, disabled)"
+              @click="onTokenClick($event, disabled, toggle)"
             >
               <!-- The close button is not a Tab stop: keyboard users uncheck the value in the list -->
               <rc-tag
@@ -571,9 +323,9 @@ defineExpose<RcSelectExpose>({
             tabindex="-1"
             class="rc-select-multi-more"
             :aria-expanded="moreOpen"
-            :aria-controls="moreOpen ? `${listbox.listboxId}-more` : undefined"
+            :aria-controls="moreOpen ? moreId : undefined"
             @mousedown.prevent
-            @click="toggleMore"
+            @click="toggleMore(close)"
           >
             <span class="rc-select-multi-more-text">{{ t('component.rcSelectMulti.more', { count: hiddenTokens.length }) }}</span>
           </rc-button>
@@ -585,33 +337,10 @@ defineExpose<RcSelectExpose>({
           >{{ t('component.rcSelectMulti.more', { count: tokens.length }) }}</span>
         </div>
 
-        <!-- Lets clicks through to the combobox under it -->
-        <rc-icon
-          type="chevron-down"
-          size="inherit"
-          class="rc-select-multi-chevron"
-        />
-
         <span
           class="rc-sr-only"
           aria-live="polite"
         >{{ removedLabel ? t('component.rcSelectMulti.removed', { label: removedLabel }) : '' }}</span>
-
-        <rc-select-popper
-          :shown="open && !disabled"
-          :reference-node="fieldBox"
-        >
-          <rc-select-listbox
-            :id="listbox.listboxId"
-            :option-id="listbox.optionId"
-            :options="props.options"
-            :selected="values"
-            :active-index="listbox.activeIndex.value"
-            :label="props.label"
-            multiselectable
-            @choose="toggleOption"
-          />
-        </rc-select-popper>
 
         <!-- Mounted on opening: floating-vue reads the reference node once, when it mounts -->
         <rc-select-popper
@@ -624,7 +353,7 @@ defineExpose<RcSelectExpose>({
           @shown="onMoreShown"
         >
           <ul
-            :id="`${listbox.listboxId}-more`"
+            :id="moreId"
             ref="moreList"
             class="rc-select-multi-more-list"
             :aria-label="t('component.rcSelectMulti.moreValues')"
@@ -651,7 +380,7 @@ defineExpose<RcSelectExpose>({
         </rc-select-popper>
       </template>
     </template>
-  </rc-field>
+  </rc-select>
 </template>
 
 <style lang="scss" scoped>
@@ -674,45 +403,6 @@ defineExpose<RcSelectExpose>({
   &.rc-select-multi-wrap, &.rc-field-view {
     --rc-field-box-height: auto;
   }
-}
-
-// The global `button` rules set a min-height, padding, border and colors.
-// The extra classes outrank them; the field box draws the chrome instead.
-.rc-field-box .rc-select-multi-control.rc-field-control {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  min-height: 0;
-  height: auto;
-  margin: 0;
-  padding: 0 var(--rc-field-padding-x);
-  border: 0;
-  border-radius: inherit;
-  background: none;
-  box-shadow: none;
-  color: inherit;
-  font: inherit;
-  line-height: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  &:focus, &:focus-visible {
-    outline: none;
-    box-shadow: none;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-  }
-}
-
-.rc-select-multi-placeholder {
-  overflow: hidden;
-  min-width: 0;
-  color: var(--input-placeholder);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 // Over the combobox, letting clicks through except on its buttons
@@ -810,13 +500,6 @@ defineExpose<RcSelectExpose>({
   .rc-field-disabled & {
     color: var(--input-disabled-text);
   }
-}
-
-.rc-select-multi-chevron {
-  position: relative;
-  flex: none;
-  font-size: var(--rc-field-font-size);
-  pointer-events: none;
 }
 
 // The "+N more" popover, drawn like the Popover menu

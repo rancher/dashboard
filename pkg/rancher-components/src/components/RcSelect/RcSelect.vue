@@ -1,9 +1,16 @@
 <script setup lang="ts">
 /**
- * A single choice select with a label, helper text, and validation message.
- * It follows the WAI-ARIA select-only combobox pattern: the field keeps the
- * focus, arrow keys move through the options, and typing jumps to an option
- * by its label.
+ * A select with a label, helper text, and validation message. It follows the
+ * WAI-ARIA select-only combobox pattern: the field keeps the focus, arrow keys
+ * move through the options, and typing jumps to an option by its label.
+ *
+ * With `multiple` it adds the listbox pattern's multiple selection: the value
+ * is an array, Space or Enter checks or unchecks the active option, and the
+ * list stays open.
+ *
+ * The `value` slot draws the value in place of the label, as RcSelectMulti
+ * does with tokens. It goes outside the combobox, so it can hold buttons; the
+ * combobox then covers the field and reads the value to screen readers only.
  *
  * Attributes other than `class` and `style` go to the combobox element.
  *
@@ -26,7 +33,7 @@
  * <rc-select v-model="memory" label="Memory" :options="[{ label: '512', value: 512, meta: 'MiB' }]" clearable />
  */
 import {
-  computed, nextTick, ref, useAttrs, watch
+  computed, nextTick, ref, useAttrs, useSlots, watch
 } from 'vue';
 import RcField from '@components/RcField/RcField.vue';
 import { useFieldValidation } from '@components/RcField/useFieldValidation';
@@ -35,9 +42,14 @@ import RcInputAction from '@components/RcInput/RcInputAction.vue';
 import RcSelectListbox from './RcSelectListbox.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
 import { PAGE_STEP, useListbox } from './useListbox';
-import type { RcSelectExpose, RcSelectProps, RcSelectValue } from './types';
+import type {
+  RcSelectExpose, RcSelectOptionValue, RcSelectProps, RcSelectValue, RcSelectValueSlotProps
+} from './types';
 
 const EMPTY_VALUE = '—';
+
+// Above this many values the combobox reads a count instead of every label
+const SUMMARY_LIMIT = 5;
 
 defineOptions({ inheritAttrs: false });
 
@@ -56,14 +68,19 @@ const props = withDefaults(defineProps<RcSelectProps>(), {
   resetValue:        undefined,
 });
 
-const model = defineModel<RcSelectValue>();
+const model = defineModel<RcSelectValue | RcSelectOptionValue[]>();
 
 const emit = defineEmits<{
   clear: [];
   reset: [];
 }>();
 
+defineSlots<{
+  value?:(props: RcSelectValueSlotProps) => unknown;
+}>();
+
 const attrs = useAttrs();
+const slots = useSlots();
 
 const controlAttrs = computed(() => {
   const {
@@ -79,10 +96,43 @@ const describedbyWith = (fieldDescribedby: string | undefined) => {
   return ids.length ? ids.join(' ') : undefined;
 };
 
-const selectedIndex = computed(() => props.options.findIndex((option) => option.value === model.value));
-const selected = computed(() => props.options[selectedIndex.value]);
-const hasValue = computed(() => !!selected.value);
-const resettable = computed(() => props.resetValue !== undefined && model.value !== props.resetValue);
+const toValues = (value: RcSelectValue | RcSelectOptionValue[]) => {
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  return value === null || value === undefined ? [] : [value];
+};
+
+// In the order they were selected
+const values = computed(() => toValues(model.value));
+
+const labelOf = (value: RcSelectOptionValue) => props.options.find((option) => option.value === value)?.label ?? String(value);
+
+// The single choice, for its label and meta
+const selected = computed(() => (props.multiple ? undefined : props.options.find((option) => option.value === model.value)));
+const hasValue = computed(() => (props.multiple ? values.value.length > 0 : !!selected.value));
+
+const hasValueSlot = computed(() => !!slots.value);
+
+// The value as text: shown, unless the `value` slot draws it, and read by the combobox
+const valueText = computed(() => (props.multiple ? values.value.map(labelOf).join(', ') : selected.value?.label) || undefined);
+
+// Under a `value` slot only screen readers hear the text, so a long list becomes a count
+const readsCount = computed(() => hasValueSlot.value && values.value.length > SUMMARY_LIMIT);
+
+const resettable = computed(() => {
+  if (props.resetValue === undefined) {
+    return false;
+  }
+  if (!props.multiple) {
+    return model.value !== props.resetValue;
+  }
+
+  const reset = new Set(toValues(props.resetValue));
+
+  return values.value.length !== reset.size || values.value.some((value) => !reset.has(value));
+});
 
 const validation = useFieldValidation({
   name:              () => props.name,
@@ -112,7 +162,9 @@ watch(listbox.activeIndex, () => {
 });
 
 const show = (index?: number) => {
-  listbox.activate(index ?? (selectedIndex.value >= 0 && !selected.value?.disabled ? selectedIndex.value : listbox.first()));
+  const firstSelected = props.options.findIndex((option) => !option.disabled && values.value.includes(option.value));
+
+  listbox.activate(index ?? (firstSelected >= 0 ? firstSelected : listbox.first()));
   open.value = true;
 };
 
@@ -121,10 +173,30 @@ const hide = () => {
 };
 
 /**
+ * Checks or unchecks an option, with `multiple`. The list stays open.
+ */
+const toggleOption = (index: number) => {
+  const option = props.options[index];
+
+  if (!option || option.disabled) {
+    return;
+  }
+
+  model.value = values.value.includes(option.value) ? values.value.filter((value) => value !== option.value) : [...values.value, option.value];
+};
+
+/**
  * Sets the value to an option and closes the list. The focus stays on, or
- * goes back to, the combobox unless the user is leaving it.
+ * goes back to, the combobox unless the user is leaving it. With `multiple`,
+ * checks or unchecks the option instead.
  */
 const choose = (index: number, { refocus = true } = {}) => {
+  if (props.multiple) {
+    toggleOption(index);
+
+    return;
+  }
+
   const option = props.options[index];
 
   if (option && !option.disabled && model.value !== option.value) {
@@ -135,6 +207,30 @@ const choose = (index: number, { refocus = true } = {}) => {
 
   if (refocus) {
     control.value?.focus();
+  }
+};
+
+/**
+ * Leaving the combobox, by Tab or a click elsewhere, chooses the active option
+ * of a single select. Every toggle of a multiple select has already changed the
+ * value, so leaving it only closes the list.
+ */
+const leave = () => {
+  if (props.multiple) {
+    hide();
+  } else {
+    choose(listbox.activeIndex.value, { refocus: false });
+  }
+};
+
+const moveAndToggle = (step: number) => {
+  const before = listbox.activeIndex.value;
+
+  listbox.move(step);
+
+  // At either end the active option doesn't move, so it isn't toggled again
+  if (listbox.activeIndex.value !== before) {
+    toggleOption(listbox.activeIndex.value);
   }
 };
 
@@ -179,12 +275,22 @@ const onOpenKeydown = (event: KeyboardEvent) => {
   switch (event.key) {
   case 'ArrowDown':
     event.preventDefault();
-    listbox.move(1);
+    if (props.multiple && event.shiftKey) {
+      moveAndToggle(1);
+    } else {
+      listbox.move(1);
+    }
     break;
   case 'ArrowUp':
     event.preventDefault();
     if (event.altKey) {
-      choose(listbox.activeIndex.value);
+      if (props.multiple) {
+        hide();
+      } else {
+        choose(listbox.activeIndex.value);
+      }
+    } else if (props.multiple && event.shiftKey) {
+      moveAndToggle(-1);
     } else {
       listbox.move(-1);
     }
@@ -217,8 +323,8 @@ const onOpenKeydown = (event: KeyboardEvent) => {
     hide();
     break;
   case 'Tab':
-    // Chooses the active option, then lets the focus move on
-    choose(listbox.activeIndex.value, { refocus: false });
+    // Lets the focus move on
+    leave();
     break;
   default:
     if (isTypeahead(event)) {
@@ -236,25 +342,24 @@ const onKeydown = (event: KeyboardEvent) => {
   }
 };
 
-// Leaving the combobox with the list open chooses the active option.
-// Escape and a click on the field close it without choosing.
+// Escape and a click on the field close the list without choosing
 const onBlur = (event: FocusEvent) => {
   if (open.value) {
-    choose(listbox.activeIndex.value, { refocus: false });
+    leave();
   }
 
   validation.onBlur(event);
 };
 
 const clear = () => {
-  model.value = null;
+  model.value = props.multiple ? [] : null;
   emit('clear');
   // The Clear button goes away once the value is empty
   control.value?.focus();
 };
 
 const reset = () => {
-  model.value = props.resetValue;
+  model.value = Array.isArray(props.resetValue) ? [...props.resetValue] : props.resetValue;
   emit('reset');
   // The Reset link goes away once the value matches
   control.value?.focus();
@@ -273,9 +378,20 @@ watch(() => props.options, () => {
   }
 });
 
+const focus = () => control.value?.focus();
+
+const slotProps = (isView: boolean, disabled: boolean): RcSelectValueSlotProps => ({
+  values: values.value,
+  isView,
+  disabled,
+  focus,
+  toggle,
+  close:  hide,
+});
+
 defineExpose<RcSelectExpose>({
-  focus: () => control.value?.focus(),
-  blur:  () => control.value?.blur(),
+  focus,
+  blur: () => control.value?.blur(),
 });
 </script>
 
@@ -298,7 +414,15 @@ defineExpose<RcSelectExpose>({
   >
     <template #default="{ id, describedby, invalid, required, disabled, isView }">
       <template v-if="isView">
-        <span class="rc-select-value">{{ selected?.label ?? EMPTY_VALUE }}</span>
+        <slot
+          v-if="hasValueSlot"
+          name="value"
+          v-bind="slotProps(true, disabled)"
+        />
+        <span
+          v-else
+          class="rc-select-value"
+        >{{ valueText ?? EMPTY_VALUE }}</span>
         <span
           v-if="selected?.meta"
           class="rc-select-end"
@@ -320,6 +444,7 @@ defineExpose<RcSelectExpose>({
           type="button"
           role="combobox"
           class="rc-select-control rc-field-control"
+          :class="{ 'rc-select-control-cover': hasValueSlot }"
           :aria-expanded="open && !disabled"
           :aria-controls="open ? listbox.listboxId : undefined"
           :aria-activedescendant="open ? listbox.activeId.value : undefined"
@@ -332,14 +457,25 @@ defineExpose<RcSelectExpose>({
           @blur="onBlur"
         >
           <span
+            v-if="!hasValue"
+            class="rc-select-value rc-select-placeholder"
+          >{{ props.placeholder }}</span>
+          <span
+            v-else
             class="rc-select-value"
-            :class="{ 'rc-select-placeholder': !hasValue }"
-          >{{ selected?.label ?? props.placeholder }}</span>
+            :class="{ 'rc-sr-only': hasValueSlot }"
+          >{{ readsCount ? t('component.rcSelect.summary', { count: values.length }) : valueText }}</span>
           <span
             v-if="selected?.meta"
             class="rc-sr-only"
           >{{ ' ' + selected.meta }}</span>
         </button>
+        <!-- Outside the combobox: an interactive element must not be nested in one -->
+        <slot
+          v-if="hasValueSlot"
+          name="value"
+          v-bind="slotProps(false, disabled)"
+        />
         <span class="rc-select-end">
           <span
             v-if="selected?.meta"
@@ -372,9 +508,10 @@ defineExpose<RcSelectExpose>({
             :id="listbox.listboxId"
             :option-id="listbox.optionId"
             :options="props.options"
-            :selected="[model]"
+            :selected="values"
             :active-index="listbox.activeIndex.value"
             :label="props.label"
+            :multiselectable="props.multiple"
             @choose="choose"
           />
         </rc-select-popper>
@@ -427,6 +564,15 @@ defineExpose<RcSelectExpose>({
   &:disabled {
     cursor: not-allowed;
   }
+
+  // Under the `value` slot's content, so a click anywhere but one of its buttons opens the list
+  &.rc-select-control-cover {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0 var(--rc-field-padding-x);
+    border-radius: inherit;
+  }
 }
 
 .rc-select-value {
@@ -442,6 +588,8 @@ defineExpose<RcSelectExpose>({
 }
 
 .rc-select-end {
+  // Above a covering combobox
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;

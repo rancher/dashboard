@@ -10276,16 +10276,16 @@ component:
     showPassword: Show password
   rcSelect:
     clear: Clear selection
-  rcSelectMulti:
-    remove: Remove {label}
-    removed: '{label} removed'
-    more: +{count} more
-    moreValues: Other selected values
     summary: |-
       {count, plural,
         one {# selected}
         other {# selected}
       }
+  rcSelectMulti:
+    remove: Remove {label}
+    removed: '{label} removed'
+    more: +{count} more
+    moreValues: Other selected values
   resource:
     detail:
       copyToClipboard:

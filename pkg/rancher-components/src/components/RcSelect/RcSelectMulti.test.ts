@@ -182,7 +182,7 @@ describe('component: RcSelectMulti', () => {
 
       mountSelect({ options: many, modelValue: many.map((option) => option.value) });
 
-      expect(combobox().text()).toStrictEqual('%component.rcSelectMulti.summary%');
+      expect(combobox().text()).toStrictEqual('%component.rcSelect.summary%');
     });
 
     it('marks the listbox multiselectable', async() => {

@@ -24,7 +24,23 @@ const options: RcSelectOption[] = [
 
 Typing opens the list at an option matching the start of its label, so keep labels short and distinct at the start. Searching and creating options are not supported.
 
-`clearable` shows a Clear button while there is a value. Clear sets the value to `null`, emits `clear`, and moves focus to the combobox. The Reset link restores `reset-value`, emits `reset`, and moves focus to the combobox.
+`clearable` shows a Clear button while there is a value. Clear sets the value to `null` (an empty array with `multiple`), emits `clear`, and moves focus to the combobox. The Reset link restores `reset-value`, emits `reset`, and moves focus to the combobox.
+
+## Multiple values
+
+`multiple` lets the user select any number of options. `v-model` is then an array of option values in the order they were selected, and the field shows their labels separated by commas. Space and Enter check or uncheck the active option and keep the list open, and Tab closes the list without changing the value. See [RcSelectMulti](?path=/docs/stories-components-rcselectmulti--docs) for the keys.
+
+<Canvas of={RcSelectStories.Multiple} />
+
+To show the values as tokens with remove buttons, use `RcSelectMulti`, which is `RcSelect` with `multiple` and a `value` slot.
+
+## The value slot
+
+The `value` slot replaces how the field shows the value. RcSelect renders it outside the combobox, so it can hold buttons. The combobox then covers the field, under the slot's content, and keeps the value as text for screen readers only; with more than five values it reads a count.
+
+The slot receives `values` (the selected values), `isView`, `disabled`, and three functions: `focus` (focuses the combobox), `toggle` (opens or closes the list) and `close` (closes the list). In view mode the slot replaces the value text.
+
+Content in the slot that should open the list on a click, such as a token's label, calls `focus` and `toggle`. Give it `pointer-events: none` where a click should reach the combobox underneath instead.
 
 ## Sizes
 

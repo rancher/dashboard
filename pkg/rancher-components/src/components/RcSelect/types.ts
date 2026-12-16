@@ -38,9 +38,33 @@ export type RcSelectProps = Omit<RcFieldProps, 'resettable'> & {
   clearable?: boolean;
   /**
    * The value Reset restores. The Reset link shows while the value differs
-   * from it.
+   * from it, or with `multiple`, while it holds other values in any order.
    */
-  resetValue?: RcSelectValue;
+  resetValue?: RcSelectValue | RcSelectOptionValue[];
+  /**
+   * Selects any number of options. The value is an array, Space and Enter
+   * check or uncheck the active option, and the list stays open. The field
+   * shows the selected labels, or how many there are; use RcSelectMulti to
+   * show them as tokens.
+   */
+  multiple?: boolean;
+};
+
+/**
+ * What the `value` slot of RcSelect receives.
+ */
+export type RcSelectValueSlotProps = {
+  /** The selected values, in the order they were selected. */
+  values: RcSelectOptionValue[];
+  /** True in view mode, where the slot replaces the value. */
+  isView: boolean;
+  disabled: boolean;
+  /** Focuses the combobox. */
+  focus: () => void;
+  /** Opens or closes the list. */
+  toggle: () => void;
+  /** Closes the list. */
+  close: () => void;
 };
 
 /**
