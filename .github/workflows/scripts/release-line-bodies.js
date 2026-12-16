@@ -80,7 +80,6 @@ function tickChecklist(body) {
 
 function prBody(plan, issueNumber, side, files) {
   const { cut } = plan;
-  const target = side === 'master' ? 'master' : cut.branch;
 
   if (!fs.existsSync(PR_TEMPLATE)) {
     fail(`no pull request template at ${ PR_TEMPLATE }`);
@@ -116,8 +115,15 @@ would reject master's publishes outright, leaving master with no valid version t
 - \`check-plugins\` now runs for pull requests into this branch, which is where its fixes will land`;
 
   // The template ships `Fixes #` as a placeholder on its own line — fill it in place, so the
-  // link sits where a human would have put it and the Linked Issue check finds it
-  const template = fs.readFileSync(PR_TEMPLATE, 'utf8').replace(/^Fixes #\s*$/m, `Fixes #${ issueNumber }`);
+  // link sits where a human would have put it.
+  //
+  // Only the release-branch pull request closes the tracking issue, and it cannot: it merges
+  // into `release-2.x`, and GitHub only closes a linked issue when the pull request merges into
+  // the default branch. The master one would, which is wrong — the tag push, the `latest`
+  // check, sign-off and the note to the extension teams are all still open at that point. So it
+  // says `Part of` and leans on the `QA/None` label the workflow adds for the Linked Issue check.
+  const reference = side === 'master' ? `Part of #${ issueNumber }` : `Fixes #${ issueNumber }`;
+  const template = fs.readFileSync(PR_TEMPLATE, 'utf8').replace(/^Fixes #\s*$/m, reference);
 
   const filled = fillSections(template, {
     '### Summary': `Prepared automatically after \`branches-metadata.json\` gained the \`${ cut.branch }\` entry. The
@@ -161,10 +167,17 @@ function issueBody(plan) {
   return fillSections(template, {
     "**Is your feature request related to a problem? Please describe.**": `The **${ cut.line }** line has been branched — \`branches-metadata.json\` gained the \`${ cut.branch }\` entry and \`master\` rolled on to ${ cut.master.line }.
 
-The mechanical changes are in the pull requests linked to this issue. What is left needs a person.`,
+The mechanical changes are in the pull requests linked to this issue. What is left needs a person.
 
-    "**Describe the solution you'd like**": `- [ ] Review and merge the \`${ cut.branch }\` pull request
-- [ ] Review and merge the \`master\` pull request
+> [!IMPORTANT]
+> This automation covers the **Shell and extension side** of the cut only: the two package
+> versions, master's \`shell\` block, the creators package baked from it, \`check-plugins\` and
+> the reusable workflow references. Anything else a branch cut needs — the e2e facts in the new
+> entry, release infrastructure, docs, anything outside this repository — is untouched and
+> still yours.`,
+
+    "**Describe the solution you'd like**": `- [ ] Review and merge the \`master\` pull request. **Do this one first:** until it is in, master still carries ${ cut.line } versions while \`${ cut.branch }\` exists, so the nightly Shell and creators publish dry runs fail their tag check. That red is expected and clears when this merges
+- [ ] Review and merge the \`${ cut.branch }\` pull request
 - [ ] **Only then**, push \`shell-pkg-v${ cut.releaseBranch.shellVersion }\` and \`creators-pkg-v${ cut.releaseBranch.creatorsVersion }\` on \`${ cut.branch }\`. The publish works its npm tag out from the version in \`package.json\`, so it has to run after the version bump lands
 - [ ] Confirm \`@rancher/shell@rancher-${ cut.line }\` and \`@rancher/shell@latest\` both resolve to \`${ cut.releaseBranch.shellVersion }\`. ${ cut.line } is now the topmost line, so the publish points \`latest\` at it
 - [ ] QA / team sign-off on the line

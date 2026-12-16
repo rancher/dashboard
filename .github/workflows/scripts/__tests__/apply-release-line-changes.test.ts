@@ -15,7 +15,9 @@ const PLAN = {
     line:          '2.17',
     branch:        'release-2.17',
     releaseBranch: { shellVersion: '217.0.0', creatorsVersion: '217.0.0' },
-    master:        { line: '2.18', shellVersion: '218.0.0-rc.1', creatorsVersion: '218.0.0-rc.1' }
+    master:        {
+      line: '2.18', shellVersion: '218.0.0-rc.1', creatorsVersion: '218.0.0-rc.1'
+    }
   },
   eol: []
 };
@@ -146,9 +148,7 @@ describe('the master side', () => {
   });
 
   it('keeps whatever support window the block was published with', () => {
-    write('branches-metadata.json', `${ JSON.stringify({
-      branches: { master: { shell: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 218.0.0' } } }
-    }, null, 2) }\n`);
+    write('branches-metadata.json', `${ JSON.stringify({ branches: { master: { shell: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 218.0.0' } } } }, null, 2) }\n`);
     run('master');
 
     expect(readJson('branches-metadata.json').branches.master.shell.supportedShell).toStrictEqual('>= 218.0.0 < 219.0.0');
@@ -161,9 +161,7 @@ describe('the master side', () => {
   });
 
   it('leaves a pre-scheme block alone rather than guessing how to move it', () => {
-    write('branches-metadata.json', `${ JSON.stringify({
-      branches: { master: { shell: { supportedRancher: '>= 2.10.0', supportedShell: '>= 3.0.0 < 4.0.0' } } }
-    }, null, 2) }\n`);
+    write('branches-metadata.json', `${ JSON.stringify({ branches: { master: { shell: { supportedRancher: '>= 2.10.0', supportedShell: '>= 3.0.0 < 4.0.0' } } } }, null, 2) }\n`);
     run('master');
 
     expect(readJson('branches-metadata.json').branches.master.shell.supportedShell).toStrictEqual('>= 3.0.0 < 4.0.0');
@@ -176,6 +174,60 @@ describe('the master side', () => {
 
     expect(read('.github/workflows/nightly.yml')).toStrictEqual(before);
     expect(read('.github/workflows/check-plugins.yaml')).toContain('- master');
+  });
+});
+
+describe('re-baking the creators package', () => {
+  // The creators package commits files generated from branches-metadata.json, and the nightly
+  // validates them with `--check`. A side that bumped the versions without re-baking leaves the
+  // nightly red with nothing saying why. A stand-in generator is enough to prove the wiring:
+  // what it bakes is the generator's own business and has its own tests.
+  const GENERATOR = '.github/workflows/scripts/generate-creators-annotations.js';
+
+  const stubGenerator = () => write(GENERATOR, [
+    '#!/usr/bin/env node',
+    'const fs = require("fs");',
+    'fs.writeFileSync("creators/extension/release-line.json", JSON.stringify(process.argv.slice(2)));',
+    'console.log("  updated creators/extension/release-line.json");',
+    'console.log("  updated creators/extension/pkg/pkg.package.json");',
+    ''
+  ].join('\n'));
+
+  it('reports the files it re-baked, so they reach the pull request body', () => {
+    stubGenerator();
+
+    const changed = run('master');
+
+    expect(changed).toContain('creators/extension/release-line.json');
+    expect(changed).toContain('creators/extension/pkg/pkg.package.json');
+    expect(changed).toContain('shell/package.json');
+  });
+
+  it('reads the working copy on master, where the shell block was just rolled', () => {
+    stubGenerator();
+    run('master');
+
+    expect(readJson('creators/extension/release-line.json')).toStrictEqual(['--local']);
+  });
+
+  it('reads master\'s metadata on the release branch, whose inherited copy predates its entry', () => {
+    stubGenerator();
+    run('release-branch');
+
+    expect(readJson('creators/extension/release-line.json')).toStrictEqual([]);
+  });
+
+  it('skips a branch cut from before the generator existed', () => {
+    // No generator in the checkout is a skip rather than a failure — the file only arrives
+    // with the creators versioning work, and older branches will never have it.
+    expect(() => run('master')).not.toThrow();
+    expect(fs.existsSync(path.join(workDir, 'creators/extension/release-line.json'))).toBe(false);
+  });
+
+  it('fails the side when the generator refuses, rather than opening a half-baked pull request', () => {
+    write(GENERATOR, '#!/usr/bin/env node\nconsole.error("no shell block for 2.18");\nprocess.exit(1);\n');
+
+    expect(runExpectingFailure('master')).toContain('no shell block for 2.18');
   });
 });
 

@@ -2,14 +2,22 @@ name: Release Line Automation
 
 # Editing branches-metadata.json is a manual step, tied to the team's release process — a human
 # appends the new release line and rolls master's milestone in one pull request. This reacts to
-# that edit landing and prepares everything that follows from it.
+# that edit landing and prepares the Shell and extension side of the cut that follows from it.
+#
+# Scope: the Shell and creators package versions, master's `shell` block, the creators package
+# baked from that block, `check-plugins` and the reusable workflow references. A branch cut needs
+# more than this — release infrastructure, docs, anything outside this repository — and none of
+# that is covered here. The tracking issue says so, so nobody running the next cut assumes the
+# rest is done.
 #
 # It opens a tracking issue and pull requests, then stops. Nothing here merges, and nothing here
 # publishes: the Shell and creators tags are pushed by hand once the pull requests are in, so a
 # publish can never run ahead of the version bump it depends on.
 #
-# Order matters. The tracking issue is opened first so that each pull request can link back to it
-# with "Fixes #", which is also what the Linked Issue check requires.
+# Order matters. The tracking issue is opened first so each pull request can link back to it. The
+# release-branch one closes it with "Fixes #"; the master one says "Part of #" and carries the
+# QA/None label instead, because merging into the default branch would close the issue while
+# the tag push and sign-off on it are still outstanding.
 
 on:
   push:
@@ -307,8 +315,20 @@ jobs:
           # Re-runnable: update the existing pull request rather than opening a duplicate
           git push --force origin "$HEAD_BRANCH"
 
+          # The master pull request says "Part of #" rather than "Fixes #", so that merging it
+          # into the default branch does not close the tracking issue while the tag push and
+          # sign-off are still outstanding. QA/None is what then satisfies the Linked Issue
+          # check, which accepts either a fixes reference or that label.
+          CREATE_LABEL=()
+          EDIT_LABEL=()
+
+          if [ "$SIDE" == "master" ]; then
+            CREATE_LABEL=(--label "QA/None")
+            EDIT_LABEL=(--add-label "QA/None")
+          fi
+
           if gh pr view "$HEAD_BRANCH" --json number >/dev/null 2>&1; then
-            gh pr edit "$HEAD_BRANCH" --body-file /tmp/body.md
+            gh pr edit "$HEAD_BRANCH" --body-file /tmp/body.md "${EDIT_LABEL[@]}"
             echo "Updated the existing pull request for ${TARGET}" >> "$GITHUB_STEP_SUMMARY"
           else
             gh pr create \
@@ -316,6 +336,7 @@ jobs:
               --body-file /tmp/body.md \
               --head "$HEAD_BRANCH" \
               --base "$TARGET" \
+              "${CREATE_LABEL[@]}" \
               --milestone "$MILESTONE" >> "$GITHUB_STEP_SUMMARY"
           fi
 

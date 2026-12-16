@@ -5,9 +5,7 @@
 //
 // The two refusals that need the registry (a range matching nothing, and `latest` falling inside
 // the range) have their decision logic tested here; the lookups themselves are not mocked.
-const {
-  SCHEME_FROM_MINOR, validateTarget, versionsOutsideLine, latestIsInRange
-} = require('../deprecate-release-line');
+import { SCHEME_FROM_MINOR, validateTarget, versionsOutsideLine, latestIsInRange } from '../deprecate-release-line';
 
 describe('the 2.17 floor', () => {
   it('agrees with the detector about where the scheme starts', () => {
@@ -119,7 +117,7 @@ describe('the registry paths, with npm shimmed', () => {
     wrapInArray?: boolean;
   }
 
-  const run = (args: string[], registry: Registry = {}) => {
+  const run = (args: string[], registry: Registry = {}, extraEnv: Record<string, string> = {}) => {
     const {
       versions = ['3.0.14', '217.0.0-rc.1', '217.0.0', '217.1.0'],
       rangeResolves = ['217.0.0', '217.1.0'],
@@ -164,7 +162,9 @@ describe('the registry paths, with npm shimmed', () => {
     try {
       output = execFileSync('node', [SCRIPT, ...args], {
         encoding: 'utf8',
-        env:      { ...process.env, PATH: `${ path.join(root, 'bin') }${ path.delimiter }${ process.env.PATH }`, NPM_LOG: npmLog },
+        env:      {
+          ...process.env, PATH: `${ path.join(root, 'bin') }${ path.delimiter }${ process.env.PATH }`, NPM_LOG: npmLog, ...extraEnv
+        },
       });
     } catch (e: any) {
       code = e.status;
@@ -202,6 +202,53 @@ describe('the registry paths, with npm shimmed', () => {
 
       expect(result.code).toStrictEqual(1);
       expect(result.output).toContain('still looks like the GA line');
+    });
+
+    describe('the commands file the job summary is built from', () => {
+      // This file is the only way the command reaches whoever retires the line. If the write
+      // broke, the summary would say nothing can be deprecated for a line that can.
+      const commandsFile = () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deprecate-commands-'));
+
+        dirs.push(dir);
+
+        return path.join(dir, 'deprecate-commands.txt');
+      };
+
+      it('writes the command for every package', () => {
+        const file = commandsFile();
+
+        run(['2.17', '217.x', '--verify'], {}, { DEPRECATE_COMMANDS_FILE: file });
+
+        const written = fs.readFileSync(file, 'utf8');
+
+        expect(written).toContain('npm deprecate "@rancher/shell@217.x"');
+        expect(written).toContain('npm deprecate "@rancher/create-extension@217.x"');
+        expect(written.endsWith('\n')).toBe(true);
+      });
+
+      it('appends, because more than one line can retire in a single change', () => {
+        const file = commandsFile();
+
+        run(['2.17', '217.x', '--verify'], {}, { DEPRECATE_COMMANDS_FILE: file });
+        run(['2.18', '218.x', '--verify'], {
+          versions: ['218.0.0'], rangeResolves: ['218.0.0'], distTags: { latest: '219.0.0' }
+        }, { DEPRECATE_COMMANDS_FILE: file });
+
+        const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+
+        expect(lines).toHaveLength(4);
+        expect(lines.filter((l: string) => l.includes('@217.x'))).toHaveLength(2);
+        expect(lines.filter((l: string) => l.includes('@218.x'))).toHaveLength(2);
+      });
+
+      it('writes nothing when the line was refused', () => {
+        const file = commandsFile();
+
+        run(['2.17', '217.x', '--verify'], { distTags: { latest: '217.1.0' } }, { DEPRECATE_COMMANDS_FILE: file });
+
+        expect(fs.existsSync(file)).toBe(false);
+      });
     });
   });
 

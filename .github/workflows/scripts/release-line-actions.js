@@ -10,9 +10,12 @@
 //
 // Two moments are detected:
 //
-//   cut  a release-2.x entry that was not there before. The line has been branched, and because
-//        a release branch is created already stable, that same moment is its GA.
-//   eol  a line whose `eol` flipped to true. Its npm versions get a deprecation notice.
+//   cut  a release-2.x entry appearing, or master's milestone rolling off a line whose entry is
+//        already there. The line has been branched, and because a release branch is created
+//        already stable, that same moment is its GA. Both halves of the edit are recognised
+//        separately so that a cut split across two changes is still picked up.
+//   eol  a line whose `eol` flipped to true. Every safeguard for deprecating its npm versions is
+//        checked and the command is printed for a person to run — nothing here writes to npm.
 //
 // Usage:
 //   release-line-actions.js <before.json> <after.json>     print the plan as JSON
@@ -21,8 +24,8 @@
 // act on the plan being empty rather than on an exit code.
 
 const fs = require('fs');
-// The same shifts that perform the roll, so the plan describes what will actually happen
-const { shiftShellRange, shiftRancherRange } = require('./apply-release-line-changes');
+// The same roll that gets applied, so the plan describes what will actually happen
+const { rolledShellBlock } = require('./apply-release-line-changes');
 
 // '2.16' -> 216. The Shell major carries the Rancher version with the dot removed.
 function majorForLine(line) {
@@ -63,26 +66,62 @@ function isSchemeLine(line, branch) {
 }
 
 /**
- * The branch cut, if one happened.
+ * The release branch a cut is preparing, or null when this edit is not a cut.
  *
- * A cut is a `release-2.x` key that is present now and was not before. What follows from it is
- * fixed: the new branch un-rcs to its own stable version, and master moves on to the next line's
- * first release candidate. Master's new line is read from the milestone the same edit rolled.
+ * A cut is meant to be one edit: the `release-2.x` entry appears and master's milestone rolls on
+ * together. That is the first case below.
+ *
+ * It can also arrive in two, because the entry can merge without the roll — the run on that
+ * change refuses, but it has merged by then, and on the next edit the entry is no longer new.
+ * The second case picks that up: master's milestone moving off a line whose entry already exists
+ * is the roll catching up, and is the same cut. Without it the only way back is a hand-run with
+ * `before_ref`, which nobody would know to do.
+ *
+ * The two cannot both match: the first needs the entry to be new, the second needs it to have
+ * been there before.
  */
-function detectCut(before, after) {
+function cutBranch(before, after, previousMasterLine, masterLine) {
   const added = Object.keys(after.branches || {})
     .filter((name) => lineForBranch(name))
     .filter((name) => !(before.branches || {})[name]);
-
-  if (!added.length) {
-    return null;
-  }
 
   if (added.length > 1) {
     throw new Error(`more than one release branch was added at once (${ added.join(', ') }); a cut adds exactly one`);
   }
 
-  const branchName = added[0];
+  if (added.length) {
+    return added[0];
+  }
+
+  const rolledOff = `release-${ previousMasterLine }`;
+
+  if (previousMasterLine && masterLine !== previousMasterLine && (before.branches || {})[rolledOff]) {
+    return rolledOff;
+  }
+
+  return null;
+}
+
+/**
+ * The branch cut, if one happened.
+ *
+ * What follows from it is fixed: the new branch un-rcs to its own stable version, and master
+ * moves on to the next line's first release candidate. Master's new line is read from the
+ * milestone, and the line being cut is the one master was building before.
+ */
+function detectCut(before, after) {
+  // The line master was building before this edit. A cut branches the line master is on and no
+  // other, which is what tells a cut apart from an older entry being added back — for a hotfix,
+  // or after being removed by mistake. Without this, re-adding "release-2.15" plans a cut of it
+  // and the release pull request sets that branch's Shell to 215.0.0, when 2.15 ships a 3.x one.
+  const previousMasterLine = lineForMilestone(before.branches?.master?.milestone?.version);
+  const masterLine = lineForMilestone(after.branches?.master?.milestone?.version);
+  const branchName = cutBranch(before, after, previousMasterLine, masterLine);
+
+  if (!branchName) {
+    return null;
+  }
+
   const line = lineForBranch(branchName);
   const major = majorForLine(line);
 
@@ -90,7 +129,6 @@ function detectCut(before, after) {
     throw new Error(`"${ branchName }" does not name a release line this scheme can version`);
   }
 
-  const masterLine = lineForMilestone(after.branches?.master?.milestone?.version);
   const masterMajor = majorForLine(masterLine);
 
   if (!masterMajor) {
@@ -98,7 +136,19 @@ function detectCut(before, after) {
   }
 
   if (masterLine === line) {
-    throw new Error(`master's milestone still claims ${ masterLine }, the line just branched. Roll it to the next line in the same change, or /backport resolves to two branches.`);
+    throw new Error(`master's milestone still claims ${ masterLine }, the line just branched. Roll it to the next line in the same change, or /backport resolves to two branches. If this has already merged, rolling the milestone in a later change is picked up as the same cut, so the fix is that roll rather than a re-run.`);
+  }
+
+  if (previousMasterLine && previousMasterLine !== line) {
+    throw new Error(`"${ branchName }" was added, but master was building ${ previousMasterLine }. A cut branches the line master is on, so this is not one — re-adding an existing line's entry is not a branch cut.`);
+  }
+
+  // The new entry has to carry the `shell` block for its own line. The creators generator
+  // resolves a line through that block, so without it the Shell publish succeeds and the
+  // creators publish fails, leaving the line half published. Refused here rather than found out
+  // at the publish, where the first half has already reached npm.
+  if (!isSchemeLine(line, after.branches[branchName])) {
+    throw new Error(`"${ branchName }" needs to be 2.${ SCHEME_FROM_MINOR } or later and carry a shell block whose supportedShell starts at ${ major }.0.0. Without it the creators publish for ${ line } fails after Shell has already published.`);
   }
 
   return {
@@ -114,30 +164,6 @@ function detectCut(before, after) {
       // request body can state it, because it is the one change in that pull request a
       // reviewer has to think about rather than just scan.
       shellBlock:      rolledShellBlock(after.branches?.master?.shell, masterLine)
-    }
-  };
-}
-
-/**
- * The master `shell` block before and after the roll, or null when there is nothing to say —
- * no block, a pre-scheme one, or one already describing the target line.
- */
-function rolledShellBlock(shell, toLine) {
-  const fromMinor = String(shell?.supportedShell).match(/^\D*2(\d{2,})\./)?.[1];
-  const toMinor = toLine.split('.')[1];
-
-  if (!fromMinor || fromMinor === toMinor) {
-    return null;
-  }
-
-  const delta = Number(toMinor) - Number(fromMinor);
-
-  return {
-    from: { ...shell },
-    to:   {
-      ...shell,
-      supportedShell:   shiftShellRange(shell.supportedShell, delta),
-      ...shell.supportedRancher ? { supportedRancher: shiftRancherRange(shell.supportedRancher, delta) } : {}
     }
   };
 }

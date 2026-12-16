@@ -1,20 +1,37 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 // Unit tests for release-line-bodies.js, which builds the tracking issue and pull request bodies
 // for a branch cut out of the repo's own templates. The point of these is that the bodies follow
 // `.github/pull_request_template.md` and `.github/ISSUE_TEMPLATE/feature_request.md` rather than
 // a copy living in the workflow, so they are checked against the real templates.
-const {
+import {
   stripFrontmatter, fillSections, tickChecklist, prBody, issueBody
-} = require('../release-line-bodies');
+} from '../release-line-bodies';
 
 const PLAN = {
   cut: {
     line:          '2.17',
     branch:        'release-2.17',
     releaseBranch: { shellVersion: '217.0.0', creatorsVersion: '217.0.0' },
-    master:        { line: '2.18', shellVersion: '218.0.0-rc.1', creatorsVersion: '218.0.0-rc.1' }
+    master:        {
+      line: '2.18', shellVersion: '218.0.0-rc.1', creatorsVersion: '218.0.0-rc.1'
+    }
   },
   eol: []
+};
+
+// A real plan carries the roll of master's shell block. It is the one part of the master pull
+// request a reviewer is told to read rather than scan, so it has its own fixture.
+const PLAN_WITH_ROLL = {
+  ...PLAN,
+  cut: {
+    ...PLAN.cut,
+    master: {
+      ...PLAN.cut.master,
+      shellBlock: {
+        from: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' },
+        to:   { supportedRancher: '>= 2.18.0-0', supportedShell: '>= 218.0.0 < 221.0.0' }
+      }
+    }
+  }
 };
 
 describe('fx: stripFrontmatter', () => {
@@ -62,8 +79,38 @@ describe('fx: tickChecklist', () => {
 });
 
 describe('fx: prBody', () => {
-  it('fills the template\'s own "Fixes #" placeholder, which the Linked Issue check looks for', () => {
-    expect(prBody(PLAN, '4242', 'master', [])).toContain('Fixes #4242');
+  it('closes the tracking issue from the release-branch side, which cannot merge into the default branch', () => {
+    expect(prBody(PLAN, '4242', 'release-branch', [])).toContain('Fixes #4242');
+  });
+
+  it('only references the issue from the master side, so merging it does not close it early', () => {
+    // The master pull request merges into the default branch, so "Fixes #" would close the
+    // tracking issue with the tag push, the `latest` check and sign-off still outstanding.
+    const body = prBody(PLAN, '4242', 'master', []);
+
+    expect(body).toContain('Part of #4242');
+    expect(body).not.toContain('Fixes #4242');
+  });
+
+  it('leaves no bare "Fixes #" placeholder behind on either side', () => {
+    ['master', 'release-branch'].forEach((side) => expect(prBody(PLAN, '4242', side, [])).not.toMatch(/^Fixes #\s*$/m));
+  });
+
+  describe('the shell block roll, which is the part of the master pull request to read carefully', () => {
+    it('quotes both ranges before and after', () => {
+      const body = prBody(PLAN_WITH_ROLL, '1', 'master', []);
+
+      expect(body).toContain('`>= 217.0.0 < 220.0.0` → `>= 218.0.0 < 221.0.0`');
+      expect(body).toContain('`>= 2.17.0-0` → `>= 2.18.0-0`');
+    });
+
+    it('says nothing when the plan found no roll to make', () => {
+      expect(prBody(PLAN, '1', 'master', [])).not.toContain("master's `shell` block rolled on to");
+    });
+
+    it('leaves it out of the release-branch side, which does not touch the metadata', () => {
+      expect(prBody(PLAN_WITH_ROLL, '1', 'release-branch', [])).not.toContain("master's `shell` block rolled on to");
+    });
   });
 
   it('keeps the template\'s headings, so the Description check still recognises it', () => {
@@ -127,6 +174,23 @@ describe('fx: issueBody', () => {
 
     expect(merges).toBeGreaterThan(-1);
     expect(publish).toBeGreaterThan(merges);
+  });
+
+  it('puts the master pull request first, because the nightlies fail until it is in', () => {
+    const body = issueBody(PLAN);
+
+    expect(body.indexOf('Review and merge the `master` pull request'))
+      .toBeLessThan(body.indexOf('Review and merge the `release-2.17` pull request'));
+  });
+
+  it('warns that the nightly tag check fails until the master pull request merges', () => {
+    // Otherwise the first red nightly after a cut looks like a fault rather than the expected
+    // state of master carrying 2.17 versions while release-2.17 exists.
+    expect(issueBody(PLAN)).toContain('nightly Shell and creators publish dry runs fail their tag check');
+  });
+
+  it('says the automation only covers the shell and extension side of the cut', () => {
+    expect(issueBody(PLAN)).toContain('Shell and extension side');
   });
 
   it('leaves its checklist unticked, because those steps need a person', () => {

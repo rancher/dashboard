@@ -7,7 +7,7 @@
 // public registry, and there is no transactional undo — only running it again with an empty
 // message. So everything here is about refusing to run unless the target is unambiguous.
 //
-// Five refusals, in order of how much damage they prevent:
+// Six refusals, in order of how much damage they prevent:
 //
 //   1. The line must be 2.17 or later. 2.16 and earlier ship a 3.x Shell shared across every
 //      pre-scheme line, so no range names one of them alone. There is no override for this.
@@ -16,7 +16,9 @@
 //      when it matches nothing, and silently doing nothing is worse than saying so.
 //   4. Every matched version must belong to this line. A belt-and-braces read of what the
 //      registry actually resolved, rather than trusting the range.
-//   5. `latest` must not resolve into the range. Deprecating whatever is currently GA would warn
+//   5. `latest` must be readable at all. Not knowing whether a line is still GA is a reason to
+//      stop, not a check that passed by default.
+//   6. `latest` must not resolve into the range. Deprecating whatever is currently GA would warn
 //      every single install.
 //
 // Note on prereleases: `npm deprecate` matches with `includePrerelease`, so `217.x` also covers

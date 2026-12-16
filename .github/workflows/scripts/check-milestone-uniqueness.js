@@ -11,6 +11,12 @@
 // Rolling master's milestone is part of the same manual edit that appends the new line, so this
 // check exists to make forgetting it loud rather than discovered weeks later.
 //
+// Every entry is checked, including a patch branch such as `release-2.17.1` if one is ever
+// given an entry. That is deliberate rather than an oversight: a patch branch sharing its
+// line's milestone is exactly the ambiguity this check exists to catch, because /backport has
+// to resolve a milestone to one branch. Elsewhere in the release tooling patch branches are
+// filtered out, since they are not release lines and carry no versioning of their own.
+//
 // Usage:
 //   check-milestone-uniqueness.js [path to branches-metadata.json]
 

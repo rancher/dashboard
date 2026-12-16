@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 // Unit tests for release-line-actions.js, which turns an edit to branches-metadata.json into the
 // list of things that edit obliges the repo to do. Editing the file is manual; this decides what
 // follows from it.
-const {
+import {
   majorForLine, lineForBranch, lineForMilestone, isSchemeLine, detectCut, detectEol, plan
-} = require('../release-line-actions');
+} from '../release-line-actions';
 
 // A line on the new scheme carries its own 2NN major in supportedShell
 const schemeShell = (major: number) => ({ shell: { supportedRancher: '>= 2.17.0-0', supportedShell: `>= ${ major }.0.0 < ${ major + 3 }.0.0` } });
@@ -40,7 +39,12 @@ describe('helpers', () => {
     expect(lineForBranch(branch)).toStrictEqual(expected);
   });
 
-  it.each([['master'], ['release-3.0'], ['release-216'], ['gh-pages']])('lineForBranch rejects %p', (branch) => {
+  it.each([
+    ['master'], ['release-3.0'], ['release-216'], ['gh-pages'],
+    // Patch branches are not release lines and carry no versioning of their own. The repo is
+    // full of them and publish-shell.sh mistook them for lines (#20108), so the shape matters.
+    ['release-2.17.1'], ['release-2.7.patch1'], ['release-2.6.3-patch1'],
+  ])('lineForBranch rejects %p', (branch) => {
     expect(lineForBranch(branch)).toBeNull();
   });
 
@@ -106,10 +110,64 @@ describe('fx: detectCut', () => {
     });
   });
 
+  describe('a cut split across two changes, where the entry merged without the roll', () => {
+    // The first change refuses, but it has merged by then, so on the second the entry is no
+    // longer new. Master's milestone rolling off a line that already has an entry is the roll
+    // catching up, and has to be recognised as the same cut.
+    const entryOnly = metadata({
+      master: masterOn('v2.17.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.16': { ...eolFlag(false) }
+    });
+    const rollLater = metadata({
+      master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.16': { ...eolFlag(false) }
+    });
+
+    it('still refuses the first change, which leaves two branches on one milestone', () => {
+      expect(() => detectCut(before, entryOnly)).toThrow('still claims 2.17');
+    });
+
+    it('points at the later roll as the fix, rather than a hand-run', () => {
+      expect(() => detectCut(before, entryOnly)).toThrow('rolling the milestone in a later change is picked up as the same cut');
+    });
+
+    it('picks the cut up when the roll lands', () => {
+      expect(detectCut(entryOnly, rollLater)?.branch).toStrictEqual('release-2.17');
+    });
+
+    it('plans exactly what the single-change cut would have', () => {
+      const after = metadata({
+        master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.16': { ...eolFlag(false) }
+      });
+
+      expect(detectCut(entryOnly, rollLater)).toStrictEqual(detectCut(before, after));
+    });
+
+    it('does not fire again on a later edit that leaves the milestone alone', () => {
+      const laterEdit = metadata({ ...rollLater.branches, 'release-2.16': { ...eolFlag(true) } });
+
+      expect(detectCut(rollLater, laterEdit)).toBeNull();
+    });
+
+    it('does nothing when the milestone rolls off a line that has no entry', () => {
+      // Master moved on but nobody added the branch, so there is no shell block to read and
+      // nothing to prepare. Not a cut, and not an error either.
+      const noEntry = metadata({ master: masterOn('v2.17.0') });
+      const rolled = metadata({ master: masterOn('v2.18.0') });
+
+      expect(detectCut(noEntry, rolled)).toBeNull();
+    });
+
+    it('refuses when the roll catches up to an entry with no shell block', () => {
+      const noBlock = metadata({ master: masterOn('v2.17.0'), 'release-2.17': { ...eolFlag(false) } });
+      const rolled = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false) } });
+
+      expect(() => detectCut(noBlock, rolled)).toThrow('supportedShell starts at 217.0.0');
+    });
+  });
+
   describe('the shell block roll it describes', () => {
     it('shifts by the number of lines moved, keeping the support window', () => {
       const after = metadata({
-        master: { ...masterOn('v2.20.0'), shell: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' } },
+        master:         { ...masterOn('v2.20.0'), shell: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' } },
         'release-2.17': { ...eolFlag(false), ...schemeShell(217) }
       });
 
@@ -125,18 +183,53 @@ describe('fx: detectCut', () => {
       ['a block already on the target line', { shell: { supportedShell: '>= 218.0.0 < 221.0.0' } }],
       ['a pre-scheme block', { shell: { supportedShell: '>= 3.0.0 < 4.0.0' } }],
     ])('says nothing for %s', (_label, masterExtra) => {
-      const after = metadata({
-        master: { ...masterOn('v2.18.0'), ...masterExtra }, 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }
-      });
+      const after = metadata({ master: { ...masterOn('v2.18.0'), ...masterExtra }, 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
 
       expect(detectCut(before, after).master.shellBlock).toBeNull();
     });
   });
 
   it('cuts the release branch already stable, because the release candidates happened on master', () => {
-    const after = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false) } });
+    const after = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
 
     expect(detectCut(before, after).releaseBranch.shellVersion).not.toContain('-rc');
+  });
+
+  it('ignores a patch branch entry, which is not a release line', () => {
+    const after = metadata({ ...before.branches, 'release-2.16.1': { ...eolFlag(false) } });
+
+    expect(detectCut(before, after)).toBeNull();
+  });
+
+  it('refuses a new entry with no shell block, which half publishes the line', () => {
+    // Shell resolves its version from package.json and publishes; the creators generator
+    // resolves the line through this block and refuses, after Shell has already reached npm.
+    const after = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false) } });
+
+    expect(() => detectCut(before, after)).toThrow('carry a shell block whose supportedShell starts at 217.0.0');
+  });
+
+  it('refuses a new entry whose shell block describes a different line', () => {
+    const after = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(218) } });
+
+    expect(() => detectCut(before, after)).toThrow('supportedShell starts at 217.0.0');
+  });
+
+  it('refuses an older line being added back, which is not a cut', () => {
+    // Removed by mistake, or brought back for a hotfix. Without this the release pull request
+    // would set release-2.15's Shell to 215.0.0, when 2.15 ships a 3.x one.
+    const masterOn217 = metadata({ master: masterOn('v2.17.0') });
+    const after = metadata({ master: masterOn('v2.18.0'), 'release-2.15': { ...eolFlag(false), ...schemeShell(215) } });
+
+    expect(() => detectCut(masterOn217, after)).toThrow('master was building 2.17');
+  });
+
+  it('refuses a current line being added back once master has moved past it', () => {
+    // The 2.17 floor does not catch this one — the entry looks entirely valid on its own.
+    const masterOn219 = metadata({ master: masterOn('v2.19.0') });
+    const after = metadata({ master: masterOn('v2.20.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
+
+    expect(() => detectCut(masterOn219, after)).toThrow('master was building 2.19');
   });
 
   it('refuses when the milestone was not rolled, since /backport would resolve to two branches', () => {
@@ -171,7 +264,9 @@ describe('fx: detectEol', () => {
     const before = metadata({ 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
     const after = metadata({ 'release-2.17': { ...eolFlag(true), ...schemeShell(217) } });
 
-    expect(detectEol(before, after)).toStrictEqual([{ line: '2.17', branch: 'release-2.17', deprecateRange: '217.x' }]);
+    expect(detectEol(before, after)).toStrictEqual([{
+      line: '2.17', branch: 'release-2.17', deprecateRange: '217.x'
+    }]);
   });
 
   it('skips a pre-scheme line, whose npm versions are shared with every other pre-scheme line', () => {
@@ -198,12 +293,15 @@ describe('fx: detectEol', () => {
   it.each([
     // the optional chaining in isEol is load-bearing: branches-metadata.json has entries with
     // no milestone block at all, and a missing flag is not a retirement
-    ['no milestone block', {}],
-    ['a milestone with no eol flag', { milestone: { version: 'v2.17.0' } }],
-    ['eol at the old branch level, which nothing reads now', { eol: true, milestone: { version: 'v2.17.0' } }],
-  ])('does not retire a line with %s', (_label, entry) => {
-    const before = metadata({ 'release-2.17': { ...entry, ...schemeShell(217) } });
-    const after = metadata({ 'release-2.17': { ...entry, ...schemeShell(217) } });
+    ['no milestone block', {}, {}],
+    ['a milestone with no eol flag', { milestone: { version: 'v2.17.0' } }, { milestone: { version: 'v2.17.0' } }],
+    // This one needs `before` live and `after` carrying the stray flag. With the same entry on
+    // both sides detectEol skips on wasEol whatever isEol reads, so widening isEol back to the
+    // branch level would not fail it — and that is the regression the case exists to catch.
+    ['eol at the old branch level, which nothing reads now', { ...eolFlag(false) }, { eol: true, ...eolFlag(false) }],
+  ])('does not retire a line with %s', (_label, beforeEntry, afterEntry) => {
+    const before = metadata({ 'release-2.17': { ...beforeEntry, ...schemeShell(217) } });
+    const after = metadata({ 'release-2.17': { ...afterEntry, ...schemeShell(217) } });
 
     expect(detectEol(before, after)).toStrictEqual([]);
   });
@@ -231,6 +329,8 @@ describe('fx: plan', () => {
     const result = plan(before, after);
 
     expect(result.cut.line).toStrictEqual('2.19');
-    expect(result.eol).toStrictEqual([{ line: '2.17', branch: 'release-2.17', deprecateRange: '217.x' }]);
+    expect(result.eol).toStrictEqual([{
+      line: '2.17', branch: 'release-2.17', deprecateRange: '217.x'
+    }]);
   });
 });
