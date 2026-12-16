@@ -81,30 +81,32 @@ From this point, you can run Dashboard in another terminal and make changes to e
 
 ### Rancher Desktop & other projects
 
-Locally developing and testing component changes in projects outside of Rancher Dashboard requires that you manually link via [npm-link](https://docs.npmjs.com/cli/v8/commands/npm-link) or [yarn-link](https://classic.yarnpkg.com/lang/en/docs/cli/link/). 
-
-First, you will need to run `npm link` or `yarn link` in the `@rancher/components` project
+Locally developing and testing component changes in projects outside of Rancher Dashboard requires that you manually link via [yarn link](https://yarnpkg.com/cli/link) or [npm link](https://docs.npmjs.com/cli/v8/commands/npm-link).
 
 #### yarn
 
-```
-$ cd pkg/rancher-components
+From any project that has a `@rancher/components` dependency, link to the `pkg/rancher-components` folder of the Dashboard repository:
 
-~/Development/rancher-dashboard/pkg/rancher-components
-
-$ yarn link
-yarn link v1.22.19
-success Registered "@rancher/components".
-info You can now run `yarn link "@rancher/components"` in the projects where you want to use this package and it will be used instead.
-Done in 0.04s.
 ```
+$ cd ~/Development/rancher-desktop
+
+$ yarn link ~/Development/rancher-dashboard/pkg/rancher-components
+```
+
+`yarn link` records the link as a `portal:` entry in the `resolutions` field of the project's `package.json` and updates `yarn.lock`. Do not commit these changes. To remove the link, run:
+
+```
+$ yarn unlink ~/Development/rancher-dashboard/pkg/rancher-components
+```
+
+These are Yarn 4 commands. In a Yarn 1 project, run `yarn link` in `pkg/rancher-components` first, then `yarn link "@rancher/components"` in your project.
 
 #### npm
 
-```
-$ cd pkg/rancher-components
+First, run `npm link` in the `@rancher/components` project:
 
-~/Development/rancher-dashboard/pkg/rancher-components
+```
+$ cd ~/Development/rancher-dashboard/pkg/rancher-components
 
 $ npm link
 
@@ -113,27 +115,10 @@ up to date, audited 3 packages in 763ms
 found 0 vulnerabilities
 ```
 
-Next, complete the link in any project that has a `@rancher/components` dependency
-
-#### yarn
+Next, complete the link in any project that has a `@rancher/components` dependency:
 
 ```
 $ cd ~/Development/rancher-desktop
-
-~/Development/rancher-desktop
-
-$ yarn link "@rancher/components"
-yarn link v1.22.19
-success Using linked package for "@rancher/components".
-Done in 0.04s.
-```
-
-#### npm
-
-```
-$ pushd ~/Development/rancher-desktop
-
-~/Development/rancher-desktop
 
 $ npm link "@rancher/components"
 

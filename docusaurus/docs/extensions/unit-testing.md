@@ -248,19 +248,30 @@ yarn test:ci pkg/my-app/composables/__tests__/useGreeting.test.ts
 Create `.github/workflows/unit-tests.yml` to run tests automatically on every pull request:
 
 ```yaml
-name: Unit Tests
+name: Extension Unit Tests
 
 on:
   push:
     branches:
       - main
+      - master
   pull_request:
+
+defaults:
+  run:
+    shell: bash
+    working-directory: ./
 
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # Corepack must be enabled before setup-node: `cache: yarn` resolves the cache
+      # directory by shelling out to `yarn --version`
+      - name: Enable Corepack
+        run: corepack enable
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -269,7 +280,7 @@ jobs:
           cache: 'yarn'
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: yarn install --immutable
 
       - name: Run unit tests
         run: yarn test:ci

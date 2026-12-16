@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "yarn@4.18.1",
   "scripts": {
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
@@ -38,6 +39,7 @@
     "braces": "3.0.3",
     "decode-uri-component": "0.5.1",
     "webpack-dev-middleware": "7.4.6",
-    "**/@vue/language-core/minimatch": "11.0.10"
+    "@vue/language-core/minimatch": "11.0.10",
+    "tar": "8.0.2"
   }
 }
