@@ -69,6 +69,11 @@ const onCloseMousedown = (event: MouseEvent) => {
 
     // Figma Rancher-DS, Multiple choice token (1819:6952). The padding is the
     // design's less the 1px border.
+    // Without a size, the label adds no box, so the tag lays out its content as before
+    .rc-tag-label {
+        display: contents;
+    }
+
     &.rc-tag-small, &.rc-tag-medium, &.rc-tag-large {
         box-sizing: border-box;
         max-width: 100%;
@@ -80,6 +85,7 @@ const onCloseMousedown = (event: MouseEvent) => {
         line-height: 1.4;
 
         .rc-tag-label {
+            display: block;
             overflow: hidden;
             min-width: 0;
             white-space: nowrap;
