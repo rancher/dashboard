@@ -384,6 +384,7 @@ const onBlur = (event: FocusEvent) => {
 };
 
 const clear = () => {
+  hide();
   model.value = props.multiple ? [] : null;
   emit('clear');
   // The Clear button goes away once the value is empty
@@ -521,6 +522,7 @@ defineExpose<RcSelectExpose>({
             icon="close"
             :label="t('component.rcSelect.clear')"
             :size="props.size"
+            @mousedown.prevent
             @click="clear"
           />
           <rc-icon

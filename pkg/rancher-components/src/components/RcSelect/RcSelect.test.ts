@@ -724,4 +724,26 @@ describe('component: RcSelect', () => {
       expect(wrapper.find('.rc-select-chevron').classes('rc-select-chevron-open')).toStrictEqual(opened);
     });
   });
+
+  describe('clear with the mouse', () => {
+    it('keeps the focus on the field while the mouse presses Clear', () => {
+      mountSelect({ modelValue: 'apple', clearable: true });
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+      wrapper.find('.rc-input-action').element.dispatchEvent(press);
+
+      // jsdom doesn't move focus on mousedown: preventing it is what keeps focus in a browser
+      expect(press.defaultPrevented).toStrictEqual(true);
+    });
+
+    it('clears without choosing the active option when the list is open', async() => {
+      mountSelect({ modelValue: 'apple', clearable: true });
+      await openList();
+      await combobox().trigger('keydown', { key: 'ArrowDown' });
+
+      await wrapper.find('.rc-input-action').trigger('click');
+
+      expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([[[null]], 'false']);
+    });
+  });
 });
