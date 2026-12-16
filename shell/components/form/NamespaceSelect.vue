@@ -225,7 +225,8 @@ const namespaceSelectOptions = computed<SelectOption[]>(() => {
     },
     ...sorted,
     {
-      label: 'divider', kind: 'divider', disabled: true
+      // LabeledSelect keys options by label, and LabeledSelectWithCreate adds its own 'divider'
+      label: 'namespace-select-other-divider', kind: 'divider', disabled: true
     },
     ...otherPart
   ];
