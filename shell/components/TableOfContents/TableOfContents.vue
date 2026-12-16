@@ -1,4 +1,5 @@
 <script setup>
+import { useId } from 'vue';
 import RcIcon from '@components/RcIcon/RcIcon.vue';
 
 const props = defineProps({
@@ -8,6 +9,8 @@ const props = defineProps({
   }
 });
 
+const titleId = useId();
+
 const handleScrollTo = (entry, event) => {
   entry?.scrollTo?.();
   event?.currentTarget?.blur?.();
@@ -16,8 +19,12 @@ const handleScrollTo = (entry, event) => {
 
 <template>
   <div class="toc-root">
-    <div class="toc-container">
+    <nav
+      class="toc-container"
+      :aria-labelledby="titleId"
+    >
       <div
+        :id="titleId"
         class="toc-title"
         data-testid="toc-title"
       >
@@ -75,7 +82,7 @@ const handleScrollTo = (entry, event) => {
           </template>
         </li>
       </ul>
-    </div>
+    </nav>
   </div>
 </template>
 
@@ -90,7 +97,7 @@ const handleScrollTo = (entry, event) => {
     margin-bottom: var(--gap);
   }
 
-  // Looks like an H4 without being a heading: it labels the list, it does not start a section of the page
+  // Looks like an H4 without being a heading: it names the navigation, it does not start a section of the page
   .toc-title {
     color: var(--body-text);
     font-family: var(--title-font-family, unset);
