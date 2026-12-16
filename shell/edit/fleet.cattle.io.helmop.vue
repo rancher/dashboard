@@ -31,7 +31,7 @@ import { HARVESTER_CONTAINER } from '@shell/store/features';
 import { EDITOR_MODES } from '@shell/components/YamlEditor';
 import { Banner } from '@components/Banner';
 import HelmOpSourceSection from '@shell/components/fleet/HelmOpSourceSection.vue';
-import HelmOpTargetSection from '@shell/components/fleet/HelmOpTargetSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
 import HelmOpAppCoConfigTab from '@shell/components/fleet/HelmOpAppCoConfigTab.vue';
 
@@ -71,7 +71,7 @@ export default {
     Banner,
     NameNsDescription,
     HelmOpSourceSection,
-    HelmOpTargetSection,
+    FleetTargetSection,
     HelmOpAdvancedSection,
     HelmOpAppCoConfigTab,
   },
@@ -937,13 +937,14 @@ export default {
           @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
         />
 
-        <HelmOpTargetSection
+        <FleetTargetSection
+          :title="t('fleet.helmOp.target.label')"
           :value="value"
           :real-mode="realMode"
           :targets-created="targetsCreated"
           data-testid="helmop-target-section"
           @update:targets="updateTargets"
-          @targets-created="targetsCreated=$event"
+          @created="targetsCreated=$event"
         />
 
         <HelmOpAdvancedSection

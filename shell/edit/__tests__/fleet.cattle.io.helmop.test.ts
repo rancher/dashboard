@@ -7,6 +7,7 @@ import FleetConfigMapSelector from '@shell/components/fleet/FleetConfigMapSelect
 import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
 import CruResource from '@shell/components/CruResource';
 import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import HelmOpAppCoConfigTab from '@shell/components/fleet/HelmOpAppCoConfigTab.vue';
 import { createStore } from 'vuex';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
@@ -100,7 +101,7 @@ const initHelmOp = (props: any, options = {}) => {
     global: {
       mocks,
       // Deploy To reads the matching clusters from the store, which these tests don't load; the App Collection page has its own tests
-      stubs: { HelmOpTargetSection: true, HelmOpAppCoConfigTab: true },
+      stubs: { FleetTargetSection: true, HelmOpAppCoConfigTab: true },
     },
   };
 };
@@ -124,6 +125,7 @@ describe('view: fleet.cattle.io.helmop, one page - should', () => {
     expect(cru.props('showToc')).toBe(true);
     expect(wrapper.find('[data-testid="helmop-source-section"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="helmop-target-section"]').exists()).toBe(true);
+    expect(wrapper.findComponent(FleetTargetSection).props('title')).toContain('fleet.helmOp.target.label');
     expect(wrapper.find('[data-testid="helmop-advanced"]').exists()).toBe(true);
   });
 
@@ -226,7 +228,7 @@ describe('onCancel', () => {
     const wrapper = mount(HelmOpComponent, {
       ...initHelmOp({ mode: _CREATE, realMode: _CREATE }),
       computed: { ...HelmOpComponent.computed, isSuseAppCollection: () => true },
-      global:   { mocks: appCoMocks, stubs: { HelmOpTargetSection: true, HelmOpAppCoConfigTab: true } },
+      global:   { mocks: appCoMocks, stubs: { FleetTargetSection: true, HelmOpAppCoConfigTab: true } },
     });
 
     wrapper.vm.onCancel();
@@ -267,7 +269,7 @@ describe('onCancel', () => {
     const wrapper = mount(HelmOpComponent, {
       ...initHelmOp({ mode: _CREATE, realMode: _CREATE }),
       computed: { ...HelmOpComponent.computed, isSuseAppCollection: () => true },
-      global:   { mocks: appCoMocks, stubs: { HelmOpTargetSection: true, HelmOpAppCoConfigTab: true } },
+      global:   { mocks: appCoMocks, stubs: { FleetTargetSection: true, HelmOpAppCoConfigTab: true } },
     });
 
     wrapper.vm.onCancel();

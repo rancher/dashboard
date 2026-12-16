@@ -6,7 +6,7 @@ import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import GitRepo from '@shell/models/fleet.cattle.io.gitrepo';
 import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
 import GitRepoAdvancedSection from '@shell/components/fleet/GitRepoAdvancedSection.vue';
-import GitRepoTargetSection from '@shell/components/fleet/GitRepoTargetSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 import { sortBy } from '@shell/utils/sort';
 import { existsInNamespace, retargetToWorkspaceFromStore } from '@shell/utils/fleet-workspace';
@@ -47,7 +47,7 @@ const createStore = (workspace = 'fleet-default') => ({
 const mountGitRepo = ({
   mode = _CREATE, realMode = mode, spec = {}, namespace = 'fleet-default', store = createStore(),
   stubs = {
-    GitRepoSourceSection: true, GitRepoTargetSection: true, GitRepoAdvancedSection: true
+    GitRepoSourceSection: true, FleetTargetSection: true, GitRepoAdvancedSection: true
   }
 }: any = {}) => {
   const value = reactive(new GitRepo({
@@ -289,14 +289,14 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
       await wrapper.vm.$nextTick();
 
       expect(wrapper.find('[data-testid="gitrepo-moving-workspace"]').exists()).toBe(true);
-      expect(wrapper.findComponent(GitRepoTargetSection).exists()).toBe(false);
+      expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(false);
 
       settle(true);
       await (wrapper.vm as any).workspaceChange;
       await flushPromises();
 
       expect(wrapper.find('[data-testid="gitrepo-moving-workspace"]').exists()).toBe(false);
-      expect(wrapper.findComponent(GitRepoTargetSection).exists()).toBe(true);
+      expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(true);
     });
 
     it('keeps the Advanced section open when the sections come back', async() => {
@@ -374,7 +374,7 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
     await wrapper.vm.$nextTick();
     await flushPromises();
 
-    expect(wrapper.findComponent(GitRepoTargetSection).exists()).toBe(true);
+    expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(true);
 
     const [first] = sortBy((wrapper.vm as any)[BEFORE_SAVE_HOOKS], ['priority', 'name']);
 

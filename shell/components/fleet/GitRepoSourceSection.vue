@@ -86,15 +86,19 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits([
-  'update:ref',
-  'update:paths',
-  'touched',
-  'update:auth',
-  'update:cached-auth',
-  'update:tls-mode',
-  'update:ca-bundle',
-]);
+// What the auth picker reports: a secret it picked, by name or by namespace and name, or nothing for none or a new one
+type AuthValue = string | { namespace: string; name: string } | null;
+
+// eslint-disable-next-line func-call-spacing
+const emit = defineEmits<{
+  (e: 'update:ref', value: { selected: string; text: string }): void;
+  (e: 'update:paths', value: { paths: string[]; bundles: Subpath[] }): void;
+  (e: 'touched', value: Record<string, number>): void;
+  (e: 'update:auth', value: { value: AuthValue; key: 'clientSecretName' }): void;
+  (e: 'update:cached-auth', value: { value: Record<string, string>; key: 'clientSecretName' }): void;
+  (e: 'update:tls-mode', value: string): void;
+  (e: 'update:ca-bundle', value: string): void;
+}>();
 
 const store = useStore();
 const { t } = useI18n(store);
@@ -109,6 +113,7 @@ const refRules = computed<Validator[]>(() => [
     :title="t('fleet.gitRepo.repo.title')"
     mode="with-header"
     :type="SECTION_TYPE.PRIMARY"
+    :heading-level="2"
     :expandable="false"
     class="gitrepo-source-section"
   >
@@ -152,6 +157,7 @@ const refRules = computed<Validator[]>(() => [
         data-testid="gitrepo-githubdotcom-password-warning"
       />
       <SelectOrCreateAuthSecret
+        :top-margin="false"
         data-testid="gitrepo-git-auth"
         :value="value.spec.clientSecretName"
         :register-before-hook="registerBeforeHook"
@@ -204,6 +210,7 @@ const refRules = computed<Validator[]>(() => [
       :title="t('fleet.gitRepo.paths.title')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       data-testid="gitrepo-paths-section"
@@ -226,9 +233,5 @@ const refRules = computed<Validator[]>(() => [
   .gitrepo-source-section :deep() .input-container .in-input.labeled-select {
     min-width: 110px;
     width: 20%;
-  }
-  // The section already spaces its content; the spacing utilities are !important
-  .gitrepo-source-section :deep() .select-or-create-auth-secret > .mt-20:first-child {
-    margin-top: 0 !important;
   }
 </style>

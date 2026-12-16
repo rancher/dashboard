@@ -8,7 +8,7 @@ import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import HelmOp from '@shell/models/fleet.cattle.io.helmop';
 import HelmOpComponent from '@shell/edit/fleet.cattle.io.helmop.vue';
 import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
-import HelmOpTargetSection from '@shell/components/fleet/HelmOpTargetSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 import { sortBy } from '@shell/utils/sort';
 import { existsInNamespace, retargetToWorkspaceFromStore } from '@shell/utils/fleet-workspace';
@@ -53,7 +53,7 @@ const mountHelmOp = ({
   mode = _CREATE, spec = {}, annotations = {}, query = {}, namespace = 'fleet-default',
   stubs = {
     HelmOpSourceSection:   true,
-    HelmOpTargetSection:   true,
+    FleetTargetSection:    true,
     HelmOpAdvancedSection: true,
     HelmOpAppCoConfigTab:  true,
   }
@@ -353,14 +353,14 @@ describe('view: fleet.cattle.io.helmop - workspace', () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.find('[data-testid="helmop-moving-workspace"]').exists()).toBe(true);
-    expect(wrapper.findComponent(HelmOpTargetSection).exists()).toBe(false);
+    expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(false);
 
     settle(true);
     await wrapper.vm.workspaceChange;
     await flushPromises();
 
     expect(wrapper.find('[data-testid="helmop-moving-workspace"]').exists()).toBe(false);
-    expect(wrapper.findComponent(HelmOpTargetSection).exists()).toBe(true);
+    expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(true);
   });
 
   it('keeps the Advanced section open when the sections come back', async() => {
@@ -390,10 +390,10 @@ describe('view: fleet.cattle.io.helmop - workspace', () => {
       },
       stubs: {
         HelmOpSourceSection:         true,
-        HelmOpTargetSection:         true,
+        FleetTargetSection:          true,
         HelmOpAppCoConfigTab:        true,
         HelmOpAppCoResourcesSection: true,
-        HelmOpTargetOptionsSection:  true,
+        FleetTargetOptionsSection:   true,
         Labels:                      true,
         Checkbox:                    true,
         UnitInput:                   true,

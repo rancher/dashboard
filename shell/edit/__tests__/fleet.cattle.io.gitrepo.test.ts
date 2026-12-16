@@ -7,6 +7,7 @@ import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
 import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
 import { RcSection } from '@components/RcSection';
 import CruResource from '@shell/components/CruResource';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 import { BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 
@@ -79,7 +80,7 @@ const initGitRepo = (props: any, value?: any) => {
     global: {
       mocks,
       // Deploy To reads the matching clusters from the store, which these tests don't load
-      stubs: { GitRepoTargetSection: true },
+      stubs: { FleetTargetSection: true },
     },
   };
 };
@@ -104,6 +105,7 @@ describe('view: fleet.cattle.io.gitrepo, one page - should', () => {
     expect(cru.props('showToc')).toBe(true);
     expect(wrapper.find('[data-testid="gitrepo-source-section"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="gitrepo-target-section"]').exists()).toBe(true);
+    expect(wrapper.findComponent(FleetTargetSection).props('title')).toContain('fleet.gitRepo.target.label');
     expect(wrapper.find('[data-testid="gitrepo-advanced-section"]').exists()).toBe(true);
   });
 

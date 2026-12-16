@@ -51,7 +51,7 @@ export default {
       v-else
       class="compact-title"
     >
-      <h3>{{ t('fleet.clusterTargets.rules.matching.selectedClusters') }}</h3>
+      <h4>{{ t('fleet.clusterTargets.rules.matching.selectedClusters') }}</h4>
       <RcCounterBadge
         :count="clustersRenderList.length"
         type="inactive"
@@ -136,8 +136,10 @@ export default {
       align-items: center;
       gap: var(--gap);
 
-      h3 {
+      // Part of the Clusters section, with the H3 size
+      h4 {
         margin: 0;
+        font-size: 18px;
       }
     }
   }

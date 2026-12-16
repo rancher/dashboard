@@ -452,6 +452,7 @@ export default {
           :title="t('fleet.clusterTargets.clusters.title')"
           mode="with-header"
           type="secondary"
+          :heading-level="3"
           expandable
           data-testid="fleet-target-clusters-section"
         >

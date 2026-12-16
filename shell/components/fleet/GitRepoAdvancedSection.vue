@@ -10,6 +10,7 @@ import Labels from '@shell/components/form/Labels';
 import SelectOrCreateAuthSecret from '@shell/components/form/SelectOrCreateAuthSecret';
 import UnitInput from '@shell/components/form/UnitInput';
 import FleetOCIStorageSecret from '@shell/components/fleet/FleetOCIStorageSecret.vue';
+import FleetTargetOptionsSection from '@shell/components/fleet/FleetTargetOptionsSection.vue';
 
 interface GitRepoAdvancedValue {
   metadata: { namespace: string };
@@ -64,16 +65,20 @@ defineProps({
   }
 });
 
-const emit = defineEmits([
-  'update:expanded',
-  'oci-default',
-  'update:auth',
-  'update:cached-auth',
-  'update:correct-drift',
-  'update:polling-enabled',
-  'update:polling-interval',
-  'update:validate-polling-interval',
-]);
+// What the auth picker reports: a secret it picked, by name or by namespace and name, or nothing for none or a new one
+type AuthValue = string | { namespace: string; name: string } | null;
+
+// eslint-disable-next-line func-call-spacing
+const emit = defineEmits<{
+  (e: 'update:expanded', value: boolean): void;
+  (e: 'oci-default', value: string | undefined): void;
+  (e: 'update:auth', value: { value: AuthValue; key: 'helmSecretName' }): void;
+  (e: 'update:cached-auth', value: { value: Record<string, string>; key: 'helmSecretName' }): void;
+  (e: 'update:correct-drift', value: boolean): void;
+  (e: 'update:polling-enabled', value: boolean): void;
+  (e: 'update:polling-interval', value: number): void;
+  (e: 'update:validate-polling-interval'): void;
+}>();
 
 const store = useStore();
 const { t } = useI18n(store);
@@ -84,6 +89,7 @@ const { t } = useI18n(store);
     :title="t('fleet.gitRepo.advanced.title')"
     mode="with-header"
     :type="SECTION_TYPE.PRIMARY"
+    :heading-level="2"
     expandable
     :expanded="expanded"
     data-testid="gitrepo-advanced-section"
@@ -93,6 +99,7 @@ const { t } = useI18n(store);
       :title="t('fleet.gitRepo.resources.label')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       data-testid="gitrepo-resources-section"
@@ -120,36 +127,23 @@ const { t } = useI18n(store);
       :title="t('fleet.gitRepo.clusterDeployment.title')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       data-testid="gitrepo-cluster-deployment-section"
     >
-      <div class="row">
-        <div class="col span-6">
-          <LabeledInput
-            v-model:value="value.spec.serviceAccount"
-            :mode="mode"
-            label-key="fleet.gitRepo.serviceAccount.label"
-            placeholder-key="fleet.gitRepo.serviceAccount.placeholder"
-            data-testid="gitrepo-service-account"
-          />
-        </div>
-        <div class="col span-6">
-          <LabeledInput
-            v-model:value="value.spec.targetNamespace"
-            :mode="mode"
-            label-key="fleet.gitRepo.targetNamespace.label"
-            placeholder-key="fleet.gitRepo.targetNamespace.placeholder"
-            data-testid="gitrepo-target-namespace"
-          />
-        </div>
-      </div>
+      <FleetTargetOptionsSection
+        :value="value"
+        :mode="mode"
+        namespace-field="targetNamespace"
+      />
     </RcSection>
 
     <RcSection
       :title="t('fleet.gitRepo.polling.label')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       data-testid="gitrepo-polling-section"
@@ -199,12 +193,13 @@ const { t } = useI18n(store);
       :title="t('fleet.gitRepo.helm.title')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
-      class="gitrepo-helm-section"
       data-testid="gitrepo-helm-section"
     >
       <SelectOrCreateAuthSecret
+        :top-margin="false"
         data-testid="gitrepo-helm-auth"
         :value="value.spec.helmSecretName"
         :register-before-hook="registerBeforeHook"
@@ -241,6 +236,7 @@ const { t } = useI18n(store);
       :title="t('fleet.gitRepo.ociStorageSecret.title')"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       data-testid="gitrepo-oci-section"
@@ -262,6 +258,7 @@ const { t } = useI18n(store);
       :title="t('generic.labelsAndAnnotations', {}, true)"
       mode="with-header"
       :type="SECTION_TYPE.SECONDARY"
+      :heading-level="3"
       expandable
       :expanded="true"
       data-testid="gitrepo-labels-section"
@@ -277,10 +274,3 @@ const { t } = useI18n(store);
     </RcSection>
   </RcSection>
 </template>
-
-<style lang="scss" scoped>
-  // The section already spaces its content; the spacing utilities are !important
-  .gitrepo-helm-section :deep() .select-or-create-auth-secret > .mt-20:first-child {
-    margin-top: 0 !important;
-  }
-</style>

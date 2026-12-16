@@ -1,6 +1,7 @@
 import { shallowMount } from '@vue/test-utils';
 import HelmOpAppCoConfigTab from '@shell/components/fleet/HelmOpAppCoConfigTab.vue';
 import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import { _EDIT } from '@shell/config/query-params';
 
 describe('component: HelmOpAppCoConfigTab', () => {
@@ -93,5 +94,11 @@ describe('component: HelmOpAppCoConfigTab', () => {
 
       expect(advancedSection.props('lockedSecrets')).toStrictEqual([]);
     });
+  });
+
+  it('should title its targets section with the chart wording', () => {
+    const wrapper = mountWithSecrets([]);
+
+    expect(wrapper.findComponent(FleetTargetSection).props('title')).toContain('fleet.helmOp.target.title');
   });
 });
