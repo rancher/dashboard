@@ -509,29 +509,29 @@ defineExpose<RcSelectExpose>({
           name="value"
           v-bind="slotProps(false, disabled)"
         />
-        <span class="rc-select-end">
+        <!-- The whole area, gaps included, opens the list like the field, except Clear -->
+        <span
+          class="rc-select-end"
+          @mousedown.prevent
+          @click="onEndClick(disabled)"
+        >
           <span
             v-if="selected?.meta"
             class="rc-select-meta"
             aria-hidden="true"
-            @mousedown.prevent
-            @click="onEndClick(disabled)"
           >{{ selected.meta }}</span>
           <rc-input-action
             v-if="props.clearable && hasValue && !disabled"
             icon="close"
             :label="t('component.rcSelect.clear')"
             :size="props.size"
-            @mousedown.prevent
-            @click="clear"
+            @click.stop="clear"
           />
           <rc-icon
             type="chevron-down"
             size="inherit"
             class="rc-select-chevron"
             :class="{ 'rc-select-chevron-open': open && !disabled }"
-            @mousedown.prevent
-            @click="onEndClick(disabled)"
           />
         </span>
 
@@ -633,7 +633,12 @@ defineExpose<RcSelectExpose>({
   position: relative;
   display: flex;
   flex: none;
+  // Over the field's gap before it and padding after it, as the combobox covers the
+  // padding before it, so every point of the field opens the list
+  align-self: stretch;
   align-items: center;
+  margin: 0 calc(-1 * var(--rc-field-padding-x)) 0 calc(-1 * var(--rc-field-gap));
+  padding: 0 var(--rc-field-padding-x) 0 var(--rc-field-gap);
   gap: var(--rc-select-end-gap);
   cursor: pointer;
 

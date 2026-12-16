@@ -746,4 +746,31 @@ describe('component: RcSelect', () => {
       expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([[[null]], 'false']);
     });
   });
+
+  describe('end of the field', () => {
+    it('opens the list from the gap between Clear and the chevron', async() => {
+      mountSelect({ modelValue: 'apple', clearable: true });
+
+      await wrapper.find('.rc-select-end').trigger('click');
+
+      expect(combobox().attributes('aria-expanded')).toStrictEqual('true');
+    });
+
+    it('keeps the focus on the field when the mouse presses it', () => {
+      mountSelect({ modelValue: 'apple', clearable: true });
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+      wrapper.find('.rc-select-end').element.dispatchEvent(press);
+
+      expect(press.defaultPrevented).toStrictEqual(true);
+    });
+
+    it('clears without opening the list when Clear is clicked', async() => {
+      mountSelect({ modelValue: 'apple', clearable: true });
+
+      await wrapper.find('.rc-input-action').trigger('click');
+
+      expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([[[null]], 'false']);
+    });
+  });
 });
