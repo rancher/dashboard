@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { onBeforeUnmount, watch } from 'vue';
+
 /**
  * Positions a select's floating content below its field, using floating-vue
  * as a positioner only: the content draws its own box.
@@ -41,6 +43,10 @@ const emit = defineEmits<{
    * The content is in the document and positioned.
    */
   shown: [];
+  /**
+   * The content has finished fading out after `shown` turned false.
+   */
+  hidden: [];
 }>();
 
 const onUpdateShown = (shown: boolean) => {
@@ -48,6 +54,20 @@ const onUpdateShown = (shown: boolean) => {
     emit('hide');
   }
 };
+
+// floating-vue's fade lasts .15s; the slide below matches it
+const TRANSITION_MS = 150;
+let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(() => props.shown, (shown) => {
+  clearTimeout(hiddenTimer);
+
+  if (!shown) {
+    hiddenTimer = setTimeout(() => emit('hidden'), TRANSITION_MS);
+  }
+});
+
+onBeforeUnmount(() => clearTimeout(hiddenTimer));
 </script>
 
 <template>
@@ -94,6 +114,28 @@ const onUpdateShown = (shown: boolean) => {
 
   .v-popper__arrow-container {
     display: none;
+  }
+
+  // floating-vue fades the popper; the content also slides down from the field as it
+  // opens, and back up as it closes. The popper's own transform positions it.
+  .v-popper__wrapper {
+    transition: transform 150ms ease-out;
+  }
+
+  &.v-popper__popper--show-from .v-popper__wrapper,
+  &.v-popper__popper--hide-to .v-popper__wrapper {
+    transform: translateY(-4px);
+  }
+
+  &.v-popper__popper--hide-to .v-popper__wrapper {
+    transition-timing-function: ease-in;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .v-popper__wrapper {
+      transition: none;
+      transform: none !important;
+    }
   }
 }
 </style>

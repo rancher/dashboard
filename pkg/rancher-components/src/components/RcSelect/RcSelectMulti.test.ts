@@ -481,6 +481,26 @@ describe('component: RcSelectMulti', () => {
       expect([wrapper.find('button.rc-select-multi-more').attributes('aria-expanded'), document.activeElement]).toStrictEqual(['false', combobox().element]);
     });
 
+    it('keeps the popover in the document until it has faded out after closing', async() => {
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'] });
+      await flushPromises();
+      const more = wrapper.find('button.rc-select-multi-more');
+
+      await more.trigger('click');
+      await flushPromises();
+      const id = more.attributes('aria-controls') || '';
+
+      await more.trigger('click');
+      await flushPromises();
+      const whileFading = [more.attributes('aria-expanded'), !!document.getElementById(id)];
+
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await flushPromises();
+
+      expect([...whileFading, !!document.getElementById(id)]).toStrictEqual(['false', true, false]);
+    });
+
     describe('when the focus leaves the popover', () => {
       // Two values hidden, so the popover has two remove buttons
       const openMore = async() => {

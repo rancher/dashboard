@@ -97,6 +97,8 @@ const announceRemoved = async(label: string) => {
 };
 
 const moreOpen = ref(false);
+// Stays true after closing until the popover has faded out
+const moreMounted = ref(false);
 const moreButtonComponent = ref<InstanceType<typeof RcButton> | null>(null);
 // floating-vue anchors the popover to an element, not a component
 const moreButton = computed<HTMLElement | null>(() => moreButtonComponent.value?.$el ?? null);
@@ -117,6 +119,13 @@ const removeButtonsInMore = () => Array.from(moreList.value?.querySelectorAll<HT
 const toggleMore = (closeList: () => void) => {
   closeList();
   moreOpen.value = !moreOpen.value;
+  moreMounted.value ||= moreOpen.value;
+};
+
+const onMoreHidden = () => {
+  if (!moreOpen.value) {
+    moreMounted.value = false;
+  }
 };
 
 /**
@@ -385,15 +394,17 @@ defineExpose<RcSelectExpose>({
           aria-live="polite"
         >{{ removedLabel ? t('component.rcSelectMulti.removed', { label: removedLabel }) : '' }}</span>
 
-        <!-- Mounted on opening: floating-vue reads the reference node once, when it mounts -->
+        <!-- Mounted on opening, as floating-vue reads the reference node once, when it
+             mounts. Unmounted once it has faded out after closing. -->
         <rc-select-popper
-          v-if="moreOpen && hiddenTokens.length"
-          :shown="true"
+          v-if="moreMounted && hiddenTokens.length"
+          :shown="moreOpen"
           :reference-node="() => moreButton"
           :auto-size="false"
           auto-hide
           @hide="closeMore()"
           @shown="onMoreShown"
+          @hidden="onMoreHidden"
         >
           <ul
             :id="moreId"
