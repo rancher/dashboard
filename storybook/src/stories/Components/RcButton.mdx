@@ -23,6 +23,16 @@ Each variant in its disabled state. All variants share the same muted colors whe
 
 <Canvas of={RcButtonStories.DisabledVariants} />
 
+## Type
+
+RcButton renders `type="button"`, so pressing it inside a `<form>` doesn't submit the form. For a form's submit button, pass `type="submit"`:
+
+```html
+<rc-button variant="primary" type="submit">Save</rc-button>
+```
+
+A button rendered as a link (`to` or `href`) has no `type`.
+
 ## As Router Link
 
 When the `to` prop is provided, RcButton renders as an `<a>` tag (via Vue Router's `<RouterLink>`) instead of a `<button>`.

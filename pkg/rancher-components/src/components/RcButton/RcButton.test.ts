@@ -346,4 +346,41 @@ describe('rcButton.vue', () => {
       expect(link.classes()).toContain('variant-secondary');
     });
   });
+
+  describe('type', () => {
+    it.each([
+      ['button by default', {}, 'button'],
+      ['the type the caller gives', { type: 'submit' }, 'submit'],
+    ])('is %s', (_, attrs, expected) => {
+      const wrapper = mount(RcButton, { attrs });
+
+      expect(wrapper.find('button').attributes('type')).toStrictEqual(expected);
+    });
+
+    it('does not submit an enclosing form', () => {
+      const onSubmit = jest.fn((event: Event) => event.preventDefault());
+      const wrapper = mount({
+        components: { RcButton },
+        template:   '<form @submit="onSubmit"><RcButton>Expand</RcButton></form>',
+        setup:      () => ({ onSubmit }),
+      }, { attachTo: document.body });
+
+      wrapper.find('button').element.click();
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('sets no type on a link made with href', () => {
+      const wrapper = mount(RcButton, { props: { href: 'https://example.com' } });
+
+      expect(wrapper.attributes('type')).toBeUndefined();
+    });
+
+    it('sets no type on a link made with to', () => {
+      const wrapper = mount(RcButton, { props: { to: '/foo' }, global: { stubs: { RouterLink: RouterLinkStub } } });
+
+      expect(wrapper.attributes('type')).toBeUndefined();
+    });
+  });
 });
