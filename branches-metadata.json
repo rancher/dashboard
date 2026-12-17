@@ -37,8 +37,8 @@
     },
     "release-2.16": {
       "milestone": {
-        "version": "v2.16.1",
-        "codeFreeze": true,
+        "version": "v2.16.2",
+        "codeFreeze": false,
         "eol": false
       },
       "shell": {
@@ -72,8 +72,8 @@
     },
     "release-2.15": {
       "milestone": {
-        "version": "v2.15.5",
-        "codeFreeze": true,
+        "version": "v2.15.6",
+        "codeFreeze": false,
         "eol": false
       },
       "shell": {
@@ -82,6 +82,7 @@
       },
       "e2e": {
         "rancher-image": {
+          "registry": "stgregistry.suse.com",
           "namespace": "rancher",
           "name": "rancher",
           "tag": "v2.15-head"
@@ -106,8 +107,8 @@
     },
     "release-2.14": {
       "milestone": {
-        "version": "v2.14.9",
-        "codeFreeze": true,
+        "version": "v2.14.10",
+        "codeFreeze": false,
         "eol": false
       },
       "shell": {
@@ -130,8 +131,8 @@
     },
     "release-2.13": {
       "milestone": {
-        "version": "v2.13.13",
-        "codeFreeze": true,
+        "version": "v2.13.14",
+        "codeFreeze": false,
         "eol": false
       },
       "shell": {
@@ -154,8 +155,8 @@
     },
     "release-2.12": {
       "milestone": {
-        "version": "v2.12.17",
-        "codeFreeze": true,
+        "version": "v2.12.18",
+        "codeFreeze": false,
         "eol": false
       },
       "shell": {
