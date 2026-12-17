@@ -26,7 +26,9 @@ export {
 } from './components/RcInput';
 export { RcContentGroup } from './components/Layout';
 export { RcModal, useModal } from './components/RcModal';
+export { RcProgressBar } from './components/RcProgressBar';
 export { RcSection } from './components/RcSection';
+export { RcSegmentationBar } from './components/RcSegmentationBar';
 export { RcSeparator } from './components/RcSeparator';
 export { RcItemCard, RcItemCardAction } from './components/RcItemCard';
 export * from './components/RcCodeMirror';
