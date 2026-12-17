@@ -137,6 +137,30 @@ export const Wrap: Story = {
   }),
 };
 
+// Long enough to be cut off in a 280px field and in the "+N more" popover
+const NAMESPACES = [
+  'cattle-monitoring-system-prometheus-operator-webhook',
+  'cattle-system',
+  'kube-system',
+  'fleet-default-cluster-agent-bootstrap-registration-namespace',
+  'default',
+].map((value) => ({ label: value, value }));
+
+export const LongLabels: Story = {
+  render: () => ({
+    components: { RcSelectMulti },
+    setup() {
+      return { value: ref(NAMESPACES.map((option) => option.value)), options: NAMESPACES };
+    },
+    template: `
+      <div style="${ grid }">
+        <RcSelectMulti v-model="value" :options="options" label="One line" helper-text="Hover a cut-off token, or open +N more." />
+        <RcSelectMulti v-model="value" :options="options" label="Wrap" helper-text="Hover a cut-off token." wrap />
+        <RcSelectMulti v-model="value" :options="options" label="View" mode="view" />
+      </div>`,
+  }),
+};
+
 export const AllStates: Story = {
   render: () => ({
     components: { RcSelectMulti },
