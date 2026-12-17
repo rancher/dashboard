@@ -24,21 +24,17 @@
  *
  * Attributes other than `class` and `style` go to the combobox element.
  */
-import {
-  computed, ref, useAttrs, useSlots, watch
-} from 'vue';
+import { computed, ref, useSlots, watch } from 'vue';
 import RcField from '@components/RcField/RcField.vue';
-import { useFieldValidation } from '@components/RcField/useFieldValidation';
+import { FIELD_EMPTY_VALUE, useFieldControl } from '@components/RcField/useFieldControl';
 import RcIcon from '@components/RcIcon/RcIcon.vue';
-import RcInputAction from '@components/RcInput/RcInputAction.vue';
+import RcFieldAction from '@components/RcField/RcFieldAction.vue';
 import RcSelectListbox from './RcSelectListbox.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
 import { flattenOptions, PAGE_STEP, useListbox } from './useListbox';
 import type {
   RcSelectBaseExpose, RcSelectBaseProps, RcSelectOptionValue, RcSelectValue, RcSelectValueSlotProps
 } from './types';
-
-const EMPTY_VALUE = '—';
 
 // Above this many values the combobox reads a count instead of every label
 const SUMMARY_LIMIT = 5;
@@ -72,24 +68,9 @@ defineSlots<{
   value?:(props: RcSelectValueSlotProps) => unknown;
 }>();
 
-const attrs = useAttrs();
 const slots = useSlots();
 
-const controlAttrs = computed(() => {
-  const {
-    class: _class, style: _style, 'aria-describedby': _describedby, ...rest
-  } = attrs;
-
-  return rest;
-});
-
-const describedbyWith = (fieldDescribedby: string | undefined) => {
-  const ids = [fieldDescribedby, attrs['aria-describedby'] as string | undefined].filter(Boolean);
-
-  return ids.length ? ids.join(' ') : undefined;
-};
-
-const toValues = (value: RcSelectValue | RcSelectOptionValue[]) => {
+const toValues = (value: RcSelectValue | RcSelectOptionValue[] | undefined) => {
   if (Array.isArray(value)) {
     return value;
   }
@@ -122,30 +103,34 @@ const valueText = computed(() => (props.multiple || unmatchedSingle.value ? valu
 // With a `value` slot, only screen readers read the text, so a long list becomes a count
 const readsCount = computed(() => hasValueSlot.value && values.value.length > SUMMARY_LIMIT);
 
-const resettable = computed(() => {
-  if (props.resetValue === undefined) {
-    return false;
-  }
-  if (!props.multiple) {
-    return model.value !== props.resetValue;
-  }
-
-  const reset = new Set(toValues(props.resetValue));
-
-  return values.value.length !== reset.size || values.value.some((value) => !reset.has(value));
-});
-
-const validation = useFieldValidation({
-  name:              () => props.name,
-  value:             model,
-  validationMessage: () => props.validationMessage,
-  validationStatus:  () => props.validationStatus,
-});
-
 const listbox = useListbox(options);
 
 const control = ref<HTMLButtonElement | null>(null);
 const open = ref(false);
+
+const field = useFieldControl({
+  props,
+  model,
+  clearValue:   () => (props.multiple ? [] : null),
+  focus:        () => control.value?.focus(),
+  // A multiple value matches in any order
+  matchesReset: (value, resetValue) => {
+    if (!props.multiple) {
+      return value === resetValue;
+    }
+
+    const reset = new Set(toValues(resetValue));
+    const current = toValues(value);
+
+    return current.length === reset.size && current.every((item) => reset.has(item));
+  },
+  toResetValue: (resetValue) => (Array.isArray(resetValue) ? [...resetValue] : resetValue),
+  onClear:      () => {
+    hide();
+    emit('clear');
+  },
+  onReset: () => emit('reset'),
+});
 
 // The menu lines up with the field's border, not with the button inside it
 const fieldBox = () => control.value?.closest('.rc-field-box') ?? control.value;
@@ -174,7 +159,7 @@ const toggleOption = (index: number) => {
   }
 
   model.value = values.value.includes(option.value) ? values.value.filter((value) => value !== option.value) : [...values.value, option.value];
-  validation.touch();
+  field.validation.touch();
 };
 
 /**
@@ -194,7 +179,7 @@ const choose = (index: number, { refocus = true } = {}) => {
   if (option && !option.disabled && model.value !== option.value) {
     model.value = option.value;
     // Choosing is a commit: show the error now rather than on blur
-    validation.touch();
+    field.validation.touch();
   }
 
   hide();
@@ -383,24 +368,7 @@ const onBlur = (event: FocusEvent) => {
     leave();
   }
 
-  validation.onBlur(event);
-};
-
-const clear = () => {
-  hide();
-  model.value = props.multiple ? [] : null;
-  validation.touch();
-  emit('clear');
-  // The Clear button goes away once the value is empty
-  control.value?.focus();
-};
-
-const reset = () => {
-  model.value = Array.isArray(props.resetValue) ? [...props.resetValue] : props.resetValue;
-  validation.touch();
-  emit('reset');
-  // The Reset link goes away once the value matches
-  control.value?.focus();
+  field.validation.onBlur(event);
 };
 
 const onEndClick = (disabled: boolean) => {
@@ -430,26 +398,15 @@ const slotProps = (isView: boolean, disabled: boolean): RcSelectValueSlotProps =
 defineExpose<RcSelectBaseExpose>({
   focus,
   blur:  () => control.value?.blur(),
-  touch: validation.touch,
+  touch: field.validation.touch,
 });
 </script>
 
 <template>
   <rc-field
-    :id="props.id"
-    :class="['rc-select', attrs.class]"
-    :style="attrs.style"
-    :mode="props.mode"
-    :disabled="props.disabled"
-    :size="props.size"
-    :label="props.label"
-    :required="props.required"
-    :tooltip="props.tooltip"
-    :helper-text="props.helperText"
-    :validation-message="validation.message.value"
-    :validation-status="validation.status.value"
-    :resettable="resettable"
-    @reset="reset"
+    v-bind="field.fieldProps.value"
+    :class="['rc-select', field.attrs.class]"
+    @reset="field.reset"
   >
     <template #default="{ id, describedby, invalid, required, disabled, isView }">
       <template v-if="isView">
@@ -461,7 +418,7 @@ defineExpose<RcSelectBaseExpose>({
         <span
           v-else
           class="rc-select-value"
-        >{{ valueText ?? EMPTY_VALUE }}</span>
+        >{{ valueText ?? FIELD_EMPTY_VALUE }}</span>
         <span
           v-if="selected?.meta"
           class="rc-select-meta"
@@ -471,7 +428,7 @@ defineExpose<RcSelectBaseExpose>({
         <button
           :id="id"
           ref="control"
-          v-bind="controlAttrs"
+          v-bind="field.controlAttrs.value"
           type="button"
           role="combobox"
           class="rc-select-control rc-field-control"
@@ -479,7 +436,7 @@ defineExpose<RcSelectBaseExpose>({
           :aria-expanded="open && !disabled"
           :aria-controls="open ? listbox.listboxId : undefined"
           :aria-activedescendant="open ? listbox.activeId.value : undefined"
-          :aria-describedby="describedbyWith(describedby)"
+          :aria-describedby="field.describedby(describedby)"
           :aria-invalid="invalid || undefined"
           :aria-required="required || undefined"
           :disabled="disabled"
@@ -518,12 +475,12 @@ defineExpose<RcSelectBaseExpose>({
             class="rc-select-meta"
             aria-hidden="true"
           >{{ selected.meta }}</span>
-          <rc-input-action
+          <rc-field-action
             v-if="props.clearable && hasValue && !disabled"
             icon="close"
             :label="t('component.rcSelect.clear')"
             :size="props.size"
-            @click.stop="clear"
+            @click.stop="field.clear"
           />
           <rc-icon
             type="chevron-down"
@@ -560,6 +517,8 @@ defineExpose<RcSelectBaseExpose>({
 </template>
 
 <style lang="scss" scoped>
+@import '../_mixins.scss';
+
 .rc-select {
   --rc-select-end-gap: 12px;
 
@@ -671,12 +630,7 @@ defineExpose<RcSelectBaseExpose>({
 }
 
 .rc-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+  @include rc-sr-only;
 }
 </style>
 

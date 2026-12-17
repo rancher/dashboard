@@ -292,7 +292,7 @@ describe('rcInput with vee-validate', () => {
   });
 
   it.each([
-    ['Clear', '.rc-input-action', 'Name is required'],
+    ['Clear', '.rc-field-action', 'Name is required'],
     ['Reset', '.rc-field-reset', 'Use another name'],
   ])('shows a schema error as soon as %s sets the value', async(_, selector, expected) => {
     const name = ref('my-cluster');

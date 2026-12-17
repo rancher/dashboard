@@ -95,13 +95,13 @@ describe('component: RcInput', () => {
     it('shows no clear button while empty', () => {
       wrapper = mountInput({ clearable: true, modelValue: '' });
 
-      expect(wrapper.find('.rc-input-action').exists()).toBe(false);
+      expect(wrapper.find('.rc-field-action').exists()).toBe(false);
     });
 
     it('clears the value', async() => {
       wrapper = mountInput({ clearable: true, modelValue: 'rancher' });
 
-      await wrapper.find('.rc-input-action').trigger('click');
+      await wrapper.find('.rc-field-action').trigger('click');
 
       expect(wrapper.emitted('update:modelValue')).toStrictEqual([['']]);
       expect(wrapper.emitted('clear')).toStrictEqual([[]]);
@@ -110,7 +110,7 @@ describe('component: RcInput', () => {
     it('names the clear button', () => {
       wrapper = mountInput({ clearable: true, modelValue: 'rancher' });
 
-      expect(wrapper.find('.rc-input-action').attributes('aria-label')).toStrictEqual('%component.rcInput.clear%');
+      expect(wrapper.find('.rc-field-action').attributes('aria-label')).toStrictEqual('%component.rcInput.clear%');
     });
 
     it('shows no clear button while disabled', () => {
@@ -118,7 +118,7 @@ describe('component: RcInput', () => {
         clearable: true, modelValue: 'rancher', disabled: true
       });
 
-      expect(wrapper.find('.rc-input-action').exists()).toBe(false);
+      expect(wrapper.find('.rc-field-action').exists()).toBe(false);
     });
   });
 

@@ -15,7 +15,7 @@ describe('component: RcInputPassword', () => {
   it('reveals the value from the toggle', async() => {
     const wrapper = mountPassword();
 
-    await wrapper.find('.rc-input-action').trigger('click');
+    await wrapper.find('.rc-field-action').trigger('click');
 
     expect(wrapper.find('input').attributes('type')).toStrictEqual('text');
     expect(wrapper.emitted('update:revealed')).toStrictEqual([[true]]);
@@ -32,7 +32,7 @@ describe('component: RcInputPassword', () => {
     [true, 'true', 'hide'],
   ])('describes the toggle when revealed is %s', (revealed, pressed, icon) => {
     const wrapper = mountPassword({ revealed });
-    const toggle = wrapper.find('.rc-input-action');
+    const toggle = wrapper.find('.rc-field-action');
 
     expect(toggle.attributes('aria-label')).toStrictEqual('%component.rcInput.showPassword%');
     expect(toggle.attributes('aria-pressed')).toStrictEqual(pressed);
@@ -42,7 +42,7 @@ describe('component: RcInputPassword', () => {
   it('keeps a working toggle while disabled so a revealed secret can be masked again', async() => {
     const wrapper = mountPassword({ disabled: true, revealed: true });
 
-    await wrapper.find('.rc-input-action').trigger('click');
+    await wrapper.find('.rc-field-action').trigger('click');
 
     expect(wrapper.find('input').attributes('type')).toStrictEqual('password');
     expect(wrapper.emitted('update:revealed')).toStrictEqual([[false]]);
@@ -54,7 +54,7 @@ describe('component: RcInputPassword', () => {
       slots: { default: () => h(RcInputPassword, { modelValue: 'secret' }) },
     });
 
-    expect(wrapper.find('.rc-input-action').exists()).toBe(true);
+    expect(wrapper.find('.rc-field-action').exists()).toBe(true);
   });
 
   it('emits the typed value', async() => {
@@ -75,7 +75,7 @@ describe('component: RcInputPassword', () => {
     it('reveals the value from the toggle', async() => {
       const wrapper = mountPassword({ mode: 'view' });
 
-      await wrapper.find('.rc-input-action').trigger('click');
+      await wrapper.find('.rc-field-action').trigger('click');
 
       expect(wrapper.find('.rc-input-view-value').text()).toStrictEqual('secret');
     });
@@ -83,7 +83,7 @@ describe('component: RcInputPassword', () => {
     it('shows no toggle without a value', () => {
       const wrapper = mountPassword({ mode: 'view', modelValue: '' });
 
-      expect(wrapper.find('.rc-input-action').exists()).toBe(false);
+      expect(wrapper.find('.rc-field-action').exists()).toBe(false);
     });
 
     it('inherits view mode from an RcFieldGroup', () => {

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import RcTag from './index';
 import { Type } from '@components/Pill/types';
-import { RC_TAG_SIZES } from './types';
+import { RC_TAG_SIZES, type RcTagSize } from './types';
 
 describe('component: RcTag', () => {
   const types: Type[] = ['active', 'inactive'];
@@ -148,7 +148,7 @@ describe('component: RcTag', () => {
       jest.restoreAllMocks();
     });
 
-    it.each([
+    it.each<[string, RcTagSize | undefined, number, string | undefined]>([
       ['a cut-off sized label', 'medium', 200, 'a-very-long-namespace-name'],
       ['a sized label that fits', 'medium', 100, undefined],
       ['an unsized tag', undefined, 200, undefined],

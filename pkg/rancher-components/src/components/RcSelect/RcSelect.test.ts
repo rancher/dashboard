@@ -430,13 +430,13 @@ describe('component: RcSelect', () => {
     it('shows no Clear button without a value', () => {
       mountSelect({ clearable: true });
 
-      expect(wrapper.find('.rc-input-action').exists()).toBe(false);
+      expect(wrapper.find('.rc-field-action').exists()).toBe(false);
     });
 
     it('empties the value', async() => {
       mountSelect({ clearable: true, modelValue: 'apple' });
 
-      await wrapper.find('.rc-input-action').trigger('click');
+      await wrapper.find('.rc-field-action').trigger('click');
 
       expect([wrapper.emitted('update:modelValue'), wrapper.emitted('clear')]).toStrictEqual([[[null]], [[]]]);
     });
@@ -444,7 +444,7 @@ describe('component: RcSelect', () => {
     it('moves focus to the combobox once the Clear button goes', async() => {
       mountSelect({ clearable: true, modelValue: 'apple' });
 
-      await wrapper.find('.rc-input-action').trigger('click');
+      await wrapper.find('.rc-field-action').trigger('click');
 
       expect(document.activeElement).toStrictEqual(combobox().element);
     });
@@ -452,7 +452,7 @@ describe('component: RcSelect', () => {
     it('names the Clear button', () => {
       mountSelect({ clearable: true, modelValue: 'apple' });
 
-      expect(wrapper.find('.rc-input-action').attributes('aria-label')).toStrictEqual('%component.rcSelect.clear%');
+      expect(wrapper.find('.rc-field-action').attributes('aria-label')).toStrictEqual('%component.rcSelect.clear%');
     });
   });
 
@@ -508,7 +508,7 @@ describe('component: RcSelect', () => {
         disabled: true, clearable: true, modelValue: 'apple'
       });
 
-      expect(wrapper.find('.rc-input-action').exists()).toBe(false);
+      expect(wrapper.find('.rc-field-action').exists()).toBe(false);
     });
 
     it('takes the disabled state of an RcFieldGroup', () => {
@@ -730,7 +730,7 @@ describe('component: RcSelect', () => {
       mountSelect({ modelValue: 'apple', clearable: true });
       const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
 
-      wrapper.find('.rc-input-action').element.dispatchEvent(press);
+      wrapper.find('.rc-field-action').element.dispatchEvent(press);
 
       // jsdom doesn't move focus on mousedown: preventing it is what keeps focus in a browser
       expect(press.defaultPrevented).toStrictEqual(true);
@@ -741,7 +741,7 @@ describe('component: RcSelect', () => {
       await openList();
       await combobox().trigger('keydown', { key: 'ArrowDown' });
 
-      await wrapper.find('.rc-input-action').trigger('click');
+      await wrapper.find('.rc-field-action').trigger('click');
 
       expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([[[null]], 'false']);
     });
@@ -768,7 +768,7 @@ describe('component: RcSelect', () => {
     it('clears without opening the list when Clear is clicked', async() => {
       mountSelect({ modelValue: 'apple', clearable: true });
 
-      await wrapper.find('.rc-input-action').trigger('click');
+      await wrapper.find('.rc-field-action').trigger('click');
 
       expect([wrapper.emitted('update:modelValue'), combobox().attributes('aria-expanded')]).toStrictEqual([[[null]], 'false']);
     });

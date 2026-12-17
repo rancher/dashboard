@@ -115,7 +115,7 @@ describe('component: RcSelectBase', () => {
     it('clears to an empty array', async() => {
       multiple({ modelValue: ['apple'], clearable: true });
 
-      await wrapper.find('.rc-input-action').trigger('click');
+      await wrapper.find('.rc-field-action').trigger('click');
 
       expect(lastValue()).toStrictEqual([]);
     });

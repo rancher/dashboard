@@ -53,7 +53,7 @@ const mountForm = ({ fruit = 'cherry' as RcSelectValue, fruits = ['apple', 'cher
           label:                 'Fruits',
           options:               OPTIONS,
           modelValue:            values.fruits.value,
-          'onUpdate:modelValue': (value: RcSelectOptionValue[]) => (values.fruits.value = value),
+          'onUpdate:modelValue': (value: RcSelectOptionValue[] | undefined) => (values.fruits.value = value ?? []),
         }),
       ]);
     },
@@ -105,7 +105,7 @@ describe('rcSelect with vee-validate', () => {
     mountForm();
     const select = fieldOf(0);
 
-    await select.field.find('.rc-input-action').trigger('click');
+    await select.field.find('.rc-field-action').trigger('click');
     await settle();
 
     expect(select.message()).toStrictEqual('Fruit is required');

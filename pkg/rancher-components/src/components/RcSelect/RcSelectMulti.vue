@@ -27,14 +27,13 @@ import {
 } from 'vue';
 import RcTag from '@components/Pill/RcTag/RcTag.vue';
 import RcButton from '@components/RcButton/RcButton.vue';
+import { FIELD_EMPTY_VALUE } from '@components/RcField/useFieldControl';
 import RcSelectBase from './RcSelectBase.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
 import { flattenOptions } from './useListbox';
 import type {
   RcSelectBaseExpose, RcSelectExpose, RcSelectMultiProps, RcSelectOptionValue, RcSelectValue
 } from './types';
-
-const EMPTY_VALUE = '—';
 
 // Space between tokens, and between the last token and "+N more" (Figma)
 const TOKEN_GAP = 3;
@@ -357,7 +356,7 @@ defineExpose<RcSelectExpose>({
             </rc-tag>
           </li>
         </ul>
-        <span v-else>{{ EMPTY_VALUE }}</span>
+        <span v-else>{{ FIELD_EMPTY_VALUE }}</span>
       </template>
       <template v-else>
         <div
@@ -474,6 +473,8 @@ defineExpose<RcSelectExpose>({
 </template>
 
 <style lang="scss" scoped>
+@import '../_mixins.scss';
+
 // Multiple choice select (Figma Rancher-DS 1819:6883)
 .rc-select-multi {
   --rc-select-multi-token-height: 24px;
@@ -637,11 +638,6 @@ defineExpose<RcSelectExpose>({
 }
 
 .rc-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+  @include rc-sr-only;
 }
 </style>
