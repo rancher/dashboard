@@ -5,7 +5,7 @@
 // This lives inside the published creators package because `init` and `update/init` both need
 // it when an author scaffolds, long after the tarball left this repo. Two further copies of the
 // same rule exist outside it and cannot share this one: shell/scripts/release-line.sh is bash,
-// and shellRancherLine() in shell/vue.config.js belongs to the Shell build. Keep all three in
+// and shellRancherLine() in shell/vite.config.mjs belongs to the Shell build. Keep all three in
 // step — if they disagree, a creators build looks for a Shell under a tag nothing ever wrote.
 
 // 217.0.1 -> '2.17'. Null for anything that does not name a release line.

@@ -17,24 +17,21 @@
     "@storybook/addon-mcp": "11.0.3",
     "@storybook/addon-onboarding": "11.0.3",
     "@storybook/addon-themes": "11.0.3",
-    "@storybook/addon-webpack5-compiler-babel": "4.0.1",
-    "@storybook/builder-webpack5": "11.0.3",
     "@storybook/vue3": "11.0.3",
+    "@storybook/vue3-vite": "11.0.3",
+    "@vitejs/plugin-vue": "6.0.10",
     "storybook": "11.0.3",
     "storybook-addon-pseudo-states": "11.0.3",
-    "ts-loader": "9.6.2",
     "typescript": "5.9.3",
-    "vue-loader": "17.4.2",
+    "vite": "8.3.4",
     "vue-router": "4.6.4",
-    "vue-tsc": "^2.1.6",
-    "webpack": "5.113.0"
+    "vue-tsc": "^2.1.6"
   },
   "resolutions": {
     "uuid": "11.1.1",
     "serialize-javascript": "7.0.5",
     "braces": "3.0.3",
     "decode-uri-component": "0.5.1",
-    "webpack-dev-middleware": "8.7.2",
     "**/@vue/language-core/minimatch": "11.0.10"
   }
 }

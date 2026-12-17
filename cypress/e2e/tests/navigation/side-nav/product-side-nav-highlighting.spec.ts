@@ -119,7 +119,7 @@ describe('Side navigation: Highlighting ', { tags: ['@navigation', '@adminUser']
     const productNavPo = new ProductNavPo();
 
     homePage.navToClusterMenuEntry('local');
-    homePage.waitForPageWithSpecificUrl('/c/local/explorer');
+    homePage.waitForPageWithSpecificUrl('/c/local/explorer', undefined, 'cluster-events');
 
     productNavPo.navToSideMenuGroupByLabel('Workloads');
     productNavPo.navToSideMenuEntryByLabel('DaemonSets');
