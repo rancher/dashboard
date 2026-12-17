@@ -76,7 +76,7 @@ describe('component: RcSelectListbox', () => {
   it('checks the selected values', () => {
     const wrapper = mountListbox({ selected: ['cherry'], activeIndex: 0 });
 
-    expect(wrapper.findAll('[role="option"]').map((option) => option.find('.rc-select-option-check').exists())).toStrictEqual([false, false, true]);
+    expect(wrapper.findAll('[role="option"]').map((option) => option.find('.rc-select-option-check:not(.rc-select-option-check-hidden)').exists())).toStrictEqual([false, false, true]);
   });
 
   it('shows the meta of an option', () => {

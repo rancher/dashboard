@@ -202,19 +202,17 @@ const ariaChecked = (option: RcSelectOption) => (props.multiselectable ? isSelec
         @click="!option.disabled && emit('choose', index)"
       >
         <span class="rc-select-option-label">{{ option.label }}</span>
-        <span
-          v-if="option.meta || isSelected(option)"
-          class="rc-select-option-end"
-        >
+        <!-- Every option keeps room for the check, so a long label ends at the same place whether or not it's selected -->
+        <span class="rc-select-option-end">
           <span
             v-if="option.meta"
             class="rc-select-option-meta"
           >{{ option.meta }}</span>
           <rc-icon
-            v-if="isSelected(option)"
             type="checkmark"
             size="inherit"
             class="rc-select-option-check"
+            :class="{ 'rc-select-option-check-hidden': !isSelected(option) }"
           />
         </span>
       </li>
@@ -254,11 +252,9 @@ const ariaChecked = (option: RcSelectOption) => (props.multiselectable ? isSelec
   padding: 0;
   list-style: none;
 
-  // The Popover menu's divider
+  // Group labels separate the sections, so there's no divider between them
   & + .rc-select-section {
     margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--dropdown-divider);
   }
 }
 
@@ -335,5 +331,9 @@ const ariaChecked = (option: RcSelectOption) => (props.multiselectable ? isSelec
 
 .rc-select-option-check {
   font-size: 16px;
+
+  &.rc-select-option-check-hidden {
+    visibility: hidden;
+  }
 }
 </style>
