@@ -634,6 +634,7 @@ describe('Deployments', { testIsolation: false, tags: ['@explorer2', '@adminUser
 
       detailA.goTo();
       detailA.waitForDetailsPage(depAName);
+      detailA.waitForPage(undefined, 'pods');
 
       let listRequestStarted = false;
 
@@ -667,6 +668,7 @@ describe('Deployments', { testIsolation: false, tags: ['@explorer2', '@adminUser
       cy.wait('@delayedDetail');
 
       detailB.waitForDetailsPage(depBName);
+      detailB.waitForPage(undefined, 'pods');
 
       sideNav.navToSideMenuEntryByLabel('Deployments');
       deploymentsListPage.waitForPage();
