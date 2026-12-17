@@ -27,6 +27,7 @@ jobs:
   inspect:
     name: Inspect CI failures and create issues
     runs-on: ubuntu-latest
+    if: github.repository_owner == 'rancher'
     permissions:
       contents: read
       id-token: write
