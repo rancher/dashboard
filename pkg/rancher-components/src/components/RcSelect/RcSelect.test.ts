@@ -174,7 +174,7 @@ describe('component: RcSelect', () => {
       await press('ArrowDown');
       await press('ArrowDown');
 
-      expect(options().map((option) => option.find('.rc-select-option-check').exists())).toStrictEqual([true, false, false, false]);
+      expect(options().map((option) => option.find('.rc-select-option-check:not(.rc-select-option-check-hidden)').exists())).toStrictEqual([true, false, false, false]);
     });
 
     it('marks disabled options', async() => {

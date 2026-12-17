@@ -458,16 +458,8 @@ defineExpose<RcSelectExpose>({
         >{{ valueText ?? EMPTY_VALUE }}</span>
         <span
           v-if="selected?.meta"
-          class="rc-select-end"
-        >
-          <span class="rc-select-meta">{{ selected.meta }}</span>
-          <!-- Keeps the meta where it is in edit mode -->
-          <rc-icon
-            type="chevron-down"
-            size="inherit"
-            class="rc-select-chevron rc-select-chevron-spacer"
-          />
-        </span>
+          class="rc-select-meta"
+        >{{ selected.meta }}</span>
       </template>
       <template v-else>
         <button
@@ -622,6 +614,11 @@ defineExpose<RcSelectExpose>({
   min-width: 0;
   white-space: nowrap;
   text-overflow: ellipsis;
+
+  // In view mode the meta follows the value, as an input's suffix does
+  .rc-field-view & {
+    flex: 0 1 auto;
+  }
 }
 
 .rc-select-placeholder {
@@ -645,10 +642,6 @@ defineExpose<RcSelectExpose>({
   .rc-field-disabled & {
     cursor: not-allowed;
   }
-
-  .rc-field-view & {
-    cursor: auto;
-  }
 }
 
 .rc-select-meta {
@@ -669,10 +662,6 @@ defineExpose<RcSelectExpose>({
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
-}
-
-.rc-select-chevron-spacer {
-  visibility: hidden;
 }
 
 .rc-sr-only {
