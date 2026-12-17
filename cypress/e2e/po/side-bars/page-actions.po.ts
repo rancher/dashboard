@@ -6,10 +6,13 @@ export default class PageActionsPo extends ComponentPo {
   }
 
   /**
-   * Open page actions
+   * Open page actions, once a menu that was just closed has gone, since until then a click on the button also counts
+   * as a click outside that menu and closes the new one
    * @returns {Cypress.Chainable}
    */
   static open(): Cypress.Chainable {
+    this.checkClosed();
+
     return cy.getId('page-actions-menu-action-button').should('be.visible').click();
   }
 

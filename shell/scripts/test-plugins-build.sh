@@ -2,8 +2,6 @@
 
 set -e
 
-echo "Checking plugin build"
-
 SCRIPT_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 BASE_DIR="$( cd $SCRIPT_DIR && cd ../.. & pwd)"
 SHELL_DIR=$BASE_DIR/shell/
@@ -11,14 +9,126 @@ SHELL_VERSION="99.99.99"
 DEFAULT_NPM_REGISTRY="https://registry.npmjs.org/"
 VERDACCIO_NPM_REGISTRY="http://localhost:4873"
 
-echo ${SCRIPT_DIR}
+# The extensions built against the newly published shell, as "<org> <repo> <package>" (all our
+# official extensions should be included here). Don't forget to add the unit tests exception to
+# clone_repo_test_extension_build function if a new extension has those
+EXTENSIONS=(
+  "rancher kubewarden-ui kubewarden"
+  "rancher elemental-ui elemental"
+  "neuvector manager-ext neuvector-ui-ext"
+  # Re-enable once observability builds on node 24
+  # "StackVista rancher-extension-stackstate observability"
+  "harvester harvester-ui-extension harvester"
+  "rancher ali-ui ali"
+  "rancher virtual-clusters-ui virtual-clusters"
+  "rancher rancher-ai-ui rancher-ai-ui"
+)
+
+extensionRepos() {
+  local EXTENSION
+  local ORG
+  local REPO
+  local PKG
+
+  for EXTENSION in "${EXTENSIONS[@]}"; do
+    read -r ORG REPO PKG <<< "${EXTENSION}"
+    echo ${REPO}
+  done
+}
+
+usage() {
+  cat << EOF
+Usage: $(basename $0) [-s] [--save-packages DIR] [--load-packages DIR] [--list-extensions] [scenario ...]
+
+Scenarios, run in this order. With none given, all of them run:
+  publish      publish the shell, creator and components packages to a local Verdaccio
+  standalone   create an app and extensions with @rancher/extension, and build them
+  in-tree      create an extension inside this repository, and build it
+  extensions   build every external extension against the published shell
+  <repo>       build one external extension: $(extensionRepos | tr '\n' ' ')
+
+Every scenario but publish builds against the ${SHELL_VERSION} packages already in Verdaccio.
+
+  -s                   use the Verdaccio that is already running
+  --save-packages DIR  write the published packages to DIR
+  --load-packages DIR  publish the packages saved in DIR to Verdaccio, in place of publish
+  --list-extensions    print the <repo> scenarios, one per line, and exit
+EOF
+}
 
 SKIP_SETUP="false"
-SKIP_STANDALONE="false"
+SAVE_PACKAGES=""
+LOAD_PACKAGES=""
+SCENARIOS=()
 
-if [ "$1" == "-s" ]; then
-  SKIP_SETUP="true"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -s)
+      SKIP_SETUP="true"
+      ;;
+    --save-packages)
+      SAVE_PACKAGES="$2"
+      shift
+      ;;
+    --load-packages)
+      LOAD_PACKAGES="$2"
+      shift
+      ;;
+    --list-extensions)
+      extensionRepos
+      exit 0
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    publish|standalone|in-tree)
+      SCENARIOS+=("$1")
+      ;;
+    extensions)
+      SCENARIOS+=($(extensionRepos))
+      ;;
+    *)
+      if extensionRepos | grep -qx -- "$1"; then
+        SCENARIOS+=("$1")
+      else
+        echo "Unknown scenario or option '$1'"
+        usage
+        exit 1
+      fi
+      ;;
+  esac
+  shift
+done
+
+if [ ${#SCENARIOS[@]} -eq 0 ]; then
+  if [ -z "${LOAD_PACKAGES}" ]; then
+    SCENARIOS=(publish)
+  fi
+
+  SCENARIOS+=(standalone in-tree $(extensionRepos))
 fi
+
+runs() {
+  local SCENARIO
+
+  for SCENARIO in "${SCENARIOS[@]}"; do
+    if [ "${SCENARIO}" == "$1" ]; then
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+if runs publish && [ -n "${LOAD_PACKAGES}" ]; then
+  echo "--load-packages takes the place of the publish scenario, so give one or the other"
+  exit 1
+fi
+
+echo "Checking plugin build"
+echo ${SCRIPT_DIR}
+echo "Scenarios: ${SCENARIOS[*]}"
 
 if [ $SKIP_SETUP == "false" ]; then
   # Pinned: Verdaccio 7 (npm `latest` since 2026-10-25) dropped the legacy
@@ -47,7 +157,13 @@ if [ $SKIP_SETUP == "false" ]; then
 
     echo "Verdaccio: $PID"
 
-    sleep 10
+    for i in $(seq 1 30); do
+      if curl -sf -o /dev/null "${VERDACCIO_NPM_REGISTRY}/-/ping"; then
+        break
+      fi
+
+      sleep 1
+    done
 
     echo "Configuring Verdaccio user"
 
@@ -75,10 +191,12 @@ EOF
   fi
 fi
 
-if [ -d ~/.local/share/verdaccio/storage/@rancher ]; then 
-  rm -rf ~/.local/share/verdaccio/storage/@rancher/*
-else
-  rm -rf ~/.config/verdaccio/storage/@rancher/*
+if runs publish || [ -n "${LOAD_PACKAGES}" ]; then
+  if [ -d ~/.local/share/verdaccio/storage/@rancher ]; then
+    rm -rf ~/.local/share/verdaccio/storage/@rancher/*
+  else
+    rm -rf ~/.config/verdaccio/storage/@rancher/*
+  fi
 fi
 
 export NPM_REGISTRY=$VERDACCIO_NPM_REGISTRY
@@ -134,29 +252,71 @@ assertBuiltPkgs() {
   echo "build-pkg produced '${ACTUAL}' as expected"
 }
 
-# Publish shell pkg (tag is needed as publish-shell is optimized to work with release-shell-pkg workflow)
-echo "Publishing Shell package to local registry"
-yarn install --frozen-lockfile
-export TAG="shell-pkg-v${SHELL_VERSION}"
-${SHELL_DIR}/scripts/publish-shell.sh
+# Fail unless Verdaccio's latest of each package is the one publish made, so that no scenario
+# quietly builds against a released @rancher package from the npm uplink instead
+requirePublishedPackages() {
+  local PKG
+  local LATEST
 
-# Publish creators pkg (tag is needed as publish-shell is optimized to work with release-shell-pkg workflow)
-echo "Publishing Creators package to local registry"
-export TAG="creators-pkg-v${SHELL_VERSION}"
-${SHELL_DIR}/scripts/publish-shell.sh
+  for PKG in shell create-extension components; do
+    LATEST=$(npm view @rancher/${PKG} dist-tags.latest --prefer-online --registry ${VERDACCIO_NPM_REGISTRY} 2> /dev/null || true)
 
-# Publish rancher components
-yarn build:lib
+    if [ "${LATEST}" != "${SHELL_VERSION}" ]; then
+      echo "Verdaccio's latest @rancher/${PKG} is '${LATEST}' rather than ${SHELL_VERSION}: run the publish scenario or give --load-packages first"
+      exit 1
+    fi
+  done
+}
+
+# Every scenario but standalone works inside this repository, with the root node_modules in reach
+# (an extension cloned here can resolve modules from them), so install them first, from the
+# default registry
+if [ "${SCENARIOS[*]}" != "standalone" ]; then
+  yarn install --frozen-lockfile
+fi
+
+if runs publish; then
+  # Publish shell pkg (tag is needed as publish-shell is optimized to work with release-shell-pkg workflow)
+  echo "Publishing Shell package to local registry"
+  export TAG="shell-pkg-v${SHELL_VERSION}"
+  ${SHELL_DIR}/scripts/publish-shell.sh
+
+  # Publish creators pkg (tag is needed as publish-shell is optimized to work with release-shell-pkg workflow)
+  echo "Publishing Creators package to local registry"
+  export TAG="creators-pkg-v${SHELL_VERSION}"
+  ${SHELL_DIR}/scripts/publish-shell.sh
+
+  # Publish rancher components
+  yarn build:lib
+fi
 
 npm set registry ${VERDACCIO_NPM_REGISTRY}
 yarn config set registry ${VERDACCIO_NPM_REGISTRY}
-yarn publish:lib
+
+if runs publish; then
+  yarn publish:lib
+fi
+
+if [ -n "${LOAD_PACKAGES}" ]; then
+  for TARBALL in "${LOAD_PACKAGES}"/*.tgz; do
+    echo "Publishing ${TARBALL} to local registry"
+    npm publish "${TARBALL}" --registry ${VERDACCIO_NPM_REGISTRY}
+  done
+fi
+
+requirePublishedPackages
+
+if [ -n "${SAVE_PACKAGES}" ]; then
+  echo "Saving the published packages to ${SAVE_PACKAGES}"
+  mkdir -p "${SAVE_PACKAGES}"
+  npm pack @rancher/shell@${SHELL_VERSION} @rancher/create-extension@${SHELL_VERSION} @rancher/components@${SHELL_VERSION} --registry ${VERDACCIO_NPM_REGISTRY} --pack-destination "${SAVE_PACKAGES}"
+fi
 
 # We pipe into cat for cleaner logging - we need to set pipefail
 # to ensure the build fails in these cases
 set -o pipefail
 
-if [ "${SKIP_STANDALONE}" == "false" ]; then
+if runs standalone; then
   DIR=$(mktemp -d)
   pushd $DIR > /dev/null
 
@@ -204,25 +364,27 @@ if [ "${SKIP_STANDALONE}" == "false" ]; then
   fi
 fi
 
-pushd $BASE_DIR
+if runs in-tree; then
+  pushd $BASE_DIR
 
-# Now try a plugin within the dashboard codebase
-echo "Validating in-tree package"
+  # Now try a plugin within the dashboard codebase
+  echo "Validating in-tree package"
 
-yarn install --frozen-lockfile
+  yarn install --frozen-lockfile
 
-if [ "${TEST_PERSIST_BUILD}" != "true" ]; then
-  echo "Removing folder ./pkg/test-pkg"
-  rm -rf ./pkg/test-pkg
-fi
+  if [ "${TEST_PERSIST_BUILD}" != "true" ]; then
+    echo "Removing folder ./pkg/test-pkg"
+    rm -rf ./pkg/test-pkg
+  fi
 
-yarn create @rancher/extension test-pkg -i
-createTestComponent
-FORCE_COLOR=true yarn build-pkg test-pkg | cat
+  yarn create @rancher/extension test-pkg -i
+  createTestComponent
+  FORCE_COLOR=true yarn build-pkg test-pkg | cat
 
-if [ "${TEST_PERSIST_BUILD}" != "true" ]; then
-  echo "Removing folder ./pkg/test-pkg"
-  rm -rf ./pkg/test-pkg
+  if [ "${TEST_PERSIST_BUILD}" != "true" ]; then
+    echo "Removing folder ./pkg/test-pkg"
+    rm -rf ./pkg/test-pkg
+  fi
 fi
 
 # function to clone repos and install dependencies (including the newly published shell version)
@@ -241,8 +403,8 @@ function clone_repo_test_extension_build() {
     rm -rf ${BASE_DIR}/$REPO_NAME
   fi
 
-  # cloning repo
-  git clone https://github.com/$REPO_ORG/$REPO_NAME.git
+  # cloning repo (only the tip is built, and harvester-ui-extension's full history is several GB)
+  git clone --depth 1 https://github.com/$REPO_ORG/$REPO_NAME.git ${BASE_DIR}/$REPO_NAME
   pushd ${BASE_DIR}/$REPO_NAME
 
   # yarn add has to write yarn.lock for the reinstall below. The extension inherits our .yarnrc
@@ -264,7 +426,7 @@ function clone_repo_test_extension_build() {
   echo -e "\nInstalling newly built shell version\n"
 
   # installing new version of shell
-  yarn add @rancher/shell@${SHELL_VERSION} -W 
+  yarn add @rancher/shell@${SHELL_VERSION} -W
 
   # Build from a fresh install of the lockfile the add wrote, which is what the extension's own
   # CI installs. yarn 1 links an add incrementally and can leave a package from the old tree
@@ -289,16 +451,12 @@ function clone_repo_test_extension_build() {
   yarn config set registry ${DEFAULT_NPM_REGISTRY}
 }
 
-# Here we just add the extension that we want to include as a check (all our official extensions should be included here)
-# Don't forget to add the unit tests exception to clone_repo_test_extension_build function if a new extension has those
-clone_repo_test_extension_build "rancher" "kubewarden-ui" "kubewarden"
-clone_repo_test_extension_build "rancher" "elemental-ui" "elemental"
-clone_repo_test_extension_build "neuvector" "manager-ext" "neuvector-ui-ext"
-# Re-enable once observability builds on node 24
-# clone_repo_test_extension_build "StackVista" "rancher-extension-stackstate" "observability"
-clone_repo_test_extension_build "harvester" "harvester-ui-extension" "harvester"
-clone_repo_test_extension_build "rancher" "ali-ui" "ali"
-clone_repo_test_extension_build "rancher" "virtual-clusters-ui" "virtual-clusters"
-clone_repo_test_extension_build "rancher" "rancher-ai-ui" "rancher-ai-ui"
+for EXTENSION in "${EXTENSIONS[@]}"; do
+  read -r ORG REPO PKG <<< "${EXTENSION}"
+
+  if runs ${REPO}; then
+    clone_repo_test_extension_build ${ORG} ${REPO} ${PKG}
+  fi
+done
 
 echo "All done"

@@ -6,7 +6,43 @@ on:
 env:
   TEST_PERSIST_BUILD: true
 jobs:
-  validate:
+  publish:
+    if: "!contains( github.event.pull_request.labels.*.name, 'ci/skip-validate-plugins')"
+    runs-on: ubuntu-latest
+    outputs:
+      scenarios: ${{ steps.scenarios.outputs.scenarios }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'yarn'
+
+      - name: List the scenarios that build against the published packages
+        id: scenarios
+        run: echo "scenarios=$(./shell/scripts/test-plugins-build.sh --list-extensions | jq -Rnc '["standalone"] + [inputs]')" >> $GITHUB_OUTPUT
+
+      - name: Publish packages
+        run: ./shell/scripts/test-plugins-build.sh --save-packages "${{ runner.temp }}/rancher-packages" publish
+        shell: bash
+
+      - name: Upload packages
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: rancher-packages
+          path: ${{ runner.temp }}/rancher-packages/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  # in-tree builds inside this repository after publish has changed it, so it publishes for itself
+  in-tree:
     if: "!contains( github.event.pull_request.labels.*.name, 'ci/skip-validate-plugins')"
     runs-on: ubuntu-latest
     steps:
@@ -22,13 +58,44 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'yarn'
 
-      - name: Validate Plugin build system
-        run: ./shell/scripts/test-plugins-build.sh
+      - name: Validate in-tree extension
+        run: ./shell/scripts/test-plugins-build.sh publish in-tree
+        shell: bash
+
+  build:
+    needs: publish
+    name: build (${{ matrix.scenario }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ fromJSON(needs.publish.outputs.scenarios) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'yarn'
+
+      - name: Download packages
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: rancher-packages
+          path: ${{ runner.temp }}/rancher-packages
+
+      - name: Validate ${{ matrix.scenario }}
+        run: ./shell/scripts/test-plugins-build.sh --load-packages "${{ runner.temp }}/rancher-packages" ${{ matrix.scenario }}
         shell: bash
 
       - name: Upload files
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: failure()
+        if: failure() && matrix.scenario == 'standalone'
         with:
           name: test
           path: |
@@ -37,3 +104,20 @@ jobs:
             !/tmp/tmp.**/test-app/node_modules/
             !/tmp/tmp.**/test-app/pkg/test-pkg/node_modules/
           retention-days: 2
+
+  # The required status check, so it reports every job above as one
+  validate:
+    needs: [publish, in-tree, build]
+    if: "always() && !contains( github.event.pull_request.labels.*.name, 'ci/skip-validate-plugins')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every scenario passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: ${RESULTS}"
+          for RESULT in ${RESULTS}; do
+            if [ "${RESULT}" != "success" ]; then
+              exit 1
+            fi
+          done

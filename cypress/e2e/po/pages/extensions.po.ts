@@ -248,7 +248,8 @@ export default class ExtensionsPagePo extends PagePo {
     const card = this.extensionCard(extensionTitle, LONG_TIMEOUT_OPT);
 
     card.self().should('be.visible');
-    card.openActionMenu().getMenuItem(actionLabel, LONG_TIMEOUT_OPT).should('exist');
+    // The menu's items are in the page before it is shown, and only a shown menu has the focus Escape needs to close it
+    card.openActionMenu().getMenuItem(actionLabel, LONG_TIMEOUT_OPT).should('be.visible');
     cy.get('body').type('{esc}');
     ActionMenuPo.checkNoActionMenuIsVisible();
   }
@@ -350,6 +351,10 @@ export default class ExtensionsPagePo extends PagePo {
   }
 
   extensionTabBuiltinClick(): Cypress.Chainable {
+    // As the tabs above: the page renders them once it has loaded, which can outlast the default timeout
+    this.waitForTabs();
+    this.extensionTabs.allTabs().contains('Built-In', MEDIUM_TIMEOUT_OPT).should('be.visible');
+
     return this.extensionTabs.clickTabWithName('builtin');
   }
 
