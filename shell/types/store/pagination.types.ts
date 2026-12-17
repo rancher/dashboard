@@ -24,6 +24,8 @@ import { KubeLabelSelector } from '@shell/types/kube/kube-api';
 //   - Examples
 //     - projectsornamespaces=123
 //     - projectsornamespaces=123,456 (projects or namespaces that have id 123 OR 456)
+//   - sits alongside `systemnamespaces` and `obscurenamespaces` (`PaginationParamSystemNamespaces` and `PaginationParamObscureNamespaces`),
+//     which also scope the request by namespace
 //
 //
 // Some of the types below are defined using classes instead of TS types/interfaces
@@ -491,6 +493,11 @@ export class PaginationParamObscureNamespaces extends PaginationParam {
 }
 
 /**
+ * Params that scope a request by namespace, see {@link PaginationArgs} `projectsOrNamespaces`
+ */
+export type PaginationParamNamespaceScope = PaginationParamProjectOrNamespace | PaginationParamSystemNamespaces | PaginationParamObscureNamespaces;
+
+/**
  * Pagination settings sent to actions and persisted to store
  *
  * Use this for making pagination requests that utilise the new vai cache backed API
@@ -514,17 +521,16 @@ export class PaginationArgs {
    * A collection of traditional `filter` params covering logic such as x is y, x is like y, x is not y
    *
    * For more info see {@link PaginationParamFilter}
-   *
-   * This can also contain other params that filter the results, such as {@link PaginationParamSystemNamespaces} and
-   * {@link PaginationParamObscureNamespaces}
    */
-  filters: PaginationParam[];
+  filters: PaginationParamFilter[];
   /**
-   * A collection of `projectsornamespace` params
+   * A collection of params that scope the request by namespace
    *
-   * For more info see {@link PaginationParamProjectOrNamespace}
+   * - `projectsornamespace`, see {@link PaginationParamProjectOrNamespace}
+   * - `systemnamespaces`, see {@link PaginationParamSystemNamespaces}
+   * - `obscurenamespaces`, see {@link PaginationParamObscureNamespaces}
    */
-  projectsOrNamespaces: PaginationParamProjectOrNamespace[];
+  projectsOrNamespaces: PaginationParamNamespaceScope[];
 
   /**
    * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
@@ -563,13 +569,13 @@ export class PaginationArgs {
      *
      * For definition see {@link PaginationArgs} `filters`
      */
-    filters?: PaginationParam | PaginationParam[],
+    filters?: PaginationParamFilter | PaginationParamFilter[],
     /**
      * Automatically wrap if not an array
      *
      * For definition see {@link PaginationArgs} `projectsOrNamespaces`
      */
-    projectsOrNamespaces?: PaginationParamProjectOrNamespace | PaginationParamProjectOrNamespace[],
+    projectsOrNamespaces?: PaginationParamNamespaceScope | PaginationParamNamespaceScope[],
     /**
      * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
      */
@@ -620,13 +626,13 @@ export class FilterArgs extends PaginationArgs {
      *
      * For definition see {@link PaginationArgs} `filters`
      */
-    filters?: PaginationParam | PaginationParam[],
+    filters?: PaginationParamFilter | PaginationParamFilter[],
     /**
      * Automatically wrap if not an array
      *
      * For definition see {@link PaginationArgs} `projectsOrNamespaces`
      */
-    projectsOrNamespaces?: PaginationParamProjectOrNamespace | PaginationParamProjectOrNamespace[],
+    projectsOrNamespaces?: PaginationParamNamespaceScope | PaginationParamNamespaceScope[],
     /**
      * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
      */

@@ -214,15 +214,15 @@ describe('paginationChanged with ns filters', () => {
 
   it('should ask for the list with the namespace classification params', () => {
     const excludeObscure = new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE);
-    const ctx = run({ filters: [excludeObscure] });
+    const ctx = run({ projectsOrNamespaces: [excludeObscure] });
 
-    expect(ctx.debouncedSetPagination.mock.calls[0][0].filters).toContainEqual(excludeObscure);
+    expect(ctx.debouncedSetPagination.mock.calls[0][0].projectsOrNamespaces).toStrictEqual([excludeObscure]);
   });
 });
 
 describe('watch: namespaceFilters', () => {
   const handler = paginationMixin.watch.namespaceFilters.handler;
-  const params = { projectsOrNamespaces: [], filters: [new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)] };
+  const params = { projectsOrNamespaces: [new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)], filters: [] };
   const makeCtx = () => ({
     canPaginate:                  true,
     isNamespaced:                 true,
@@ -283,7 +283,7 @@ describe('watch: namespaceFilters', () => {
 
     await handler.call(ctx, ['ns://a'], undefined);
 
-    expect(ctx.requestFilters.filters).toStrictEqual(params.filters);
+    expect(ctx.requestFilters.projectsOrNamespaces).toStrictEqual(params.projectsOrNamespaces);
   });
 });
 

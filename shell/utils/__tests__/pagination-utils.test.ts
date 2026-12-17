@@ -10,7 +10,8 @@ import {
 import { PAGINATION_SETTINGS_STORE_DEFAULTS } from '@shell/plugins/steve/steve-pagination-utils';
 import { PaginationSettings } from '@shell/types/resources/settings';
 import {
-  PaginationArgs, PaginationFilterField, PaginationParam, PaginationParamSystemNamespaces, PaginationParamObscureNamespaces, NAMESPACE_CLASSIFICATION_FILTER
+  PaginationArgs, PaginationFilterField, PaginationParam, PaginationParamSystemNamespaces, PaginationParamObscureNamespaces, PaginationParamNamespaceScope,
+  NAMESPACE_CLASSIFICATION_FILTER
 } from '@shell/types/store/pagination.types';
 
 /** Helper to build a plain PaginationParam-shaped object for testing */
@@ -321,16 +322,16 @@ describe('paginationUtils', () => {
     });
 
     const { ONLY, EXCLUDE } = NAMESPACE_CLASSIFICATION_FILTER;
-    const classificationCases: [string, PaginationParam[], PaginationParam[], boolean][] = [
+    const classificationCases: [string, PaginationParamNamespaceScope[], PaginationParamNamespaceScope[], boolean][] = [
       ['equal in different objects', [new PaginationParamSystemNamespaces(ONLY), new PaginationParamObscureNamespaces(EXCLUDE)], [new PaginationParamSystemNamespaces(ONLY), new PaginationParamObscureNamespaces(EXCLUDE)], true],
       ['system differs', [new PaginationParamSystemNamespaces(ONLY)], [new PaginationParamSystemNamespaces(EXCLUDE)], false],
       ['obscure added', [new PaginationParamSystemNamespaces(ONLY)], [new PaginationParamSystemNamespaces(ONLY), new PaginationParamObscureNamespaces(EXCLUDE)], false],
       ['system and obscure swapped', [new PaginationParamSystemNamespaces(EXCLUDE)], [new PaginationParamObscureNamespaces(EXCLUDE)], false],
     ];
 
-    it.each(classificationCases)('compares namespace classification params when %s', (_desc, aFilters, bFilters, expected) => {
-      const a = makeArgs({ filters: aFilters });
-      const b = makeArgs({ filters: bFilters });
+    it.each(classificationCases)('compares namespace classification params when %s', (_desc, aParams, bParams, expected) => {
+      const a = makeArgs({ projectsOrNamespaces: aParams });
+      const b = makeArgs({ projectsOrNamespaces: bParams });
 
       expect(paginationUtils.paginationEqual(a, b)).toStrictEqual(expected);
     });
