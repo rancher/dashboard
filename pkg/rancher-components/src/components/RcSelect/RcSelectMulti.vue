@@ -30,7 +30,9 @@ import RcButton from '@components/RcButton/RcButton.vue';
 import RcSelectBase from './RcSelectBase.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
 import { flattenOptions } from './useListbox';
-import type { RcSelectExpose, RcSelectMultiProps, RcSelectOptionValue, RcSelectValue } from './types';
+import type {
+  RcSelectBaseExpose, RcSelectExpose, RcSelectMultiProps, RcSelectOptionValue, RcSelectValue
+} from './types';
 
 const EMPTY_VALUE = '—';
 
@@ -71,7 +73,7 @@ const onUpdate = (value: RcSelectValue | RcSelectOptionValue[]) => {
   model.value = Array.isArray(value) ? value : [];
 };
 
-const select = ref<RcSelectExpose | null>(null);
+const select = ref<RcSelectBaseExpose | null>(null);
 const moreId = useId();
 
 const values = computed(() => model.value ?? []);
@@ -182,6 +184,7 @@ const remove = async(value: RcSelectOptionValue, { fromMore = false } = {}) => {
   const position = fromMore ? hiddenTokens.value.findIndex((candidate) => candidate.value === value) : -1;
 
   model.value = values.value.filter((candidate) => candidate !== value);
+  select.value?.touch();
   emit('remove', value);
   announceRemoved(token?.label ?? String(value));
 

@@ -56,6 +56,8 @@ Validation messages wrap to at most two lines, with the icon inline at the start
 
 Register an input with `useForm` by giving an input a `name`; the form's schema validates the input.
 
+A field's schema error shows once the user commits a value: when the field loses focus, or when Clear, Reset or (for a select) choosing an option or removing a value sets it. `handleSubmit` shows every error.
+
 ```ts
 const { handleSubmit } = useForm({
   validationSchema: toTypedSchema(z.object({ name: z.string().min(1, 'Name is required') })),

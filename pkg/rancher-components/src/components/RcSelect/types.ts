@@ -128,6 +128,17 @@ export type RcSelectExpose = {
   blur: () => void;
 };
 
+/**
+ * RcSelectBase's methods for the selects built on it. Not exported.
+ */
+export type RcSelectBaseExpose = RcSelectExpose & {
+  /**
+   * Marks the field touched and validates it, for a value changed outside the
+   * list (such as removing a token), so its error shows as a choice's does.
+   */
+  touch: () => void;
+};
+
 export type RcSelectMultiProps = Omit<RcFieldProps, 'resettable'> & RcSelectPagingProps & {
   /**
    * The options, or groups of options under headings.

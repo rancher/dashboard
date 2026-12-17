@@ -49,7 +49,7 @@ Mode and disabled state usually come from an enclosing [RcFieldGroup](?path=/doc
 
 ## With vee-validate
 
-Pass `name` inside `useForm`. Because the value is an array, a schema such as `z.array(z.string()).min(1)` requires at least one value.
+Pass `name` inside `useForm`. Because the value is an array, a schema such as `z.array(z.string()).min(1)` requires at least one value. As for `RcSelect`, the error shows as soon as an option is checked or unchecked, a value is removed, or the select loses focus.
 
 <Canvas of={RcSelectMultiStories.WithVeeValidate} />
 

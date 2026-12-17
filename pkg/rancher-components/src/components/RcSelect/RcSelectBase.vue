@@ -35,7 +35,7 @@ import RcSelectListbox from './RcSelectListbox.vue';
 import RcSelectPopper from './RcSelectPopper.vue';
 import { flattenOptions, PAGE_STEP, useListbox } from './useListbox';
 import type {
-  RcSelectBaseProps, RcSelectExpose, RcSelectOptionValue, RcSelectValue, RcSelectValueSlotProps
+  RcSelectBaseExpose, RcSelectBaseProps, RcSelectOptionValue, RcSelectValue, RcSelectValueSlotProps
 } from './types';
 
 const EMPTY_VALUE = '—';
@@ -174,6 +174,7 @@ const toggleOption = (index: number) => {
   }
 
   model.value = values.value.includes(option.value) ? values.value.filter((value) => value !== option.value) : [...values.value, option.value];
+  validation.touch();
 };
 
 /**
@@ -192,6 +193,8 @@ const choose = (index: number, { refocus = true } = {}) => {
 
   if (option && !option.disabled && model.value !== option.value) {
     model.value = option.value;
+    // Choosing is a commit: show the error now rather than on blur
+    validation.touch();
   }
 
   hide();
@@ -386,6 +389,7 @@ const onBlur = (event: FocusEvent) => {
 const clear = () => {
   hide();
   model.value = props.multiple ? [] : null;
+  validation.touch();
   emit('clear');
   // The Clear button goes away once the value is empty
   control.value?.focus();
@@ -393,6 +397,7 @@ const clear = () => {
 
 const reset = () => {
   model.value = Array.isArray(props.resetValue) ? [...props.resetValue] : props.resetValue;
+  validation.touch();
   emit('reset');
   // The Reset link goes away once the value matches
   control.value?.focus();
@@ -422,9 +427,10 @@ const slotProps = (isView: boolean, disabled: boolean): RcSelectValueSlotProps =
   close:  hide,
 });
 
-defineExpose<RcSelectExpose>({
+defineExpose<RcSelectBaseExpose>({
   focus,
-  blur: () => control.value?.blur(),
+  blur:  () => control.value?.blur(),
+  touch: validation.touch,
 });
 </script>
 

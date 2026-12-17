@@ -106,12 +106,14 @@ const input = ref<HTMLInputElement | null>(null);
 
 const clear = () => {
   model.value = '';
+  validation.touch();
   emit('clear');
   input.value?.focus();
 };
 
 const reset = () => {
   model.value = props.resetValue;
+  validation.touch();
   emit('reset');
   // The Reset link goes away once the value matches
   input.value?.focus();

@@ -52,7 +52,7 @@ Mode and disabled state usually come from an enclosing [RcFieldGroup](?path=/doc
 
 ## With vee-validate
 
-Pass `name` inside `useForm` to validate against the form's schema, as for `RcInput`. The error shows once the select loses focus or the form is submitted.
+Pass `name` inside `useForm` to validate against the form's schema, as for `RcInput`. The error shows once the user commits a value: when the field loses focus, or when Clear, Reset or (for a select) choosing an option or removing a value sets it. `handleSubmit` shows every error.
 
 <Canvas of={RcSelectStories.WithVeeValidate} />
 
