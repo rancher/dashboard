@@ -101,5 +101,63 @@ describe('class: PV', () => {
       await expect(pv.fetchPersistentVolumeClaim()).resolves.toStrictEqual(claim);
       expect(dispatch).toHaveBeenCalledWith('find', { type: PVC, id: 'default/c' });
     });
+
+    describe('claimRef uid', () => {
+      const buildPv = (dispatch: jest.Mock, paginationEnabled: boolean, claimRef: Record<string, string>) => new PV({
+        type: PVC, metadata: { name: 'pv-1' }, spec: { claimRef }
+      }, {
+        getters: { schemaFor: () => ({}), paginationEnabled: () => paginationEnabled }, dispatch, rootGetters
+      });
+      const claimRef = {
+        name: 'c', namespace: 'default', uid: 'uid-1'
+      };
+
+      it('returns null when pagination is enabled and the fetched claim has a different uid', async() => {
+        const dispatch = jest.fn().mockResolvedValue({ data: [{ metadata: { name: 'c', uid: 'uid-2' } }] });
+        const pv = buildPv(dispatch, true, claimRef);
+
+        await expect(pv.fetchPersistentVolumeClaim()).resolves.toBeNull();
+        expect(dispatch).toHaveBeenCalledWith('findPage', expect.objectContaining({ type: PVC }));
+      });
+
+      it('returns null when pagination is disabled and the fetched claim has a different uid', async() => {
+        const dispatch = jest.fn().mockResolvedValue({ metadata: { name: 'c', uid: 'uid-2' } });
+        const pv = buildPv(dispatch, false, claimRef);
+
+        await expect(pv.fetchPersistentVolumeClaim()).resolves.toBeNull();
+        expect(dispatch).toHaveBeenCalledWith('find', { type: PVC, id: 'default/c' });
+      });
+
+      it('returns the claim when pagination is enabled and the uids match', async() => {
+        const claim = { metadata: { name: 'c', uid: 'uid-1' } };
+        const dispatch = jest.fn().mockResolvedValue({ data: [claim] });
+        const pv = buildPv(dispatch, true, claimRef);
+
+        await expect(pv.fetchPersistentVolumeClaim()).resolves.toStrictEqual(claim);
+      });
+
+      it('returns the claim when pagination is disabled and the uids match', async() => {
+        const claim = { metadata: { name: 'c', uid: 'uid-1' } };
+        const dispatch = jest.fn().mockResolvedValue(claim);
+        const pv = buildPv(dispatch, false, claimRef);
+
+        await expect(pv.fetchPersistentVolumeClaim()).resolves.toStrictEqual(claim);
+      });
+
+      it('returns the claim when claimRef has no uid', async() => {
+        const claim = { metadata: { name: 'c', uid: 'uid-2' } };
+        const dispatch = jest.fn().mockResolvedValue(claim);
+        const pv = buildPv(dispatch, false, { name: 'c', namespace: 'default' });
+
+        await expect(pv.fetchPersistentVolumeClaim()).resolves.toStrictEqual(claim);
+      });
+
+      it('returns null when claimRef has a uid but the fetched claim has none', async() => {
+        const dispatch = jest.fn().mockResolvedValue({ data: [{ metadata: { name: 'c' } }] });
+        const pv = buildPv(dispatch, true, claimRef);
+
+        await expect(pv.fetchPersistentVolumeClaim()).resolves.toBeNull();
+      });
+    });
   });
 });
