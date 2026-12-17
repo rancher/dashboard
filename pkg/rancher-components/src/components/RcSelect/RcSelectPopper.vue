@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 
 /**
  * Positions a select's floating content below its field using floating-vue for
@@ -67,13 +67,35 @@ watch(() => props.shown, (shown) => {
   }
 });
 
-onBeforeUnmount(() => clearTimeout(hiddenTimer));
+// floating-vue repositions on scroll and window resize, but not when the anchor
+// changes size, such as a multiple select gaining a line of tokens
+const dropdown = ref<{ onResize:() => void } | null>(null);
+let anchorObserver: ResizeObserver | undefined;
+
+watch(() => props.shown, (shown) => {
+  anchorObserver?.disconnect();
+  anchorObserver = undefined;
+
+  const anchor = props.referenceNode();
+
+  // jsdom has no ResizeObserver
+  if (shown && anchor && typeof ResizeObserver !== 'undefined') {
+    anchorObserver = new ResizeObserver(() => dropdown.value?.onResize());
+    anchorObserver.observe(anchor);
+  }
+}, { immediate: true });
+
+onBeforeUnmount(() => {
+  clearTimeout(hiddenTimer);
+  anchorObserver?.disconnect();
+});
 </script>
 
 <template>
   <!-- Inline, because a scoped style doesn't reach floating-vue's root element.
        Without it the anchor is a flex item in the field and adds a gap. -->
   <v-dropdown
+    ref="dropdown"
     class="rc-select-popper-anchor"
     style="display: contents;"
     no-auto-focus
