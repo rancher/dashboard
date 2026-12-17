@@ -1,5 +1,5 @@
 import paginationMixin, { parseNameFilter, parseStateFilter } from '@shell/mixins/resource-fetch-api-pagination';
-import { PaginationFilterEquality, PaginationFilterField, NAMESPACE_CLASSIFICATION_FILTER } from '@shell/types/store/pagination.types';
+import { PaginationFilterEquality, PaginationFilterField, PaginationParamObscureNamespaces, NAMESPACE_CLASSIFICATION_FILTER } from '@shell/types/store/pagination.types';
 import stevePaginationUtils from '@shell/plugins/steve/steve-pagination-utils';
 import paginationUtils from '@shell/utils/pagination-utils';
 
@@ -212,19 +212,17 @@ describe('paginationChanged with ns filters', () => {
     expect(ctx.paginationFromList).toStrictEqual(event);
   });
 
-  it('should ask for the list with the namespace classification', () => {
-    const namespaceClassification = { obscure: NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE };
-    const ctx = run({ namespaceClassification });
+  it('should ask for the list with the namespace classification params', () => {
+    const excludeObscure = new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE);
+    const ctx = run({ filters: [excludeObscure] });
 
-    expect(ctx.debouncedSetPagination.mock.calls[0][0].namespaceClassification).toStrictEqual(namespaceClassification);
+    expect(ctx.debouncedSetPagination.mock.calls[0][0].filters).toContainEqual(excludeObscure);
   });
 });
 
 describe('watch: namespaceFilters', () => {
   const handler = paginationMixin.watch.namespaceFilters.handler;
-  const params = {
-    projectsOrNamespaces: [], filters: [], namespaceClassification: { obscure: NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE }
-  };
+  const params = { projectsOrNamespaces: [], filters: [new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)] };
   const makeCtx = () => ({
     canPaginate:                  true,
     isNamespaced:                 true,
@@ -234,7 +232,7 @@ describe('watch: namespaceFilters', () => {
     showDynamicRancherNamespaces: false,
     productHidesSystemNamespaces: false,
     requestFilters:               {
-      filters: [], projectsOrNamespaces: [], namespaceClassification: undefined, pending: false
+      filters: [], projectsOrNamespaces: [], pending: false
     },
     $store: {
       dispatch: jest.fn(),
@@ -279,13 +277,13 @@ describe('watch: namespaceFilters', () => {
     expect(createParams).toHaveBeenCalledWith(expect.objectContaining({ supportsNamespaceClassification: supported }));
   });
 
-  it('should keep the namespace classification for the request', async() => {
+  it('should keep the namespace classification params for the request', async() => {
     isSupported.mockResolvedValue(true);
     const ctx = makeCtx();
 
     await handler.call(ctx, ['ns://a'], undefined);
 
-    expect(ctx.requestFilters.namespaceClassification).toStrictEqual(params.namespaceClassification);
+    expect(ctx.requestFilters.filters).toStrictEqual(params.filters);
   });
 });
 

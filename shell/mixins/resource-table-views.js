@@ -776,12 +776,6 @@ export default {
     },
 
 
-    /** Steve filtering out system or obscure namespaces, in place of namespaces listed in the filters */
-    listScopeNamespaceClassification() {
-      return this.externalPaginationScope?.namespaceClassification || this.externalPaginationArgs?.namespaceClassification;
-    },
-
-
     /** Only a server side filtered list asks the api for values; the rest read them off their rows */
     summaryBaseUrl() {
       // Some lists show a type their store has no schema for, and asking it for a url throws
@@ -799,9 +793,8 @@ export default {
       // No page: `summaryonly` still aggregates over the page window
       return urlFor(this.schema.id, null, {
         pagination: {
-          filters:                 this.listScopeFilters,
-          projectsOrNamespaces:    this.listScopeNamespaces,
-          namespaceClassification: this.listScopeNamespaceClassification,
+          filters:              this.listScopeFilters,
+          projectsOrNamespaces: this.listScopeNamespaces,
         }
       });
     },
@@ -877,7 +870,7 @@ export default {
 
 
     viewCountsScope() {
-      return JSON.stringify(this.listScopeFilters) + JSON.stringify(this.listScopeNamespaces) + JSON.stringify(this.listScopeNamespaceClassification);
+      return JSON.stringify(this.listScopeFilters) + JSON.stringify(this.listScopeNamespaces);
     },
 
 
@@ -1237,11 +1230,10 @@ export default {
 
       return urlFor(this.schema.id, null, {
         pagination: {
-          filters:                 (this.listScopeFilters || []).concat(filters),
-          projectsOrNamespaces:    this.listScopeNamespaces,
-          namespaceClassification: this.listScopeNamespaceClassification,
-          page:                    1,
-          pageSize:                1,
+          filters:              (this.listScopeFilters || []).concat(filters),
+          projectsOrNamespaces: this.listScopeNamespaces,
+          page:                 1,
+          pageSize:             1,
         }
       });
     },
@@ -1403,10 +1395,9 @@ export default {
         const { fields, descending } = this.sortFor(view);
 
         rows = await this.fetchEveryPage({
-          filters:                 (this.listScopeFilters || []).concat(filters),
-          projectsOrNamespaces:    this.listScopeNamespaces,
-          namespaceClassification: this.listScopeNamespaceClassification,
-          sort:                    fields.map((field) => ({ field, asc: !descending })),
+          filters:              (this.listScopeFilters || []).concat(filters),
+          projectsOrNamespaces: this.listScopeNamespaces,
+          sort:                 fields.map((field) => ({ field, asc: !descending })),
         }, onProgress, limit);
       } else {
         rows = parsed.clauses.length ? applyQueryExpression(this.filteredRows, parsed, this.viewQueryFields) : this.filteredRows;

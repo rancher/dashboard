@@ -1,7 +1,7 @@
 
 import {
-  PaginationArgs, PaginationFilterEquality, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace,
-  PaginationNamespaceClassification, NAMESPACE_CLASSIFICATION_FILTER
+  PaginationArgs, PaginationFilterEquality, PaginationFilterField, PaginationParam, PaginationParamFilter, PaginationParamProjectOrNamespace,
+  PaginationParamSystemNamespaces, PaginationParamObscureNamespaces, NAMESPACE_CLASSIFICATION_FILTER
 } from '@shell/types/store/pagination.types';
 import { NAMESPACE_FILTER_ALL_SYSTEM, NAMESPACE_FILTER_ALL_USER, NAMESPACE_FILTER_P_FULL_PREFIX } from '@shell/utils/namespace-filter';
 import stevePaginationUtils from '../steve-pagination-utils';
@@ -374,23 +374,26 @@ describe('class StevePaginationUtils', () => {
 
     describe('with server-side namespace classification', () => {
       const { ONLY, EXCLUDE } = NAMESPACE_CLASSIFICATION_FILTER;
+      const excludeSystem = new PaginationParamSystemNamespaces(EXCLUDE);
+      const onlySystem = new PaginationParamSystemNamespaces(ONLY);
+      const excludeObscure = new PaginationParamObscureNamespaces(EXCLUDE);
 
-      const cases: [string, string[], boolean, boolean, boolean, PaginationNamespaceClassification][] = [
+      const cases: [string, string[], boolean, boolean, boolean, PaginationParam[]][] = [
         // description, selection, isAllNamespaces, showReservedRancherNamespaces, productHidesSystemNamespaces, expected
-        ['all, hiding obscure', [], true, false, false, { obscure: EXCLUDE }],
-        ['all, product hides system', [], true, true, true, { system: EXCLUDE }],
-        ['all, hiding obscure and product hides system', [], true, false, true, { system: EXCLUDE }],
-        ['only user, showing obscure', [NAMESPACE_FILTER_ALL_USER], false, true, false, { system: EXCLUDE }],
-        ['only user, hiding obscure', [NAMESPACE_FILTER_ALL_USER], false, false, false, { system: EXCLUDE }],
-        ['only system, showing obscure', [NAMESPACE_FILTER_ALL_SYSTEM], false, true, false, { system: ONLY }],
-        ['only system, hiding obscure', [NAMESPACE_FILTER_ALL_SYSTEM], false, false, false, { system: ONLY, obscure: EXCLUDE }],
-        ['only system, product hides system', [NAMESPACE_FILTER_ALL_SYSTEM], false, true, true, { system: EXCLUDE }],
-        ['selection, showing obscure', ['ns-1'], false, true, false, {}],
-        ['selection, hiding obscure', ['ns-1'], false, false, false, { obscure: EXCLUDE }],
-        ['selection, product hides system', ['ns-1'], false, true, true, { system: EXCLUDE }],
+        ['all, hiding obscure', [], true, false, false, [excludeObscure]],
+        ['all, product hides system', [], true, true, true, [excludeSystem]],
+        ['all, hiding obscure and product hides system', [], true, false, true, [excludeSystem]],
+        ['only user, showing obscure', [NAMESPACE_FILTER_ALL_USER], false, true, false, [excludeSystem]],
+        ['only user, hiding obscure', [NAMESPACE_FILTER_ALL_USER], false, false, false, [excludeSystem]],
+        ['only system, showing obscure', [NAMESPACE_FILTER_ALL_SYSTEM], false, true, false, [onlySystem]],
+        ['only system, hiding obscure', [NAMESPACE_FILTER_ALL_SYSTEM], false, false, false, [onlySystem, excludeObscure]],
+        ['only system, product hides system', [NAMESPACE_FILTER_ALL_SYSTEM], false, true, true, [excludeSystem]],
+        ['selection, showing obscure', ['ns-1'], false, true, false, []],
+        ['selection, hiding obscure', ['ns-1'], false, false, false, [excludeObscure]],
+        ['selection, product hides system', ['ns-1'], false, true, true, [excludeSystem]],
       ];
 
-      it.each(cases)('given %s, should return the classification and no namespace filters', (_desc, selection, isAllNamespaces, showReservedRancherNamespaces, productHidesSystemNamespaces, expected) => {
+      it.each(cases)('given %s, should return the classification params and no namespace filters', (_desc, selection, isAllNamespaces, showReservedRancherNamespaces, productHidesSystemNamespaces, expected) => {
         const result = stevePaginationUtils.createParamsFromNsFilter({
           allNamespaces,
           selection,
@@ -401,8 +404,7 @@ describe('class StevePaginationUtils', () => {
           supportsNamespaceClassification: true,
         });
 
-        expect(result.namespaceClassification).toStrictEqual(expected);
-        expect(result.filters).toStrictEqual([]);
+        expect(result.filters).toStrictEqual(expected);
       });
 
       it('should return nothing if all namespaces requested and settings allow all', () => {
@@ -447,10 +449,10 @@ describe('class StevePaginationUtils', () => {
           supportsNamespaceClassification: true,
         });
 
-        expect(result.namespaceClassification).toStrictEqual({ obscure: EXCLUDE });
         expect(result.projectsOrNamespaces[0].fields[0].value).toBe('p-1');
-        expect(result.filters).toHaveLength(1);
-        expect(result.filters[0].fields[0]).toMatchObject({
+        expect(result.filters).toHaveLength(2);
+        expect(result.filters[0]).toStrictEqual(excludeObscure);
+        expect(result.filters[1].fields[0]).toMatchObject({
           field:    'metadata.namespace',
           equality: '!=',
           value:    'p-1'
@@ -459,32 +461,20 @@ describe('class StevePaginationUtils', () => {
     });
   });
 
-  describe('method: createParamsForPagination with a namespace classification', () => {
+  describe('method: createParamsForPagination with namespace classification params', () => {
     const { ONLY, EXCLUDE } = NAMESPACE_CLASSIFICATION_FILTER;
 
     it.each([
-      [{ system: ONLY, obscure: EXCLUDE }, 'systemnamespaces=only&obscurenamespaces=exclude&'],
-      [{ system: EXCLUDE }, 'systemnamespaces=exclude&'],
-      [{ obscure: EXCLUDE }, 'obscurenamespaces=exclude&'],
-    ])('given %p, should add %p', (namespaceClassification, expected) => {
+      [[new PaginationParamSystemNamespaces(ONLY), new PaginationParamObscureNamespaces(EXCLUDE)], 'systemnamespaces=only&obscurenamespaces=exclude'],
+      [[new PaginationParamSystemNamespaces(EXCLUDE)], 'systemnamespaces=exclude'],
+      [[new PaginationParamObscureNamespaces(EXCLUDE)], 'obscurenamespaces=exclude'],
+    ])('given %p, should add %p', (filters, expected) => {
       const result = stevePaginationUtils.createParamsForPagination({
         schema,
-        opt: { pagination: new PaginationArgs({ pageSize: 10, namespaceClassification }) }
+        opt: { pagination: new PaginationArgs({ pageSize: 10, filters }) }
       });
 
-      expect(result).toContain(expected);
-    });
-
-    it.each([
-      [undefined],
-      [{}],
-    ])('given %p, should add no namespace classification params', (namespaceClassification) => {
-      const result = stevePaginationUtils.createParamsForPagination({
-        schema,
-        opt: { pagination: new PaginationArgs({ pageSize: 10, namespaceClassification }) }
-      });
-
-      expect(result).toBe('page=1&pagesize=10');
+      expect(result).toBe(`page=1&pagesize=10&${ expected }`);
     });
   });
 

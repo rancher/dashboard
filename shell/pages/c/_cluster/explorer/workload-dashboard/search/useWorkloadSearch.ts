@@ -44,11 +44,10 @@ export function useWorkloadSearch() {
 
     const opt: ActionFindPageArgs = {
       pagination: {
-        page:                    1,
-        pageSize:                WORKLOAD_SEARCH_RESULTS_PER_TYPE,
-        projectsOrNamespaces:    namespaceFilter.projectsOrNamespaces,
-        namespaceClassification: namespaceFilter.namespaceClassification,
-        filters:                 [
+        page:                 1,
+        pageSize:             WORKLOAD_SEARCH_RESULTS_PER_TYPE,
+        projectsOrNamespaces: namespaceFilter.projectsOrNamespaces,
+        filters:              [
           ...namespaceFilter.filters,
           PaginationParamFilter.createSingleField({
             field: 'metadata.name',

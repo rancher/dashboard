@@ -19,7 +19,7 @@ export function useNamespaceFilterParam(types: MaybeRefOrGetter<string[]>): Ref<
   const param = ref('');
 
   function build(): string {
-    const { projectsOrNamespaces, filters, namespaceClassification } = getNamespaceFilterParams(store);
+    const { projectsOrNamespaces, filters } = getNamespaceFilterParams(store);
 
     const schema = toValue(types)
       .map((type) => store.getters['cluster/schemaFor'](type))
@@ -31,7 +31,6 @@ export function useNamespaceFilterParam(types: MaybeRefOrGetter<string[]>): Ref<
         pagination: {
           filters,
           projectsOrNamespaces,
-          namespaceClassification,
           page: 1,
           sort: [],
         }

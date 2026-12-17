@@ -446,7 +446,7 @@ export class PaginationParamProjectOrNamespace extends PaginationParam {
 }
 
 /**
- * How a {@link PaginationNamespaceClassification} filters resources by their namespace
+ * How {@link PaginationParamSystemNamespaces} and {@link PaginationParamObscureNamespaces} filter resources by their namespace
  */
 export const NAMESPACE_CLASSIFICATION_FILTER = {
   /**
@@ -462,19 +462,32 @@ export const NAMESPACE_CLASSIFICATION_FILTER = {
 export type NamespaceClassificationFilter = typeof NAMESPACE_CLASSIFICATION_FILTER[keyof typeof NAMESPACE_CLASSIFICATION_FILTER];
 
 /**
- * Filter resources by the classification of their namespace, applied server-side (the `systemnamespaces` and `obscurenamespaces` params).
+ * The `systemnamespaces` param. Filters resources by whether their namespace is a system namespace (see the namespace model's `isSystem`)
  *
  * Only supported by newer versions of steve. Older versions ignore it
  */
-export interface PaginationNamespaceClassification {
-  /**
-   * System namespaces, see the namespace model's `isSystem`
-   */
-  system?: NamespaceClassificationFilter;
-  /**
-   * Obscure namespaces (system namespaces Rancher creates for clusters, projects, users, etc), see the namespace model's `isObscure`
-   */
-  obscure?: NamespaceClassificationFilter;
+export class PaginationParamSystemNamespaces extends PaginationParam {
+  constructor(value: NamespaceClassificationFilter) {
+    super({
+      param:  'systemnamespaces',
+      fields: [new PaginationFilterField({ value })]
+    });
+  }
+}
+
+/**
+ * The `obscurenamespaces` param. Filters resources by whether their namespace is an obscure namespace (system namespaces Rancher
+ * creates for clusters, projects, users, etc, see the namespace model's `isObscure`)
+ *
+ * Only supported by newer versions of steve. Older versions ignore it
+ */
+export class PaginationParamObscureNamespaces extends PaginationParam {
+  constructor(value: NamespaceClassificationFilter) {
+    super({
+      param:  'obscurenamespaces',
+      fields: [new PaginationFilterField({ value })]
+    });
+  }
 }
 
 /**
@@ -501,8 +514,11 @@ export class PaginationArgs {
    * A collection of traditional `filter` params covering logic such as x is y, x is like y, x is not y
    *
    * For more info see {@link PaginationParamFilter}
+   *
+   * This can also contain other params that filter the results, such as {@link PaginationParamSystemNamespaces} and
+   * {@link PaginationParamObscureNamespaces}
    */
-  filters: PaginationParamFilter[];
+  filters: PaginationParam[];
   /**
    * A collection of `projectsornamespace` params
    *
@@ -516,13 +532,6 @@ export class PaginationArgs {
   labelSelector?: KubeLabelSelector;
 
   /**
-   * Filter resources by the classification of their namespace
-   *
-   * For more info see {@link PaginationNamespaceClassification}
-   */
-  namespaceClassification?: PaginationNamespaceClassification;
-
-  /**
    * Creates an instance of PaginationArgs.
    *
    * Contains defaults to avoid creating complex json objects all the time
@@ -534,7 +543,6 @@ export class PaginationArgs {
     filters = [],
     projectsOrNamespaces = [],
     labelSelector = undefined,
-    namespaceClassification = undefined,
   }:
   // This would be neater as just Partial<PaginationArgs> but we lose all jsdoc
   {
@@ -555,7 +563,7 @@ export class PaginationArgs {
      *
      * For definition see {@link PaginationArgs} `filters`
      */
-    filters?: PaginationParamFilter | PaginationParamFilter[],
+    filters?: PaginationParam | PaginationParam[],
     /**
      * Automatically wrap if not an array
      *
@@ -566,10 +574,6 @@ export class PaginationArgs {
      * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
      */
     labelSelector?: KubeLabelSelector,
-    /**
-     * For definition see {@link PaginationArgs} `namespaceClassification`
-     */
-    namespaceClassification?: PaginationNamespaceClassification,
   }) {
     this.page = page;
     this.pageSize = pageSize;
@@ -585,7 +589,6 @@ export class PaginationArgs {
       this.projectsOrNamespaces = [];
     }
     this.labelSelector = labelSelector;
-    this.namespaceClassification = namespaceClassification;
   }
 }
 
@@ -605,7 +608,6 @@ export class FilterArgs extends PaginationArgs {
     filters = [],
     projectsOrNamespaces = [],
     labelSelector = undefined,
-    namespaceClassification = undefined,
   }:
   // This would be neater as just Partial<PaginationArgs> but we lose all jsdoc
   {
@@ -618,7 +620,7 @@ export class FilterArgs extends PaginationArgs {
      *
      * For definition see {@link PaginationArgs} `filters`
      */
-    filters?: PaginationParamFilter | PaginationParamFilter[],
+    filters?: PaginationParam | PaginationParam[],
     /**
      * Automatically wrap if not an array
      *
@@ -629,13 +631,9 @@ export class FilterArgs extends PaginationArgs {
      * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
      */
     labelSelector?: KubeLabelSelector,
-    /**
-     * For definition see {@link PaginationArgs} `namespaceClassification`
-     */
-    namespaceClassification?: PaginationNamespaceClassification,
   }) {
     super({
-      page: null, pageSize: null, sort, filters, projectsOrNamespaces, labelSelector, namespaceClassification
+      page: null, pageSize: null, sort, filters, projectsOrNamespaces, labelSelector
     });
   }
 }
