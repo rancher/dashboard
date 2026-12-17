@@ -193,6 +193,8 @@ class NamespaceProjectFilters {
       // In this case
       // - We're including resources in the project and it's related namespace (via projectsornamespaces)
       // - We're also then excluding resources in the related namespace (via below `filter`)
+      // The server-side `obscurenamespaces=exclude` also removes the related namespace, but it isn't sent when the user shows obscure
+      // namespaces, so this is still needed
 
       // Exclude resources NOT in project's backing namespace 1 AND not in project's backing namespace 2
       // &filter=metadata.namespace!=pn1&filter=metadata.namespace!=pn2
