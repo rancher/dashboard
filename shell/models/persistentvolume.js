@@ -91,7 +91,13 @@ export default class PV extends SteveModel {
       return null;
     }
 
-    const { name, namespace } = claimRef;
+    const { name, namespace, uid } = claimRef;
+
+    // A claim deleted from a Retain volume leaves claimRef behind, so a new claim created with the
+    // same name and namespace matches the lookups below without being this volume's claim. The uid
+    // is what tells them apart. It is unset while a volume is pre-bound to a claim that has not
+    // bound yet, and the lookup is then by name alone, as before.
+    const isBoundClaim = (claim) => !!claim && (!uid || claim.metadata?.uid === uid);
 
     if (this.$getters['paginationEnabled']?.(PVC)) {
       const opt = {
@@ -106,9 +112,11 @@ export default class PV extends SteveModel {
 
       const { data = [] } = await this.$dispatch('findPage', { type: PVC, opt });
 
-      return data[0] || null;
+      return isBoundClaim(data[0]) ? data[0] : null;
     }
 
-    return this.$dispatch('find', { type: PVC, id: `${ namespace }/${ name }` }).catch(() => null);
+    const claim = await this.$dispatch('find', { type: PVC, id: `${ namespace }/${ name }` }).catch(() => null);
+
+    return isBoundClaim(claim) ? claim : null;
   }
 }
