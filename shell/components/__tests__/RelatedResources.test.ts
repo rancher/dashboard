@@ -3,6 +3,7 @@ import RelatedResources from '@shell/components/RelatedResources.vue';
 import {
   CONFIG_MAP, MANAGEMENT, NODE, POD, WORKLOAD_TYPES
 } from '@shell/config/types';
+import { sortableNumericSuffix } from '@shell/utils/sort';
 
 const relationships = [
   {
@@ -122,7 +123,7 @@ describe('component: RelatedResources', () => {
 
   describe('rows', () => {
     const mountWith = ({
-      value = { metadata: { relationships } } as any, props = {}, currentStore = 'cluster', clusterId = 'local', byId = (() => undefined) as (type: string, id: string) => any, dispatch = jest.fn()
+      value = { metadata: { relationships } } as any, props = {}, currentStore = 'cluster', clusterId = 'local', byId = (() => undefined) as (type: string, id: string) => any, dispatch = jest.fn(), paginationEnabled = undefined as undefined | ((args: any) => boolean)
     } = {}) => shallowMount(RelatedResources, {
       props:  { value, ...props },
       global: {
@@ -135,6 +136,7 @@ describe('component: RelatedResources', () => {
               [`${ currentStore }/byId`]:      byId,
               [`${ currentStore }/schemaFor`]: (type: string) => ({ id: type }),
               'type-map/labelFor':             (schema: any) => schema.id,
+              ...(paginationEnabled ? { [`${ currentStore }/paginationEnabled`]: paginationEnabled } : {}),
             }
           }
         },
@@ -240,6 +242,43 @@ describe('component: RelatedResources', () => {
       });
 
       expect(firstRow(wrapper).detailLocation.params.cluster).toStrictEqual('local');
+    });
+
+    describe('nameSort', () => {
+      const podRelationships = {
+        metadata: {
+          relationships: [{
+            toType: POD, toId: 'default/Web-10', rel: 'owner', state: 'running'
+          }]
+        }
+      };
+
+      it('should be the plain name when pagination is enabled for the type of the row', () => {
+        const paginationEnabled = jest.fn().mockReturnValue(true);
+        const wrapper = mountWith({ value: podRelationships, paginationEnabled });
+
+        expect(firstRow(wrapper).nameSort).toStrictEqual('Web-10');
+      });
+
+      it('should ask whether pagination is enabled for the type of the row', () => {
+        const paginationEnabled = jest.fn().mockReturnValue(true);
+
+        mountWith({ value: podRelationships, paginationEnabled });
+
+        expect(paginationEnabled).toHaveBeenCalledWith({ id: POD });
+      });
+
+      it('should be the lower case name with a sortable numeric suffix when pagination is disabled for the type of the row', () => {
+        const wrapper = mountWith({ value: podRelationships, paginationEnabled: () => false });
+
+        expect(firstRow(wrapper).nameSort).toStrictEqual(sortableNumericSuffix('Web-10').toLowerCase());
+      });
+
+      it('should be the lower case name with a sortable numeric suffix when the store has no paginationEnabled getter', () => {
+        const wrapper = mountWith({ value: podRelationships });
+
+        expect(firstRow(wrapper).nameSort).toStrictEqual(sortableNumericSuffix('Web-10').toLowerCase());
+      });
     });
 
     describe('getRealResources', () => {

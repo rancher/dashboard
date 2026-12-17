@@ -8,6 +8,7 @@ import { deleteProperty } from '@shell/utils/object';
 import { POD_RESTARTS_REG_EX } from '@shell/types/resources/pod';
 import { useResourceCardRow } from '@shell/components/Resource/Detail/Card/StateCard/composables';
 import { POD_SHELL } from '@shell/store/features';
+import { toMilliseconds } from '@shell/utils/duration';
 
 // Defined once so the component identity is stable; creating it in `details` remounts the popover, and closes its card, on every pod update
 const ResourcePopover = markRaw(defineAsyncComponent(() => import('@shell/components/Resource/Detail/ResourcePopover/index.vue')));
@@ -412,6 +413,20 @@ export default class Pod extends WorkloadService {
    */
   get restartsLaster() {
     return this.metadata?.fields?.[3]?.match(POD_RESTARTS_REG_EX)?.[2] || '';
+  }
+
+  /**
+   * `restartsCount` as a number, `0` when the pod hasn't restarted. Sorts the way vai sorts it
+   */
+  get restartsCountSort() {
+    return Number(this.restartsCount) || 0;
+  }
+
+  /**
+   * How long ago the pod last restarted, from `restartsLaster`, in ms. Sorts the way vai sorts it: most recent first, pods that haven't restarted last
+   */
+  get restartsLastSort() {
+    return this.restartsLaster ? toMilliseconds(this.restartsLaster.replace(/\s*ago$/, '')) : Infinity;
   }
 
   get glance() {

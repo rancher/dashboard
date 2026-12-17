@@ -120,7 +120,8 @@ export default {
           name,
           namespace,
           nameDisplay: name,
-          nameSort:    sortableNumericSuffix(name).toLowerCase(),
+          // Sort as the type's list does, server-side pagination sorts on the plain name
+          nameSort:    this.$store.getters[`${ inStore }/paginationEnabled`]?.({ id: type }) ? name : sortableNumericSuffix(name).toLowerCase(),
 
           stateColor,
           detailLocation,

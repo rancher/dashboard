@@ -15,6 +15,7 @@ import { mapGetters } from 'vuex';
 import { allDashboardsExist } from '@shell/utils/grafana';
 import { PROJECT } from '@shell/config/labels-annotations';
 import { fetchNodesForServiceTargets } from '@shell/models/service';
+import { podTableHeaders } from '@shell/utils/pod';
 
 const WORKLOAD_METRICS_DETAIL_URL = '/api/v1/namespaces/cattle-monitoring-system/services/http:rancher-monitoring-grafana:80/proxy/d/rancher-workload-pods-1/rancher-workload-pods?orgId=1';
 const WORKLOAD_METRICS_SUMMARY_URL = '/api/v1/namespaces/cattle-monitoring-system/services/http:rancher-monitoring-grafana:80/proxy/d/rancher-workload-1/rancher-workload?orgId=1';
@@ -230,7 +231,7 @@ export default {
     },
 
     podHeaders() {
-      return this.$store.getters['type-map/headersFor'](this.podSchema).filter((h) => !h.name || h.name !== NAMESPACE_COL.name);
+      return podTableHeaders(this.$store.getters, this.podSchema).filter((h) => !h.name || h.name !== NAMESPACE_COL.name);
     },
 
     graphVarsWorkload() {
