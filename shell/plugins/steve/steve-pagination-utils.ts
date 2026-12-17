@@ -461,7 +461,7 @@ class StevePaginationUtils extends NamespaceProjectFilters {
     /**
      * Steve can filter by system and obscure namespaces itself (see {@link PaginationNamespaceClassification}).
      *
-     * When true system and obscure namespaces are filtered with `namespaceClassification` instead of listing namespaces in `filters`
+     * When true system and obscure namespaces are filtered with `namespaceClassification` server-side instead of listing namespaces in `filters` client-side
      */
     supportsNamespaceClassification?: boolean,
   }): {

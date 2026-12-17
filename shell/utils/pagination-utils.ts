@@ -91,7 +91,14 @@ class PaginationUtils {
     return (entry.spec.value !== null) ? entry.spec.value : entry.status.default;
   }
 
+  /**
+   * How many times {@link isNamespaceClassificationSupported} tries the check before treating it as unsupported
+   */
+  readonly namespaceClassificationCheckAttempts = 3;
+
   private namespaceClassificationCheck?: Promise<boolean>;
+
+  private namespaceClassificationCheckFailures = 0;
 
   /**
    * The answer from {@link isNamespaceClassificationSupported}. Undefined until it's known
@@ -102,7 +109,10 @@ class PaginationUtils {
    * Can steve filter resources by the classification of their namespace (the `systemnamespaces` and `obscurenamespaces` params)?
    *
    * Steve that supports it rejects an invalid value with a 400, older steve ignores it. The upstream steve is checked once and every cluster
-   * uses its answer. The first call makes the request, later calls get the same promise
+   * uses its answer. The first call makes the request, later calls get the same promise.
+   *
+   * A check that fails is tried again on the next call, up to {@link namespaceClassificationCheckAttempts} times. After that it's treated as
+   * unsupported, so namespaces are filtered by name
    *
    * @param ctx store context used to make the request
    * @returns true if steve supports it
@@ -116,7 +126,13 @@ class PaginationUtils {
             return true;
           }
 
-          console.error('Unable to check if steve can filter by system and obscure namespaces, filtering them by name instead', e); // eslint-disable-line no-console
+          this.namespaceClassificationCheckFailures++;
+          console.error(`Unable to check if steve can filter by system and obscure namespaces (attempt ${ this.namespaceClassificationCheckFailures } of ${ this.namespaceClassificationCheckAttempts }), filtering them by name instead`, e); // eslint-disable-line no-console
+
+          if (this.namespaceClassificationCheckFailures >= this.namespaceClassificationCheckAttempts) {
+            return false;
+          }
+
           // Check again next time
           this.namespaceClassificationCheck = undefined;
 

@@ -343,6 +343,7 @@ describe('paginationUtils', () => {
 
     beforeEach(() => {
       paginationUtils['namespaceClassificationCheck'] = undefined;
+      paginationUtils['namespaceClassificationCheckFailures'] = 0;
       paginationUtils.namespaceClassificationSupport = undefined;
     });
 
@@ -403,6 +404,18 @@ describe('paginationUtils', () => {
 
         expect(paginationUtils.namespaceClassificationSupport).toBeUndefined();
         expect(dispatch).toHaveBeenCalledTimes(2);
+      });
+
+      it('should stop checking and treat it as unsupported once every attempt has failed', async() => {
+        const dispatch = jest.fn(() => Promise.reject(error));
+        const attempts = paginationUtils.namespaceClassificationCheckAttempts;
+
+        for (let i = 0; i < attempts + 2; i++) {
+          await paginationUtils.isNamespaceClassificationSupported({ dispatch });
+        }
+
+        expect(dispatch).toHaveBeenCalledTimes(attempts);
+        expect(paginationUtils.namespaceClassificationSupport).toStrictEqual(false);
       });
     });
   });
