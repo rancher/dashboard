@@ -6,6 +6,7 @@ import {
 import { ResourceInstance } from '@shell/apis/intf/resources-api/resource-instance';
 import { ResourcesApi } from '@shell/apis/intf/resources-api/resources-api';
 import { patchWithFallback } from '@shell/apis/resources/patch-content-type';
+import paginationUtils from '@shell/utils/pagination-utils';
 import { ActionFindPageTransientResponse } from '@shell/types/store/dashboard-store.types';
 import { Store } from 'vuex';
 
@@ -204,6 +205,15 @@ export class ResourcesApiClassImpl implements ResourcesApi {
     } catch (e: unknown) {
       this.surfaceError(`Failed to find filtered resources ${ resourceType }: ${ (e as Error).message }`, e);
     }
+  }
+
+  /**
+   * Can `findFiltered` include or leave out resources in system and obscure namespaces? Rancher APIs from v2.16.2 can.
+   *
+   * @returns true if Rancher supports filtering by system and obscure namespaces
+   */
+  supportsNamespaceClassification(): Promise<boolean> {
+    return paginationUtils.isNamespaceClassificationSupported({ dispatch: this.store.dispatch });
   }
 
   /**

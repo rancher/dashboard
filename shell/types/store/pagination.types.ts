@@ -448,15 +448,16 @@ export class PaginationParamProjectOrNamespace extends PaginationParam {
 }
 
 /**
- * How {@link PaginationParamSystemNamespaces} and {@link PaginationParamObscureNamespaces} filter resources by their namespace
+ * Whether {@link PaginationParamSystemNamespaces} and {@link PaginationParamObscureNamespaces} keep or remove resources in the kind of
+ * namespace they describe
  */
 export const NAMESPACE_CLASSIFICATION_FILTER = {
   /**
-   * Only resources in namespaces of this classification
+   * Return only resources in that kind of namespace. For example only resources in system namespaces
    */
   ONLY:    'only',
   /**
-   * No resources in namespaces of this classification
+   * Return resources not in that kind of namespace. For example every resource except those in system namespaces
    */
   EXCLUDE: 'exclude',
 } as const;
@@ -464,9 +465,19 @@ export const NAMESPACE_CLASSIFICATION_FILTER = {
 export type NamespaceClassificationFilter = typeof NAMESPACE_CLASSIFICATION_FILTER[keyof typeof NAMESPACE_CLASSIFICATION_FILTER];
 
 /**
- * The `systemnamespaces` param. Filters resources by whether their namespace is a system namespace (see the namespace model's `isSystem`)
+ * Filters resources by whether they are in a system namespace (the `systemnamespaces` param).
  *
- * Only supported by newer versions of steve. Older versions ignore it
+ * System namespaces hold the resources Kubernetes and Rancher run on, rather than user workloads. For example `kube-system`,
+ * `cattle-system`, `cert-manager` and any namespace in a cluster's System project. These are the namespaces the UI's
+ * "Only System Namespaces" option shows.
+ *
+ * Use {@link NAMESPACE_CLASSIFICATION_FILTER} for the value. For example `new PaginationParamSystemNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)`
+ * returns only resources outside system namespaces, the same as the UI's "Only User Namespaces" option.
+ *
+ * Add it to {@link PaginationArgs} `projectsOrNamespaces`.
+ *
+ * Only works when the Resources API's `supportsNamespaceClassification()` resolves true (Rancher v2.16.2 and later). Earlier versions
+ * ignore it
  */
 export class PaginationParamSystemNamespaces extends PaginationParam {
   constructor(value: NamespaceClassificationFilter) {
@@ -478,10 +489,19 @@ export class PaginationParamSystemNamespaces extends PaginationParam {
 }
 
 /**
- * The `obscurenamespaces` param. Filters resources by whether their namespace is an obscure namespace (system namespaces Rancher
- * creates for clusters, projects, users, etc, see the namespace model's `isObscure`)
+ * Filters resources by whether they are in an obscure namespace (the `obscurenamespaces` param).
  *
- * Only supported by newer versions of steve. Older versions ignore it
+ * Obscure namespaces are system namespaces that Rancher creates to manage its own records of clusters, projects and users. Their names
+ * start with `c-`, `p-`, `u-`, `user-` or `m-`, or are exactly `local`, for example `p-x7k2m`. The UI hides them unless the user turns on the
+ * "Show dynamic Namespaces managed by Rancher" preference. Every obscure namespace is also a system namespace
+ * (see {@link PaginationParamSystemNamespaces}).
+ *
+ * Use {@link NAMESPACE_CLASSIFICATION_FILTER} for the value. For example `new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)`
+ * returns every resource except those in obscure namespaces, the same as the UI's "All Namespaces" option with the preference off.
+ *
+ * Add it to {@link PaginationArgs} `projectsOrNamespaces`.
+ *
+ * Only works when the Resources API's `supportsNamespaceClassification()` resolves true (Rancher v2.16.2 and later).
  */
 export class PaginationParamObscureNamespaces extends PaginationParam {
   constructor(value: NamespaceClassificationFilter) {
@@ -493,7 +513,7 @@ export class PaginationParamObscureNamespaces extends PaginationParam {
 }
 
 /**
- * Params that scope a request by namespace, see {@link PaginationArgs} `projectsOrNamespaces`
+ * Params that limit a request to resources in certain namespaces, see {@link PaginationArgs} `projectsOrNamespaces`
  */
 export type PaginationParamNamespaceScope = PaginationParamProjectOrNamespace | PaginationParamSystemNamespaces | PaginationParamObscureNamespaces;
 
@@ -524,11 +544,13 @@ export class PaginationArgs {
    */
   filters: PaginationParamFilter[];
   /**
-   * A collection of params that scope the request by namespace
+   * A collection of params that limit the request to resources in certain namespaces
    *
-   * - `projectsornamespace`, see {@link PaginationParamProjectOrNamespace}
-   * - `systemnamespaces`, see {@link PaginationParamSystemNamespaces}
-   * - `obscurenamespaces`, see {@link PaginationParamObscureNamespaces}
+   * - specific projects or namespaces, see {@link PaginationParamProjectOrNamespace}
+   * - system namespaces, see {@link PaginationParamSystemNamespaces}
+   * - obscure namespaces (namespaces Rancher creates to manage clusters, projects and users), see {@link PaginationParamObscureNamespaces}
+   *
+   * Each becomes its own url param, and a resource must match all of them (e.g. `projectsornamespaces=p-1,ns-a&obscurenamespaces=exclude`)
    */
   projectsOrNamespaces: PaginationParamNamespaceScope[];
 
