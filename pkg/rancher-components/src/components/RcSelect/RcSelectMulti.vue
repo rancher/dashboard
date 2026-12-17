@@ -495,8 +495,6 @@ defineExpose<RcSelectExpose>({
   &.rc-select-multi-tokens-view {
     // Match a line of text so a view field aligns with adjacent text fields
     --rc-tag-block-size: var(--rc-field-line-height);
-
-    margin-left: calc(var(--rc-select-multi-line-padding-x) - var(--rc-field-padding-x));
   }
 }
 
