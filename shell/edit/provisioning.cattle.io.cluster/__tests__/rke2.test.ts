@@ -1709,12 +1709,13 @@ describe('component: rke2 - Windows machine pools', () => {
   const { machinePoolOS } = (rke2 as any).methods;
 
   const ctx = ({
-    provider = 'harvester', mode = _EDIT, machinePools = [], status = {}, cni = 'calico', kubernetesVersion = 'v1.33.5+rke2r1', cloudProvider = ''
+    provider = 'harvester', mode = _EDIT, machinePools = [], status = {}, cni = 'calico', kubernetesVersion = 'v1.33.5+rke2r1', cloudProvider = '', isK3s = false
   }: any = {}) => {
     const c: any = {
       provider,
       mode,
       machinePools,
+      isK3s,
       value:        { mgmt: { status }, spec: { kubernetesVersion } },
       serverConfig: { cni },
       agentConfig:  { 'cloud-provider-name': cloudProvider },
@@ -1727,8 +1728,9 @@ describe('component: rke2 - Windows machine pools', () => {
     return c;
   };
 
+  // A pool that is being added, with the worker role
   const harvesterPool = (guestOs?: string, extra = {}) => ({
-    config: { guestOs }, pool: {}, ...extra
+    config: { guestOs }, create: true, pool: { workerRole: true }, ...extra
   });
 
   it('should warn about apps when a Harvester Windows pool is added to a cluster with only Linux workers', () => {
@@ -1745,10 +1747,32 @@ describe('component: rke2 - Windows machine pools', () => {
 
   it('should keep reading the vSphere os field', () => {
     const c = ctx({
-      provider: 'vmwarevsphere', machinePools: [{ config: { os: 'windows' } }], status: { linuxWorkerCount: 1 }
+      provider:     'vmwarevsphere',
+      machinePools: [{
+        config: { os: 'windows' }, create: true, pool: { workerRole: true }
+      }],
+      status: { linuxWorkerCount: 1 }
     });
 
     expect(appsOSWarning.call(c)).toStrictEqual('cluster.banner.os:Windows');
+  });
+
+  it('should not warn about apps when no Linux worker pool is being added', () => {
+    const existingEtcd = harvesterPool(undefined, { create: false, pool: { etcdRole: true, controlPlaneRole: true } });
+    const existingWorker = harvesterPool('windows', { create: false });
+    const addedEtcd = harvesterPool(undefined, { pool: { etcdRole: true, controlPlaneRole: true } });
+    const removedLinux = harvesterPool(undefined, { remove: true });
+
+    const c = ctx({ machinePools: [existingEtcd, existingWorker, addedEtcd, removedLinux], status: { windowsWorkerCount: 1 } });
+
+    expect(appsOSWarning.call(c)).toBeNull();
+  });
+
+  it('should warn about apps when a Linux worker pool is added to a cluster with only Windows workers', () => {
+    const existingEtcd = harvesterPool(undefined, { create: false, pool: { etcdRole: true, controlPlaneRole: true } });
+    const c = ctx({ machinePools: [existingEtcd, harvesterPool()], status: { windowsWorkerCount: 1 } });
+
+    expect(appsOSWarning.call(c)).toStrictEqual('cluster.banner.os:Linux');
   });
 
   it('should not report a guest OS for providers without one', () => {
@@ -1770,6 +1794,17 @@ describe('component: rke2 - Windows machine pools', () => {
     });
 
     expect(windowsPoolWarnings.call(c)).toStrictEqual(['cluster.banner.windowsCni']);
+  });
+
+  it.each([
+    ['k3s', true, 'v1.33.5+k3s1'],
+    ['rke2 older than v1.21.0', false, 'v1.20.9+rke2r1'],
+  ])('should warn that %s does not support Windows', (_, isK3s, kubernetesVersion) => {
+    const c = ctx({
+      machinePools: [harvesterPool('windows')], isK3s, kubernetesVersion
+    });
+
+    expect(windowsPoolWarnings.call(c)).toStrictEqual(['cluster.banner.windowsDistro']);
   });
 
   it.each([

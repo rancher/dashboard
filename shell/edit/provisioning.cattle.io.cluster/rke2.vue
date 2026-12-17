@@ -44,6 +44,7 @@ import Tab from '@shell/components/Tabbed/Tab';
 import Tabbed from '@shell/components/Tabbed';
 
 import semver from 'semver';
+import { compare } from '@shell/utils/version';
 
 import { CLOUD_CREDENTIAL_OVERRIDE } from '@shell/models/nodedriver';
 import { base64Encode } from '@shell/utils/crypto';
@@ -624,12 +625,17 @@ export default {
       }
       const { linuxWorkerCount, windowsWorkerCount } = this.value?.mgmt?.status || {};
 
+      // Only a pool that is being added can put a worker of another OS in the cluster
+      const addedWorkerOS = (os) => !!this.machinePools?.find((pool) => {
+        return pool.create && !pool.remove && pool.pool?.workerRole && this.machinePoolOS(pool) === os;
+      });
+
       if (!windowsWorkerCount) {
-        if (!!this.machinePools?.find((pool) => this.machinePoolOS(pool) === 'windows')) {
+        if (addedWorkerOS('windows')) {
           return this.t('cluster.banner.os', { newOS: 'Windows', existingOS: 'Linux' });
         }
       } else if (!linuxWorkerCount) {
-        if (this.machinePools?.find((pool) => this.machinePoolOS(pool) === 'linux')) {
+        if (addedWorkerOS('linux')) {
           return this.t('cluster.banner.os', { newOS: 'Linux', existingOS: 'Windows' });
         }
       }
@@ -652,10 +658,15 @@ export default {
       const out = [];
       const cni = this.serverConfig?.cni;
       const version = this.value?.spec?.kubernetesVersion;
-      const oldFlannel = cni === 'flannel' && semver.valid(version) && semver.lt(version, 'v1.29.2');
 
-      // The same rule as the cluster model's supportsWindows
-      if (oldFlannel || (cni && cni !== 'calico' && cni !== 'flannel')) {
+      // The same rule as the cluster model's supportsWindows: RKE2 only (not K3s) from v1.21.0, with the Calico CNI,
+      // or the Flannel CNI from v1.29.2
+      if (this.isK3s || (version && compare(version, 'v1.21.0') < 0)) {
+        out.push(this.t('cluster.banner.windowsDistro'));
+      } else if (
+        (cni === 'flannel' && version && compare(version, 'v1.29.2') < 0) ||
+        (cni && cni !== 'calico' && cni !== 'flannel')
+      ) {
         out.push(this.t('cluster.banner.windowsCni'));
       }
 

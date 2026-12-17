@@ -2601,6 +2601,7 @@ cluster:
   banner:
     warning: 'This cluster contains a machineSelectorConfig, which this form does not fully support; use the YAML editor to manage the full configuration.'
     os: 'You are attempting to add a {newOS} worker node to a cluster with one or more {existingOS} worker nodes: some installed apps may need to be upgraded or removed.'
+    windowsDistro: 'Windows machine pools need RKE2 on Kubernetes v1.21.0 or later. K3s does not support Windows. Select an RKE2 version on the Basics tab, or remove the Windows machine pools.'
     windowsCni: 'Windows machine pools need the Calico CNI, or Flannel on Kubernetes v1.29.2 or later. Change the Container Network on the Basics tab, or remove the Windows machine pools.'
     windowsHarvesterCloudProvider: 'The [[Harvester]] cloud provider does not initialize Windows nodes yet: the machines of the Windows pools stay in Provisioning. Select another cloud provider on the Basics tab for clusters with Windows machine pools.'
     rke2-k3-reprovisioning: 'Making changes to cluster configuration may result in nodes reprovisioning. For more information see the <a href="{docsBase}/how-to-guides/new-user-guides/launch-kubernetes-with-rancher#launching-kubernetes-on-new-nodes-in-an-infrastructure-provider" target="_blank" rel="noopener nofollow">documentation</a>.'
