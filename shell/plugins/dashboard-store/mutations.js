@@ -362,6 +362,8 @@ export function loadAll(state, {
     cache.map.set(proxies[i][keyField], proxies[i]);
   }
 
+  cache.haveSelector = {};
+
   // Allow requester to skip setting that everything has loaded
   if (!skipHaveAll) {
     if (namespace) {
@@ -564,6 +566,7 @@ export default {
 
     // havePage is of type `StorePagination`
     cache.havePage = pagination;
+    cache.haveSelector = {};
     cache.haveNamespace = undefined;
     cache.haveAll = undefined;
     cache.revision = revision;
@@ -576,6 +579,7 @@ export default {
 
     clear(cache.list);
     cache.map.clear();
+    cache.haveSelector = {};
     cache.generation++;
   },
 

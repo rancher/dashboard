@@ -151,7 +151,7 @@ export default {
 
     // Does the store contain the result of a specific labelSelector request?
     if (getters['haveSelector'](type, selector)) {
-      return getters.all(type);
+      return getters.matching( type, selector, namespace );
     }
 
     // Does the store contain a page, assume it's a subset of all resources still covering applicable resources, and
