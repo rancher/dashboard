@@ -68,35 +68,56 @@ function isSchemeLine(line, branch) {
 /**
  * The release branch a cut is preparing, or null when this edit is not a cut.
  *
- * A cut is meant to be one edit: the `release-2.x` entry appears and master's milestone rolls on
- * together. That is the first case below.
+ * A cut is meant to be one edit: the `release-2.x` entry appears, carrying the `shell` block for
+ * its line, and master's milestone rolls on with it. That is the first case below.
  *
- * It can also arrive in two, because the entry can merge without the roll — the run on that
- * change refuses, but it has merged by then, and on the next edit the entry is no longer new.
- * The second case picks that up: master's milestone moving off a line whose entry already exists
- * is the roll catching up, and is the same cut. Without it the only way back is a hand-run with
- * `before_ref`, which nobody would know to do.
+ * It can also arrive in pieces. The entry can merge with one of the other two missing — the run
+ * on that change refuses, but it has merged by then, and on the next edit the entry is no longer
+ * new. The other two cases pick those up, so the fix is the follow-up change rather than a
+ * hand-run with `before_ref` that nobody would know to do:
  *
- * The two cannot both match: the first needs the entry to be new, the second needs it to have
- * been there before.
+ *   - master's milestone rolling afterwards is that roll catching up
+ *   - the entry's `shell` block arriving afterwards is that block catching up
+ *
+ * Only one of the three can match. The first needs the entry to be new; the other two need it to
+ * have been there already, with master's milestone moving in one and standing still in the other.
+ *
+ * Returns the branch along with whether its entry is new in this edit, which is what tells a cut
+ * apart from an old line's entry being added back.
  */
 function cutBranch(before, after, previousMasterLine, masterLine) {
-  const added = Object.keys(after.branches || {})
-    .filter((name) => lineForBranch(name))
-    .filter((name) => !(before.branches || {})[name]);
+  const releaseBranches = Object.keys(after.branches || {}).filter((name) => lineForBranch(name));
+  const added = releaseBranches.filter((name) => !(before.branches || {})[name]);
 
   if (added.length > 1) {
     throw new Error(`more than one release branch was added at once (${ added.join(', ') }); a cut adds exactly one`);
   }
 
   if (added.length) {
-    return added[0];
+    return { branch: added[0], added: true };
   }
 
   const rolledOff = `release-${ previousMasterLine }`;
 
   if (previousMasterLine && masterLine !== previousMasterLine && (before.branches || {})[rolledOff]) {
-    return rolledOff;
+    return { branch: rolledOff, added: false };
+  }
+
+  // An entry whose `shell` block is missing, or describes some other line, is one the cut was
+  // refused on — the creators package resolves a line through that block, so the cut cannot be
+  // prepared without it. An entry only sits in that state while its cut is still outstanding: a
+  // line already in service has a block that matches it, or its own publishes would be wrong.
+  const gainedBlock = releaseBranches
+    .filter((name) => (before.branches || {})[name])
+    .filter((name) => !isSchemeLine(lineForBranch(name), before.branches[name]))
+    .filter((name) => isSchemeLine(lineForBranch(name), after.branches[name]));
+
+  if (gainedBlock.length > 1) {
+    throw new Error(`more than one release branch gained its shell block at once (${ gainedBlock.join(', ') }); a cut prepares exactly one`);
+  }
+
+  if (gainedBlock.length) {
+    return { branch: gainedBlock[0], added: false };
   }
 
   return null;
@@ -116,12 +137,13 @@ function detectCut(before, after) {
   // and the release pull request sets that branch's Shell to 215.0.0, when 2.15 ships a 3.x one.
   const previousMasterLine = lineForMilestone(before.branches?.master?.milestone?.version);
   const masterLine = lineForMilestone(after.branches?.master?.milestone?.version);
-  const branchName = cutBranch(before, after, previousMasterLine, masterLine);
+  const cut = cutBranch(before, after, previousMasterLine, masterLine);
 
-  if (!branchName) {
+  if (!cut) {
     return null;
   }
 
+  const { branch: branchName, added } = cut;
   const line = lineForBranch(branchName);
   const major = majorForLine(line);
 
@@ -139,7 +161,10 @@ function detectCut(before, after) {
     throw new Error(`master's milestone still claims ${ masterLine }, the line just branched. Roll it to the next line in the same change, or /backport resolves to two branches. If this has already merged, rolling the milestone in a later change is picked up as the same cut, so the fix is that roll rather than a re-run.`);
   }
 
-  if (previousMasterLine && previousMasterLine !== line) {
+  // Only for an entry that is new in this edit. The block catching up on an entry that was
+  // already there is a cut of a line master has deliberately rolled off, which is the point of
+  // that route.
+  if (added && previousMasterLine && previousMasterLine !== line) {
     throw new Error(`"${ branchName }" was added, but master was building ${ previousMasterLine }. A cut branches the line master is on, so this is not one — re-adding an existing line's entry is not a branch cut.`);
   }
 
@@ -148,7 +173,7 @@ function detectCut(before, after) {
   // creators publish fails, leaving the line half published. Refused here rather than found out
   // at the publish, where the first half has already reached npm.
   if (!isSchemeLine(line, after.branches[branchName])) {
-    throw new Error(`"${ branchName }" needs to be 2.${ SCHEME_FROM_MINOR } or later and carry a shell block whose supportedShell starts at ${ major }.0.0. Without it the creators publish for ${ line } fails after Shell has already published.`);
+    throw new Error(`"${ branchName }" needs to be 2.${ SCHEME_FROM_MINOR } or later and carry a shell block whose supportedShell starts at ${ major }.0.0. Without it the creators publish for ${ line } fails after Shell has already published. If this has already merged, adding the block in a later change is picked up as the same cut, so the fix is that change rather than a re-run.`);
   }
 
   return {

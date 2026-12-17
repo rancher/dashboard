@@ -167,6 +167,67 @@ describe('generate-creators-annotations.js', () => {
     });
   });
 
+  describe('where it reads branches-metadata.json from', () => {
+    // The default is master's copy over the network. The branch cut cannot use that: it runs
+    // within a minute of the push that added the new entry and raw.githubusercontent serves the
+    // file with `max-age=300`, so the fetch can still be answering with the copy from before the
+    // cut. It passes --metadata and points at master's checkout, which is already on disk.
+    //
+    // The fixture's curl shim serves metadata where master still owns 2.17, so a run that reads
+    // the file passed instead pins to the release branch and a run that fetches does not.
+    const withCutBranch = (root: string): string => {
+      const file = path.join(root, 'master-metadata.json');
+
+      fs.writeFileSync(file, JSON.stringify({
+        branches: {
+          master:         { milestone: { version: 'v2.18.0' }, shell: { supportedRancher: '>= 2.18.0-0', supportedShell: '>= 218.0.0 < 221.0.0' } },
+          'release-2.17': { shell: SHELL_217 },
+        }
+      }));
+
+      return file;
+    };
+
+    it('reads the file --metadata names rather than fetching master\'s', () => {
+      const root = makeFixture();
+      const run = generate(root, ['--metadata', withCutBranch(root)]);
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.pins).toStrictEqual(['release-2.17']);
+    });
+
+    it('takes --metadata over --local, so the explicit path always wins', () => {
+      const root = makeFixture();
+      const run = generate(root, ['--local', '--metadata', withCutBranch(root)]);
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.pins).toStrictEqual(['release-2.17']);
+    });
+
+    it('fails rather than quietly fetching when --metadata names nothing on disk', () => {
+      const root = makeFixture();
+      const run = generate(root, ['--metadata', path.join(root, 'nowhere.json')]);
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('could not read branches-metadata.json from');
+    });
+
+    it('fails when --metadata is passed with no path after it', () => {
+      const run = generate(makeFixture(), ['--metadata']);
+
+      expect(run.code).toStrictEqual(1);
+      expect(run.output).toContain('--metadata needs the path to a branches-metadata.json');
+    });
+
+    it('still reads the working copy for --local', () => {
+      const root = makeFixture({ branches: { master: { milestone: { version: 'v2.17.0' }, shell: SHELL_217 } } });
+      const run = generate(root, ['--local']);
+
+      expect(run.code).toStrictEqual(0);
+      expect(run.pins).toStrictEqual(['master']);
+    });
+  });
+
   describe('the annotations it bakes', () => {
     it('writes the line\'s ranges and leaves the rest of the template alone', () => {
       const run = generate(makeFixture());

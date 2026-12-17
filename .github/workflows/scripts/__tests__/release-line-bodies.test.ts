@@ -79,14 +79,12 @@ describe('fx: tickChecklist', () => {
 });
 
 describe('fx: prBody', () => {
-  it('closes the tracking issue from the release-branch side, which cannot merge into the default branch', () => {
-    expect(prBody(PLAN, '4242', 'release-branch', [])).toContain('Fixes #4242');
-  });
-
-  it('only references the issue from the master side, so merging it does not close it early', () => {
-    // The master pull request merges into the default branch, so "Fixes #" would close the
-    // tracking issue with the tag push, the `latest` check and sign-off still outstanding.
-    const body = prBody(PLAN, '4242', 'master', []);
+  // Neither side resolves the tracking issue: the tag push, the `latest` check and sign-off are
+  // all still outstanding when these merge. "Fixes #" from master would have GitHub close it,
+  // and "Fixes #" from either side would have pr-gh-project.js move it to To Test, which reads
+  // the reference whatever branch the pull request targets.
+  it.each(['master', 'release-branch'])('only references the tracking issue from the %s side, so merging it does not resolve it early', (side) => {
+    const body = prBody(PLAN, '4242', side, []);
 
     expect(body).toContain('Part of #4242');
     expect(body).not.toContain('Fixes #4242');
@@ -195,6 +193,15 @@ describe('fx: issueBody', () => {
 
   it('leaves its checklist unticked, because those steps need a person', () => {
     expect(issueBody(PLAN)).toContain('- [ ] ');
+  });
+
+  it('asks a person to close it, since neither pull request resolves it', () => {
+    // Both pull requests say "Part of #", so nothing closes this on merge. Without the step the
+    // issue would sit open with no one owning the last of it.
+    const body = issueBody(PLAN);
+
+    expect(body).toContain('Close this issue');
+    expect(body.indexOf('Close this issue')).toBeGreaterThan(body.indexOf('QA / team sign-off'));
   });
 
   it('names both tags the GA line should end up on', () => {

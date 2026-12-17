@@ -21,6 +21,11 @@ const { execFileSync } = require('child_process');
 // to run against a clone of the repo.
 const BASE_DIR = process.env.RELEASE_LINE_BASE_DIR || path.resolve(__dirname, '../../..');
 
+// Master's checkout, which the workflow puts beside the branch being prepared. The automation
+// always runs from it, so it defaults to where this script lives. Overridable for the same
+// reason as BASE_DIR.
+const MASTER_DIR = process.env.RELEASE_LINE_MASTER_DIR || path.resolve(__dirname, '../../..');
+
 // Bakes the release line into the creators package — the chart annotations, the baked line and
 // the reusable-workflow pins a scaffolded extension is born with. Absent on a branch cut made
 // before it lands, which is a skip rather than a failure.
@@ -158,23 +163,19 @@ function rollMasterShellBlock(toLine) {
  * generator resolves its paths from `__dirname` and has no base-directory override, so only the
  * target's own copy edits the target.
  *
- * @param {boolean} local whether to read the working copy's metadata rather than master's
+ * @param {string[]} metadataArgs how the generator should read branches-metadata.json
  */
-function regenerateCreatorsAnnotations(local) {
+function regenerateCreatorsAnnotations(metadataArgs) {
   const generator = path.join(BASE_DIR, CREATORS_GENERATOR);
 
   if (!fs.existsSync(generator)) {
     return;
   }
 
-  // `--local` on master only. Master's own `shell` block was just rolled in this working copy
-  // and is not on master yet, so the generator has to read what is in front of it. The release
-  // branch is the other way round: it was cut before its metadata entry merged, so its
-  // inherited copy does not know the branch exists and master's copy is the authoritative one.
   let output;
 
   try {
-    output = execFileSync(process.execPath, local ? [generator, '--local'] : [generator], { cwd: BASE_DIR, encoding: 'utf8' });
+    output = execFileSync(process.execPath, [generator, ...metadataArgs], { cwd: BASE_DIR, encoding: 'utf8' });
   } catch (e) {
     // Its own message is already on stderr and says which line it could not resolve. Stopping
     // here is the point: a pull request with the versions bumped and the creators package left
@@ -229,8 +230,15 @@ if (require.main === module) {
     repinReusableWorkflows(cut.branch);
     pointCheckPluginsAt(cut.branch);
     // Master's metadata: this branch was cut before its own entry merged, so its inherited copy
-    // still has master owning the line and the generator would refuse.
-    regenerateCreatorsAnnotations(false);
+    // still has master owning the line and the generator would refuse. Read from master's
+    // checkout rather than fetched — raw.githubusercontent serves branches-metadata.json with
+    // `max-age=300` and a cut runs within a minute of the metadata push, so a fetch here can
+    // still be serving the copy from before the cut. That reads as "merge the metadata change
+    // first", when it has, and takes the whole cut down with it.
+    //
+    // An older branch whose generator predates `--metadata` ignores it and fetches, as it did
+    // before. That is only reachable on a re-run against a branch cut before this landed.
+    regenerateCreatorsAnnotations(['--metadata', path.join(MASTER_DIR, 'branches-metadata.json')]);
   } else if (side === 'master') {
     // Master moves on to the next line's first release candidate. If it stayed on the line that
     // just branched, two branches would produce the same major and the publish guard would reject
@@ -239,7 +247,7 @@ if (require.main === module) {
     setPackageVersion('creators/extension/package.json', cut.master.creatorsVersion);
     rollMasterShellBlock(cut.master.line);
     // This working copy's metadata: the roll above is in it and is not on master yet
-    regenerateCreatorsAnnotations(true);
+    regenerateCreatorsAnnotations(['--local']);
   } else {
     fail(`unknown side "${ side }" — expected "release-branch" or "master"`);
   }

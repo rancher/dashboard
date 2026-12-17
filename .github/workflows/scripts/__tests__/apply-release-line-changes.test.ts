@@ -23,6 +23,9 @@ const PLAN = {
 };
 
 let workDir: string;
+// Master's checkout, which the workflow puts beside the branch being prepared. Kept apart from
+// workDir so a test can tell master's metadata from the branch's inherited copy.
+let masterDir: string;
 
 const write = (relative: string, contents: string) => {
   const file = path.join(workDir, relative);
@@ -41,7 +44,7 @@ const run = (side: string, plan: unknown = PLAN) => {
 
   return execFileSync('node', [SCRIPT, side, planFile], {
     encoding: 'utf8',
-    env:      { ...process.env, RELEASE_LINE_BASE_DIR: workDir }
+    env:      { ...process.env, RELEASE_LINE_BASE_DIR: workDir, RELEASE_LINE_MASTER_DIR: masterDir }
   }).trim().split('\n').filter(Boolean);
 };
 
@@ -57,6 +60,7 @@ const runExpectingFailure = (side: string, plan: unknown = PLAN) => {
 
 beforeEach(() => {
   workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-cut-'));
+  masterDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-cut-master-'));
 
   write('shell/package.json', `${ JSON.stringify({ name: '@rancher/shell', version: '217.0.0-rc.1' }, null, 2) }\n`);
   write('creators/extension/package.json', `${ JSON.stringify({ name: '@rancher/create-extension', version: '217.0.0-rc.1' }, null, 2) }\n`);
@@ -76,10 +80,15 @@ beforeEach(() => {
       }
     }
   }, null, 2) }\n`);
+
+  // Master's copy, which knows release-2.17 exists. The branch's inherited copy above is the
+  // one written before its own entry merged.
+  fs.writeFileSync(path.join(masterDir, 'branches-metadata.json'), '{"branches":{}}\n');
 });
 
 afterEach(() => {
   fs.rmSync(workDir, { recursive: true, force: true });
+  fs.rmSync(masterDir, { recursive: true, force: true });
 });
 
 describe('the release-branch side', () => {
@@ -211,10 +220,22 @@ describe('re-baking the creators package', () => {
   });
 
   it('reads master\'s metadata on the release branch, whose inherited copy predates its entry', () => {
+    // From master's checkout rather than fetched: raw.githubusercontent serves
+    // branches-metadata.json with `max-age=300` and a cut runs within a minute of the push that
+    // added the entry, so a fetch can still be serving the copy from before it.
     stubGenerator();
     run('release-branch');
 
-    expect(readJson('creators/extension/release-line.json')).toStrictEqual([]);
+    expect(readJson('creators/extension/release-line.json')).toStrictEqual([
+      '--metadata', path.join(masterDir, 'branches-metadata.json')
+    ]);
+  });
+
+  it('never reads the release branch\'s own copy, which does not know the branch exists', () => {
+    stubGenerator();
+    run('release-branch');
+
+    expect(readJson('creators/extension/release-line.json')).not.toContain('--local');
   });
 
   it('skips a branch cut from before the generator existed', () => {

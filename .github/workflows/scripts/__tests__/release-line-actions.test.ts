@@ -164,6 +164,71 @@ describe('fx: detectCut', () => {
     });
   });
 
+  describe('a cut split across two changes, where the entry merged without a usable shell block', () => {
+    // The mirror of the case above, and the one with no way back before it was handled: the
+    // milestone has rolled by the time the first change is refused, so the entry is no longer
+    // new and master is no longer on the line being cut. The block arriving later is the only
+    // thing left to recognise the cut by.
+    const entryNoBlock = metadata({
+      master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false) }, 'release-2.16': { ...eolFlag(false) }
+    });
+    const blockLater = metadata({
+      master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.16': { ...eolFlag(false) }
+    });
+
+    it('still refuses the first change, where the creators publish would have nothing to resolve', () => {
+      expect(() => detectCut(before, entryNoBlock)).toThrow('supportedShell starts at 217.0.0');
+    });
+
+    it('points at the later block as the fix, rather than a hand-run', () => {
+      expect(() => detectCut(before, entryNoBlock)).toThrow('adding the block in a later change is picked up as the same cut');
+    });
+
+    it('picks the cut up when the block lands, with master already rolled off the line', () => {
+      expect(detectCut(entryNoBlock, blockLater)?.branch).toStrictEqual('release-2.17');
+    });
+
+    it('plans exactly what the single-change cut would have', () => {
+      const after = metadata({
+        master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.16': { ...eolFlag(false) }
+      });
+
+      expect(detectCut(entryNoBlock, blockLater)).toStrictEqual(detectCut(before, after));
+    });
+
+    it('picks it up when the block was there but described another line', () => {
+      const wrongBlock = metadata({
+        master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(218) }, 'release-2.16': { ...eolFlag(false) }
+      });
+
+      expect(detectCut(wrongBlock, blockLater)?.branch).toStrictEqual('release-2.17');
+    });
+
+    it('does not fire again once the block is in place', () => {
+      const laterEdit = metadata({ ...blockLater.branches, 'release-2.16': { ...eolFlag(true) } });
+
+      expect(detectCut(blockLater, laterEdit)).toBeNull();
+    });
+
+    it('leaves a pre-scheme line alone, which can never gain a block this reads', () => {
+      // 2.16 ships a 3.x Shell and is below the floor, so its entry changing is not a cut
+      const after = metadata({ ...entryNoBlock.branches, 'release-2.16': { ...eolFlag(false), ...preSchemeShell } });
+
+      expect(detectCut(entryNoBlock, after)).toBeNull();
+    });
+
+    it('refuses when two entries gain their block at once, since a cut prepares one line', () => {
+      const twoWaiting = metadata({
+        master: masterOn('v2.19.0'), 'release-2.17': { ...eolFlag(false) }, 'release-2.18': { ...eolFlag(false) }
+      });
+      const bothFixed = metadata({
+        master: masterOn('v2.19.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.18': { ...eolFlag(false), ...schemeShell(218) }
+      });
+
+      expect(() => detectCut(twoWaiting, bothFixed)).toThrow('more than one release branch gained its shell block at once');
+    });
+  });
+
   describe('the shell block roll it describes', () => {
     it('shifts by the number of lines moved, keeping the support window', () => {
       const after = metadata({

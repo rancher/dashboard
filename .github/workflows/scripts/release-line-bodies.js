@@ -117,13 +117,19 @@ would reject master's publishes outright, leaving master with no valid version t
   // The template ships `Fixes #` as a placeholder on its own line — fill it in place, so the
   // link sits where a human would have put it.
   //
-  // Only the release-branch pull request closes the tracking issue, and it cannot: it merges
-  // into `release-2.x`, and GitHub only closes a linked issue when the pull request merges into
-  // the default branch. The master one would, which is wrong — the tag push, the `latest`
-  // check, sign-off and the note to the extension teams are all still open at that point. So it
-  // says `Part of` and leans on the `QA/None` label the workflow adds for the Linked Issue check.
-  const reference = side === 'master' ? `Part of #${ issueNumber }` : `Fixes #${ issueNumber }`;
-  const template = fs.readFileSync(PR_TEMPLATE, 'utf8').replace(/^Fixes #\s*$/m, reference);
+  // Neither side resolves the tracking issue, so neither says `Fixes #`. The tag push, the
+  // `latest` check, sign-off and the note to the extension teams are all still open when these
+  // merge, and the issue is what tracks them.
+  //
+  // GitHub would only act on `Fixes #` from master, since it closes a linked issue on a merge
+  // into the default branch and nowhere else. Our own project automation is not so careful:
+  // `.github/workflows/scripts/pr-gh-project.js` reads the reference whatever branch the pull
+  // request targets, so `Fixes #` on the release-branch side would move the issue to To Test on
+  // merge even though GitHub left it open.
+  //
+  // `Part of #` on both, and the `QA/None` label the workflow adds to both is what then
+  // satisfies the Linked Issue check.
+  const template = fs.readFileSync(PR_TEMPLATE, 'utf8').replace(/^Fixes #\s*$/m, `Part of #${ issueNumber }`);
 
   const filled = fillSections(template, {
     '### Summary': `Prepared automatically after \`branches-metadata.json\` gained the \`${ cut.branch }\` entry. The
@@ -182,7 +188,8 @@ The mechanical changes are in the pull requests linked to this issue. What is le
 - [ ] Confirm \`@rancher/shell@rancher-${ cut.line }\` and \`@rancher/shell@latest\` both resolve to \`${ cut.releaseBranch.shellVersion }\`. ${ cut.line } is now the topmost line, so the publish points \`latest\` at it
 - [ ] QA / team sign-off on the line
 - [ ] Tell the extension teams: Elemental, Kubewarden, NeuVector, Harvester and partners
-- [ ] Lifecycle review — against the published support matrix, confirm the \`eol\` flag on every line in \`branches-metadata.json\`. Anything retired drops out of the compatibility matrices on its own`,
+- [ ] Lifecycle review — against the published support matrix, confirm the \`eol\` flag on every line in \`branches-metadata.json\`. Anything retired drops out of the compatibility matrices on its own
+- [ ] Close this issue. Neither pull request does — they merge long before the steps above are done, so nothing but a person should decide this is finished`,
 
     "**Describe alternatives you've considered**": 'None — these are the steps no workflow should take by itself.',
 
