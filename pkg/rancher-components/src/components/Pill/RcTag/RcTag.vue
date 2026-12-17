@@ -62,6 +62,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
     ><slot name="default" /></span>
     <RcButton
       v-if="props.showClose"
+      type="button"
       variant="ghost"
       size="inherit"
       class="rc-tag-close"

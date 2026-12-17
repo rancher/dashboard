@@ -124,6 +124,12 @@ describe('component: RcTag', () => {
     });
   });
 
+  it('should not submit an enclosing form when the close button is pressed', () => {
+    const wrapper = mount(RcTag, { props: { type: 'inactive', showClose: true } });
+
+    expect(wrapper.find('button').attributes('type')).toStrictEqual('button');
+  });
+
   it('should let a focusable close button take the focus when pressed', () => {
     const wrapper = mount(RcTag, { props: { type: 'inactive', showClose: true } });
     const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
