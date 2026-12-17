@@ -275,13 +275,14 @@ class PaginationUtils {
 
   paginationEqual(a?: PaginationArgs, b?: PaginationArgs): boolean {
     const {
-      filters: aFilter = [], sort: aSort = [], projectsOrNamespaces: aPN = [], ...aPrimitiveTypes
+      filters: aFilter = [], sort: aSort = [], projectsOrNamespaces: aPN = [], namespaceClassification: aNC = {}, ...aPrimitiveTypes
     } = a || {};
     const {
-      filters: bFilter = [], sort: bSort = [], projectsOrNamespaces: bPN = [], ...bPrimitiveTypes
+      filters: bFilter = [], sort: bSort = [], projectsOrNamespaces: bPN = [], namespaceClassification: bNC = {}, ...bPrimitiveTypes
     } = b || {};
 
     return isEqual(aPrimitiveTypes, bPrimitiveTypes) &&
+      isEqual(aNC, bNC) &&
       this.paginationFiltersEqual(aFilter, bFilter) &&
       this.paginationFiltersEqual(aPN, bPN) &&
       sameArrayObjects<PaginationSort>(aSort, bSort, false);

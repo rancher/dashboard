@@ -446,6 +446,38 @@ export class PaginationParamProjectOrNamespace extends PaginationParam {
 }
 
 /**
+ * How a {@link PaginationNamespaceClassification} filters resources by their namespace
+ */
+export const NAMESPACE_CLASSIFICATION_FILTER = {
+  /**
+   * Only resources in namespaces of this classification
+   */
+  ONLY:    'only',
+  /**
+   * No resources in namespaces of this classification
+   */
+  EXCLUDE: 'exclude',
+} as const;
+
+export type NamespaceClassificationFilter = typeof NAMESPACE_CLASSIFICATION_FILTER[keyof typeof NAMESPACE_CLASSIFICATION_FILTER];
+
+/**
+ * Filter resources by the classification of their namespace, applied server-side (the `systemnamespaces` and `obscurenamespaces` params).
+ *
+ * Only supported by newer versions of steve. Older versions ignore it
+ */
+export interface PaginationNamespaceClassification {
+  /**
+   * System namespaces, see the namespace model's `isSystem`
+   */
+  system?: NamespaceClassificationFilter;
+  /**
+   * Obscure namespaces (system namespaces Rancher creates for clusters, projects, users, etc), see the namespace model's `isObscure`
+   */
+  obscure?: NamespaceClassificationFilter;
+}
+
+/**
  * Pagination settings sent to actions and persisted to store
  *
  * Use this for making pagination requests that utilise the new vai cache backed API
@@ -484,6 +516,13 @@ export class PaginationArgs {
   labelSelector?: KubeLabelSelector;
 
   /**
+   * Filter resources by the classification of their namespace
+   *
+   * For more info see {@link PaginationNamespaceClassification}
+   */
+  namespaceClassification?: PaginationNamespaceClassification;
+
+  /**
    * Creates an instance of PaginationArgs.
    *
    * Contains defaults to avoid creating complex json objects all the time
@@ -495,6 +534,7 @@ export class PaginationArgs {
     filters = [],
     projectsOrNamespaces = [],
     labelSelector = undefined,
+    namespaceClassification = undefined,
   }:
   // This would be neater as just Partial<PaginationArgs> but we lose all jsdoc
   {
@@ -526,6 +566,10 @@ export class PaginationArgs {
      * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
      */
     labelSelector?: KubeLabelSelector,
+    /**
+     * For definition see {@link PaginationArgs} `namespaceClassification`
+     */
+    namespaceClassification?: PaginationNamespaceClassification,
   }) {
     this.page = page;
     this.pageSize = pageSize;
@@ -541,6 +585,7 @@ export class PaginationArgs {
       this.projectsOrNamespaces = [];
     }
     this.labelSelector = labelSelector;
+    this.namespaceClassification = namespaceClassification;
   }
 }
 
@@ -560,6 +605,7 @@ export class FilterArgs extends PaginationArgs {
     filters = [],
     projectsOrNamespaces = [],
     labelSelector = undefined,
+    namespaceClassification = undefined,
   }:
   // This would be neater as just Partial<PaginationArgs> but we lose all jsdoc
   {
@@ -582,10 +628,14 @@ export class FilterArgs extends PaginationArgs {
     /**
      * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
      */
-    labelSelector?: KubeLabelSelector
+    labelSelector?: KubeLabelSelector,
+    /**
+     * For definition see {@link PaginationArgs} `namespaceClassification`
+     */
+    namespaceClassification?: PaginationNamespaceClassification,
   }) {
     super({
-      page: null, pageSize: null, sort, filters, projectsOrNamespaces, labelSelector
+      page: null, pageSize: null, sort, filters, projectsOrNamespaces, labelSelector, namespaceClassification
     });
   }
 }

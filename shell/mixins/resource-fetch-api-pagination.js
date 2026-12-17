@@ -75,8 +75,9 @@ export default {
        * Apply these additional filters given the ns / project header selection
        */
       requestFilters: {
-        filters:              [],
-        projectsOrNamespaces: [],
+        filters:                 [],
+        projectsOrNamespaces:    [],
+        namespaceClassification: undefined,
       },
 
       paginationFromList: null,
@@ -130,8 +131,9 @@ export default {
           field,
           asc: !descending
         })),
-        projectsOrNamespaces: this.requestFilters.projectsOrNamespaces,
-        filters:              [
+        projectsOrNamespaces:    this.requestFilters.projectsOrNamespaces,
+        namespaceClassification: this.requestFilters.namespaceClassification,
+        filters:                 [
           new PaginationParamFilter({ fields: searchFilters }),
           new PaginationParamFilter({ fields: stateFilters }),
           new PaginationParamFilter({ fields: nameFilters }),
@@ -225,15 +227,16 @@ export default {
      * The list's scope without the query. Not `pagination` minus the view's filters: that is
      * debounced, so it lags the query being typed
      *
-     * @returns {{page: number, sort: object[], filters: PaginationParamFilter[], projectsOrNamespaces: string[]}}
+     * @returns {{page: number, sort: object[], filters: PaginationParamFilter[], projectsOrNamespaces: string[], namespaceClassification?: PaginationNamespaceClassification}}
      */
     paginationScope() {
       // A copy, because `apiFilter` appends to it; shaped like a full request for the same reason
       const scope = {
-        page:                 1,
-        sort:                 [],
-        filters:              [...this.requestFilters.filters],
-        projectsOrNamespaces: this.requestFilters.projectsOrNamespaces,
+        page:                    1,
+        sort:                    [],
+        filters:                 [...this.requestFilters.filters],
+        projectsOrNamespaces:    this.requestFilters.projectsOrNamespaces,
+        namespaceClassification: this.requestFilters.namespaceClassification,
       };
 
       // Eg the cluster list's, which keeps harvester clusters out
@@ -335,7 +338,8 @@ export default {
 
         const {
           projectsOrNamespaces,
-          filters
+          filters,
+          namespaceClassification
         } = stevePaginationUtils.createParamsFromNsFilter({
           allNamespaces:                 this.$store.getters[`${ this.currentProduct?.inStore }/all`](NAMESPACE),
           selection:                     neu,
@@ -347,6 +351,7 @@ export default {
 
         this.requestFilters.filters = filters;
         this.requestFilters.projectsOrNamespaces = projectsOrNamespaces;
+        this.requestFilters.namespaceClassification = namespaceClassification;
       }
     },
 
@@ -355,6 +360,10 @@ export default {
     },
 
     'requestFilters.projectsOrNamespaces'() {
+      this.paginationChanged(this.paginationFromList);
+    },
+
+    'requestFilters.namespaceClassification'() {
       this.paginationChanged(this.paginationFromList);
     },
 

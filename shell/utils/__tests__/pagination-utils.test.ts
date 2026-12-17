@@ -9,7 +9,9 @@ import {
 } from '@shell/utils/namespace-filter';
 import { PAGINATION_SETTINGS_STORE_DEFAULTS } from '@shell/plugins/steve/steve-pagination-utils';
 import { PaginationSettings } from '@shell/types/resources/settings';
-import { PaginationArgs, PaginationFilterField, PaginationParam } from '@shell/types/store/pagination.types';
+import {
+  PaginationArgs, PaginationFilterField, PaginationParam, PaginationNamespaceClassification, NAMESPACE_CLASSIFICATION_FILTER
+} from '@shell/types/store/pagination.types';
 
 /** Helper to build a plain PaginationParam-shaped object for testing */
 const makeParam = (param: string, equals: boolean, fields: any[]): PaginationParam => ({
@@ -316,6 +318,23 @@ describe('paginationUtils', () => {
       });
 
       expect(paginationUtils.paginationEqual(a, b)).toStrictEqual(true);
+    });
+
+    const { ONLY, EXCLUDE } = NAMESPACE_CLASSIFICATION_FILTER;
+    const classificationCases: [string, PaginationNamespaceClassification | undefined, PaginationNamespaceClassification | undefined, boolean][] = [
+      ['both unset', undefined, undefined, true],
+      ['unset and empty', undefined, {}, true],
+      ['equal in different objects', { system: ONLY, obscure: EXCLUDE }, { system: ONLY, obscure: EXCLUDE }, true],
+      ['system differs', { system: ONLY }, { system: EXCLUDE }, false],
+      ['obscure added', { system: ONLY }, { system: ONLY, obscure: EXCLUDE }, false],
+      ['one unset', undefined, { obscure: EXCLUDE }, false],
+    ];
+
+    it.each(classificationCases)('compares namespaceClassification when %s', (_desc, aNC, bNC, expected) => {
+      const a = makeArgs({ namespaceClassification: aNC });
+      const b = makeArgs({ namespaceClassification: bNC });
+
+      expect(paginationUtils.paginationEqual(a, b)).toStrictEqual(expected);
     });
   });
 

@@ -1,5 +1,8 @@
 
-import { PaginationFilterEquality, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
+import {
+  PaginationArgs, PaginationFilterEquality, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace,
+  PaginationNamespaceClassification, NAMESPACE_CLASSIFICATION_FILTER
+} from '@shell/types/store/pagination.types';
 import { NAMESPACE_FILTER_ALL_SYSTEM, NAMESPACE_FILTER_ALL_USER, NAMESPACE_FILTER_P_FULL_PREFIX } from '@shell/utils/namespace-filter';
 import stevePaginationUtils from '../steve-pagination-utils';
 import { Schema } from '@shell/plugins/steve/schema';
@@ -367,6 +370,121 @@ describe('class StevePaginationUtils', () => {
 
       expect(result.projectsOrNamespaces).toHaveLength(1);
       expect(result.projectsOrNamespaces[0].fields[0].value).toBe('ns-1');
+    });
+
+    describe('with server-side namespace classification', () => {
+      const { ONLY, EXCLUDE } = NAMESPACE_CLASSIFICATION_FILTER;
+
+      const cases: [string, string[], boolean, boolean, boolean, PaginationNamespaceClassification][] = [
+        // description, selection, isAllNamespaces, showReservedRancherNamespaces, productHidesSystemNamespaces, expected
+        ['all, hiding obscure', [], true, false, false, { obscure: EXCLUDE }],
+        ['all, product hides system', [], true, true, true, { system: EXCLUDE }],
+        ['all, hiding obscure and product hides system', [], true, false, true, { system: EXCLUDE }],
+        ['only user, showing obscure', [NAMESPACE_FILTER_ALL_USER], false, true, false, { system: EXCLUDE }],
+        ['only user, hiding obscure', [NAMESPACE_FILTER_ALL_USER], false, false, false, { system: EXCLUDE }],
+        ['only system, showing obscure', [NAMESPACE_FILTER_ALL_SYSTEM], false, true, false, { system: ONLY }],
+        ['only system, hiding obscure', [NAMESPACE_FILTER_ALL_SYSTEM], false, false, false, { system: ONLY, obscure: EXCLUDE }],
+        ['only system, product hides system', [NAMESPACE_FILTER_ALL_SYSTEM], false, true, true, { system: EXCLUDE }],
+        ['selection, showing obscure', ['ns-1'], false, true, false, {}],
+        ['selection, hiding obscure', ['ns-1'], false, false, false, { obscure: EXCLUDE }],
+        ['selection, product hides system', ['ns-1'], false, true, true, { system: EXCLUDE }],
+      ];
+
+      it.each(cases)('given %s, should return the classification and no namespace filters', (_desc, selection, isAllNamespaces, showReservedRancherNamespaces, productHidesSystemNamespaces, expected) => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection,
+          isAllNamespaces,
+          isLocalCluster:                  false,
+          showReservedRancherNamespaces,
+          productHidesSystemNamespaces,
+          supportsNamespaceClassification: true,
+        });
+
+        expect(result.namespaceClassification).toStrictEqual(expected);
+        expect(result.filters).toStrictEqual([]);
+      });
+
+      it('should return nothing if all namespaces requested and settings allow all', () => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection:                       [],
+          isAllNamespaces:                 true,
+          isLocalCluster:                  false,
+          showReservedRancherNamespaces:   true,
+          productHidesSystemNamespaces:    false,
+          supportsNamespaceClassification: true,
+        });
+
+        expect(result).toStrictEqual({ projectsOrNamespaces: [], filters: [] });
+      });
+
+      it.each([
+        [NAMESPACE_FILTER_ALL_USER],
+        [NAMESPACE_FILTER_ALL_SYSTEM],
+      ])('given %p, should not return projectsOrNamespaces', (selection) => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection:                       [selection],
+          isAllNamespaces:                 false,
+          isLocalCluster:                  false,
+          showReservedRancherNamespaces:   false,
+          productHidesSystemNamespaces:    false,
+          supportsNamespaceClassification: true,
+        });
+
+        expect(result.projectsOrNamespaces).toStrictEqual([]);
+      });
+
+      it('should keep the selection and the local cluster project namespace filters', () => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection:                       [`${ NAMESPACE_FILTER_P_FULL_PREFIX }p-1`],
+          isAllNamespaces:                 false,
+          isLocalCluster:                  true,
+          showReservedRancherNamespaces:   false,
+          productHidesSystemNamespaces:    false,
+          supportsNamespaceClassification: true,
+        });
+
+        expect(result.namespaceClassification).toStrictEqual({ obscure: EXCLUDE });
+        expect(result.projectsOrNamespaces[0].fields[0].value).toBe('p-1');
+        expect(result.filters).toHaveLength(1);
+        expect(result.filters[0].fields[0]).toMatchObject({
+          field:    'metadata.namespace',
+          equality: '!=',
+          value:    'p-1'
+        });
+      });
+    });
+  });
+
+  describe('method: createParamsForPagination with a namespace classification', () => {
+    const { ONLY, EXCLUDE } = NAMESPACE_CLASSIFICATION_FILTER;
+
+    it.each([
+      [{ system: ONLY, obscure: EXCLUDE }, 'systemnamespaces=only&obscurenamespaces=exclude&'],
+      [{ system: EXCLUDE }, 'systemnamespaces=exclude&'],
+      [{ obscure: EXCLUDE }, 'obscurenamespaces=exclude&'],
+    ])('given %p, should add %p', (namespaceClassification, expected) => {
+      const result = stevePaginationUtils.createParamsForPagination({
+        schema,
+        opt: { pagination: new PaginationArgs({ pageSize: 10, namespaceClassification }) }
+      });
+
+      expect(result).toContain(expected);
+    });
+
+    it.each([
+      [undefined],
+      [{}],
+    ])('given %p, should add no namespace classification params', (namespaceClassification) => {
+      const result = stevePaginationUtils.createParamsForPagination({
+        schema,
+        opt: { pagination: new PaginationArgs({ pageSize: 10, namespaceClassification }) }
+      });
+
+      expect(result).toBe('page=1&pagesize=10');
     });
   });
 
