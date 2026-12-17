@@ -828,6 +828,9 @@ export const actions = {
     if ( getters['management/schemaFor'](NAMESPACE) ) {
       promises[NAMESPACE] = dispatch('management/findAll', { type: NAMESPACE, opt: { watch: false } });
       toWatch.push(NAMESPACE);
+
+      // Not waited on here, the first paginated list that needs it waits instead
+      paginationUtils.isNamespaceClassificationSupported({ dispatch });
     }
 
     const fleetSchema = getters['management/schemaFor'](FLEET.WORKSPACE);

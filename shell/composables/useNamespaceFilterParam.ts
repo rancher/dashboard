@@ -3,6 +3,7 @@ import {
 } from 'vue';
 import { useStore } from 'vuex';
 import stevePaginationUtils from '@shell/plugins/steve/steve-pagination-utils';
+import paginationUtils from '@shell/utils/pagination-utils';
 import { getNamespaceFilterParams } from '@shell/utils/namespace-filter-params';
 
 /**
@@ -43,6 +44,13 @@ export function useNamespaceFilterParam(types: MaybeRefOrGetter<string[]>): Ref<
   watch([() => store.getters['namespaceFilters'], () => toValue(types)], () => {
     param.value = build();
   }, { immediate: true });
+
+  if (paginationUtils.namespaceClassificationSupport === undefined) {
+    // Built with namespace names until then
+    paginationUtils.isNamespaceClassificationSupported(store).then(() => {
+      param.value = build();
+    });
+  }
 
   return param;
 }

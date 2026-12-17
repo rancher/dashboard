@@ -338,6 +338,75 @@ describe('paginationUtils', () => {
     });
   });
 
+  describe('isNamespaceClassificationSupported', () => {
+    const url = '/v1/namespaces?pagesize=1&obscurenamespaces=invalid';
+
+    beforeEach(() => {
+      paginationUtils['namespaceClassificationCheck'] = undefined;
+      paginationUtils.namespaceClassificationSupport = undefined;
+    });
+
+    it('should request namespaces with an invalid obscurenamespaces value', async() => {
+      const dispatch = jest.fn(() => Promise.resolve({}));
+
+      await paginationUtils.isNamespaceClassificationSupported({ dispatch });
+
+      expect(dispatch).toHaveBeenCalledWith('management/request', { url });
+    });
+
+    it.each([
+      ['steve rejects the invalid value', () => Promise.reject(Object.defineProperty({}, '_status', { value: 400 })), true],
+      ['steve ignores the param', () => Promise.resolve({}), false],
+    ])('given %s, should return %p', async(_desc, request, expected) => {
+      const dispatch = jest.fn(request);
+
+      expect(await paginationUtils.isNamespaceClassificationSupported({ dispatch })).toStrictEqual(expected);
+      expect(paginationUtils.namespaceClassificationSupport).toStrictEqual(expected);
+    });
+
+    it('should only check once', async() => {
+      const dispatch = jest.fn(() => Promise.resolve({}));
+
+      await Promise.all([
+        paginationUtils.isNamespaceClassificationSupported({ dispatch }),
+        paginationUtils.isNamespaceClassificationSupported({ dispatch }),
+      ]);
+      await paginationUtils.isNamespaceClassificationSupported({ dispatch });
+
+      expect(dispatch.mock.calls).toStrictEqual([['management/request', { url }]]);
+    });
+
+    describe('given the request fails', () => {
+      const error = Object.defineProperty({}, '_status', { value: 500 });
+      let consoleError: jest.SpyInstance;
+
+      beforeEach(() => {
+        consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      });
+
+      afterEach(() => {
+        consoleError.mockRestore();
+      });
+
+      it('should return false and log the error', async() => {
+        const dispatch = jest.fn(() => Promise.reject(error));
+
+        expect(await paginationUtils.isNamespaceClassificationSupported({ dispatch })).toStrictEqual(false);
+        expect(consoleError).toHaveBeenCalledWith(expect.any(String), error);
+      });
+
+      it('should leave support unknown and check again next time', async() => {
+        const dispatch = jest.fn(() => Promise.reject(error));
+
+        await paginationUtils.isNamespaceClassificationSupported({ dispatch });
+        await paginationUtils.isNamespaceClassificationSupported({ dispatch });
+
+        expect(paginationUtils.namespaceClassificationSupport).toBeUndefined();
+        expect(dispatch).toHaveBeenCalledTimes(2);
+      });
+    });
+  });
+
   describe('getStoreSettings', () => {
     it('returns store defaults when useDefaultStores is true', () => {
       const settings: PaginationSettings = { useDefaultStores: true };

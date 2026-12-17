@@ -1,5 +1,7 @@
 import paginationMixin, { parseNameFilter, parseStateFilter } from '@shell/mixins/resource-fetch-api-pagination';
-import { PaginationFilterEquality, PaginationFilterField } from '@shell/types/store/pagination.types';
+import { PaginationFilterEquality, PaginationFilterField, NAMESPACE_CLASSIFICATION_FILTER } from '@shell/types/store/pagination.types';
+import stevePaginationUtils from '@shell/plugins/steve/steve-pagination-utils';
+import paginationUtils from '@shell/utils/pagination-utils';
 
 describe('parseStateFilter', () => {
   it('should return null for null input', () => {
@@ -175,6 +177,115 @@ describe('paginationChanged', () => {
 
   it('should leave the linked name to the table views when they are on', () => {
     expect(nameFieldsFor(true, { nameFilter: 'nginx' })).toStrictEqual([]);
+  });
+});
+
+describe('paginationChanged with ns filters', () => {
+  const event = {
+    page: 1, perPage: 100, filter: { searchQuery: '', searchFields: [] }, sort: [], descending: false
+  };
+  const run = (requestFilters: Record<string, unknown>) => {
+    const ctx = {
+      debouncedSetPagination: jest.fn(),
+      paginationFromList:     undefined,
+      requestFilters:         {
+        filters: [], projectsOrNamespaces: [], ...requestFilters
+      },
+      $route: { query: {} },
+      $store: { getters: { 'features/get': () => false } },
+    };
+
+    paginationMixin.methods.paginationChanged.call(ctx, event);
+
+    return ctx;
+  };
+
+  it('should not ask for the list while the ns filters are pending', () => {
+    const ctx = run({ pending: true });
+
+    expect(ctx.debouncedSetPagination).not.toHaveBeenCalled();
+  });
+
+  it('should remember the list event while the ns filters are pending', () => {
+    const ctx = run({ pending: true });
+
+    expect(ctx.paginationFromList).toStrictEqual(event);
+  });
+
+  it('should ask for the list with the namespace classification', () => {
+    const namespaceClassification = { obscure: NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE };
+    const ctx = run({ namespaceClassification });
+
+    expect(ctx.debouncedSetPagination.mock.calls[0][0].namespaceClassification).toStrictEqual(namespaceClassification);
+  });
+});
+
+describe('watch: namespaceFilters', () => {
+  const handler = paginationMixin.watch.namespaceFilters.handler;
+  const params = {
+    projectsOrNamespaces: [], filters: [], namespaceClassification: { obscure: NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE }
+  };
+  const makeCtx = () => ({
+    canPaginate:                  true,
+    isNamespaced:                 true,
+    isResourceList:               false,
+    isAllNamespaces:              false,
+    currentProduct:               { showNamespaceFilter: true, inStore: 'cluster' },
+    showDynamicRancherNamespaces: false,
+    productHidesSystemNamespaces: false,
+    requestFilters:               {
+      filters: [], projectsOrNamespaces: [], namespaceClassification: undefined, pending: false
+    },
+    $store: {
+      dispatch: jest.fn(),
+      getters:  { 'cluster/all': () => [], currentCluster: { isLocal: false } }
+    },
+  });
+
+  let createParams: jest.SpyInstance;
+  let isSupported: jest.SpyInstance;
+
+  beforeEach(() => {
+    createParams = jest.spyOn(stevePaginationUtils, 'createParamsFromNsFilter').mockReturnValue(params);
+    isSupported = jest.spyOn(paginationUtils, 'isNamespaceClassificationSupported');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('should be pending until steve support is known', async() => {
+    let resolveSupport: (supported: boolean) => void = () => {};
+
+    isSupported.mockReturnValue(new Promise((resolve) => {
+      resolveSupport = resolve;
+    }));
+    const ctx = makeCtx();
+    const done = handler.call(ctx, ['ns://a'], undefined);
+
+    expect(ctx.requestFilters.pending).toStrictEqual(true);
+
+    resolveSupport(true);
+    await done;
+
+    expect(ctx.requestFilters.pending).toStrictEqual(false);
+  });
+
+  it.each([true, false])('given steve support is %p, should pass it on', async(supported) => {
+    isSupported.mockResolvedValue(supported);
+
+    await handler.call(makeCtx(), ['ns://a'], undefined);
+
+    expect(createParams).toHaveBeenCalledWith(expect.objectContaining({ supportsNamespaceClassification: supported }));
+  });
+
+  it('should keep the namespace classification for the request', async() => {
+    isSupported.mockResolvedValue(true);
+    const ctx = makeCtx();
+
+    await handler.call(ctx, ['ns://a'], undefined);
+
+    expect(ctx.requestFilters.namespaceClassification).toStrictEqual(params.namespaceClassification);
   });
 });
 

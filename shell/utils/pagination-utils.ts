@@ -14,7 +14,7 @@ import { sameArrayObjects } from '@shell/utils/array';
 import { isEqual } from '@shell/utils/object';
 import { getPerformanceSetting } from '@shell/utils/settings';
 import { PAGINATION_SETTINGS_STORE_DEFAULTS } from '@shell/plugins/steve/steve-pagination-utils';
-import { MANAGEMENT } from '@shell/config/types';
+import { MANAGEMENT, NAMESPACE } from '@shell/config/types';
 import { VuexStore } from '@shell/types/store/vuex';
 import { ServerSidePaginationExtensionConfig } from '@shell/core/types';
 import { EXT_IDS } from '@shell/core/plugin';
@@ -89,6 +89,47 @@ class PaginationUtils {
     }
 
     return (entry.spec.value !== null) ? entry.spec.value : entry.status.default;
+  }
+
+  private namespaceClassificationCheck?: Promise<boolean>;
+
+  /**
+   * The answer from {@link isNamespaceClassificationSupported}. Undefined until it's known
+   */
+  namespaceClassificationSupport?: boolean;
+
+  /**
+   * Can steve filter resources by the classification of their namespace (the `systemnamespaces` and `obscurenamespaces` params)?
+   *
+   * Steve that supports it rejects an invalid value with a 400, older steve ignores it. The upstream steve is checked once and every cluster
+   * uses its answer. The first call makes the request, later calls get the same promise
+   *
+   * @param ctx store context used to make the request
+   * @returns true if steve supports it
+   */
+  isNamespaceClassificationSupported({ dispatch }: { dispatch: (action: string, payload: object) => Promise<unknown> }): Promise<boolean> {
+    if (!this.namespaceClassificationCheck) {
+      this.namespaceClassificationCheck = dispatch('management/request', { url: `/v1/${ NAMESPACE }s?pagesize=1&obscurenamespaces=invalid` })
+        .then(() => false)
+        .catch((e) => {
+          if (e?._status === 400) {
+            return true;
+          }
+
+          console.error('Unable to check if steve can filter by system and obscure namespaces, filtering them by name instead', e); // eslint-disable-line no-console
+          // Check again next time
+          this.namespaceClassificationCheck = undefined;
+
+          return undefined;
+        })
+        .then((supported) => {
+          this.namespaceClassificationSupport = supported;
+
+          return !!supported;
+        });
+    }
+
+    return this.namespaceClassificationCheck;
   }
 
   /**
