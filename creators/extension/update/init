@@ -3,18 +3,21 @@
 
 // Updating an extension.
 //
-// This does three things and nothing else: pin @rancher/shell to the resolved version, and —
-// when a target line is given, as in `--update 2.18` — rewrite the chart annotations on every
-// extension and repin the reusable rancher/dashboard workflows to that line's branch.
+// This does four things and nothing else: pin @rancher/shell to the resolved version, move an
+// extension still built with Vue CLI onto the Vite build, and, when a target line is given (as in
+// `--update 2.18`), rewrite the chart annotations on every extension and repin the reusable
+// rancher/dashboard workflows to that line's branch.
 //
 // It does not copy boilerplate over the author's files: an extension's config drifts from the
-// skeleton on purpose, and overwriting it is a worse outcome than leaving it alone.
+// skeleton on purpose, and overwriting it is a worse outcome than leaving it alone. The Vite move
+// only removes config the creators generated, and leaves customized config with a warning.
 
 const path = require('path');
 const fs = require('fs-extra');
 const { spawnSync, execFileSync } = require('child_process');
 const { moveToLine } = require('./line-move');
 const { releaseLine } = require('../release-line');
+const viteUpdates = require('./viteUpdates');
 
 const baseFolder = path.resolve(path.join(__dirname, '..'));
 const dest = path.resolve('.');
@@ -112,6 +115,8 @@ console.log(`Updating @rancher/shell to ${ shellVersion }`);
 appPackage.dependencies['@rancher/shell'] = shellVersion;
 
 fs.writeFileSync(appPackagePath, `${ JSON.stringify(appPackage, null, 2) }\n`);
+
+viteUpdates();
 
 spawnSync('yarn', ['install'], {
   cwd:   dest,

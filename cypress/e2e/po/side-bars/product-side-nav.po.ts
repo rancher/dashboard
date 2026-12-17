@@ -134,7 +134,7 @@ export default class ProductNavPo extends ComponentPo {
    * Active navigation item
    */
   activeNavItem() {
-    return this.accordionItems().find('.router-link-active').should('exist').invoke('text')
-      .then((s) => s.trim());
+    return this.accordionItems().find('.router-link-active').invoke('text')
+      .invoke('trim');
   }
 }
