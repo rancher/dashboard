@@ -12,8 +12,9 @@ export interface RcTagProps {
   highlight?: boolean;
   /**
    * Matches the tag to a field of the same size, as in a multiple select's
-   * tokens. Sized tags stay on one line and truncate their label; when unset,
-   * the tag keeps its default size and allows content to wrap.
+   * tokens. Sized tags stay on one line and truncate their label, showing the
+   * full label as a tooltip while it's cut off; when unset, the tag keeps its
+   * default size and allows content to wrap.
    */
   size?: RcTagSize;
   /**

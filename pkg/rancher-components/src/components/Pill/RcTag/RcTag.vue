@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, onUpdated, ref } from 'vue';
 import RcButton from '@components/RcButton/RcButton.vue';
 import RcIcon from '@components/RcIcon/RcIcon.vue';
 import { RcTagProps } from './types';
@@ -13,6 +14,35 @@ const onCloseMousedown = (event: MouseEvent) => {
     event.preventDefault();
   }
 };
+
+// A sized tag truncates its label, so it shows the full label as a tooltip
+// while it's cut off. The tooltip reads its content as the pointer enters,
+// so truncation is tracked as the label resizes rather than on hover.
+const label = ref<HTMLElement | null>(null);
+const truncatedText = ref<string | undefined>();
+
+const checkTruncation = () => {
+  const el = label.value;
+
+  truncatedText.value = props.size && el && el.scrollWidth > el.clientWidth ? el.textContent?.trim() || undefined : undefined;
+};
+
+let resizeObserver: ResizeObserver | undefined;
+
+onMounted(() => {
+  checkTruncation();
+
+  // jsdom has no ResizeObserver
+  if (typeof ResizeObserver !== 'undefined' && label.value) {
+    resizeObserver = new ResizeObserver(checkTruncation);
+    resizeObserver.observe(label.value);
+  }
+});
+
+// The label text or size can change without the label box resizing
+onUpdated(checkTruncation);
+
+onBeforeUnmount(() => resizeObserver?.disconnect());
 </script>
 
 <template>
@@ -25,7 +55,11 @@ const onCloseMousedown = (event: MouseEvent) => {
       [`rc-tag-${ props.size }`]: !!props.size,
     }"
   >
-    <span class="rc-tag-label"><slot name="default" /></span>
+    <span
+      ref="label"
+      v-clean-tooltip="truncatedText"
+      class="rc-tag-label"
+    ><slot name="default" /></span>
     <RcButton
       v-if="props.showClose"
       variant="ghost"

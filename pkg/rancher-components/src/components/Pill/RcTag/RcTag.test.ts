@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import RcTag from './index';
 import { Type } from '@components/Pill/types';
 import { RC_TAG_SIZES } from './types';
@@ -131,5 +131,46 @@ describe('component: RcTag', () => {
     wrapper.find('button').element.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  describe('tooltip for a truncated label', () => {
+    // jsdom has no layout, so the label's widths are set on every element before mounting
+    const setWidths = (scrollWidth: number, clientWidth: number) => {
+      jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(scrollWidth);
+      jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(clientWidth);
+    };
+
+    type TooltipTarget = HTMLElement & { __tooltipOptions__?: { content?: string } };
+
+    const tooltipOf = (wrapper: ReturnType<typeof mount>) => (wrapper.find('.rc-tag-label').element as TooltipTarget).__tooltipOptions__?.content;
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each([
+      ['a cut-off sized label', 'medium', 200, 'a-very-long-namespace-name'],
+      ['a sized label that fits', 'medium', 100, undefined],
+      ['an unsized tag', undefined, 200, undefined],
+    ])('shows the full label for %s', async(_, size, scrollWidth, expected) => {
+      setWidths(scrollWidth, 100);
+      const wrapper = mount(RcTag, { props: { type: 'inactive', size }, slots: { default: ' a-very-long-namespace-name ' } });
+
+      await flushPromises();
+
+      expect(tooltipOf(wrapper)).toStrictEqual(expected);
+    });
+
+    it('updates the tooltip when the label changes', async() => {
+      setWidths(200, 100);
+      const wrapper = mount(RcTag, { props: { type: 'inactive', size: 'medium' }, slots: { default: 'first-long-name' } });
+
+      await wrapper.setProps({ size: 'small' });
+      setWidths(100, 100);
+      await wrapper.setProps({ size: 'large' });
+      await flushPromises();
+
+      expect(tooltipOf(wrapper)).toBeUndefined();
+    });
   });
 });
