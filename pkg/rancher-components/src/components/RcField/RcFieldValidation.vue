@@ -179,7 +179,7 @@ $icon-gap: 8px;
 
 .rc-field-validation {
   position: relative;
-  font-weight: 700;
+  font-weight: 600;
   white-space: normal;
 
   @each $status in error, warning, success, info {

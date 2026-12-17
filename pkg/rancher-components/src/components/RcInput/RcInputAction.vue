@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * An icon button that sits inside an input's box.
+ * An icon button that sits inside an input's box. Its label is also its tooltip.
  *
  * Example:
  *
@@ -31,6 +31,7 @@ const props = withDefaults(defineProps<{
 
 <template>
   <rc-button
+    v-clean-tooltip="props.label"
     type="button"
     variant="ghost"
     size="inherit"
