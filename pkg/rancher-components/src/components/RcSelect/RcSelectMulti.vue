@@ -222,6 +222,7 @@ const onTokenClick = (event: MouseEvent, disabled: boolean, toggleList: () => vo
 // Track how many tokens fit on one line beside "+N more". Overflowing tokens
 // stay rendered but hidden so they can still be measured.
 const line = ref<HTMLElement | null>(null);
+const tokenList = ref<HTMLElement | null>(null);
 const tokenEls = ref<HTMLElement[]>([]);
 const moreGhost = ref<HTMLElement | null>(null);
 const visibleCount = ref(Number.POSITIVE_INFINITY);
@@ -232,7 +233,14 @@ const setTokenEl = (index: number, el: unknown) => {
   }
 };
 
+// Set while wrapped tokens scroll, so keyboard users can reach the hidden ones
+const tokensOverflow = ref(false);
+
 const measure = () => {
+  const list = tokenList.value;
+
+  tokensOverflow.value = !!props.wrap && !!list && list.scrollHeight > list.clientHeight;
+
   const available = line.value?.clientWidth ?? 0;
   const widths = tokenEls.value.slice(0, tokens.value.length).map((el) => Math.max(el.offsetWidth, el.scrollWidth));
 
@@ -265,14 +273,21 @@ const measure = () => {
 
 const hiddenTokens = computed(() => tokens.value.slice(visibleCount.value));
 
+// Losing its Tab stop would drop the focus to the page, so return it to the combobox
+watch(tokensOverflow, (overflow) => {
+  if (!overflow && tokenList.value && document.activeElement === tokenList.value) {
+    focus();
+  }
+});
+
 // With `wrap`, tokens past three lines scroll. A new token goes at the end,
 // so scroll to it to show what was just checked.
-const tokenList = ref<HTMLElement | null>(null);
-
 watch(() => tokens.value.length, async(length, before) => {
   if (props.wrap && length > before) {
     await nextTick();
-    tokenList.value?.scrollTo({ top: tokenList.value.scrollHeight });
+    if (tokenList.value) {
+      tokenList.value.scrollTop = tokenList.value.scrollHeight;
+    }
   }
 });
 
@@ -350,10 +365,13 @@ defineExpose<RcSelectExpose>({
           class="rc-select-multi-line"
         >
           <!-- Handles clicks on tokens, and with `wrap` on the gaps of the scrolling list -->
+          <!-- A Tab stop only while it scrolls (axe scrollable-region-focusable) -->
           <ul
             v-if="tokens.length"
             ref="tokenList"
             class="rc-select-multi-tokens"
+            :tabindex="tokensOverflow ? 0 : undefined"
+            :aria-label="tokensOverflow ? t('component.rcSelectMulti.selectedValues') : undefined"
             @mousedown="onTokenMousedown"
             @click="onTokenClick($event, disabled, toggle)"
           >
@@ -521,6 +539,10 @@ defineExpose<RcSelectExpose>({
 
     .rc-field-disabled & {
       cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      @include focus-outline;
     }
   }
 

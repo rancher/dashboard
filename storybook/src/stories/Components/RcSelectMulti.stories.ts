@@ -130,7 +130,7 @@ export const Wrap: Story = {
           :options="options"
           :size="size"
           :label="size"
-          helper-text="The field grows to show every value."
+          helper-text="The field grows to three lines of values, then scrolls."
           wrap
         />
       </div>`,

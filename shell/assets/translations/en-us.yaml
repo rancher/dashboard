@@ -10297,6 +10297,7 @@ component:
     removed: '{label} removed'
     more: +{count} more
     moreValues: Other selected values
+    selectedValues: Selected values
   resource:
     detail:
       copyToClipboard:

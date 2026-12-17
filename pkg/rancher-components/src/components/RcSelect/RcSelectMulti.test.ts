@@ -586,28 +586,72 @@ describe('component: RcSelectMulti', () => {
       expect([combobox().attributes('aria-expanded'), document.activeElement]).toStrictEqual(['true', combobox().element]);
     });
 
+    const spyScrollTop = () => {
+      const setScrollTop = jest.fn();
+
+      Object.defineProperty(wrapper.find('.rc-select-multi-tokens').element, 'scrollTop', {
+        configurable: true, get: () => 0, set: setScrollTop
+      });
+
+      return setScrollTop;
+    };
+
     it('scrolls to the token of a newly checked option', async() => {
       mountSelect({ modelValue: ['apple'], wrap: true });
-      const scrollTo = jest.fn();
+      const setScrollTop = spyScrollTop();
 
-      wrapper.find('.rc-select-multi-tokens').element.scrollTo = scrollTo;
       await openList();
       await options()[3].trigger('click');
       await flushPromises();
 
-      expect(scrollTo).toHaveBeenCalledWith({ top: expect.any(Number) });
+      expect(setScrollTop).toHaveBeenCalledWith(expect.any(Number));
+    });
+
+    // jsdom has no layout, so the list's heights are set by hand before the tokens change
+    const setHeights = (scrollHeight: number, clientHeight = 78) => {
+      const list = wrapper.find('.rc-select-multi-tokens').element;
+
+      Object.defineProperty(list, 'scrollHeight', { configurable: true, value: scrollHeight });
+      Object.defineProperty(list, 'clientHeight', { configurable: true, value: clientHeight });
+    };
+
+    it.each([
+      ['overflow', true, 120, ['0', '%component.rcSelectMulti.selectedValues%']],
+      ['fit', true, 78, [undefined, undefined]],
+      ['wrap', false, 120, [undefined, undefined]],
+    ])('makes the token list a named Tab stop only while wrapped tokens %s', async(_, wrap, scrollHeight, expected) => {
+      mountSelect({ modelValue: ['apple'], wrap });
+      setHeights(scrollHeight);
+      await wrapper.setProps({ modelValue: ['apple', 'cherry'] });
+      await flushPromises();
+
+      const list = wrapper.find('.rc-select-multi-tokens');
+
+      expect([list.attributes('tabindex'), list.attributes('aria-label')]).toStrictEqual(expected);
+    });
+
+    it('returns the focus to the combobox when the focused token list stops scrolling', async() => {
+      mountSelect({ modelValue: ['apple', 'cherry'], wrap: true });
+      setHeights(120);
+      await wrapper.setProps({ modelValue: ['apple', 'cherry', 'blueberry'] });
+      await flushPromises();
+      (wrapper.find('.rc-select-multi-tokens').element as HTMLElement).focus();
+      setHeights(78);
+      await wrapper.setProps({ modelValue: ['apple', 'cherry'] });
+      await flushPromises();
+
+      expect(document.activeElement).toStrictEqual(combobox().element);
     });
 
     it('does not scroll when an option is unchecked', async() => {
       mountSelect({ modelValue: ['apple', 'cherry'], wrap: true });
-      const scrollTo = jest.fn();
+      const setScrollTop = spyScrollTop();
 
-      wrapper.find('.rc-select-multi-tokens').element.scrollTo = scrollTo;
       await openList();
       await options()[3].trigger('click');
       await flushPromises();
 
-      expect(scrollTo).not.toHaveBeenCalled();
+      expect(setScrollTop).not.toHaveBeenCalled();
     });
   });
 
