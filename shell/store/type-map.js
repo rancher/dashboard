@@ -67,7 +67,7 @@
 //   group,                   -- Group to show
 //   asLabel                  -- Label to display the group as; false-y for top-level.
 // )
-// ignoreType(type)           Never show type
+// ignoreType(type, [fn])     Never show type, or only while fn(getters) returns true
 // weightType(                Set the weight (sorting) order of one or more types
 //   typeOrArrayOfTypes,
 //   weight,                  -- Higher numbers are shown first/higher up on the nav tree
@@ -145,7 +145,7 @@ import {
   ensureRegex, escapeHtml, escapeRegex, ucFirst, pluralize
 } from '@shell/utils/string';
 import {
-  importChart, importList, importDetail, importEdit, listProducts, loadProduct, importCustomPromptRemove, resolveList, resolveEdit, resolveWindowComponent, importWindowComponent, importLogin, resolveChart, resolveDetail, importDialog, importMachineConfig, resolveMachineConfigComponent, resolveCloudCredentialComponent, importCloudCredential
+  importChart, importList, importDetail, importEdit, listProducts, loadProduct, importCustomPromptRemove, resolveCustomPromptRemove, resolveList, resolveEdit, resolveWindowComponent, importWindowComponent, importLogin, resolveChart, resolveDetail, importDialog, importMachineConfig, resolveMachineConfigComponent, resolveCloudCredentialComponent, importCloudCredential
 } from '@shell/utils/dynamic-importer';
 
 import { NAME as EXPLORER } from '@shell/config/product/explorer';
@@ -206,6 +206,7 @@ export const ROOT = 'root';
 
 // Name of the side nav group `getTree` puts starred (favorite) types in
 export const FAVORITE_GROUP = 'starred';
+export const IN_USE_GROUP = 'inUse';
 
 export const SPOOFED_PREFIX = '__[[spoofed]]__';
 export const SPOOFED_API_PREFIX = '__[[spoofedapi]]__';
@@ -311,8 +312,8 @@ export function DSL(store, product, module = 'type-map') {
       store.commit(`${ module }/componentForType`, { match, replace });
     },
 
-    ignoreType(regexOrString) {
-      store.commit(`${ module }/ignoreType`, regexOrString);
+    ignoreType(regexOrString, cb) {
+      store.commit(`${ module }/ignoreType`, { regexOrString, cb });
     },
 
     ignoreGroup(regexOrString, cb) {
@@ -767,7 +768,7 @@ export const getters = {
           group = _ensureGroup(root, FAVORITE_GROUP);
           group.weight = 1000;
         } else if ( mode === TYPE_MODES.USED ) {
-          group = _ensureGroup(root, `inUse::${ getters.groupLabelFor(typeObj.schema) }`);
+          group = _ensureGroup(root, `${ IN_USE_GROUP }::${ getters.groupLabelFor(typeObj.schema) }`);
         } else {
           group = _ensureGroup(root, typeObj.schema || typeObj.group || ROOT);
         }
@@ -822,10 +823,14 @@ export const getters = {
         const isRoot = ( name === ROOT || name.startsWith(`${ ROOT }::`) );
 
         if ( name && name.includes('::') ) {
-          let parent;
+          // Every segment but the last is an ancestor group that has to exist before this one can
+          // hang off it. `split('::', 2)` used to be used here, which silently discarded everything
+          // past the second segment, so a three-deep path such as `a::b::c` created `c`'s children
+          // inside `b` and never created `c` at all.
+          const segments = name.split('::');
 
-          [parent, name] = name.split('::', 2);
-          tree = _ensureGroup(tree, parent);
+          name = segments.pop();
+          tree = segments.reduce((parent, segment) => _ensureGroup(parent, segment), tree);
         }
 
         // Translate if an entry exists
@@ -1299,7 +1304,7 @@ export const getters = {
     return (rawType, subType) => {
       const key = getters.componentFor(rawType, subType);
 
-      return hasCustom(state, rootState, 'promptRemove', key, () => require.resolve(`@shell/promptRemove/${ key }`));
+      return hasCustom(state, rootState, 'promptRemove', key, (key) => resolveCustomPromptRemove(key));
     };
   },
 
@@ -1446,7 +1451,9 @@ export const getters = {
 
       if ( !out ) {
         for ( const rule of state.typeIgnore ) {
-          if ( schema.id.match(stringToRegex(rule)) ) {
+          const type = isObject(rule) ? rule.type : rule;
+
+          if ( schema.id.match(stringToRegex(type)) && (!rule.cb || rule.cb(rootGetters)) ) {
             out = true;
             break;
           }
@@ -1744,9 +1751,13 @@ export const mutations = {
     }) : state.groupIgnore.push(regexToString(match));
   },
 
-  ignoreType(state, match) {
+  ignoreType(state, { regexOrString: match, cb }) {
     match = ensureRegex(match);
-    state.typeIgnore.push(regexToString(match));
+    // State shouldn't contain actual RegExp objects, because they don't serialize
+    cb ? state.typeIgnore.push({
+      type: regexToString(match),
+      cb
+    }) : state.typeIgnore.push(regexToString(match));
   },
 
   groupBy(state, { type, field }) {
@@ -2088,11 +2099,13 @@ function ifHave(getters, option) {
 
 // Could list a larger set of resources that typically only an admin user would have
 export function isAdminUser(getters) {
-  const canEditSettings = (getters['management/schemaFor'](MANAGEMENT.SETTING)?.resourceMethods || []).includes('PUT');
-  const canEditFeatureFlags = (getters['management/schemaFor'](MANAGEMENT.FEATURE)?.resourceMethods || []).includes('PUT');
-  const canInstallApps = (getters['management/schemaFor'](CATALOG.APP)?.resourceMethods || []).includes('PUT');
-  const canAddRepos = (getters['management/schemaFor'](CATALOG.CLUSTER_REPO)?.resourceMethods || []).includes('PUT');
-  const canPutHelmOperations = (getters['management/schemaFor'](CATALOG.OPERATION)?.resourceMethods || []).includes('PUT');
+  // `allowThrow: false` — with no schemas loaded `schemaFor` throws rather than returning null,
+  // which the optional chaining below cannot guard against. Treat that as "not an admin".
+  const canEditSettings = (getters['management/schemaFor'](MANAGEMENT.SETTING, false, false)?.resourceMethods || []).includes('PUT');
+  const canEditFeatureFlags = (getters['management/schemaFor'](MANAGEMENT.FEATURE, false, false)?.resourceMethods || []).includes('PUT');
+  const canInstallApps = (getters['management/schemaFor'](CATALOG.APP, false, false)?.resourceMethods || []).includes('PUT');
+  const canAddRepos = (getters['management/schemaFor'](CATALOG.CLUSTER_REPO, false, false)?.resourceMethods || []).includes('PUT');
+  const canPutHelmOperations = (getters['management/schemaFor'](CATALOG.OPERATION, false, false)?.resourceMethods || []).includes('PUT');
 
   return canEditSettings && canEditFeatureFlags && canInstallApps && canAddRepos && canPutHelmOperations;
 }

@@ -13,6 +13,8 @@ import {
   WORKLOAD_DASHBOARD,
   CRD,
   GATEWAY_API,
+  FLEET,
+  HELM,
 } from '@shell/config/types';
 
 import {
@@ -206,6 +208,11 @@ export function init(store) {
 
   configureType(VIRTUAL_TYPES.PROJECT_SECRETS, { showListMasthead: false, resource: SECRET });
   weightType(VIRTUAL_TYPES.PROJECT_SECRETS, 2, false);
+
+  // These lists render their own masthead. Their products (Fleet, Monitoring) hide the default one for themselves only, so hide it here too
+  configureType(FLEET.GIT_REPO, { showListMasthead: false });
+  configureType(FLEET.HELM_OP, { showListMasthead: false });
+  configureType(HELM.PROJECTHELMCHART, { showListMasthead: false });
 
   configureType(EVENT, { limit: 500 });
   weightType(EVENT, -1, true);
@@ -422,14 +429,8 @@ export function init(store) {
     [STEVE_STATE_COL, STEVE_NAME_COL, STEVE_NAMESPACE_COL, createSteveWorkloadImageCol(6), STEVE_WORKLOAD_ENDPOINTS, 'Ready', 'Current', 'Desired', STEVE_AGE_COL],
   );
 
-  // Pods link to their node with a popover showing the node's details. Other lists with a node column keep a plain link.
-  // The card is inside the cell, so clicking it mustn't select the row
-  const POD_NODE_COL = {
-    ...NODE_COL, formatter: 'LinkNamePopover', skipSelect: true
-  };
-
   headers(POD,
-    [STATE, NAME_COL, NAMESPACE_COL, POD_IMAGES, 'Ready', 'Restarts', 'IP', POD_NODE_COL, AGE],
+    [STATE, NAME_COL, NAMESPACE_COL, POD_IMAGES, 'Ready', 'Restarts', 'IP', NODE_COL, AGE],
     [
       STEVE_STATE_COL,
       STEVE_NAME_COL,
@@ -454,7 +455,7 @@ export function init(store) {
       },
       'IP',
       {
-        ...POD_NODE_COL,
+        ...NODE_COL,
         search: 'spec.nodeName'
       },
       STEVE_AGE_COL
@@ -584,11 +585,13 @@ export function init(store) {
   const CRD_CR_COL = {
     name:          'crd-cr',
     labelKey:      'tableHeaders.customResources',
-    sort:          false, // ['spec.group', 'spec.names.singular'], blocked on https://github.com/rancher/rancher/issues/55811
-    search:        false, // ['spec.group', 'spec.names.singular'], blocked on https://github.com/rancher/rancher/issues/55811
-    value:         'resourceLink',
+    sort:          ['spec.group', 'spec.names.singular'],
+    search:        ['spec.group', 'spec.names.singular'],
+    value:         'resourceType',
     formatter:     'Link',
-    formatterOpts: { options: { internal: true } },
+    formatterOpts: {
+      urlKey: 'resourceLink.to', labelKey: 'resourceLink.text', options: { internal: true }
+    },
   };
 
   headers(CRD, [

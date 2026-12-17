@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
 import FleetSummaryGraph from '@shell/components/formatter/FleetSummaryGraph.vue';
 import { FLEET } from '@shell/config/types';
 
@@ -207,6 +207,132 @@ describe('component: FleetSummaryGraph', () => {
 
       expect(labels).toContain('Ready');
       expect(labels).not.toContain('NotReady');
+    });
+  });
+
+  describe('keyboard', () => {
+    const show = jest.fn();
+    const hide = jest.fn();
+    const TRIGGER = '[data-testid="fleet-summary-graph-trigger"]';
+
+    const dropdownStub = {
+      name:     'v-dropdown',
+      template: '<div><slot /><slot name="popper" /></div>',
+      methods:  { show, hide },
+    };
+
+    const mountGraph = (options = {}) => mount(FleetSummaryGraph, {
+      props: {
+        row: makeRow({
+          resourceCounts: {
+            desiredReady: 2,
+            ready:        1,
+            modified:     1,
+          },
+          targetClusters: [{ id: 'cluster-1' }],
+        }),
+      },
+      global: { stubs: { ProgressBarMulti: true, 'v-dropdown': dropdownStub } },
+      ...options,
+    });
+
+    beforeEach(() => {
+      show.mockClear();
+      hide.mockClear();
+    });
+
+    it('renders the summary as a focusable button', () => {
+      const trigger = mountGraph().find(TRIGGER);
+
+      expect(trigger.attributes('role')).toStrictEqual('button');
+      expect(trigger.attributes('tabindex')).toStrictEqual('0');
+    });
+
+    it('keeps focus on the summary when the popover opens', () => {
+      const dropdown = mountGraph().findComponent(dropdownStub);
+
+      expect(dropdown.attributes('no-auto-focus')).toStrictEqual('');
+    });
+
+    it('reflects whether the popover is open', async() => {
+      const wrapper = mountGraph();
+      const trigger = wrapper.find(TRIGGER);
+
+      expect(trigger.attributes('aria-expanded')).toStrictEqual('false');
+
+      await wrapper.findComponent(dropdownStub).vm.$emit('update:shown', true);
+
+      expect(trigger.attributes('aria-expanded')).toStrictEqual('true');
+    });
+
+    it.each(['enter', 'space'])('opens the popover on %p', async(key) => {
+      await mountGraph().find(TRIGGER).trigger(`keyup.${ key }`);
+
+      expect(show).toHaveBeenCalledWith();
+      expect(hide).not.toHaveBeenCalled();
+    });
+
+    it.each(['enter', 'space'])('closes an open popover on %p', async(key) => {
+      const wrapper = mountGraph();
+
+      await wrapper.findComponent(dropdownStub).vm.$emit('update:shown', true);
+      await wrapper.find(TRIGGER).trigger(`keyup.${ key }`);
+
+      expect(hide).toHaveBeenCalledWith();
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['escape', 'keyup.esc'],
+      ['focus leaving', 'blur'],
+    ])('closes the popover on %p', async(_, event) => {
+      await mountGraph().find(TRIGGER).trigger(event);
+
+      expect(hide).toHaveBeenCalledWith();
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('keeps the popover open when focus moves into it', async() => {
+      const wrapper = mountGraph();
+      const popover = wrapper.find('table').element.parentElement;
+
+      await wrapper.find(TRIGGER).trigger('blur', { relatedTarget: popover });
+
+      expect(hide).not.toHaveBeenCalled();
+    });
+
+    it('closes the popover when focus moves to another control', async() => {
+      await mountGraph().find(TRIGGER).trigger('blur', { relatedTarget: document.createElement('button') });
+
+      expect(hide).toHaveBeenCalledWith();
+    });
+
+    it('does not pass enter on to the table around it', async() => {
+      const table = document.createElement('div');
+      const onKeyup = jest.fn();
+
+      table.addEventListener('keyup', onKeyup);
+      document.body.appendChild(table);
+
+      const wrapper = mountGraph({ attachTo: table });
+
+      try {
+        await wrapper.find(TRIGGER).trigger('keyup.enter');
+
+        expect(show).toHaveBeenCalledWith();
+        expect(onKeyup).not.toHaveBeenCalled();
+      } finally {
+        wrapper.unmount();
+        table.remove();
+      }
+    });
+
+    it('does not scroll the page when space is pressed', () => {
+      const event = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+
+      mountGraph().find(TRIGGER).element.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
     });
   });
 });

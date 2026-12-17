@@ -33,11 +33,15 @@ export class FleetApplicationListPagePo extends BaseListPagePo {
 
     sideNav.navToSideMenuEntryByLabel('App Bundles');
 
-    this.list().checkVisible();
+    this.baseResourceList().masthead().title().should('contain', 'App Bundles');
   }
 
   create() {
     return this.self().get('.rc-button').contains('Create App Bundle').click();
+  }
+
+  unreadyCount(name: string, options?: Partial<Cypress.Timeoutable>): Cypress.Chainable {
+    return this.baseResourceList().rowWithName(name).self().find('[data-testid="fleet-application-clusters-unready"]', options);
   }
 }
 

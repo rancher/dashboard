@@ -50,6 +50,35 @@ describe('Ingresses', { testIsolation: false, tags: ['@explorer', '@adminUser'] 
     ingressCreatePagePo.resourceDetail().resourceYaml().codeMirror().checkExists();
   });
 
+  it('keeps the rule path when Enter is pressed in Request Host', () => {
+    cy.viewport(1440, 900);
+    ingressListPagePo.goTo();
+    ingressListPagePo.baseResourceList().masthead().create();
+
+    const ingressCreatePagePo = new IngressCreateEditPo();
+
+    ingressCreatePagePo.waitForPage(null, 'rules');
+    ingressCreatePagePo.rulePaths(0).should('have.length', 1);
+
+    ingressCreatePagePo.setRuleRequestHostValue(0, 'example.com{enter}');
+    ingressCreatePagePo.rulePaths(0).should('have.length', 1);
+  });
+
+  it('does not add a rule path when Enter is pressed in Request Host after the path is removed', () => {
+    cy.viewport(1440, 900);
+    ingressListPagePo.goTo();
+    ingressListPagePo.baseResourceList().masthead().create();
+
+    const ingressCreatePagePo = new IngressCreateEditPo();
+
+    ingressCreatePagePo.waitForPage(null, 'rules');
+    ingressCreatePagePo.removeRulePath(0, 0);
+    ingressCreatePagePo.rulePaths(0).should('have.length', 0);
+
+    ingressCreatePagePo.setRuleRequestHostValue(0, 'example.com{enter}');
+    ingressCreatePagePo.rulePaths(0).should('have.length', 0);
+  });
+
   describe('Create/Edit', { tags: ['@adminUser'] }, () => {
     before('set up', () => {
       cy.createE2EResourceName('ingress').then((name) => {
@@ -240,6 +269,7 @@ describe('Ingresses', { testIsolation: false, tags: ['@explorer', '@adminUser'] 
     });
 
     it('can create an Ingress targeting a headless service and wait for Active state', () => {
+      cy.viewport(1440, 900);
       const headlessServiceName = Cypress._.uniqueId(`headless-svc-${ Date.now().toString() }`);
       const ingressHeadlessName = Cypress._.uniqueId(`ingress-headless-${ Date.now().toString() }`);
 

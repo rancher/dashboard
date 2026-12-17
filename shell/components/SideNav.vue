@@ -17,7 +17,8 @@ import { ucFirst } from '@shell/utils/string';
 import { HCI, UI, SCHEMA } from '@shell/config/types';
 import { HARVESTER_NAME as HARVESTER } from '@shell/config/features';
 import { NAME as EXPLORER } from '@shell/config/product/explorer';
-import { TYPE_MODES, FAVORITE_GROUP } from '@shell/store/type-map';
+import { TYPE_MODES, FAVORITE_GROUP, IN_USE_GROUP } from '@shell/store/type-map';
+import { groupHasActiveRoute, isNavItemActive } from '@shell/utils/router';
 import { NAME as NAVLINKS } from '@shell/config/product/navlinks';
 import Group from '@shell/components/nav/Group';
 import LocaleSelector from '@shell/components/LocaleSelector';
@@ -231,6 +232,10 @@ export default {
 
       return expanded;
     },
+
+    hasPrimaryActiveGroup() {
+      return this.groups.some((g) => g.name !== IN_USE_GROUP && (isNavItemActive(this.$router, this.$route, g) || groupHasActiveRoute(this.$router, this.$route, g)));
+    },
   },
 
   methods: {
@@ -316,19 +321,14 @@ export default {
       });
     },
 
-    // Stamp each group's saved expand/collapse state onto the tree so groups
-    // render in their persisted state (the tree is the source of truth, see
-    // Group's `isExpanded`). The whole tree is marked up front, so nested groups
-    // restore in the same render pass as their parents.
-    //
     // Starred holds the types the user picked, so it starts expanded until the
     // user collapses it.
     stampNavState(nodes) {
-      const savedState = this.navStateStorage.load() || {};
+      const state = this.currentNavState();
 
       this.eachCollapsibleGroup(nodes, (node, path) => {
-        if (savedState[path] !== undefined) {
-          node.expanded = savedState[path];
+        if (state[path] !== undefined) {
+          node.expanded = state[path];
         } else if (path === FAVORITE_GROUP) {
           node.expanded = true;
         }
@@ -472,14 +472,22 @@ export default {
     // Merge rather than replace, so groups that aren't in the tree right now keep
     // their state. `More Resources` subgroups are count driven, so they come and
     // go with the namespace filter.
-    saveNavState() {
+    currentNavState() {
       const state = { ...(this.navStateStorage.load() || {}) };
 
       this.eachCollapsibleGroup(this.groups, (node, path) => {
         state[path] = !!node.expanded;
       });
 
-      this.navStateStorage.save(state);
+      return state;
+    },
+
+    saveNavState() {
+      this.navStateStorage.save(this.currentNavState());
+    },
+
+    showGroupHighlight(group) {
+      return group.name !== IN_USE_GROUP || !this.hasPrimaryActiveGroup;
     },
 
     syncNav() {
@@ -579,6 +587,7 @@ export default {
           :group="g"
           :can-collapse="!g.isRoot"
           :show-header="!g.isRoot"
+          :show-highlight="showGroupHighlight(g)"
           @expand="saveNavState()"
           @close="saveNavState()"
         />

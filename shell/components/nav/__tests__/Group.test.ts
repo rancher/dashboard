@@ -485,6 +485,171 @@ describe('component: Group', () => {
    * Type component — nesting an interactive element inside another interactive
    * element violates the nested-interactive WCAG rule.
    */
+  // Group headers and type links are rendered by different components, so they only line up if
+  // both are driven off one scale. The header reads `--nav-indent` off the accordion; links get
+  // the same scale handed to them as a prop, one level deeper.
+  describe('indentation', () => {
+    const mountGroup = (group: any, props: Record<string, unknown> = {}) => shallowMount(Group as any, {
+      props: {
+        group, canCollapse: true, idPrefix: '', ...props
+      },
+      global: {
+        stubs: { 'router-link': { template: '<a><slot /></a>' } },
+        mocks: {
+          $route: {
+            params: {}, path: '/x', fullPath: '/x', matched: []
+          },
+          $router: {
+            resolve:   jest.fn().mockReturnValue({ path: '/x', fullPath: '/x' }),
+            getRoutes: jest.fn().mockReturnValue([]),
+          },
+          t: (key: string) => key,
+        },
+      },
+    });
+
+    // Expanded, so the body holding the child links is actually rendered
+    const withChild = () => ({
+      name:     'g',
+      label:    'G',
+      expanded: true,
+      children: [{ name: 'leaf', route: { name: 'leaf', params: {} } }],
+    });
+
+    // 16px for a top level row, then 12px a level below it, the scale UX owns
+    it.each([
+      [0, '16px'],
+      [1, '28px'],
+      [2, '40px'],
+      [3, '52px'],
+    ])('indents the header of a depth %s group by %s', (depth, expected) => {
+      const wrapper = mountGroup(withChild(), { depth });
+
+      expect(wrapper.attributes('style')).toBe(`--nav-indent: ${ expected };`);
+    });
+
+    it.each([
+      [0, 28],
+      [1, 40],
+      [2, 52],
+    ])('puts the children of a depth %s group one level deeper, at %spx', (depth, expected) => {
+      const wrapper = mountGroup(withChild(), { depth });
+
+      expect(wrapper.findComponent(Type).props('indent')).toBe(expected);
+    });
+
+    // A headerless group draws no row of its own, so it must not indent its children for one
+    it('keeps children level with a group whose header is hidden', () => {
+      const wrapper = mountGroup(withChild(), { depth: 0, showHeader: false });
+
+      expect(wrapper.findComponent(Type).props('indent')).toBe(16);
+    });
+
+    // A childless group is promoted to a plain nav item, so its link stands in for the header
+    it('puts the link of a childless group at the header indent', () => {
+      const promoted = {
+        name: 'solo', label: 'Solo', route: { name: 'solo', params: {} }, children: []
+      };
+      const wrapper = mountGroup(promoted, { depth: 0 });
+
+      expect(wrapper.findComponent(Type).props('indent')).toBe(16);
+    });
+
+    // Type still keys the small per-level tweaks it makes off `depth` (icon spacing), so a link
+    // has to carry the depth of the group holding it
+    it.each([0, 1, 2])('passes its own depth %s on to its links', (depth) => {
+      const wrapper = mountGroup(withChild(), { depth });
+
+      expect(wrapper.findComponent(Type).props('depth')).toBe(depth);
+    });
+
+    // The whole point of the shared scale: a nested group header and a sibling link must match
+    it('gives a nested group header the same indent as a sibling link', () => {
+      const parent = mountGroup(withChild(), { depth: 0 });
+      const nested = mountGroup(withChild(), { depth: 1 });
+
+      expect(nested.attributes('style')).toBe(`--nav-indent: ${ parent.findComponent(Type).props('indent') }px;`);
+    });
+  });
+
+  // A group header that doesn't fit is ellipsised like any other nav row, so the full text has to
+  // be reachable on hover. jsdom does no layout, so the widths `isTruncated` reads are set by hand.
+  describe('truncated headers', () => {
+    const mountGroup = (group: any, props: Record<string, unknown> = {}) => shallowMount(Group as any, {
+      props: {
+        group, canCollapse: true, idPrefix: '', ...props
+      },
+      global: {
+        directives: { cleanHtml: (identity: any) => identity },
+        stubs:      { 'router-link': { template: '<a><slot /></a>' } },
+        mocks:      {
+          $route: {
+            params: {}, path: '/x', fullPath: '/x', matched: []
+          },
+          $router: {
+            resolve:   jest.fn().mockReturnValue({ path: '/x', fullPath: '/x' }),
+            getRoutes: jest.fn().mockReturnValue([]),
+          },
+          t: (key: string) => key,
+        },
+      },
+    });
+
+    const longGroup = () => ({
+      name:     'g',
+      label:    'A group name too long for the panel',
+      expanded: true,
+      children: [{ name: 'leaf', route: { name: 'leaf', params: {} } }],
+    });
+
+    const cutOffBy = (wrapper: any, scrollWidth: number, clientWidth: number) => {
+      const el = wrapper.vm.$refs.label as HTMLElement;
+
+      Object.defineProperty(el, 'scrollWidth', { configurable: true, value: scrollWidth });
+      Object.defineProperty(el, 'clientWidth', { configurable: true, value: clientWidth });
+
+      wrapper.vm.checkLabelTruncated();
+
+      return wrapper.vm.$nextTick();
+    };
+
+    it('offers no tooltip while the header fits', () => {
+      const wrapper = mountGroup({ ...longGroup(), label: 'Short' });
+
+      expect(wrapper.find('.header h6 span').classes()).not.toContain('has-clean-tooltip');
+    });
+
+    it('offers a tooltip once the header is cut off', async() => {
+      const wrapper = mountGroup(longGroup());
+
+      await cutOffBy(wrapper, 400, 120);
+
+      expect(wrapper.find('.header h6 span').classes()).toContain('has-clean-tooltip');
+    });
+
+    it('puts the whole header label in the tooltip', async() => {
+      const wrapper = mountGroup(longGroup());
+
+      await cutOffBy(wrapper, 400, 120);
+
+      expect((wrapper.vm as any).labelTooltip).toStrictEqual({ content: longGroup().label, placement: 'top' });
+    });
+
+    // The expander is drawn over the right hand end of the row, so the label needs to be told to
+    // stop short of it. The flag that reserves that room is the same one that renders the expander.
+    it('reserves room for the expander when there is one', () => {
+      const wrapper = mountGroup(longGroup());
+
+      expect(wrapper.classes()).toContain('has-toggle');
+    });
+
+    it('reserves no room for an expander on a group that cannot collapse', () => {
+      const wrapper = mountGroup(longGroup(), { canCollapse: false });
+
+      expect(wrapper.classes()).not.toContain('has-toggle');
+    });
+  });
+
   describe('header role and ARIA attributes (nested-interactive a11y fix)', () => {
     const routerMocks = {
       $route: {
@@ -816,6 +981,183 @@ describe('component: Group', () => {
       await wrapper.vm.$nextTick();
 
       expect(wrapper.find('.toggle-accordion').attributes('aria-label')).toBe('nav.ariaLabel.expand:Workloads Display');
+    });
+  });
+
+  describe('group-highlight class (isGroupActive)', () => {
+    const activeRoute = {
+      name:   'c-cluster-product-resource',
+      params: {
+        cluster: 'local', product: 'explorer', resource: 'apps.daemonset'
+      },
+      path:     '/c/local/explorer/apps.daemonset',
+      fullPath: '/c/local/explorer/apps.daemonset',
+      matched:  [],
+    };
+
+    const inactiveRoute = {
+      name:   'c-cluster-product-resource',
+      params: {
+        cluster: 'local', product: 'explorer', resource: 'configmap'
+      },
+      path:     '/c/local/explorer/configmap',
+      fullPath: '/c/local/explorer/configmap',
+      matched:  [],
+    };
+
+    const mountGroup = (group: any, route: any = activeRoute, extraProps: Record<string, unknown> = {}) => shallowMount(Group as any, {
+      props: {
+        group,
+        canCollapse: true,
+        idPrefix:    '',
+        ...extraProps,
+      },
+      global: {
+        stubs: { 'router-link': { template: '<a><slot /></a>' } },
+        mocks: {
+          $route:  route,
+          $router: {
+            resolve:   jest.fn((loc: any) => ({ path: loc?.name === 'nested-parent' ? '/c/local/nested-parent' : `/c/local/explorer/${ loc?.params?.resource || loc?.name || '' }` })),
+            getRoutes: jest.fn().mockReturnValue([]),
+          },
+          t: (key: string) => key,
+        },
+      },
+    });
+
+    const workloadsGroup = (expanded: boolean) => ({
+      name:     'workloads',
+      label:    'Workloads',
+      expanded,
+      children: [{
+        name:  'apps.daemonset',
+        route: {
+          name:   'c-cluster-product-resource',
+          params: {
+            cluster: 'local', product: 'explorer', resource: 'apps.daemonset'
+          },
+        },
+      }],
+    });
+
+    it.each([
+      ['expanded', true],
+      ['collapsed', false],
+    ])('applies group-highlight when a child is active and the group is %s', (_state, expanded) => {
+      const wrapper = mountGroup(workloadsGroup(expanded));
+
+      expect(wrapper.classes()).toContain('group-highlight');
+    });
+
+    it('retains group-highlight after collapsing an expanded active group via its toggle', async() => {
+      const wrapper = mountGroup(workloadsGroup(true));
+
+      expect(wrapper.classes()).toContain('group-highlight');
+
+      await wrapper.find('.toggle-accordion').trigger('click');
+
+      expect(wrapper.find('.body').exists()).toBe(false);
+      expect(wrapper.classes()).toContain('group-highlight');
+    });
+
+    it('keeps group-highlight when a nested descendant is active and the group is collapsed', () => {
+      const nestedGroup = {
+        name:     'more-resources',
+        label:    'More Resources',
+        expanded: false,
+        children: [{
+          name:     'core',
+          label:    'Core',
+          expanded: false,
+          children: [{
+            name:  'apps.daemonset',
+            route: {
+              name:   'c-cluster-product-resource',
+              params: {
+                cluster: 'local', product: 'explorer', resource: 'apps.daemonset'
+              },
+            },
+          }],
+        }],
+      };
+      const wrapper = mountGroup(nestedGroup);
+
+      expect(wrapper.classes()).toContain('group-highlight');
+    });
+
+    it.each([
+      ['expanded', true],
+      ['collapsed', false],
+    ])('does not apply group-highlight when no child is active and the group is %s', (_state, expanded) => {
+      const wrapper = mountGroup(workloadsGroup(expanded), inactiveRoute);
+
+      expect(wrapper.classes()).not.toContain('group-highlight');
+    });
+
+    it('does not apply group-highlight when showHeader is false even if a child is active', () => {
+      const wrapper = mountGroup(workloadsGroup(false), activeRoute, { showHeader: false });
+
+      expect(wrapper.classes()).not.toContain('group-highlight');
+    });
+
+    it('does not apply group-highlight when showHighlight is false even if a child is active', () => {
+      const wrapper = mountGroup(workloadsGroup(false), activeRoute, { showHighlight: false });
+
+      expect(wrapper.classes()).not.toContain('group-highlight');
+    });
+
+    it('matches via nested parent route path when route params differ', () => {
+      const group = {
+        name:     'workloads',
+        label:    'Workloads',
+        expanded: false,
+        children: [{
+          name:  'nested-child',
+          route: { name: 'nested-parent', params: { cluster: 'local' } },
+        }],
+      };
+      const nestedRoute = {
+        name:     'nested-grandchild',
+        params:   { cluster: 'local' },
+        path:     '/c/local/other/child',
+        fullPath: '/c/local/other/child',
+        matched:  [
+          { path: '/c/:cluster/nested-parent' },
+          { path: '/c/:cluster/other/child' },
+        ],
+      };
+      const wrapper = mountGroup(group, nestedRoute);
+
+      expect(wrapper.classes()).toContain('group-highlight');
+    });
+
+    it('applies group-highlight when the overview route is active and the group is collapsed', () => {
+      const groupWithOverview = {
+        name:     'cluster',
+        label:    'Cluster',
+        expanded: false,
+        children: [
+          {
+            name:     'overview',
+            overview: true,
+            route:    { name: 'overview-route', params: {} },
+          },
+          {
+            name:  'nodes',
+            route: { name: 'nodes-route', params: {} },
+          },
+        ],
+      };
+      const overviewRoute = {
+        name:     'overview-route',
+        params:   {},
+        path:     '/overview',
+        fullPath: '/overview',
+        matched:  [],
+      };
+      const wrapper = mountGroup(groupWithOverview, overviewRoute);
+
+      expect(wrapper.classes()).toContain('group-highlight');
     });
   });
 });

@@ -129,6 +129,7 @@ describe('Cluster Project and Members', { tags: ['@explorer2', '@adminUser'] }, 
     projectMembership.triggerAddProjectMemberAction('default');
     projectMembership.selectProjectCustomPermission();
     projectMembership.selectClusterOrProjectMember(username);
+    cy.get('[data-testid="card-actions-slot"] button.role-primary').should('be.disabled');
     projectMembership.checkTheseProjectCustomPermissions([0, 1]);
 
     cy.intercept('POST', '/v3/projectroletemplatebindings').as('createProjectMembership');
@@ -151,5 +152,145 @@ describe('Cluster Project and Members', { tags: ['@explorer2', '@adminUser'] }, 
         .should('include.text', 'Create Namespaces')
         .and('include.text', 'Manage Config Maps');
     });
+  });
+
+  describe('Locked role templates', () => {
+    const createdRoleTemplateIds: string[] = [];
+
+    afterEach(() => {
+      while (createdRoleTemplateIds.length) {
+        const id = createdRoleTemplateIds.pop();
+
+        if (id) {
+          cy.deleteRancherResource('v3', 'roletemplates', id, false);
+        }
+      }
+    });
+
+    it('Disables locked cluster and project role templates and displays lock icon', () => {
+      const lockedClusterRoleName = `${ runPrefix }-locked-cluster-role`;
+      const lockedProjectRoleName = `${ runPrefix }-locked-project-role`;
+
+      cy.createRancherResource('v3', 'roletemplates', JSON.stringify({
+        type:    'roleTemplate',
+        name:    lockedClusterRoleName,
+        context: 'cluster',
+        locked:  true,
+        builtin: false,
+        hidden:  false,
+        rules:   [{
+          apiGroups: [''], resources: ['nodes'], verbs: ['get']
+        }]
+      })).then((resp: Cypress.Response<any>) => {
+        createdRoleTemplateIds.push(resp.body.id);
+      });
+
+      cy.createRancherResource('v3', 'roletemplates', JSON.stringify({
+        type:    'roleTemplate',
+        name:    lockedProjectRoleName,
+        context: 'project',
+        locked:  true,
+        builtin: false,
+        hidden:  false,
+        rules:   [{
+          apiGroups: [''], resources: ['configmaps'], verbs: ['get']
+        }]
+      })).then((resp: Cypress.Response<any>) => {
+        createdRoleTemplateIds.push(resp.body.id);
+      });
+
+      const clusterMembership = new ClusterProjectMembersPo('local', 'cluster-membership');
+
+      HomePagePo.goTo();
+      clusterMembership.navToClusterMenuEntry('local');
+      clusterMembership.waitForPageWithSpecificUrl('/c/local/explorer');
+      clusterMembership.navToSideMenuEntryByLabel('Cluster and Project Members');
+      clusterMembership.triggerAddClusterOrProjectMemberAction();
+
+      clusterMembership.permissionOptions().self().contains('label.radio-container', lockedClusterRoleName).within(() => {
+        cy.root().should('have.class', 'disabled');
+        cy.get('span[role="radio"]').should('have.attr', 'aria-disabled', 'true');
+        cy.get('button.rc-icon-tooltip').should('exist').find('i.icon-lock').should('exist');
+        cy.root().click({ force: true }).should('not.have.class', 'radio-button-checked');
+        cy.get('button.rc-icon-tooltip').focus();
+      });
+      cy.get('.v-popper__popper--shown').should('contain.text', 'This role is locked.');
+
+      clusterMembership.cancelCreateForm().click();
+      clusterMembership.waitForPageWithExactUrl();
+
+      const projectMembership = new ClusterProjectMembersPo('local', 'project-membership');
+
+      projectMembership.goTo();
+      projectMembership.waitForPageWithSpecificUrl('/c/local/explorer/members#project-membership');
+      projectMembership.triggerAddProjectMemberAction('default');
+
+      projectMembership.permissionOptions().self().contains('label.radio-container', lockedProjectRoleName).within(() => {
+        cy.root().should('have.class', 'disabled');
+        cy.get('span[role="radio"]').should('have.attr', 'aria-disabled', 'true');
+        cy.get('button.rc-icon-tooltip').should('exist').find('i.icon-lock').should('exist');
+        cy.root().click({ force: true }).should('not.have.class', 'radio-button-checked');
+        cy.get('button.rc-icon-tooltip').focus();
+      });
+      cy.get('.v-popper__popper--shown').should('contain.text', 'This role is locked.');
+    });
+  });
+});
+
+describe('Cluster Membership Add button', { tags: ['@explorer2', '@adminUser'] }, () => {
+  const clusterMembership = new ClusterProjectMembersPo('local', 'cluster-membership');
+  const usernamePrefix = 'add-button-';
+
+  const loginAsNewUserWithClusterRole = (clusterRole: 'cluster-member' | 'cluster-owner') => {
+    cy.login();
+    cy.createUser({
+      username:    `${ usernamePrefix }${ clusterRole }-${ Date.now() }`,
+      globalRole:  { role: 'user' },
+      clusterRole: { clusterId: 'local', role: clusterRole },
+      password:    Cypress.env('password'),
+    }).then((resp: Cypress.Response<any>) => {
+      cy.login(resp.body.username, Cypress.env('password'), false);
+    });
+    cy.waitForRancherResource('v1', 'management.cattle.io.clusters', 'local', (resp: Cypress.Response<any>) => resp.status === 200, 20, { failOnStatusCode: false })
+      .should('eq', true);
+  };
+
+  const deleteUsersCreatedByThisRun = () => {
+    cy.getRootE2EResourceName().then((root) => {
+      cy.getRancherResource('v3', 'users?limit=-1').then((resp: Cypress.Response<any>) => {
+        (resp.body?.data || [])
+          .filter((user: any) => user.username?.startsWith(`${ root }-${ usernamePrefix }`))
+          .forEach((user: any) => cy.deleteRancherResource('v1', 'management.cattle.io.users', user.id, false));
+      });
+    });
+  };
+
+  const navToClusterMembership = () => {
+    HomePagePo.goTo();
+    clusterMembership.navToClusterMenuEntry('local');
+    clusterMembership.waitForPageWithSpecificUrl('/c/local/explorer');
+    clusterMembership.navToSideMenuEntryByLabel('Cluster and Project Members');
+    clusterMembership.waitForPageWithExactUrl();
+    clusterMembership.clusterMembershipTab().should('be.visible');
+    clusterMembership.sortableTable().checkLoadingIndicatorNotVisible();
+  };
+
+  afterEach(() => {
+    cy.login();
+    deleteUsersCreatedByThisRun();
+  });
+
+  it('is not shown to a cluster member, who cannot add cluster members', () => {
+    loginAsNewUserWithClusterRole('cluster-member');
+    navToClusterMembership();
+
+    clusterMembership.clusterMemberAddButton().should('not.exist');
+  });
+
+  it('is shown to a cluster owner, who can add cluster members', () => {
+    loginAsNewUserWithClusterRole('cluster-owner');
+    navToClusterMembership();
+
+    clusterMembership.clusterMemberAddButton().should('be.visible');
   });
 });

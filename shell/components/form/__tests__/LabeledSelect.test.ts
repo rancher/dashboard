@@ -1,7 +1,32 @@
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { _VIEW, _EDIT, _CREATE } from '@shell/config/query-params';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { defineComponent } from 'vue';
+import { announce } from '@shell/utils/aria-announce';
+
+jest.mock('@shell/utils/aria-announce');
+
+const mockCancelNextPage = jest.fn();
+
+// The real composable, with its cancelNextPage observed
+jest.mock('@shell/components/form/labeled-select-utils/useLabeledSelectInfiniteScroll', () => {
+  const actual = jest.requireActual('@shell/components/form/labeled-select-utils/useLabeledSelectInfiniteScroll');
+
+  return {
+    ...actual,
+    useLabeledSelectInfiniteScroll: (...args: unknown[]) => {
+      const result = actual.useLabeledSelectInfiniteScroll(...args);
+
+      return {
+        ...result,
+        cancelNextPage: () => {
+          mockCancelNextPage();
+          result.cancelNextPage();
+        }
+      };
+    }
+  };
+});
 
 describe('component: LabeledSelect', () => {
   describe('should display correct label', () => {
@@ -350,6 +375,30 @@ describe('component: LabeledSelect', () => {
     // screen readers won't pick up the default "Select option" aria-label
     // from the library
     expect(vSelectInput.attributes('aria-label')).toBe(`- ${ value }`);
+  });
+
+  it('should name the focusable combobox from aria-label and aria-labelledby', () => {
+    const wrapper = mount(LabeledSelect, {
+      props: { value: 'value-1', options: [{ label: 'label-1', value: 'value-1' }] },
+      attrs: { 'aria-label': 'some-aria-label', 'aria-labelledby': 'some-label-id' }
+    });
+
+    const labeledSelectContainer = wrapper.find('.labeled-select');
+
+    expect(labeledSelectContainer.attributes('aria-label')).toBe('some-aria-label');
+    expect(labeledSelectContainer.attributes('aria-labelledby')).toBe('some-label-id');
+  });
+
+  it('should keep the selected value in the inner select when named from outside', () => {
+    const wrapper = mount(LabeledSelect, {
+      props: { value: 'value-1', options: [{ label: 'label-1', value: 'value-1' }] },
+      attrs: { 'aria-label': 'some-aria-label', 'aria-labelledby': 'some-label-id' }
+    });
+
+    const vSelect = wrapper.find('.v-select');
+
+    expect(vSelect.attributes('aria-label')).toBe('- value-1');
+    expect(vSelect.attributes('aria-labelledby')).toBeUndefined();
   });
 
   it('pressing space key while focused on search should not prevent event propagation', async() => {
@@ -1149,6 +1198,349 @@ describe('component: LabeledSelect', () => {
       expect(result).toStrictEqual([
         { label: 'My Secret', value: 'my-secret' }
       ]);
+    });
+  });
+
+  describe('clicking outside', () => {
+    const fire = (type: 'pointerdown' | 'click', target: Element) => {
+      const event = new MouseEvent(type, {
+        bubbles: true, cancelable: true, detail: 1
+      });
+      const path: Node[] = [];
+
+      for (let node: Node | null = target; node; node = node.parentNode) {
+        path.push(node);
+      }
+
+      Object.defineProperty(event, 'target', { value: target });
+      Object.defineProperty(event, 'composedPath', { value: () => path });
+      window.dispatchEvent(event);
+    };
+
+    // The listbox vue-select renders when open, appended to the body outside the select's own element
+    const openListbox = () => document.querySelector('ul.vs__dropdown-menu[role="listbox"]');
+
+    const createOpenSelect = async() => {
+      const wrapper = mount(LabeledSelect, { props: { options: ['Option1'] }, attachTo: document.body });
+      const outside = document.createElement('div');
+
+      document.body.appendChild(outside);
+      wrapper.vm.forceOpen();
+      await wrapper.vm.$nextTick();
+
+      return { wrapper, outside };
+    };
+
+    it('should leave the dropdown open when the click is inside its own listbox', async() => {
+      const { wrapper, outside } = await createOpenSelect();
+      const listbox = openListbox();
+
+      expect(listbox).not.toBeNull();
+
+      // Inside the list but not on an option (vue-select stops clicks on options itself)
+      fire('pointerdown', listbox as Element);
+      fire('click', listbox as Element);
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(true);
+
+      wrapper.unmount();
+      outside.remove();
+    });
+
+    it('should close the dropdown when the click is outside the select and its listbox', async() => {
+      const { wrapper, outside } = await createOpenSelect();
+
+      fire('pointerdown', outside);
+      fire('click', outside);
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(false);
+
+      wrapper.unmount();
+      outside.remove();
+    });
+  });
+
+  describe('pagination', () => {
+    interface PageResult { page: { label: string, value: string }[], pages: number, total: number }
+
+    class MockIntersectionObserver {
+      static instances: MockIntersectionObserver[] = [];
+
+      callback: (entries: { isIntersecting: boolean }[]) => void;
+      options: { root: Element | null };
+      observe = jest.fn();
+      unobserve = jest.fn();
+      disconnect = jest.fn();
+
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void, options: { root: Element | null }) {
+        this.callback = callback;
+        this.options = options;
+        MockIntersectionObserver.instances.push(this);
+      }
+    }
+
+    const option = (n: number) => ({ label: `Option ${ n }`, value: `option-${ n }` });
+
+    const firstPage: PageResult = {
+      page: [option(1)], pages: 3, total: 30
+    };
+
+    const rect = (top: number, bottom: number): DOMRect => ({
+      x: 0, y: top, top, bottom, left: 0, right: 0, width: 0, height: bottom - top, toJSON: () => ({})
+    });
+
+    // The given results are returned by the first calls, later calls never settle so a test controls how far loading goes
+    const createPaginate = (...results: PageResult[]) => {
+      const paginate = jest.fn();
+
+      results.forEach((result) => paginate.mockResolvedValueOnce(result));
+
+      return paginate.mockReturnValue(new Promise(() => {}));
+    };
+
+    const mountSelect = ({ paginate = createPaginate(firstPage), paginationEnabled = true, ...props }: Record<string, any> = {}) => {
+      const store = {
+        getters: {
+          'cluster/paginationEnabled': () => paginationEnabled,
+          'i18n/t':                    (key: string) => key
+        }
+      };
+
+      return mount(LabeledSelect, {
+        props: {
+          paginate, resourceType: 'pod', options: [], appendToBody: false, ...props
+        },
+        global: { mocks: { $store: store }, provide: { store } }
+      });
+    };
+
+    let originalIntersectionObserver: unknown;
+
+    beforeEach(() => {
+      originalIntersectionObserver = Reflect.get(window, 'IntersectionObserver');
+      MockIntersectionObserver.instances = [];
+      jest.mocked(announce).mockClear();
+      Reflect.set(window, 'IntersectionObserver', MockIntersectionObserver);
+    });
+
+    afterEach(() => {
+      Reflect.set(window, 'IntersectionObserver', originalIntersectionObserver);
+      window.innerHeight = 768;
+    });
+
+    describe('page size', () => {
+      const mockSelectRect = (wrapper: ReturnType<typeof mountSelect>, top: number, bottom: number) => {
+        jest.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue(rect(top, bottom));
+      };
+
+      // The select measures its space as it mounts, before a test can reach its element
+      const mockSpaceAtMount = (innerHeight: number, top: number, bottom: number) => {
+        window.innerHeight = innerHeight;
+        jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(top, bottom));
+      };
+
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      it('should fetch the first page on mount, sized to the space below the select', () => {
+        const paginate = createPaginate(firstPage);
+
+        mockSpaceAtMount(1000, 100, 140);
+        mountSelect({ paginate });
+
+        // (1000 - 140 - 20 padding) / 18 per row, rounded down
+        expect(paginate).toHaveBeenCalledTimes(1);
+        expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ pageSize: 46, page: 1 }));
+      });
+
+      it('should fetch the first page at least the minimum page size when there is little space', () => {
+        const paginate = createPaginate(firstPage);
+
+        mockSpaceAtMount(100, 40, 80);
+        mountSelect({ paginate });
+
+        expect(paginate).toHaveBeenCalledWith(expect.objectContaining({ pageSize: 10 }));
+      });
+
+      it('should not fetch the first page again on open', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        await flushPromises();
+        wrapper.vm.onOpen();
+
+        expect(paginate).toHaveBeenCalledTimes(1);
+      });
+
+      it('should not fetch a page on mount or open when the select can not paginate', () => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate, paginationEnabled: false });
+
+        wrapper.vm.onOpen();
+
+        expect(paginate).toHaveBeenCalledTimes(0);
+      });
+
+      it('should filter with the page size re-measured for the search', async() => {
+        jest.useFakeTimers();
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        window.innerHeight = 1000;
+        mockSelectRect(wrapper, 100, 140);
+        wrapper.vm.onSearch('abc', jest.fn());
+        await jest.advanceTimersByTimeAsync(700);
+        jest.useRealTimers();
+
+        expect(paginate).toHaveBeenCalledWith(expect.objectContaining({
+          filter: 'abc', pageSize: 46, resetPage: true
+        }));
+      });
+    });
+
+    describe('function: positionDropdown', () => {
+      it.each([
+        ['can paginate', true, '660px'],
+        ['can not paginate', false, ''],
+      ])('should %s: set the dropdown max height to %p', (_, paginationEnabled, maxHeight) => {
+        const wrapper = mountSelect({ paginationEnabled });
+        const dropdownList = document.createElement('ul');
+
+        // Taller than the 300px below, so it opens above
+        Object.defineProperty(dropdownList, 'scrollHeight', { value: 500 });
+        window.innerHeight = 1000;
+        jest.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue(rect(660, 700));
+        wrapper.vm.positionDropdown(dropdownList, { $parent: { $el: wrapper.element } }, { width: '100px' });
+
+        expect(dropdownList.style.maxHeight).toStrictEqual(maxHeight);
+      });
+    });
+
+    describe('footer', () => {
+      const openDropdown = async(wrapper: ReturnType<typeof mountSelect>) => {
+        await wrapper.trigger('click');
+        await wrapper.find('input').trigger('focus');
+        await flushPromises();
+      };
+
+      it('should show the count and no Load more link', async() => {
+        const wrapper = mountSelect();
+
+        await openDropdown(wrapper);
+
+        expect(wrapper.find('.pagination-slot .count').text()).toStrictEqual('labelSelect.pagination.counts');
+        expect(wrapper.find('.pagination-slot a').exists()).toBe(false);
+      });
+
+      it('should show the spinner only while paginating', async() => {
+        const wrapper = mountSelect();
+
+        await openDropdown(wrapper);
+
+        expect(wrapper.find('.pagination-slot .icon-spinner').exists()).toBe(false);
+
+        wrapper.vm.loadMore();
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('.pagination-slot .icon-spinner').exists()).toBe(true);
+      });
+
+      it('should render the sentinel while there are more pages to load', async() => {
+        const wrapper = mountSelect();
+
+        await openDropdown(wrapper);
+
+        expect(wrapper.find('.pagination-slot .sentinel').exists()).toBe(true);
+      });
+
+      it('should not render the sentinel once the last page is loaded', async() => {
+        const wrapper = mountSelect({ paginate: createPaginate({ ...firstPage, pages: 2 }, { ...firstPage, pages: 2 }) });
+
+        await openDropdown(wrapper);
+        wrapper.vm.loadMore();
+        await flushPromises();
+
+        expect(wrapper.find('.pagination-slot').exists()).toBe(true);
+        expect(wrapper.find('.pagination-slot .sentinel').exists()).toBe(false);
+      });
+    });
+
+    describe('infinite scroll wiring', () => {
+      it('should give the composable the vue-select instance once mounted', () => {
+        const wrapper = mountSelect();
+
+        expect(wrapper.vm.selectInput).toBe(wrapper.vm.$refs['select-input']);
+      });
+
+      it('should cancel a next page in flight when searching', () => {
+        const wrapper = mountSelect();
+
+        mockCancelNextPage.mockClear();
+        wrapper.vm.onSearch('abc', jest.fn());
+
+        expect(mockCancelNextPage).toHaveBeenCalledWith();
+      });
+
+      it('should not cancel a next page when searching a select that can not paginate', () => {
+        const wrapper = mountSelect({ paginationEnabled: false });
+
+        mockCancelNextPage.mockClear();
+        wrapper.vm.onSearch('abc', jest.fn());
+
+        expect(mockCancelNextPage).toHaveBeenCalledTimes(0);
+      });
+    });
+
+    describe('down key', () => {
+      const createKeys = (wrapper: ReturnType<typeof mountSelect>, pointerMoves: boolean) => {
+        const vm = {
+          typeAheadPointer: 2,
+          open:             true,
+          typeAheadDown:    jest.fn(() => {
+            if (pointerMoves) {
+              vm.typeAheadPointer++;
+            }
+          })
+        };
+
+        return wrapper.vm.mappedKeys({}, vm)[40];
+      };
+      const downEvent = () => ({ preventDefault: jest.fn() });
+
+      it('should load the next page when the pointer stays on the last option', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        wrapper.vm.onOpen();
+        await flushPromises();
+        createKeys(wrapper, false)(downEvent());
+
+        expect(paginate).toHaveBeenCalledTimes(2);
+      });
+
+      it('should not load the next page when the pointer moves', async() => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate });
+
+        wrapper.vm.onOpen();
+        await flushPromises();
+        createKeys(wrapper, true)(downEvent());
+
+        expect(paginate).toHaveBeenCalledTimes(1);
+      });
+
+      it('should not load the next page when the select can not paginate', () => {
+        const paginate = createPaginate(firstPage);
+        const wrapper = mountSelect({ paginate, paginationEnabled: false });
+
+        wrapper.vm.pages = 3;
+        createKeys(wrapper, false)(downEvent());
+
+        expect(paginate).toHaveBeenCalledTimes(0);
+      });
     });
   });
 });

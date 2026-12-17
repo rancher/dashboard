@@ -1,4 +1,6 @@
 import MgmtNode from '@shell/models/management.cattle.io.node';
+import { MANAGEMENT_NODE } from '@shell/config/labels-annotations';
+import { sortBy } from '@shell/utils/sort';
 
 describe('class MgmtNode', () => {
   const foo = 'foo';
@@ -73,6 +75,19 @@ describe('class MgmtNode', () => {
 
       expect(mgmtNode.externalIp).toStrictEqual(address);
     });
+  });
+
+  it.each([
+    [['203.0.113.1', '203.0.113.2'], ['fd00::1', '10.0.0.1']],
+    [['2001:db8::1', '203.0.113.1'], ['10.0.0.1']],
+  ])('should return an external and an internal IP of the same family, given external %p and internal %p', (externalIps, internalIps) => {
+    const addresses = [
+      ...internalIps.map((address) => ({ type: 'InternalIP', address })),
+      ...externalIps.map((address) => ({ type: 'ExternalIP', address })),
+    ];
+    const mgmtNode = new MgmtNode({ status: { internalNodeStatus: { addresses } } });
+
+    expect([mgmtNode.externalIp, mgmtNode.internalIp]).toStrictEqual(['203.0.113.1', '10.0.0.1']);
   });
 
   describe('should return an appropriate message', () => {
@@ -199,6 +214,23 @@ describe('class MgmtNode', () => {
       });
 
       expect(mgmtNode.canScaleDown).toStrictEqual(expected);
+    });
+  });
+
+  describe('kubeNodeNameSort', () => {
+    const mgmtNodeOn = (nodeName: string) => new MgmtNode({ metadata: { labels: { [MANAGEMENT_NODE.NODE_NAME]: nodeName } } });
+
+    it('should order node names naturally', () => {
+      const mgmtNodes = ['worker-10', 'worker-2', 'worker-1'].map(mgmtNodeOn);
+      const nodeNames = sortBy(mgmtNodes, 'kubeNodeNameSort').map((mgmtNode: MgmtNode) => mgmtNode.kubeNodeName);
+
+      expect(nodeNames).toStrictEqual(['worker-1', 'worker-2', 'worker-10']);
+    });
+
+    it('should be empty for a node that has no node name yet', () => {
+      const mgmtNode = new MgmtNode({ metadata: { labels: {} } });
+
+      expect(mgmtNode.kubeNodeNameSort).toStrictEqual('');
     });
   });
 });

@@ -1,7 +1,7 @@
 import { shallowMount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import SideNav from '@shell/components/SideNav.vue';
-import { FAVORITE_GROUP } from '@shell/store/type-map';
+import { FAVORITE_GROUP, IN_USE_GROUP } from '@shell/store/type-map';
 
 const navStateStorage = { load: jest.fn(), save: jest.fn() };
 
@@ -74,7 +74,7 @@ const starredGroup = (): any => ({
 // Stands in for Group, with the pieces SideNav's route sync calls into.
 const GroupStub = {
   name:     'Group',
-  props:    ['group', 'canCollapse', 'showHeader', 'idPrefix'],
+  props:    ['group', 'canCollapse', 'showHeader', 'showHighlight', 'idPrefix'],
   template: '<div class="group-stub" />',
   methods:  {
     hasActiveRoute: () => false,
@@ -280,6 +280,37 @@ describe('component: SideNav', () => {
       expect(navStateStorage.save).toHaveBeenCalledWith(expect.objectContaining({ more_gone: true, more: false }));
     });
 
+    it('prefers the state on screen over the saved state, which can lag behind it', () => {
+      navStateStorage.load.mockReturnValue({ more: true, more_networking: false });
+
+      const wrapper = mountNav();
+      const current = navTree();
+
+      current[2].expanded = true;
+      current[2].children[0].expanded = true;
+      navGroups(wrapper, current);
+
+      const rebuilt = navTree();
+
+      (wrapper.vm as any).stampNavState(rebuilt);
+
+      expect(rebuilt[2].children[0].expanded).toBe(true);
+    });
+
+    it('restores the saved state of a group that was not on screen before the rebuild', () => {
+      navStateStorage.load.mockReturnValue({ istio: true });
+
+      const wrapper = mountNav();
+
+      navGroups(wrapper, navTree().filter((g) => g.name !== 'istio'));
+
+      const rebuilt = navTree();
+
+      (wrapper.vm as any).stampNavState(rebuilt);
+
+      expect(rebuilt[3].expanded).toBe(true);
+    });
+
     it.each([
       ['nothing is saved', null],
       ['the saved state has no entry for it', { workloads: true }],
@@ -339,6 +370,43 @@ describe('component: SideNav', () => {
 
       groups[0].vm.$emit('close');
       expect(navStateStorage.save).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('rebuilding the nav outside the explorer', () => {
+    const groupByName = (name: string) => (groups: any[]) => groups.find((g) => g.name === name);
+    const nestedGroup = (groups: any[]) => groupByName('more')(groups).children[0];
+
+    beforeEach(() => {
+      mockStore.state.clusterReady = true;
+      getters.isExplorer = false;
+      getters.productId = 'fleet';
+      getters.rootProduct = { name: 'fleet' };
+      getters.currentProduct = { name: 'fleet', inStore: 'management' };
+      getters['management/all'] = () => [];
+      getters['type-map/allTypes'] = () => ({});
+      getters['type-map/getTree'] = () => navTree();
+      registerProducts([{ name: 'fleet', inStore: 'management' }]);
+    });
+
+    afterEach(() => {
+      mockStore.state.clusterReady = false;
+      getters.isExplorer = true;
+      delete getters['management/all'];
+      delete getters['type-map/allTypes'];
+      delete getters['type-map/getTree'];
+    });
+
+    it.each([
+      ['a group', groupByName('workloads')],
+      ['a nested group', nestedGroup],
+    ])('keeps %s the user expanded, though nothing is saved', (_, find) => {
+      const wrapper = mountNav();
+
+      find(navGroups(wrapper)).expanded = true;
+      (wrapper.vm as any).getGroups();
+
+      expect(find(navGroups(wrapper)).expanded).toBe(true);
     });
   });
 
@@ -443,6 +511,149 @@ describe('component: SideNav', () => {
       await nextTick();
 
       expect(scroll).not.toHaveBeenCalledWith();
+    });
+  });
+
+  describe('More Resources highlight suppression', () => {
+    const mountNavOnRoute = (route: Record<string, any>) => shallowMount(SideNav as any, {
+      global: {
+        provide: { store: mockStore },
+        stubs:   { Group: GroupStub, 'router-link': true },
+        mocks:   {
+          $store:  mockStore,
+          $route:  route,
+          $router: {
+            resolve:   jest.fn((loc: any) => ({ path: `/c/c-test/explorer/${ loc?.params?.resource || loc?.name || '' }` })),
+            getRoutes: jest.fn().mockReturnValue([]),
+          },
+          t: (key: string) => key,
+        },
+      },
+    });
+
+    const groupsWithMoreResources = (): any[] => [
+      {
+        name:  'promoted-events',
+        route: {
+          name:   'c-cluster-product-resource',
+          params: {
+            cluster: 'c-test', product: 'explorer', resource: 'event'
+          }
+        },
+        children: [],
+      },
+      {
+        name:     'workloads',
+        children: [
+          {
+            name:  'apps.daemonset',
+            route: {
+              name:   'c-cluster-product-resource',
+              params: {
+                cluster: 'c-test', product: 'explorer', resource: 'apps.daemonset'
+              }
+            }
+          },
+        ],
+      },
+      {
+        name:     IN_USE_GROUP,
+        children: [
+          {
+            name:     'apps',
+            children: [
+              {
+                name:  'apps.daemonset',
+                route: {
+                  name:   'c-cluster-product-resource',
+                  params: {
+                    cluster: 'c-test', product: 'explorer', resource: 'apps.daemonset'
+                  }
+                }
+              },
+            ],
+          },
+          {
+            name:     'core',
+            children: [
+              {
+                name:  'event',
+                route: {
+                  name:   'c-cluster-product-resource',
+                  params: {
+                    cluster: 'c-test', product: 'explorer', resource: 'event'
+                  }
+                }
+              },
+              {
+                name:  'serviceaccount',
+                route: {
+                  name:   'c-cluster-product-resource',
+                  params: {
+                    cluster: 'c-test', product: 'explorer', resource: 'serviceaccount'
+                  }
+                }
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    it('hides highlight on More Resources when another group matches the active route', async() => {
+      const wrapper = mountNavOnRoute({
+        params: {
+          cluster: 'c-test', product: 'explorer', resource: 'apps.daemonset'
+        },
+        path:    '/c/c-test/explorer/apps.daemonset',
+        matched: [],
+      });
+
+      navGroups(wrapper, groupsWithMoreResources());
+      await nextTick();
+
+      const groupComps = wrapper.findAllComponents(GroupStub);
+      const workloads = groupComps.find((c) => c.props('group').name === 'workloads');
+      const inUse = groupComps.find((c) => c.props('group').name === IN_USE_GROUP);
+
+      expect(workloads?.props('showHighlight')).toBe(true);
+      expect(inUse?.props('showHighlight')).toBe(false);
+    });
+
+    it('keeps highlight on More Resources when no other group matches the active route', async() => {
+      const wrapper = mountNavOnRoute({
+        params: {
+          cluster: 'c-test', product: 'explorer', resource: 'serviceaccount'
+        },
+        path:    '/c/c-test/explorer/serviceaccount',
+        matched: [],
+      });
+
+      navGroups(wrapper, groupsWithMoreResources());
+      await nextTick();
+
+      const groupComps = wrapper.findAllComponents(GroupStub);
+      const inUse = groupComps.find((c) => c.props('group').name === IN_USE_GROUP);
+
+      expect(inUse?.props('showHighlight')).toBe(true);
+    });
+
+    it('hides highlight on More Resources when a childless top-level item matches the active route', async() => {
+      const wrapper = mountNavOnRoute({
+        params: {
+          cluster: 'c-test', product: 'explorer', resource: 'event'
+        },
+        path:    '/c/c-test/explorer/event',
+        matched: [],
+      });
+
+      navGroups(wrapper, groupsWithMoreResources());
+      await nextTick();
+
+      const groupComps = wrapper.findAllComponents(GroupStub);
+      const inUse = groupComps.find((c) => c.props('group').name === IN_USE_GROUP);
+
+      expect(inUse?.props('showHighlight')).toBe(false);
     });
   });
 });

@@ -45,7 +45,7 @@ export default {
         permissionGroup: 'member',
         custom:          {},
         principalId:     '',
-        roleTemplateIds: []
+        roleTemplateIds: ['project-member']
       },
       error: null
     };
@@ -60,6 +60,10 @@ export default {
         id:   this.member.principalId,
         opt:  { url: `/v3/principals/${ principalId }` }
       }, { root: true });
+    },
+
+    canSubmit() {
+      return Boolean(this.member.principalId && this.member.roleTemplateIds?.length);
     },
   },
 
@@ -151,12 +155,14 @@ export default {
         <AsyncButton
           v-if="saveInModal"
           mode="create"
+          :disabled="!canSubmit"
           @click="cb=>saveBindings(cb)"
         />
 
         <button
           v-else
           class="btn role-primary"
+          :disabled="!canSubmit"
           @click="apply"
         >
           {{ t('generic.add') }}

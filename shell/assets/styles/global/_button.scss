@@ -73,7 +73,7 @@ BUTTON.role-primary, A.role-primary {
     color: var(--primary-text);
   }
 
-  &:focus, &.focused {
+  &:focus-visible, &.focused {
     background-color: var(--primary-hover-bg);
     color: var(--primary-text);
   }
@@ -101,7 +101,7 @@ BUTTON.role-primary, A.role-primary {
     color: var(--on-secondary, var(--lightest));
   }
 
-  &:focus, &.focused {
+  &:focus-visible, &.focused {
     background-color: var(--secondary-hover, var(--primary-hover-bg));
     color: var(--on-secondary, var(--primary-text));
   }
@@ -109,7 +109,7 @@ BUTTON.role-primary, A.role-primary {
   &.btn-sm {
     line-height: $btn-sm-height - 2px;
 
-    &:focus, &.focused {
+    &:focus-visible, &.focused {
       border: 0;
     }
   }
@@ -130,7 +130,7 @@ BUTTON.role-primary, A.role-primary {
     color: var(--on-tertiary-hover, var(--lightest));
   }
 
-  &:focus, &.focused {
+  &:focus-visible, &.focused {
     background-color: var(--tertiary-hover, var(--primary-hover-bg));
     color: var(--on-tertiary, var(--primary-text));
   }

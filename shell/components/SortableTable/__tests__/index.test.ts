@@ -1,3 +1,6 @@
+import { shallowMount } from '@vue/test-utils';
+import { createStore } from 'vuex';
+import ActionMenu from '@shell/components/ActionMenuShell.vue';
 import SortableTable from '@shell/components/SortableTable/index.vue';
 
 type Column = { hide?: boolean, isColVisible?: boolean } | null | undefined;
@@ -44,5 +47,108 @@ describe('sortableTable methods', () => {
 
       expect(ctx.expanded).toStrictEqual({});
     });
+  });
+
+  describe('row selection checkbox cell alignment', () => {
+    const mountTable = () => {
+      const store = {
+        getters: {
+          'prefs/get':                                 () => 100,
+          'i18n/t':                                    (key: string) => key,
+          'i18n/exists':                               () => false,
+          'features/get':                              () => false,
+          'uiplugins/tableHeaders':                    () => [],
+          'uiplugins/listHooks':                       () => [],
+          'management/schemaFor':                      () => null,
+          'management/byId':                           () => ({ value: 'v2.17.0' }),
+          'cluster/schemaFor':                         () => null,
+          'resource-fetch/manualRefreshIsLoading':     () => false,
+          'resource-fetch/isTooManyItemsToAutoUpdate': () => false,
+          currentStore:                                () => 'cluster',
+        },
+        dispatch: jest.fn(),
+      };
+
+      return shallowMount(SortableTable, {
+        props: {
+          headers: [{
+            name: 'name', label: 'Name', value: 'name'
+          }],
+          rows: [{
+            id:               'default/pod-1',
+            name:             'pod-1',
+            stateDescription: 'Container creating',
+            stateObj:         { error: false },
+          }],
+          keyField:     'id',
+          tableActions: true,
+          rowActions:   false,
+          subRows:      true,
+        },
+        global: {
+          provide: { store },
+          mocks:   {
+            $store:  store,
+            $route:  { query: {}, params: {} },
+            $router: { replace: jest.fn(), push: jest.fn() },
+          },
+          directives: {
+            'clean-tooltip':   () => {},
+            'ui-context':      () => {},
+            'trim-whitespace': () => {},
+            shortkey:          () => {},
+          },
+        },
+      });
+    };
+
+    it('should not set align on main-row checkbox cell so it left-aligns with the header checkbox', () => {
+      const wrapper = mountTable();
+      const mainRowCheck = wrapper.find('tr.main-row td.row-check');
+
+      expect(mainRowCheck.exists()).toStrictEqual(true);
+      expect(mainRowCheck.attributes('align')).toStrictEqual(undefined);
+    });
+
+    it('should not set align on state-description sub-row checkbox spacer cell', () => {
+      const wrapper = mountTable();
+      const subRowCheck = wrapper.find('tr.state-description td.row-check');
+
+      expect(subRowCheck.exists()).toStrictEqual(true);
+      expect(subRowCheck.attributes('align')).toStrictEqual(undefined);
+    });
+  });
+});
+
+describe('sortableTable row menu', () => {
+  it('should pass the table to the actions asking for it', () => {
+    const headers = [{
+      name: 'name', label: 'Name', value: 'id'
+    }];
+    const rows = [{ id: 'one' }, { id: 'two' }];
+    const store = createStore({
+      getters: {
+        'i18n/t':          () => (key: string) => key,
+        'prefs/get':       () => () => 10,
+        'management/byId': () => () => ({ value: 'v2.17.0' }),
+      }
+    });
+    const wrapper = shallowMount(SortableTable, {
+      props:  { headers, rows },
+      global: {
+        plugins: [store],
+        mocks:   {
+          $store: store, $route: { query: {} }, $router: { applyQuery: jest.fn() }
+        },
+        directives: {
+          shortkey: () => {}, 'trim-whitespace': () => {}, 'ui-context': () => {}
+        },
+      },
+    });
+    const menu = wrapper.findAllComponents(ActionMenu)[1];
+    const argsFor = menu.props('actionArgs') as (action: object, resources: unknown[]) => unknown;
+
+    expect(argsFor({ action: 'download', passTable: true }, [menu.props('resource')])).toStrictEqual([{ headers, rows: [rows[1]] }]);
+    expect(argsFor({ action: 'promptRemove' }, [menu.props('resource')])).toBeUndefined();
   });
 });

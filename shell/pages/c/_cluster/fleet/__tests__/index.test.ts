@@ -1,6 +1,7 @@
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import Dashboard from '@shell/pages/c/_cluster/fleet/index.vue';
 import { FLEET } from '@shell/config/types';
+import ResourceDetails from '@shell/components/fleet/dashboard/ResourceDetails.vue';
 
 const fleetWorkspaces = [
   {
@@ -106,6 +107,29 @@ const requiredSetup = (computed = {}, dataProps = {}) => {
 };
 
 describe('component: FleetDashboard', () => {
+  it('should open the resource details in the slide-in without opting out of its focus trap', () => {
+    const setup = requiredSetup();
+    const slideIn = { open: jest.fn() };
+
+    setup.global.mocks.$shell = { slideIn };
+
+    const wrapper = mount(Dashboard, setup);
+    const value = { id: 'fleet-default/lots-a' };
+    const statePanel = { id: 'success' };
+    const workspace = { id: 'fleet-default' };
+
+    (wrapper.vm as any).showResourceDetails(value, statePanel, workspace, 'fleet-default/lots-a-0');
+
+    expect(slideIn.open).toHaveBeenCalledWith(ResourceDetails, {
+      props: {
+        value, statePanel, workspace
+      },
+      width:              'wide',
+      height:             'full',
+      closeOnRouteChange: ['name', 'params', 'query'],
+    });
+  });
+
   it('should render NoWorkspaces component when no workspaces are available and user has no permissions', async() => {
     const wrapper = mount(Dashboard, { ...requiredSetup() });
 
@@ -757,5 +781,111 @@ describe('component: FleetDashboard', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  describe('show less and show more', () => {
+    const cards = [
+      { ...gitRepos[0], id: 'fleet-local/card-a' },
+      { ...gitRepos[0], id: 'fleet-local/card-b' },
+    ];
+    const SECOND_CARD = '[data-testid="resource-card-fleet-local/card-b"]';
+
+    let mounted: ReturnType<typeof mount> | undefined;
+
+    afterEach(() => {
+      mounted?.unmount();
+      mounted = undefined;
+    });
+
+    const mountWithCards = (cardsCount = {}, cardsInState = cards) => {
+      const setup = requiredSetup(
+        {
+          workspaces:        () => [fleetWorkspaces[0]],
+          applicationStates: () => ({
+            'fleet-local': [{
+              stateDisplay: 'Active', stateSort: 'Active', statePanel: { id: 'success' }, resources: cardsInState
+            }]
+          }),
+          cardResources: () => ({ 'fleet-local': { Active: cardsInState } }),
+        },
+        {
+          gitRepos,
+          CARDS_MIN:            1,
+          CARDS_SIZE:           1,
+          cardsCount,
+          isWorkspaceCollapsed: { 'fleet-local': false },
+          isStateCollapsed:     { 'fleet-local': { Active: false } },
+        }
+      );
+
+      setup.global.stubs = { ...setup.global.stubs, RcButton: false };
+
+      mounted = mount(Dashboard, { ...setup, attachTo: document.body });
+
+      return mounted;
+    };
+
+    const clickWithFocus = async(wrapper: any, testId: string) => {
+      const button = wrapper.find(`[data-testid="${ testId }"]`);
+
+      (button.element as HTMLElement).focus();
+      await button.trigger('click');
+      await wrapper.vm.$nextTick();
+    };
+
+    it('should render Show more as a button that loads more cards', async() => {
+      const wrapper = mountWithCards();
+      const showMore = wrapper.find('[data-testid="fleet-dashboard-show-more"]');
+
+      expect(showMore.element.tagName).toStrictEqual('BUTTON');
+      expect(wrapper.find('[data-testid="fleet-dashboard-show-less"]').exists()).toBe(false);
+      expect(wrapper.find(SECOND_CARD).exists()).toBe(false);
+
+      await showMore.trigger('click');
+
+      expect(wrapper.find(SECOND_CARD).exists()).toBe(true);
+      expect(wrapper.find('[data-testid="fleet-dashboard-show-more"]').exists()).toBe(false);
+    });
+
+    it('should render Show less as a button that shows fewer cards', async() => {
+      const wrapper = mountWithCards({ 'fleet-local': { Active: 2 } });
+      const showLess = wrapper.find('[data-testid="fleet-dashboard-show-less"]');
+
+      expect(showLess.element.tagName).toStrictEqual('BUTTON');
+      expect(wrapper.find(SECOND_CARD).exists()).toBe(true);
+
+      await showLess.trigger('click');
+
+      expect(wrapper.find(SECOND_CARD).exists()).toBe(false);
+      expect(wrapper.find('[data-testid="fleet-dashboard-show-less"]').exists()).toBe(false);
+    });
+
+    it.each([
+      ['Show more', 'fleet-dashboard-show-more', {}, 'fleet-dashboard-show-less'],
+      ['Show less', 'fleet-dashboard-show-less', { 'fleet-local': { Active: 2 } }, 'fleet-dashboard-show-more'],
+    ])('should move focus to the other button when %p disappears', async(_, pressed, cardsCount, focused) => {
+      const wrapper = mountWithCards(cardsCount);
+
+      await clickWithFocus(wrapper, pressed);
+
+      expect((document.activeElement as HTMLElement).dataset.testid).toStrictEqual(focused);
+    });
+
+    it('should not move focus when no Show less or Show more button is left', async() => {
+      const wrapper = mountWithCards({ 'fleet-local': { Active: 2 } }, [cards[0]]);
+
+      await clickWithFocus(wrapper, 'fleet-dashboard-show-less');
+
+      expect(wrapper.find('.resource-cards-action button').exists()).toBe(false);
+      expect(document.activeElement).toStrictEqual(document.body);
+    });
+
+    it('should leave focus on Show more while there are more cards to show', async() => {
+      const wrapper = mountWithCards({}, [...cards, { ...gitRepos[0], id: 'fleet-local/card-c' }]);
+
+      await clickWithFocus(wrapper, 'fleet-dashboard-show-more');
+
+      expect((document.activeElement as HTMLElement).dataset.testid).toStrictEqual('fleet-dashboard-show-more');
+    });
   });
 });

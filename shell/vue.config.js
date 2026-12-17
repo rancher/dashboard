@@ -36,6 +36,18 @@ const commit = process.env.COMMIT || 'head';
 const perfTest = (process.env.PERF_TEST === 'true'); // Enable performance testing when in dev
 
 /**
+ * The Rancher release line a Shell build belongs to, e.g. 217.0.1 -> '2.17'.
+ *
+ * From Rancher 2.17 the Shell major is the Rancher minor, so this is derived rather than read
+ * from the hand-maintained `rancherVersion`, which is only a fallback for older Shells.
+ */
+function shellRancherLine(shellPkg) {
+  const match = `${ shellPkg?.version }`.match(/^2(\d{2,})\./);
+
+  return match ? `2.${ match[1] }` : (shellPkg?.rancherVersion || '');
+}
+
+/**
  * Paths to the shell folder when it is included as a node dependency
  */
 const getShellPaths = (dir) => {
@@ -280,9 +292,12 @@ const getDevServerConfig = (proxy) => {
   const harFile = process.env.HAR_FILE;
   // HAR File support - load network responses from the specified .har file and use those rather than communicating to the Rancher server
   const harData = harFile ? har.loadFile(harFile, devPorts ? 8005 : 80, '') : undefined;
+  // Port 0 makes the hot reload client use the page's own port, so each of several dev servers (8005 is taken, or PORT is set) reloads only its own pages.
+  // DEV_WS_PORT overrides it, e.g. DEV_WS_PORT=8005 when the page is opened through a proxy on another port that doesn't forward websockets
+  const webSocketPort = process.env.DEV_WS_PORT || 0;
 
   return {
-    client: { webSocketURL: { hostname: '0.0.0.0', port: devPorts ? 8005 : 80 } },
+    client: { webSocketURL: { hostname: '0.0.0.0', port: webSocketPort } },
     server: {
       type:    'https',
       options: {
@@ -358,7 +373,7 @@ const getDevServerConfig = (proxy) => {
         }
       });
 
-      checkRancherVersionCompatibility(api, shellPkgData.rancherVersion);
+      checkRancherVersionCompatibility(api, shellRancherLine(shellPkgData));
 
       return middlewares;
     }
@@ -458,7 +473,7 @@ const createEnvVariablesPlugin = (routerBasePath, rancherEnv) => new webpack.Def
   'process.env.harvesterPkgUrl':           JSON.stringify(process.env.HARVESTER_PKG_URL),
   'process.env.api':                       JSON.stringify(api),
   'process.env.UI_EXTENSIONS_API_VERSION': JSON.stringify(shellPkgData.version),
-  'process.env.UI_SHELL_RANCHER_VERSION':  JSON.stringify(shellPkgData.rancherVersion || ''),
+  'process.env.UI_SHELL_RANCHER_VERSION':  JSON.stringify(shellRancherLine(shellPkgData)),
   // Store the Router Base as env variable that we can use in `shell/config/router.js`
   'process.env.routerBase':                JSON.stringify(routerBasePath),
   __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',

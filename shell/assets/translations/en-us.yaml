@@ -1614,6 +1614,7 @@ catalog:
       rancher-partner-charts: Partners
       rancher-rke2-charts: RKE2
       rancher-ui-plugins: Rancher Extensions
+      partner-extensions: Partner Extensions
       suse-application-collection: SUSE App Collection
 
     target:
@@ -2526,6 +2527,10 @@ cluster:
         diskSizeWithMax: Disk size has to be between {diskSizeMin} and {diskSizeMax} based on this image and disk type.
         projects: Image projects should be a comma separated list of alphanumeric string which may contain '-' and '.'
   addOns:
+    chartUnavailable:
+      message: 'Configuration for the {names} {count, plural, =1 {add-on} other {add-ons}} is unavailable because the add-on {count, plural, =1 {chart} other {charts}} could not be loaded. {refresh}'
+      refreshLink: 'The RKE2 repository may be out of date: <a href="{url}" target="_blank" rel="noopener noreferrer nofollow">refresh it from its repository page <i class="icon icon-external-link" aria-hidden="true"></i><span class="sr-only">{newTab}</span></a>, then reload this page (unsaved changes will be lost).'
+      refreshAdmin: 'The RKE2 repository may be out of date: ask an administrator to refresh it from Apps > Repositories in the local cluster, then reload this page (unsaved changes will be lost).'
     dependencyBanner: Add-On Configuration has changed between Kubernetes versions <b>{previousKubeVersion}</b> and <b>{newKubeVersion}</b> and conflict with your previous values. Please re-apply them.
     additionalManifest:
       title: Additional Manifest
@@ -3063,7 +3068,9 @@ clusterIndexPage:
     pods: Pods
     ram: Memory
     used: Used
+    usedTooltip: The amount in use right now, including by the system, out of the total capacity.
     reserved: Reserved
+    reservedTooltip: The amount pods have requested, out of what is available to pods, which is the total capacity minus what is set aside for the system.
     allocated: Allocated
     units:
       cores: |-
@@ -3080,6 +3087,8 @@ clusterIndexPage:
   sections:
     capacity:
       label: Capacity
+      countedNodes: "{counted} of {total} nodes. Cordoned nodes, and control plane or etcd nodes that don't run workloads, aren't counted."
+      reportingNodes: "Used only covers {reporting} of {counted} nodes, so it reads low. The rest aren't reporting metrics."
     events:
       label: Events
       resource:
@@ -4245,10 +4254,10 @@ hpa:
 
 import:
   title: Import YAML
+  instructions: You can import multiple resources at the same time by separating their YAML using `---` as divider.
+  namespace: Namespace
   editor:
     label: YAML Editor
-  defaultNamespace:
-    label: Default Namespace
   success: |-
     Applied {count, plural,
     =1 {1 Resource}
@@ -4611,7 +4620,8 @@ labelSelect:
     noMatch: No matching options
   pagination:
     counts: '{count} / {totalCount} items'
-    more: Load More...
+    loading: Loading more items
+    allLoaded: '{count, plural, one {# item loaded} other {All # items loaded}}'
 labeledSelect:
   startTyping: Start typing to define an item
   pressEnter: Press enter to add "{input}"
@@ -4688,6 +4698,9 @@ releaseWelcome:
       workload-search:
         title: Workload search
         description: Workloads Overview now has a search bar to let you quickly find specific resources.
+      classic-theme:
+        title: Classic theme removed
+        description: 'Modern is now the only theme, so a "ui-brand" setting of "classic" now uses Modern.'
   prime:
     title: Ready for production? Go Prime.
     description: "Everything in the community edition, plus 24×7 enterprise support, hardened images from a trusted registry, extended lifecycles and the full SUSE cloud-native suite:"
@@ -5244,6 +5257,8 @@ monitoring:
   projectMonitoring:
     detail:
       error: "Unable to fetch Dashboard values with status: "
+    federatorFetchFailed: "Unable to load the Prometheus Federator configuration: {message}"
+    federatorNotInstalled: Prometheus Federator is not installed on this cluster. Install it from Apps to manage project monitoring.
     list:
       banner: Project Monitoring Configuration is stored in ProjectHelmChart resources
       empty:
@@ -5630,7 +5645,6 @@ node:
         cpu: CPU
         memory: Memory
         pods: Pods
-        running: Running
       diskPressure: Disk Pressure
       kubelet: kubelet
       memoryPressure: Memory Pressure
@@ -6063,9 +6077,10 @@ plugins:
   incompatibleKubeVersion: "The latest version of this extension ({ version }) is not compatible with the current Kube version ({ required })."
   incompatibleUiExtensionsApiVersionMissing: 'The latest version of this extension ({ version }) is missing the mandatory annotation catalog.cattle.io/ui-extensions-version from Rancher 2.10 and onwards.'
   incompatibleUiExtensionsApiVersion: "The latest version of this extension ({ version }) is not compatible with the current Extensions API version ({ required })."
+  incompatibleShellVersionMissing: 'The latest version of this extension ({ version }) is missing the mandatory annotation catalog.cattle.io/ui-shell-version from Rancher 2.17 and onwards.'
+  incompatibleShellVersion: "The latest version of this extension ({ version }) was built for a different Rancher Shell ({ required })."
   incompatibleHost: 'The latest version of this extension ({ version }) has a host of "{ required }" which is not compatible with this application "{ mainHost }".'
   currentInstalledVersionBlockedByKubeVersion: "This version is not compatible with the current Kubernetes version ({ kubeVersion }  Vs  { kubeVersionToCheck })."
-  closePluginPanel: Close plugin description panel
   viewVersionDetails: View extension {name} version {version} details/Readme
   upgradeableTo: "Upgradeable to { version }"
   labels:
@@ -6094,8 +6109,9 @@ plugins:
     message: Could not load extension code
     generic: Extension error
     primeOnly: Unable to load Rancher Prime Extension in Rancher Community
-    apiAnnotationMissing: 'Unable to load Extension. The version installed is not compatible with the current Extensions API Version (Extension is missing the annotation catalog.cattle.io/ui-extensions-version which implies incompatibility with Rancher 2.10 and onwards)'
-    api: Unable to load Extension. The version installed is not compatible with the current Extensions API version
+    shellVersionMissing: 'Unable to load Extension. The version installed is missing the annotation catalog.cattle.io/ui-shell-version, which is mandatory from Rancher 2.17 and onwards'
+    shellVersion: Unable to load Extension. The version installed was built for a different Rancher Shell
+    extensionsApiVersion: Unable to load Extension. The version installed was built for a different Extensions API and cannot run on this Rancher Shell
     host: Unable to load Extension. The version installed is not compatible with this application host
     version: Unable to load Extension. The version installed is not compatible with the current version of Rancher
     kubeVersion: Unable to load Extension. The version installed is not compatible with the current Rancher kubernetes version
@@ -6114,17 +6130,18 @@ plugins:
       name: Extension module name
       persist: Persist extension by creating custom resource
   info:
-    actions: Actions
-    noActions: No actions available
     detail: Detail
     versions: Latest Versions
     showAllVersions: Show all
+    titleVersion: "v{version}"
     versionError: Could not load version information
     requiresRancherPrime: "Requires Rancher Prime"
     requiresRancherVersion: "Requires Rancher {required}"
     requiresKubeVersion: "Requires Kube version {required}"
     requiresExtensionApiVersionMissing: 'Missing the annotation catalog.cattle.io/ui-extensions-version which implies incompatibility with Rancher 2.10 and onwards'
     requiresExtensionApiVersion: "Requires Extensions API version {required}"
+    requiresShellVersionMissing: 'Missing the annotation catalog.cattle.io/ui-shell-version, which is mandatory from Rancher 2.17 and onwards'
+    requiresShellVersion: "Requires Rancher Shell {required}"
     requiresHost: 'Requires a host that matches "{mainHost}"'
   empty:
     all: Extensions are neither installed nor available
@@ -6219,6 +6236,15 @@ plugins:
     bannerBtn: Add repositories
     title: Add Extensions repositories
     prompt: Enable additional repositories to access more extensions
+  pendingRepos:
+    downloading: 'The extensions from the following repositories are being downloaded: <b>{names}</b> - this might take a few minutes.'
+    continue: <b>You can continue using Rancher</b> and we will notify you when the extensions are ready to be used.
+    failed: 'The extensions from the following repositories could not be downloaded:'
+  repoDownload:
+    ready:
+      title: Extensions ready!
+      message: 'All the extensions from the "{name}" repository have been successfully downloaded and are now ready to be used.'
+      action: View Extensions
   setup:
     installed: Already installed
     uninstalled: Already uninstalled
@@ -6367,6 +6393,7 @@ probe:
 
 project:
   membersEditOnly: Only permissions equal to or below those of the current user can be applied
+  membersPermissionCheckFailed: Could not check your permissions for this project's members. Reload the page to try again.
   members:
     label: Members
   containerDefaultResourceLimit: Container Default Resource Limit
@@ -6525,6 +6552,14 @@ promptRemove:
   willDeleteAssociatedNamespaces: "This will also delete all namespaces in the project: "
   confirmRelatedResource: "Deleting the {type} will remove all the resources on this particular {type} and this is not revertable, are you sure you want to continue deleting {names}?"
   promptConfirmation: "Do not prompt again for confirmation when scaling down."
+  foreground: "Foreground"
+  background: "Background"
+  orphan: "Orphan"
+  propagationPolicy: "Propagation Policy"
+  propagationPolicyLabel: "Choose how you want downstream resources to be treated."
+  propagationPolicyOrphan: "Removes the resource but leaves dependents orphaned."
+  propagationPolicyForeground: "Deletes dependents before removing the resource."
+  propagationPolicyBackground: "Deletes the resource immediately and dependents in the background."
 
 promptRemoveApp:
   removeCrd: "Delete the CRD associated with this app"
@@ -6685,6 +6720,11 @@ rbac:
     unknownRole:
         description: No description provided
     assignOnlyRole: This role is already assigned
+    groupRole: |-
+      {count, plural,
+        one {The user also has this role through their group {groups}.}
+        other {The user also has this role through their groups {groups}.}
+      }
     role:
       admin:
         label: Administrator
@@ -6869,6 +6909,8 @@ resourceTabs:
 resourceYaml:
   errors:
     namespaceRequired: This resource is namespaced, so a namespace must be provided.
+    wrongKind: The YAML must be a {kind} ({apiVersion}).
+    wrongType: '"{path}" in the YAML has the wrong type.'
   buttons:
     continue: Continue Editing
     edit: Edit YAML
@@ -7563,6 +7605,7 @@ tableViews:
     deleted: View Deleted
     deletedMessage: The "{name}" view has been successfully deleted.
     deletedSharedMessage: The "{name}" view has been unpublished and deleted.
+    removed: The "{name}" view is no longer available. Showing "{view}".
     undo: Undo
     shared: Published
     share: Publish
@@ -7739,6 +7782,7 @@ tableHeaders:
   customVerbs: Custom Verbs
   description: Description
   cpu: CPU
+  cpuUsed: CPU Used
   currentReplicas: Current Replicas
   date: Date
   data: Data
@@ -7808,6 +7852,7 @@ tableHeaders:
   maxReplicas: Maximum Replicas
   missingPL: MissingPL
   memory: Memory
+  memoryUsed: Memory Used
   monitored: Monitored
   name: Name
   nameDisplay: Display Name
@@ -7845,7 +7890,6 @@ tableHeaders:
   publicPorts: Public Ports
   queues: Queues
   queueLengthLimit: Queue Length Limit
-  ram: RAM
   rbac:
     create: Create
     delete: Delete
@@ -7972,9 +8016,11 @@ user:
       tableHeaders:
         project: Project
     generic:
+      direct: Direct
       tableHeaders:
         role: Role
         granted: Granted
+        grantedVia: Granted Via
   edit:
     credentials:
       label: Credentials
@@ -8280,6 +8326,9 @@ workloadDashboard:
     byState: By State
     byType: By Type
     byNamespace: By Namespace
+  flaggedState:
+    error: "{state} (error)"
+    info: "{state} (transitioning)"
   search:
     ariaLabel: Find workloads in the selected namespaces...
     placeholder: Find workloads in the selected namespaces...
@@ -9876,6 +9925,10 @@ banner:
 branding:
   label: Branding
   directoryName: Brand Asset Directory Name
+  classicThemeRemoved:
+    title: Classic theme removed
+    message: 'We noticed that you have "classic" set for the "ui-brand" setting. We have removed that theme as it was no longer supported.'
+    editSetting: Edit setting
   logos:
     home: Product main page
     logoLabel: Rancher Logo
@@ -9980,6 +10033,8 @@ resourceQuota:
     label: Add Resource
   errors:
     customTypeRequired: Resource identifier is required
+    projectLimitRequired: Project limit is required
+    namespaceDefaultLimitRequired: Namespace default limit is required
   tooltip:
     reserved: 'Other Namespaces:'
     namespace: 'This Namespace:'
@@ -10191,6 +10246,8 @@ component:
       close: Close
     resourceDetailDrawer:
       title: "{resourceName} ({resourceType}) - Configuration"
+      loading: Loading configuration
+      loadFailed: Could not load the configuration drawer
       editConfig: Edit Config
       editYaml: Edit YAML
       ariaLabel:
@@ -10200,6 +10257,22 @@ component:
         title: YAML
       configTab:
         title: Config
+  rcField:
+    reset: Reset
+    showMore: Show more
+    summary:
+      error: There is a problem with this value.
+      warning: There is a warning about this value.
+      success: This value is valid.
+      info: There is a note about this value.
+    status:
+      error: 'Error:'
+      warning: 'Warning:'
+      success: 'Success:'
+      info: 'Info:'
+  rcInput:
+    clear: Clear
+    showPassword: Show password
   resource:
     detail:
       copyToClipboard:

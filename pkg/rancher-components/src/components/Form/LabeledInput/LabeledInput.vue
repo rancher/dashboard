@@ -15,6 +15,8 @@ interface NonReactiveProps {
   onInput: (event: Event) => void | ((event: Event) => void);
 }
 
+export const ONE_LINE_TEXTAREA_HEIGHT = 19;
+
 const provideProps: NonReactiveProps = {
   onInput() {
     // noop
@@ -266,6 +268,14 @@ export default defineComponent({
      */
     hasLabel(): boolean {
       return this.isCompact ? false : !!this.label || !!this.labelKey || !!this.$slots.label;
+    },
+
+    /**
+     * A labeled textarea starts one line tall, so the input is as tall as other labeled inputs.
+     * TextAreaAutoGrow's 25px default would make it 4px taller.
+     */
+    textAreaMinHeight(): number | undefined {
+      return this.hasLabel ? ONE_LINE_TEXTAREA_HEIGHT : undefined;
     },
 
     ariaDescribedBy(): string | undefined {
@@ -597,8 +607,9 @@ export default defineComponent({
         v-if="type === 'multiline' || type === 'multiline-password'"
         :id="inputId"
         ref="value"
-        v-bind="$attrs"
         v-stripped-aria-label="strippedAriaLabel"
+        :min-height="textAreaMinHeight"
+        v-bind="$attrs"
         :name="name || undefined"
         :maxlength="_maxlength"
         :disabled="isDisabled"

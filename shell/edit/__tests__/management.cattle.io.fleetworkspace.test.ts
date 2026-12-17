@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount, RouterLinkStub } from '@vue/test-utils';
 import EditWorkspace from '@shell/edit/management.cattle.io.fleetworkspace.vue';
 import FleetMigrationGuideLink from '@shell/components/fleet/FleetMigrationGuideLink.vue';
 import { NAME as FLEET_NAME } from '@shell/config/product/fleet';
@@ -50,5 +50,25 @@ describe('edit: management.cattle.io.fleetworkspace', () => {
 
     expect(link.exists()).toBe(true);
     expect(link.attributes('data-testid')).toStrictEqual('fleet-workspace-restriction-migration-guide');
+  });
+
+  it('links an existing restriction with a router link that keyboard users can reach', async() => {
+    const detailLocation = { name: 'c-cluster-product-resource-id', params: { id: 'fleet-default' } };
+    const wrapper = shallowMount(EditWorkspace, {
+      props:  { value: mockValue, mode: 'edit' },
+      global: {
+        mocks: {
+          $store: store, $route: { params: {} }, $router: { push: jest.fn() }, $fetchState: { pending: false }
+        },
+        renderStubDefaultSlot: true,
+        stubs:                 { RouterLink: RouterLinkStub },
+      },
+    });
+
+    await wrapper.setData({ workSpaceRestriction: { allowedTargetNamespaces: ['team-a'], detailLocation } });
+
+    const link = wrapper.find('[data-testid="fleet-workspace-restriction-detail-link"]');
+
+    expect(link.findComponent(RouterLinkStub).props('to')).toStrictEqual(detailLocation);
   });
 });

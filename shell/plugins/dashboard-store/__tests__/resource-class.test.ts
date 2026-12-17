@@ -780,6 +780,37 @@ describe('class: Resource', () => {
     });
   });
 
+  describe('exporting', () => {
+    const table = { headers: [{ name: 'name' }], rows: [{}] };
+
+    const exportable = () => {
+      const commit = jest.fn();
+      const resource = new Resource({ type: 'test' }, {
+        commit,
+        getters:     { schemaFor: () => ({ linkFor: jest.fn() }) },
+        rootGetters: { 'i18n/t': (key: string) => key, 'features/get': () => true },
+      });
+
+      return { resource, commit };
+    };
+
+    it.each([
+      ['a resource', (resource: Resource) => resource.download(table), 1],
+      ['a selection', (resource: Resource) => resource.downloadBulk([resource, resource], table), 2],
+    ])('should open the export of %s with the table it was picked in', async(_, run, count) => {
+      const { resource, commit } = exportable();
+
+      await run(resource);
+
+      const [mutation, { componentProps }] = commit.mock.calls[0];
+
+      expect(mutation).toBe('modal/openModal');
+      expect(componentProps).toStrictEqual({
+        count, isSelection: true, table
+      });
+    });
+  });
+
   describe('getter: _availableActions', () => {
     function createResource(links: Record<string, string>, overrides: Record<string, any> = {}) {
       const resource = new Resource({
@@ -817,6 +848,12 @@ describe('class: Resource', () => {
     function findAction(actions: any[], actionName: string) {
       return actions.find((a: any) => a.action === actionName);
     }
+
+    it('should have the export ask for the table it is picked in', () => {
+      const action = findAction(createResource({ view: '/api/v1/test' })._availableActions, 'download');
+
+      expect([action.bulkAction, action.passTable]).toStrictEqual(['downloadBulk', true]);
+    });
 
     it('should hide "View YAML" when "Show Configuration" is enabled and resource cannot edit YAML', () => {
       const resource = createResource({ view: '/api/v1/test' });
@@ -916,6 +953,65 @@ describe('class: Resource', () => {
     });
   });
 
+  describe('method: showConfiguration', () => {
+    function createResource() {
+      const commit = jest.fn();
+      const resource = new Resource({ type: 'test-type' }, {
+        commit,
+        getters:     { schemaFor: () => ({ linkFor: jest.fn() }) },
+        dispatch:    jest.fn(),
+        rootGetters: { 'i18n/t': (key: string) => key },
+      });
+
+      return { resource, commit };
+    }
+
+    it('should open the resource detail drawer in the slide-in and leave closing to it', () => {
+      const commit = jest.fn();
+      const resource = new Resource({ type: 'test' }, {
+        commit, getters: { schemaFor: jest.fn() }, rootGetters: { 'i18n/t': jest.fn() }
+      });
+
+      resource.showConfiguration('.trigger', 'yaml-tab');
+
+      expect(commit).toHaveBeenCalledWith('slideInPanel/open', {
+        component:      expect.anything(),
+        componentProps: {
+          resource,
+          width:               'wide',
+          height:              'full',
+          closeOnRouteChange:  ['name', 'params', 'query'],
+          triggerFocusTrap:    true,
+          returnFocusSelector: '.trigger',
+          defaultTab:          'yaml-tab',
+        }
+      }, { root: true });
+    });
+
+    it('should load the drawer on demand rather than bundling it up front', () => {
+      const { resource, commit } = createResource();
+
+      resource.showConfiguration('#return-here', 'yaml');
+
+      const { component } = commit.mock.calls[0][1];
+
+      // An async wrapper that has not resolved: the drawer - and the editor, diff viewer and
+      // highlighter behind it - is only fetched once the panel renders it
+      expect(typeof component.__asyncLoader).toBe('function');
+      expect(component.__asyncResolved).toBeUndefined();
+    });
+
+    it('should reuse one component definition across opens, so re-opening does not remount', () => {
+      const first = createResource();
+      const second = createResource();
+
+      first.resource.showConfiguration('#first', 'yaml');
+      second.resource.showConfiguration('#second', 'config');
+
+      expect(first.commit.mock.calls[0][1].component).toBe(second.commit.mock.calls[0][1].component);
+    });
+  });
+
   describe('method: dryRunCreate', () => {
     const collectionUrl = '/v1/test.resources';
 
@@ -997,6 +1093,32 @@ describe('class: Resource', () => {
       });
 
       await expect(resource.dryRunCreate()).rejects.toStrictEqual(apiError);
+    });
+  });
+
+  describe('getter: canSaveYaml', () => {
+    it.each([
+      [['GET', 'PUT'], true],
+      [['GET', 'blocked-PUT'], false],
+    ])('given schema resource methods %p should return %p', (resourceMethods, expected) => {
+      const resource = new Resource({ type: 'test-type' }, { getters: { schemaFor: () => ({ resourceMethods }) } });
+
+      expect(resource.canSaveYaml).toBe(expected);
+    });
+  });
+
+  describe('getter: canEditYaml', () => {
+    it.each([
+      [true, true, true],
+      [true, false, false],
+      [false, true, false],
+    ])('given canSaveYaml %p and canUpdate %p should return %p', (canSaveYaml, canUpdate, expected) => {
+      const resource = new Resource({ type: 'test-type' }, {});
+
+      jest.spyOn(resource, 'canSaveYaml', 'get').mockReturnValue(canSaveYaml);
+      jest.spyOn(resource, 'canUpdate', 'get').mockReturnValue(canUpdate);
+
+      expect(resource.canEditYaml).toBe(expected);
     });
   });
 

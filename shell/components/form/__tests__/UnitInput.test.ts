@@ -274,4 +274,59 @@ describe('component: UnitInput', () => {
       expect(input.element.value).toBe('123');
     });
   });
+
+  describe('validation tooltip spacing', () => {
+    it('should add with-error class to unit suffix when validation fails and remove it when valid', async() => {
+      const wrapper = mount(UnitInput, {
+        props: {
+          value:         '',
+          inputExponent: -1,
+          baseUnit:      'CPUs',
+          requireDirty:  false,
+          rules:         [(v: string) => (!v ? 'Required' : undefined)],
+        }
+      });
+
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.addon').classes()).toContain('with-error');
+      expect(wrapper.find('.addon').classes()).not.toContain('with-tooltip');
+      expect(wrapper.emitted('update:validation')?.[0]).toStrictEqual([false]);
+
+      await wrapper.setProps({ value: '100m' });
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.addon').classes()).not.toContain('with-error');
+      const validationEvents = wrapper.emitted('update:validation');
+
+      expect(validationEvents?.[validationEvents.length - 1]).toStrictEqual([true]);
+    });
+
+    it('should not add with-error initially when requireDirty is true, then add it on focus/blur and remove when valid', async() => {
+      const wrapper = mount(UnitInput, {
+        props: {
+          value:         '',
+          inputExponent: -1,
+          baseUnit:      'CPUs',
+          rules:         [(v: string) => (!v ? 'Required' : undefined)],
+        }
+      });
+
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find('.addon').classes()).not.toContain('with-error');
+
+      const input = wrapper.find('input');
+
+      await input.trigger('focus');
+      await input.trigger('blur');
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.addon').classes()).toContain('with-error');
+
+      await wrapper.setProps({ value: '100m' });
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.addon').classes()).not.toContain('with-error');
+    });
+  });
 });

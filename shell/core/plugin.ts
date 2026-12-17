@@ -245,10 +245,10 @@ export class Plugin implements IPlugin {
       const typelessRoute: any = route;
 
       if (typelessRoute.component?.layout) {
-        console.warn(`Layouts have been deprecated. We still have parent routes which use the same name and styling as the previous layouts. \n\nFound a component ${ typelessRoute.component.name } with the '${ typelessRoute.component.layout }' layout specified `); // eslint-disable-line no-console
+        console.warn(`[Extensions] "${ this.name }": route "${ String(route.name) }" did not specify a parent route. Layouts have been deprecated - using '${ typelessRoute.component.layout }' from component ${ typelessRoute.component.name }. Pass a parent to addRoute/addRoutes instead.`); // eslint-disable-line no-console
         parentOverride = typelessRoute.component.layout.toLowerCase();
       } else {
-        console.warn(`Layouts have been deprecated. We still have parent routes which use the same name and styling as the previous layouts. You should specify a parent, we're currently setting the parent to 'default'`); // eslint-disable-line no-console
+        console.warn(`[Extensions] "${ this.name }": route "${ String(route.name) }" did not specify a parent route. Layouts have been deprecated - we're setting the parent to 'default'. Pass a parent to addRoute/addRoutes instead.`); // eslint-disable-line no-console
         parentOverride = 'default';
       }
     }

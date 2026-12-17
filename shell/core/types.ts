@@ -93,6 +93,8 @@ export enum TabLocation {
 /** Enum regarding card locations that are extensible in the UI */
 export enum CardLocation {
   CLUSTER_DASHBOARD_CARD = 'cluster-dashboard-card', // eslint-disable-line no-unused-vars
+  /** Card in the row of cards on a resource detail page. Rancher v2.17.0 and above */
+  RESOURCE_DETAIL_CARD = 'resource-detail-card', // eslint-disable-line no-unused-vars
 }
 
 /** Enum regarding table col locations that are extensible in the UI */
@@ -156,14 +158,37 @@ export type Action = {
 
 /** Definition of a panel (options that can be passed when defining an extension panel enhancement) */
 export type Panel = {
+  /**
+   * Order of this panel amongst the other extension panels in the same location, highest first.
+   * Defaults to 0.
+   *
+   * Panels of equal weight registered by the same extension keep the order they were added in.
+   * Across extensions the tie falls back to the order the extensions happened to load in, which
+   * an extension can't control - give a panel a distinct weight to place it relative to another
+   * extension's panel
+   */
+  weight?: number;
   component: Function;
 };
 
 /** Definition of a card (options that can be passed when defining an extension card enhancement) */
 export type Card = {
+  /** Card title */
   label?: string;
+  /** Same as `label` but allows for translation. Will supersede `label` */
   labelKey?: string;
+  /** Component rendered as the body of the card */
   component: Function;
+  /**
+   * Order of this card amongst the other extension cards in the same location, highest first.
+   * Defaults to 0.
+   *
+   * Cards of equal weight registered by the same extension keep the order they were added in.
+   * Across extensions the tie falls back to the order the extensions happened to load in, which
+   * an extension can't control - give a card a distinct weight to place it relative to another
+   * extension's card
+   */
+  weight?: number;
 };
 
 /** Definition of a tab (options that can be passed when defining an extension tab enhancement) */
@@ -542,9 +567,10 @@ export interface DSLReturnType {
   /**
    * Never show the specified type in the navigation
    * @param regexOrString String, string for a regex or a regex object to match against type names
+   * @param fn Conditional function that accepts getters and returns true if the type should be ignored
    * @returns {@link void}
    */
-  ignoreType: (regexOrString: string | RegExp) => void;
+  ignoreType: (regexOrString: string | RegExp, fn?: (getters: any) => boolean) => void;
 
   /**
    * Never show the specified group or any types in it

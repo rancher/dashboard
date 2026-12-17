@@ -2,10 +2,14 @@ import { shallowMount } from '@vue/test-utils';
 import ResourceLabeledSelect from '@shell/components/form/ResourceLabeledSelect.vue';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { RESOURCE_LABEL_SELECT_MODE } from '@shell/types/components/resourceLabeledSelect';
+import { labelSelectPaginationFunction } from '@shell/components/form/labeled-select-utils/labeled-select.utils';
+
+jest.mock('@shell/components/form/labeled-select-utils/labeled-select.utils', () => ({ labelSelectPaginationFunction: jest.fn().mockResolvedValue({ page: [], total: 0 }) }));
 
 const mockStore = {
   getters: {
     currentStore:                jest.fn().mockReturnValue('cluster'),
+    'cluster/schema':            jest.fn().mockReturnValue(undefined),
     'cluster/paginationEnabled': jest.fn().mockReturnValue(true),
     'cluster/all':               jest.fn().mockReturnValue([{ id: 'foo', name: 'Foo' }]),
   },
@@ -89,6 +93,36 @@ describe('component: ResourceLabeledSelect.vue', () => {
 
     await wrapper.setData({ paginate: true });
     expect(typeof wrapper.findComponent(LabeledSelect).props('paginate')).toBe('function');
+  });
+
+  describe('paginateType sort', () => {
+    const paginate = async(namespaced: boolean) => {
+      mockStore.getters['cluster/schema'].mockReturnValue({ attributes: { namespaced } });
+      const wrapper = shallowMount(ResourceLabeledSelect, {
+        ...requiredSetup(),
+        props: { resourceType: 'testResource' }
+      });
+
+      await wrapper.vm.paginateType({
+        filter: '', page: 1, pageSize: 10, pageContent: [], resetPage: false
+      });
+    };
+
+    beforeEach(() => {
+      (labelSelectPaginationFunction as jest.Mock).mockClear();
+    });
+
+    it('should sort a namespaced type by namespace then name', async() => {
+      await paginate(true);
+
+      expect(labelSelectPaginationFunction).toHaveBeenCalledWith(expect.objectContaining({ sort: [{ asc: true, field: 'metadata.namespace' }, { asc: true, field: 'metadata.name' }] }));
+    });
+
+    it('should sort a non-namespaced type by name only', async() => {
+      await paginate(false);
+
+      expect(labelSelectPaginationFunction).toHaveBeenCalledWith(expect.objectContaining({ sort: [{ asc: true, field: 'metadata.name' }] }));
+    });
   });
 
   it('should pass correct props and attrs to LabeledSelect', async() => {

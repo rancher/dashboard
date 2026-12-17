@@ -112,12 +112,23 @@ export default defineComponent({
   },
 
   data() {
-    return { resource: this.schema.id };
+    return {
+      resource:    this.schema.id,
+      isUnmounted: false,
+    };
+  },
+
+  beforeUnmount() {
+    this.isUnmounted = true;
   },
 
   async fetch() {
     if (this.fetchSecondaryResources) {
       await this.fetchSecondaryResources({ canPaginate: this.canPaginate });
+    }
+
+    if (this.isUnmounted) {
+      return;
     }
 
     await this.$fetchType(this.resource, [], this.overrideInStore || this.inStore);

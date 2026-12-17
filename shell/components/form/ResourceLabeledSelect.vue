@@ -153,7 +153,8 @@ export default defineComponent({
         filters,
         type:             this.resourceType,
         ctx:              { getters: this.$store.getters, dispatch: this.$store.dispatch },
-        sort:             [{ asc: true, field: 'metadata.name' }],
+        // Grouped by namespace, a page sorted by name alone would add items to groups already shown
+        sort:             namespaced ? [{ asc: true, field: 'metadata.namespace' }, { asc: true, field: 'metadata.name' }] : [{ asc: true, field: 'metadata.name' }],
         store:            this.validInStore,
         groupByNamespace: namespaced,
       };

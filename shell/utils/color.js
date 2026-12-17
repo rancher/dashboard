@@ -1,19 +1,11 @@
-/*
-Primary color classes from _light.scss
-
-  --primary                    : #{$primary};
-  --primary-text               : #{contrast-color($primary)};
-  --primary-hover-bg           : #{darken($primary, 10%)};
-  --primary-hover-text         : #{saturate($lightest, 20%)};
-  --primary-active-bg          : #{darken($primary, 25%)};
-  --primary-active-text        : #{contrast-color(darken($primary, 25%))};
-  --primary-border             : #($primary);
-  --primary-banner-bg          : #{rgba($primary, 0.15)};
-  --primary-light-bg           : #{rgba($primary, 0.05)};
-
-*/
-
 import Color from 'color';
+
+/**
+ * The colours of a bar showing how much of a resource is used, for a `PercentageBar`
+ */
+export const USAGE_COLOR_STOPS = {
+  0: '--success', 30: '--warning', 70: '--error'
+};
 
 export function createCssVars(color, theme = 'light', name = 'primary') {
   const contrastOpts = theme === 'light' ? LIGHT_CONTRAST_COLORS : DARK_CONTRAST_COLORS;

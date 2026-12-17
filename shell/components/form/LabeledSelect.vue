@@ -3,7 +3,7 @@ import CompactInput from '@shell/mixins/compact-input';
 import { get } from '@shell/utils/object';
 import { LabeledTooltip } from '@components/LabeledTooltip';
 import VueSelectOverrides from '@shell/mixins/vue-select-overrides';
-import { calculatePosition } from '@shell/utils/select';
+import { calculatePosition, dropdownSpace } from '@shell/utils/select';
 import { generateRandomAlphaString } from '@shell/utils/string';
 import { useLabeledSelectPagination, labeledSelectPaginationProps } from '@shell/components/form/labeled-select-utils/useLabeledSelectPagination';
 import { LABEL_SELECT_NOT_OPTION_KINDS } from '@shell/types/components/labeledSelect';
@@ -12,9 +12,13 @@ import { _VIEW } from '@shell/config/query-params';
 import { useClickOutside } from '@shell/composables/useClickOutside';
 import { useLabeledFormElement, labeledFormElementProps } from '@shell/composables/useLabeledFormElement';
 import { useLabeledSelect } from '@shell/composables/useLabeledSelect';
-import { ref, toRef } from 'vue';
+import { ref, shallowRef, toRef } from 'vue';
 import { useVeeValidateField } from '@shell/composables/useVeeValidateField';
 import { RcSeparator } from '@components/RcSeparator';
+import { useLabeledSelectInfiniteScroll } from '@shell/components/form/labeled-select-utils/useLabeledSelectInfiniteScroll';
+
+// Matches $input-padding-sm in _variables.scss.
+const MENU_PADDING = 10 * 2;
 
 export default {
   name: 'LabeledSelect',
@@ -174,10 +178,12 @@ export default {
   setup(props, { emit }) {
     const select = ref(null);
     const isOpen = ref(false);
+    const generatedUid = `ls-uid-${ generateRandomAlphaString(12) }`;
 
+    // The dropdown is appended to the body, outside `select`, so clicks within it must be ignored
     useClickOutside(select, () => {
       isOpen.value = false;
-    });
+    }, { ignore: [`#vs${ generatedUid }__listbox`] });
 
     const {
       raised,
@@ -201,8 +207,24 @@ export default {
       totalResults,
       paginating,
       loadMore,
+      startPagination,
       setPaginationFilter,
     } = useLabeledSelectPagination(props);
+
+    // The vue-select instance, set once mounted (its ref name `select-input` can't bind a setup ref)
+    const selectInput = shallowRef(null);
+
+    const { observeSentinel, loadNextPageOnDown, cancelNextPage } = useLabeledSelectInfiniteScroll({
+      canPaginate,
+      canLoadMore,
+      paginating,
+      optionCounts,
+      totalResults,
+      loadMore,
+      isOpen,
+      options: _options,
+      select:  selectInput,
+    });
 
     const {
       isSearchable,
@@ -224,6 +246,7 @@ export default {
     return {
       isOpen,
       select,
+      generatedUid,
       raised,
       focused,
       blurred,
@@ -245,7 +268,12 @@ export default {
       totalResults,
       paginating,
       loadMore,
+      startPagination,
       setPaginationFilter,
+      selectInput,
+      observeSentinel,
+      loadNextPageOnDown,
+      cancelNextPage,
       veeHandleBlur,
       veeValidate,
     };
@@ -257,7 +285,6 @@ export default {
       shouldOpen:           true,
       keptSearch:           '',
       labeledSelectLabelId: `ls-label-id-${ generateRandomAlphaString(12) }`,
-      generatedUid:         `ls-uid-${ generateRandomAlphaString(12) }`
     };
   },
 
@@ -273,8 +300,11 @@ export default {
     },
 
     filteredAttrs() {
+      // The combobox takes the name; on v-select, aria-labelledby would hide the `- value` aria-label it reads the value from
       const {
         class: _class,
+        'aria-label': _ariaLabel,
+        'aria-labelledby': _ariaLabelledBy,
         ...rest
       } = this.$attrs;
 
@@ -286,10 +316,7 @@ export default {
         return undefined;
       }
 
-      // Matches $input-padding-sm in _variables.scss.
-      const menuPadding = 10 * 2;
-
-      return { '--vs-dropdown-max-height': `${ this.visibleRows * this.visibleRowHeight + menuPadding }px` };
+      return { '--vs-dropdown-max-height': `${ this.visibleRows * this.visibleRowHeight + MENU_PADDING }px` };
     },
 
     // update placeholder text to inform user they can add their own opts when none are found
@@ -322,7 +349,24 @@ export default {
     }
   },
 
+  mounted() {
+    this.selectInput = this.$refs['select-input'];
+
+    // Callers may use page 1 before the dropdown opens (e.g. a selected value's label, a secret's keys)
+    if (this.canPaginate) {
+      this.startPagination(this.paginationPageSize());
+    }
+  },
+
   methods: {
+    mappedKeys(map, vm) {
+      const out = VueSelectOverrides.methods.mappedKeys.call(this, map, vm);
+
+      out[40] = this.loadNextPageOnDown(out[40], vm);
+
+      return out;
+    },
+
     clickSelect(event) {
       if (this.mode === _VIEW || this.loading === true || this.disabled === true) {
         return;
@@ -388,6 +432,20 @@ export default {
       this.focusSearch();
       this.$emit('on-open');
       this.resizeHandler();
+
+      // Page 1 is fetched on mount: this only starts it when the select couldn't paginate then
+      if (this.canPaginate) {
+        this.startPagination(this.paginationPageSize());
+      }
+    },
+
+    /**
+     * Number of rows that fit in the space between the select and the window's edge
+     */
+    paginationPageSize() {
+      const { space } = dropdownSpace(this.$el.getBoundingClientRect(), window.innerHeight, this.placement);
+
+      return Math.floor((space - MENU_PADDING) / this.visibleRowHeight);
     },
 
     closeOnSelecting(e) {
@@ -544,7 +602,7 @@ export default {
     },
 
     positionDropdown(dropdownList, component, { width }) {
-      calculatePosition(dropdownList, component, width, this.placement);
+      calculatePosition(dropdownList, component, width, this.placement, this.canPaginate);
     },
 
     get,
@@ -574,7 +632,8 @@ export default {
 
     onSearch(newSearchString, loading) {
       if (this.canPaginate) {
-        this.setPaginationFilter(newSearchString);
+        this.cancelNextPage();
+        this.setPaginationFilter(newSearchString, this.paginationPageSize());
       } else {
         if (newSearchString) {
           this.dropdownShouldOpen(this.$refs['select-input'], true);
@@ -628,6 +687,8 @@ export default {
     :tabindex="isView || disabled ? -1 : 0"
     role="combobox"
     :aria-expanded="isOpen"
+    :aria-label="$attrs['aria-label'] || undefined"
+    :aria-labelledby="$attrs['aria-labelledby'] || undefined"
     :aria-describedby="$attrs['aria-describedby'] || undefined"
     :aria-description="keptSearch ? t('labeledSelect.keptSearch', { search: keptSearch }) : undefined"
     :aria-required="requiredField"
@@ -767,17 +828,16 @@ export default {
               v-if="paginating"
               class="icon icon-spinner icon-spin"
             />
-            <div v-else>
-              <a
-                v-if="canLoadMore"
-                @click="loadMore"
-              > {{ t('labelSelect.pagination.more') }}</a>
-            </div>
           </div>
 
           <div class="count">
             {{ optionCounts }}
           </div>
+          <div
+            v-if="canLoadMore"
+            :ref="observeSentinel"
+            class="sentinel"
+          />
         </div>
       </template>
       <template #no-options="{ search }">
@@ -1089,15 +1149,18 @@ $icon-size: 18px;
       display: flex;
       align-items: center;
       height: 19px;
-
-      a {
-        cursor: pointer;
-      }
     }
 
     .count {
       position: absolute;
       right: 10px;
+    }
+
+    .sentinel {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 1px;
     }
   }
 

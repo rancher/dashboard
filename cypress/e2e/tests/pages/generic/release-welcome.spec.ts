@@ -67,7 +67,7 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
     dialog.checkVisible();
     dialog.title().should('contain', 'Welcome to');
     dialog.whatsNew().should('be.visible');
-    dialog.whatsNewFeatures().should('have.length', 4);
+    dialog.whatsNewFeatures().should('have.length', 5);
     dialog.cardsSettled();
     dialog.primePromo().scrollIntoView().should('be.visible');
     dialog.primePromo().should('contain', 'Ready for production? Go Prime.');
@@ -132,7 +132,7 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
     dialog.loading().should('be.visible');
     cy.wait('@firstRun');
     dialog.loading().should('not.exist');
-    dialog.whatsNewFeatures().should('have.length', 4);
+    dialog.whatsNewFeatures().should('have.length', 5);
 
     dialog.closeButton().click();
     cy.wait('@markRead');
@@ -146,7 +146,7 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
     HomePagePo.goTo();
     cy.wait('@firstRun');
     dialog.checkVisible();
-    dialog.whatsNewFeatures().should('have.length', 4);
+    dialog.whatsNewFeatures().should('have.length', 5);
     dialog.whatsNewVersion().should('contain', '2.16').and('not.contain', 'v').and('not.contain', '2.16.1');
 
     dialog.closeButton().click();
@@ -194,6 +194,27 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
 
     cy.reload();
     homePage.waitForPage();
+    dialog.checkNotExists();
+  });
+
+  it('stays dismissed when reloaded before the preference save completes', () => {
+    seedReadWhatsNew('v2.15.3');
+
+    HomePagePo.goTo();
+    dialog.checkVisible();
+
+    cy.intercept({
+      method: 'PUT', url: 'v1/userpreferences/*', times: 1
+    }, (req) => {
+      req.destroy();
+    }).as('abortedMarkRead');
+
+    dialog.closeButton().click();
+    cy.wait('@abortedMarkRead');
+    cy.reload();
+
+    homePage.waitForPage();
+    cy.wait('@markRead').its('request.body.data.read-whatsnew').should('eq', '"v2.16.0"');
     dialog.checkNotExists();
   });
 

@@ -10,6 +10,7 @@ import {
   providerOfConfig,
   resolveInitialProvider,
   setRememberedProviderId,
+  sloAuthProviderOfPrincipal,
   toProviderOptions,
   toProviderTypes,
 } from '@shell/utils/auth-providers';
@@ -186,6 +187,34 @@ describe('fx: resolveInitialProvider', () => {
   it('should be undefined when there are no providers at all', () => {
     expect(resolveInitialProvider([], 'okta-corp')).toBeUndefined();
   });
+
+  describe('with a requested provider', () => {
+    const withLocal = [option('okta-corp'), option('okta-partner'), option('local', { isLocal: true })];
+
+    it('should open on the requested provider over a different remembered one', () => {
+      expect(resolveInitialProvider(options, 'okta-corp', 'okta-partner')?.id).toBe('okta-partner');
+    });
+
+    it('should fall back to the remembered provider when the requested one is unknown', () => {
+      expect(resolveInitialProvider(options, 'okta-partner', 'unknown-config')?.id).toBe('okta-partner');
+    });
+
+    it('should fall back to the first provider when the requested one is unknown and nothing is remembered', () => {
+      expect(resolveInitialProvider(options, null, 'unknown-config')?.id).toBe('okta-corp');
+    });
+
+    it.each([null, undefined, ''])('should ignore an empty requested provider (%p)', (requestedId) => {
+      expect(resolveInitialProvider(options, 'okta-partner', requestedId)?.id).toBe('okta-partner');
+    });
+
+    it('should open on the local provider when it is requested', () => {
+      expect(resolveInitialProvider(withLocal, 'okta-partner', 'local')?.id).toBe('local');
+    });
+
+    it('should ignore a request for the local provider when local is not offered', () => {
+      expect(resolveInitialProvider(options, null, 'local')?.id).toBe('okta-corp');
+    });
+  });
 });
 
 describe('remembered provider storage', () => {
@@ -361,6 +390,41 @@ describe('fx: providerOfConfig', () => {
   });
 });
 
+describe('fx: sloAuthProviderOfPrincipal', () => {
+  const keycloak = {
+    id: 'keycloak', type: 'keyCloakProvider', logoutAllSupported: true
+  };
+  const keycloakOidc = {
+    id: 'keycloakoidc-2', type: 'keyCloakOIDCProvider', logoutAllSupported: true
+  };
+  const openldap = { id: 'openldap', type: 'openLdapProvider' };
+  const local = { id: 'local', type: 'localProvider' };
+  const authProviders = [local, keycloak, openldap, keycloakOidc];
+
+  it.each([
+    ['keycloak_user://alice@example.com', keycloak],
+    ['keycloakoidc-2_user://alice', keycloakOidc],
+  ])('should return the provider %s logged in through', (principalId, expected) => {
+    expect(sloAuthProviderOfPrincipal(authProviders, principalId)).toStrictEqual(expected);
+  });
+
+  it.each([
+    ['openldap_user://uid=alice,ou=people,dc=example', 'a provider without Single Logout'],
+    ['local://u-abc', 'the local provider'],
+    ['okta_user://alice', 'a provider that is not enabled'],
+  ])('should not return another provider for %s, a principal of %s', (principalId) => {
+    expect(sloAuthProviderOfPrincipal(authProviders, principalId)).toBeUndefined();
+  });
+
+  it.each([
+    [undefined],
+    [null],
+    [''],
+  ])('should return nothing when the principal is %p', (principalId) => {
+    expect(sloAuthProviderOfPrincipal(authProviders, principalId)).toBeUndefined();
+  });
+});
+
 describe('fx: cloneableAuthConfigFields', () => {
   const resourceFields = {
     id:                  {},
@@ -409,6 +473,12 @@ describe('fx: cloneableAuthConfigFields', () => {
     const fields = cloneableAuthConfigFields({ bindSecret: 'x', hostname: 'h' }, { bindSecret: { type: 'password' }, hostname: { type: 'string' } });
 
     expect(fields).toStrictEqual({ hostname: 'h' });
+  });
+
+  it('should leave out whether the source supports Single Logout', () => {
+    const fields = cloneableAuthConfigFields({ logoutAllSupported: false, clientId: 'abc' }, { logoutAllSupported: { type: 'boolean' }, clientId: { type: 'string' } });
+
+    expect(fields).toStrictEqual({ clientId: 'abc' });
   });
 
   it('should copy values rather than share them with the source', () => {

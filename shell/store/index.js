@@ -6,9 +6,11 @@ import {
 } from '@shell/config/query-params';
 import { SETTING } from '@shell/config/settings';
 import {
+  CONFIG_MAP,
   COUNT,
   DEFAULT_WORKSPACE,
   FLEET,
+  HELM,
   MANAGEMENT,
   NAMESPACE, NORMAN,
   UI, VIRTUAL_HARVESTER_PROVIDER, HCI
@@ -38,9 +40,12 @@ import { getVersionData } from '@shell/config/version';
 import { markRaw } from 'vue';
 import paginationUtils from '@shell/utils/pagination-utils';
 import { addReleaseNotesNotification } from '@shell/utils/release-notes';
+import { updateClassicThemeRemovedNotification } from '@shell/utils/classic-theme-removed';
 import sideNavService from '@shell/components/nav/TopLevelMenu.helper';
 import { fetchAndProcessDynamicContent } from '@shell/utils/dynamic-content';
 import { showReleaseWelcomeIfNew } from '@shell/utils/release-welcome';
+import { PROMETHEUS_FEDERATOR_SYSTEM_NAMESPACES_CONFIG_MAP } from '@shell/utils/monitoring';
+import { resumePendingRepoDownloads } from '@shell/utils/uiplugins-repos';
 
 // Disables strict mode for all store instances to prevent warning about changing state outside of mutations
 // because it's more efficient to do that sometimes.
@@ -256,6 +261,7 @@ export const state = () => {
     systemNamespaces:        [],
     isSingleProduct:         undefined,
     isRancherInHarvester:    false,
+    federatorMissing:        false,
     targetRoute:             null,
     rootProduct:             undefined,
     $router:                 markRaw({}),
@@ -467,7 +473,8 @@ export const getters = {
   },
 
   /**
-   * Return namespaces which the user can refer to create resources
+   * Return the active namespaces the user can update
+   * @deprecated Use `NamespaceSelect`'s `resourceType` prop, which checks create permission for the resource type per namespace
    * @returns Record<string, true>
    */
   allowedNamespaces(state, getters) {
@@ -563,6 +570,14 @@ export const getters = {
     return state.isRancherInHarvester;
   },
 
+  /**
+   * The ProjectHelmChart schema is there but the federator's config map isn't. Kept outside the resource cache, which
+   * may hold a page of config maps without the federator's one
+   */
+  federatorMissing(state) {
+    return state.federatorMissing;
+  },
+
   isVirtualCluster(state, getters) {
     const cluster = getters['currentCluster'];
 
@@ -623,6 +638,10 @@ export const mutations = {
 
   isRancherInHarvester(state, neu) {
     state.isRancherInHarvester = neu;
+  },
+
+  federatorMissing(state, neu) {
+    state.federatorMissing = neu;
   },
 
   /**
@@ -857,7 +876,8 @@ export const actions = {
     }
 
     const pl = res[MANAGEMENT.SETTING]?.find((x) => x.id === 'ui-pl')?.value;
-    const brand = res[MANAGEMENT.SETTING]?.find((x) => x.id === SETTING.BRAND)?.value;
+    const brandSetting = res[MANAGEMENT.SETTING]?.find((x) => x.id === SETTING.BRAND);
+    const brand = brandSetting?.value;
     const systemNamespaces = res[MANAGEMENT.SETTING]?.find((x) => x.id === SETTING.SYSTEM_NAMESPACES);
 
     if ( pl ) {
@@ -871,6 +891,7 @@ export const actions = {
     // Add the notification for the release notes
     if (isRancher) {
       await addReleaseNotesNotification(dispatch, getters);
+      await updateClassicThemeRemovedNotification(dispatch, getters, brandSetting);
 
       fetchAndProcessDynamicContent(dispatch, getters, this.$axios);
 
@@ -896,6 +917,12 @@ export const actions = {
         all:   res[FLEET.WORKSPACE]
       });
     }
+
+    // An extension repository added before the page was last closed may have finished downloading
+    // in the meantime, or may still be going. Either way the user was promised a notification, so
+    // pick the wait back up rather than leave it unkept.
+    // This is a root action, so its own `dispatch`/`getters` already address the root namespace
+    resumePendingRepoDownloads({ dispatch, getters });
 
     const isMultiCluster = getters['isMultiCluster'];
 
@@ -1042,6 +1069,10 @@ export const actions = {
         console.warn('Cluster is not ready, cannot load it:', cluster.nameDisplay); // eslint-disable-line no-console
         throw new Error('Unready cluster');
       }
+
+      if (!getters['management/byId']?.(MANAGEMENT.CLUSTER, id)) {
+        await dispatch('management/load', { data: cluster, invalidatePageCache: false });
+      }
     } catch (e) {
       console.warn('Failed to find cluster, or cluster is not ready. Cluster:', id, '.Error: ', e); // eslint-disable-line no-console
       commit('clusterId', null);
@@ -1088,7 +1119,14 @@ export const actions = {
       counts:     dispatch('cluster/findAll', { type: COUNT }),
       namespaces: dispatch('cluster/findAll', { type: NAMESPACE }),
       navLinks:   !!getters['cluster/schemaFor'](UI.NAV_LINK) && dispatch('cluster/findAll', { type: UI.NAV_LINK }),
+      // Only a 404 shows the federator isn't installed. A 403 can also mean the chart's rbac.subjects were narrowed
+      federator:  !!getters['cluster/schemaFor'](HELM.PROJECTHELMCHART) && dispatch('cluster/find', {
+        type: CONFIG_MAP, id: PROMETHEUS_FEDERATOR_SYSTEM_NAMESPACES_CONFIG_MAP, opt: { watch: false }
+      }).catch((e) => (e?.status === 404 ? null : undefined)),
     });
+
+    // Without the schema nothing was fetched, and it arriving later is what shows the federator was installed
+    commit('federatorMissing', res.federator === null);
 
     await dispatch('cleanNamespaces');
 
@@ -1187,6 +1225,7 @@ export const actions = {
     commit('managementChanged', { ready: false });
     commit('management/reset');
     commit('prefs/reset');
+    commit('prefs/setAuthRedirect', null);
 
     await dispatch('cluster/unsubscribe');
     commit('clusterReady', false);

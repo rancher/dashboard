@@ -1,9 +1,10 @@
 <script>
-import { QUOTA_COMPUTED, TYPES } from './shared';
+import { QUOTA_COMPUTED, TYPES, isEmptyLimit } from './shared';
 import Banner from '@components/Banner/Banner.vue';
 import ResourceQuota from '@shell/components/form/ResourceQuota/ResourceQuotaEntry.vue';
 import { RcButton } from '@components/RcButton';
 import { uniqueId } from 'lodash';
+import { _VIEW } from '@shell/config/query-params';
 
 export default {
   emits: [
@@ -46,6 +47,7 @@ export default {
     this.value.spec['resourceQuota'] = this.value.spec.resourceQuota || { limit: {} };
 
     this.quotasFromSpec();
+    this.$emit('validationChanged', this.isValid());
 
     /**
      * Register watcher using the imperative API to reduce churn when initialing
@@ -57,20 +59,33 @@ export default {
         const { projectLimit, nsLimit } = this.specFromQuotas();
 
         this.$emit('input', { projectLimit, nsLimit });
-
-        const hasMissingExtendedIdentifier = this.resourceQuotas.some(
-          (quota) => quota.resourceType === TYPES.EXTENDED && !quota.resourceIdentifier
-        );
-
-        this.$emit('validationChanged', !hasMissingExtendedIdentifier);
+        this.$emit('validationChanged', this.isValid());
       },
       { deep: true }
     );
   },
 
-  computed: { ...QUOTA_COMPUTED },
+  computed: {
+    ...QUOTA_COMPUTED,
+
+    isView() {
+      return this.mode === _VIEW;
+    },
+  },
 
   methods: {
+    isValid() {
+      if (this.isView) {
+        return true;
+      }
+
+      return !this.resourceQuotas.some(
+        (quota) => (quota.resourceType === TYPES.EXTENDED && isEmptyLimit(quota.resourceIdentifier)) ||
+          isEmptyLimit(quota.projectLimit) ||
+          isEmptyLimit(quota.namespaceDefaultLimit)
+      );
+    },
+
     addResource() {
       this.resourceQuotas.push({
         id:                    uniqueId(),
@@ -163,46 +178,50 @@ export default {
     <div
       role="row"
       class="headers mb-10"
+      :class="{ 'headers-view': isView }"
     >
       <div
         role="columnheader"
         class="mr-10"
       >
-        <label>
-          {{ t('resourceQuota.headers.resourceType') }}
-          <span
-            class="required mr-5"
-            aria-hidden="true"
-          >*</span>
-        </label>
+        <label>{{ t('resourceQuota.headers.resourceType') }}<span
+          v-if="!isView"
+          class="required ml-5"
+          aria-hidden="true"
+        >*</span></label>
       </div>
       <div
         role="columnheader"
         class="mr-20"
       >
-        <label>
-          {{ t('resourceQuota.headers.resourceIdentifier') }}
-          <span
-            class="required mr-5"
-            aria-hidden="true"
-          >*</span>
-          <i
-            v-clean-tooltip="t('resourceQuota.resourceIdentifier.tooltip')"
-            class="icon icon-info"
-          />
-        </label>
+        <label>{{ t('resourceQuota.headers.resourceIdentifier') }}<span
+          v-if="!isView"
+          class="required ml-5"
+          aria-hidden="true"
+        >*</span><i
+          v-clean-tooltip="t('resourceQuota.resourceIdentifier.tooltip')"
+          class="icon icon-info ml-5"
+        /></label>
       </div>
       <div
         role="columnheader"
         class="mr-20"
       >
-        <label>{{ t('resourceQuota.headers.projectLimit') }}</label>
+        <label>{{ t('resourceQuota.headers.projectLimit') }}<span
+          v-if="!isView"
+          class="required ml-5"
+          aria-hidden="true"
+        >*</span></label>
       </div>
       <div
         role="columnheader"
         class="mr-10"
       >
-        <label>{{ t('resourceQuota.headers.namespaceDefaultLimit') }}</label>
+        <label>{{ t('resourceQuota.headers.namespaceDefaultLimit') }}<span
+          v-if="!isView"
+          class="required ml-5"
+          aria-hidden="true"
+        >*</span></label>
       </div>
     </div>
     <template
@@ -221,7 +240,10 @@ export default {
         @remove="removeResource"
       />
     </template>
-    <div class="project-quotas-footer">
+    <div
+      v-if="!isView"
+      class="project-quotas-footer"
+    >
       <rc-button
         variant="tertiary"
         data-testid="btn-add-resource"
@@ -239,8 +261,13 @@ export default {
     justify-content: space-evenly;
     align-items: center;
     border-bottom: 1px solid var(--border);
-    height: 30px;
+    min-height: 30px;
+    padding-bottom: 5px;
     width: calc(100% - 75px);
+
+    &.headers-view {
+        width: 100%;
+    }
 
     div {
         width: 100%;

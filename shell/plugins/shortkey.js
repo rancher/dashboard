@@ -3,8 +3,6 @@
 // At the time of writing this the released plugin was emitting debug console messages and
 // there was a PR open for about 1 year to address this https://github.com/rodrigopv/vue3-shortkey/pull/1
 // If another library becomes available I think we should use it instead
-import 'element-matches';
-import 'custom-event-polyfill';
 
 const ShortKey = {};
 const mapFunctions = {};

@@ -1,4 +1,5 @@
 import { configTypeForProvider, configTypeName, providerIcon, providerKey } from '@shell/models/management.cattle.io.authconfig';
+import { SLO_AUTH_PROVIDERS } from '@shell/store/auth';
 import { LOCAL_AUTH_ID, UNSUPPORTED_AUTH_IDS } from '@shell/utils/auth';
 import { clone } from '@shell/utils/object';
 import { sortBy } from '@shell/utils/sort';
@@ -162,16 +163,18 @@ export const clearRememberedProviderId = (): void => {
 };
 
 /**
- * The provider the page should open on: the one the visitor asked to be
- * remembered, or the first on offer when there is no usable saved choice.
+ * The provider the page should open on: the one named in the sign-in URL, else
+ * the one the visitor asked to be remembered, else the first on offer.
  */
 export const resolveInitialProvider = (
   options: AuthProviderOption[],
-  rememberedId: string | null
+  rememberedId: string | null,
+  requestedId?: string | null
 ): AuthProviderOption | undefined => {
+  const requested = requestedId ? options.find((option) => option.id === requestedId) : undefined;
   const remembered = rememberedId ? options.find((option) => option.id === rememberedId) : undefined;
 
-  return remembered || options[0];
+  return requested || remembered || options[0];
 };
 
 /**
@@ -216,12 +219,28 @@ export const providerOfConfig = (getters: Record<string, any>, configName: strin
 };
 
 /**
+ * The enabled provider that a principal logged in through, when that provider
+ * supports Single Logout. Another provider's Single Logout settings never apply
+ * to the session, so `undefined` is returned for every other principal.
+ */
+export const sloAuthProviderOfPrincipal = <T extends AuthProviderDriver>(authProviders: T[], principalId?: string | null): T | undefined => {
+  if (!principalId) {
+    return undefined;
+  }
+
+  const configName = configNameOfPrincipal(principalId);
+  const provider = authProviders.find((authProvider) => authProvider?.id === configName);
+
+  return provider && SLO_AUTH_PROVIDERS.includes(configTypeForProvider(provider.type)) ? provider : undefined;
+};
+
+/**
  * Fields a cloned config does not take from its source: its identity, whether and
  * to whom it is enabled, and anything secret.
  */
 const UNCLONED_FIELDS = [
   'id', 'name', 'type', 'baseType', 'links', 'actions', 'created', 'createdTS', 'creatorId', 'uuid', 'annotations', 'labels', 'status',
-  'ownerReferences', 'removed', 'enabled', 'accessMode', 'allowedPrincipalIds',
+  'ownerReferences', 'removed', 'enabled', 'accessMode', 'allowedPrincipalIds', 'logoutAllSupported',
 ];
 
 const SECRET_FIELDS = ['clientSecret', 'privateKey', 'applicationSecret', 'oauthCredential', 'serviceAccountCredential', 'serviceAccountPassword', 'spKey'];

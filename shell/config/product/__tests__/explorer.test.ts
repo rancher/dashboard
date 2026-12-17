@@ -1,6 +1,16 @@
 import { init } from '@shell/config/product/explorer';
 import { NODE as NODE_COL } from '@shell/config/table-headers';
-import { POD } from '@shell/config/types';
+import { mount, RouterLinkStub } from '@vue/test-utils';
+import Link from '@shell/components/formatter/Link.vue';
+import { CRD, FLEET, HELM, POD } from '@shell/config/types';
+import { get } from '@shell/utils/object';
+import { fieldValue, stringifyValue } from '@shell/utils/table-views/fields';
+import type { TableViewRow } from '@shell/types/table-views';
+
+interface CrdRow extends TableViewRow {
+  resourceType: string;
+  resourceLink: { text: string, to: { name: string, params: Record<string, string> } };
+}
 
 describe('product: explorer', () => {
   const initExplorer = () => {
@@ -11,59 +21,100 @@ describe('product: explorer', () => {
     return commit;
   };
 
-  // Headers are committed as { type, headers } and pagination headers as { type, paginationHeaders }
-  const committedHeaders = (commit: jest.Mock, mutation: string, key: string) => commit.mock.calls
-    .filter(([name]) => name === `type-map/${ mutation }`)
-    .map(([, value]) => ({ type: value.type, headers: value[key] }));
+  const nodeColumn = (commit: jest.Mock, mutation: string) => commit.mock.calls
+    .find(([name, value]) => name === `type-map/${ mutation }` && value.type === POD)?.[1][mutation]
+    .find((header: any) => header.name === NODE_COL.name);
 
-  const nodeColumn = (commit: jest.Mock, mutation: string, key: string) => committedHeaders(commit, mutation, key)
-    .find(({ type }) => type === POD)?.headers.find((header: any) => header.name === NODE_COL.name);
+  const crdResourceColumn = (commit: jest.Mock, mutation: string) => commit.mock.calls
+    .find(([name, value]) => name === `type-map/${ mutation }` && value.type === CRD)?.[1][mutation]
+    .find((header: any) => header.name === 'crd-cr');
+
+  it.each([
+    ['list', 'headers'],
+    ['paginated list', 'paginationHeaders'],
+  ])('should show the node in the pods %s as a link, like the node column of other lists', (_, mutation) => {
+    const commit = initExplorer();
+    const {
+      name, labelKey, sort, formatter, formatterOpts, skipSelect
+    } = nodeColumn(commit, mutation);
+
+    expect({
+      name, labelKey, sort, formatter, formatterOpts, skipSelect
+    }).toStrictEqual({
+      name: NODE_COL.name, labelKey: NODE_COL.labelKey, sort: NODE_COL.sort, formatter: 'LinkName', formatterOpts: NODE_COL.formatterOpts, skipSelect: undefined
+    });
+  });
+
+  it.each([
+    FLEET.GIT_REPO,
+    FLEET.HELM_OP,
+    HELM.PROJECTHELMCHART,
+  ])('should hide the default masthead of the %s list, which renders its own', (type) => {
+    const commit = initExplorer();
+    const options = commit.mock.calls
+      .filter(([name, value]) => name === 'type-map/configureType' && value.match === type)
+      .map(([, value]) => value);
+
+    expect(options).toStrictEqual([{
+      showListMasthead: false, match: type, product: 'explorer'
+    }]);
+  });
 
   describe.each([
-    ['list', 'headers', 'headers'],
-    ['paginated list', 'paginationHeaders', 'paginationHeaders'],
-  ])('pods %s', (_, mutation, key) => {
-    it('should show the node with a popover', () => {
+    ['list', 'headers'],
+    ['paginated list', 'paginationHeaders'],
+  ])('custom resource definitions %s', (_, mutation) => {
+    it('should sort the resource column by group then singular name', () => {
       const commit = initExplorer();
 
-      expect(nodeColumn(commit, mutation, key).formatter).toStrictEqual('LinkNamePopover');
+      expect(crdResourceColumn(commit, mutation).sort).toStrictEqual(['spec.group', 'spec.names.singular']);
     });
 
-    it('should not select the row when the popover is clicked', () => {
+    it('should search the resource column by group and singular name', () => {
       const commit = initExplorer();
 
-      expect(nodeColumn(commit, mutation, key).skipSelect).toStrictEqual(true);
+      expect(crdResourceColumn(commit, mutation).search).toStrictEqual(['spec.group', 'spec.names.singular']);
     });
 
-    it('should keep the label, sort and link of the node column of other lists', () => {
+    const row: CrdRow = {
+      resourceType: 'auditlog.cattle.io.auditpolicy',
+      resourceLink: {
+        text: 'auditlog.cattle.io.auditpolicy (3)',
+        to:   {
+          name:   'c-cluster-product-resource',
+          params: {
+            cluster: 'local', product: 'explorer', resource: 'auditlog.cattle.io.auditpolicy'
+          }
+        }
+      }
+    };
+
+    const mountResourceCell = (header: any) => mount(Link, {
+      props: {
+        row, value: get(row, header.value), ...header.formatterOpts
+      },
+      global: { stubs: { 'router-link': RouterLinkStub } }
+    });
+
+    it('should group the resource column by resource type, without the count', () => {
       const commit = initExplorer();
-      const {
-        name, labelKey, sort, formatterOpts
-      } = nodeColumn(commit, mutation, key);
+      const header = crdResourceColumn(commit, mutation);
 
-      expect({
-        name, labelKey, sort, formatterOpts
-      }).toStrictEqual({
-        name: NODE_COL.name, labelKey: NODE_COL.labelKey, sort: NODE_COL.sort, formatterOpts: NODE_COL.formatterOpts
-      });
+      expect(stringifyValue(fieldValue(row, {
+        id: header.name, label: 'Resource', isLabel: false, header
+      }))).toStrictEqual('auditlog.cattle.io.auditpolicy');
     });
-  });
 
-  it('should not show a popover in the lists of other resources', () => {
-    const commit = initExplorer();
-    const others = [
-      ...committedHeaders(commit, 'headers', 'headers'),
-      ...committedHeaders(commit, 'paginationHeaders', 'paginationHeaders'),
-    ].filter(({ type }) => type !== POD);
-    const withPopover = others.filter(({ headers }) => headers.some((header: any) => header?.formatter === 'LinkNamePopover'));
+    it('should show the resource type and its count in the resource column', () => {
+      const wrapper = mountResourceCell(crdResourceColumn(initExplorer(), mutation));
 
-    expect(others.length).toBeGreaterThan(0);
-    expect(withPopover).toStrictEqual([]);
-  });
+      expect(wrapper.text()).toStrictEqual('auditlog.cattle.io.auditpolicy (3)');
+    });
 
-  it('should not change the shared node column', () => {
-    initExplorer();
+    it('should link the resource column to the list of its custom resources', () => {
+      const wrapper = mountResourceCell(crdResourceColumn(initExplorer(), mutation));
 
-    expect([(NODE_COL as any).formatter, (NODE_COL as any).skipSelect]).toStrictEqual(['LinkName', undefined]);
+      expect(wrapper.findComponent(RouterLinkStub).props().to).toStrictEqual(row.resourceLink.to);
+    });
   });
 });

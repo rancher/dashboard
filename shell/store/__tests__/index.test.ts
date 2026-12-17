@@ -1,4 +1,6 @@
 import { actions, getters, mutations } from '../index';
+import { HELM } from '@shell/config/types';
+import paginationUtils from '@shell/utils/pagination-utils';
 
 describe('mutations', () => {
   describe('updateNamespaces', () => {
@@ -206,6 +208,137 @@ describe('actions', () => {
 
       expect(ctx.state.allWorkspaces).toStrictEqual(workspaces);
       expect(ctx.state.workspace).toBe('fleet-default');
+    });
+  });
+
+  describe('loadCluster', () => {
+    const failure = (status: number) => () => Promise.reject(Object.assign(new Error('Failed'), { status }));
+
+    beforeEach(() => {
+      jest.spyOn(paginationUtils, 'isEnabled').mockReturnValue(false);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    const load = async(hasSchema: boolean, find: () => Promise<unknown>) => {
+      const commit = jest.fn();
+      const dispatch = jest.fn((action: string) => {
+        if (action === 'management/find') {
+          return Promise.resolve({ isReady: true });
+        }
+
+        return action === 'cluster/find' ? find() : Promise.resolve([]);
+      });
+      const storeGetters = {
+        'cluster/schemaFor':    (type: string) => (hasSchema && type === HELM.PROJECTHELMCHART ? {} : undefined),
+        'management/schemaFor': () => undefined,
+        'prefs/get':            () => ({}),
+      };
+
+      await actions.loadCluster({
+        state: { managementReady: true }, commit, dispatch, getters: storeGetters, rootGetters: {}
+      }, {
+        id: 'c-abc', product: 'monitoring', oldProduct: undefined, oldPkg: undefined, newPkg: undefined, targetRoute: undefined
+      });
+
+      return commit;
+    };
+
+    it.each([
+      [false, 'the config map exists', () => Promise.resolve({})],
+      [false, 'find returns nothing', () => Promise.resolve(undefined)],
+      [false, 'the config map request is forbidden', failure(403)],
+      [false, 'the config map request fails', failure(500)],
+      [true, 'the config map is not found', failure(404)],
+    ])('should set federatorMissing to %p when %s', async(federatorMissing, _label, find) => {
+      const commit = await load(true, find);
+
+      expect(commit).toHaveBeenCalledWith('federatorMissing', federatorMissing);
+    });
+
+    it('should not look for the config map without the project helm chart schema', async() => {
+      const find = jest.fn();
+      const commit = await load(false, find);
+
+      expect(find).not.toHaveBeenCalled();
+      expect(commit).toHaveBeenCalledWith('federatorMissing', false);
+    });
+
+    it('should set federatorMissing before the cluster is ready, as that builds the side nav', async() => {
+      const commit = await load(true, failure(404));
+      const names = commit.mock.calls.map(([name]) => name);
+
+      expect(commit).toHaveBeenCalledWith('federatorMissing', true);
+      expect(commit).toHaveBeenCalledWith('clusterReady', true);
+      expect(names.indexOf('federatorMissing')).toBeLessThan(names.indexOf('clusterReady'));
+    });
+
+    it('loads the cluster into the management store when find returned an uncached model', async() => {
+      const cluster = { id: 'c-abc', isReady: true };
+      const commit = jest.fn();
+      const dispatch = jest.fn((action: string) => {
+        if (action === 'management/find') {
+          return Promise.resolve(cluster);
+        }
+
+        return Promise.resolve();
+      });
+      const storeGetters = {
+        'cluster/schemaFor':    () => undefined,
+        'management/schemaFor': () => undefined,
+        'management/byId':      () => undefined,
+        'prefs/get':            () => ({}),
+      };
+
+      await actions.loadCluster({
+        state: { managementReady: true }, commit, dispatch, getters: storeGetters, rootGetters: {}
+      }, {
+        id: 'c-abc', product: 'explorer', oldProduct: undefined, oldPkg: undefined, newPkg: undefined, targetRoute: undefined
+      });
+
+      expect(dispatch).toHaveBeenCalledWith('management/load', { data: cluster, invalidatePageCache: false });
+    });
+
+    it('does not reload the cluster when it is already in the management store', async() => {
+      const cluster = { id: 'c-abc', isReady: true };
+      const commit = jest.fn();
+      const dispatch = jest.fn((action: string) => {
+        if (action === 'management/find') {
+          return Promise.resolve(cluster);
+        }
+
+        return Promise.resolve();
+      });
+      const storeGetters = {
+        'cluster/schemaFor':    () => undefined,
+        'management/schemaFor': () => undefined,
+        'management/byId':      () => cluster,
+        'prefs/get':            () => ({}),
+      };
+
+      await actions.loadCluster({
+        state: { managementReady: true }, commit, dispatch, getters: storeGetters, rootGetters: {}
+      }, {
+        id: 'c-abc', product: 'explorer', oldProduct: undefined, oldPkg: undefined, newPkg: undefined, targetRoute: undefined
+      });
+
+      expect(dispatch).not.toHaveBeenCalledWith('management/load', expect.anything());
+    });
+  });
+
+  describe('onLogout', () => {
+    it('clears the page saved before login', async() => {
+      const store = {
+        dispatch: jest.fn().mockResolvedValue(undefined),
+        commit:   jest.fn(),
+        state:    { $router: { currentRoute: { value: { name: 'index', query: {} } }, replace: jest.fn() } },
+      };
+
+      await actions.onLogout.call({ $extension: { getPlugins: () => ({}) } }, store);
+
+      expect(store.commit).toHaveBeenCalledWith('prefs/setAuthRedirect', null);
     });
   });
 });
