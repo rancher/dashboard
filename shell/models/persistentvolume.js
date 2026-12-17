@@ -83,6 +83,9 @@ export default class PV extends SteveModel {
    *
    * The claim's name and namespace are known from spec.claimRef, so this filters server-side by
    * name (SSP) when available, falling back to a direct lookup otherwise.
+   *
+   * @returns the claim spec.claimRef identifies, matched on its uid where there is one, or null
+   * when the volume has no claim or the claim found is a different object of the same name.
    */
   async fetchPersistentVolumeClaim() {
     const claimRef = this.spec?.claimRef;
