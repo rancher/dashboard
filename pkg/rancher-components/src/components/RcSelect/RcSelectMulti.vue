@@ -6,7 +6,7 @@
  * listbox pattern.
  *
  * Tokens that don't fit on one line collapse into a "+N more" button unless
- * `wrap` lets the field grow.
+ * `wrap` lets the field grow, up to three lines of tokens that then scroll.
  *
  * Attributes other than `class` and `style` go to the combobox element.
  *
@@ -265,6 +265,17 @@ const measure = () => {
 
 const hiddenTokens = computed(() => tokens.value.slice(visibleCount.value));
 
+// With `wrap`, tokens past three lines scroll. A new token goes at the end,
+// so scroll to it to show what was just checked.
+const tokenList = ref<HTMLElement | null>(null);
+
+watch(() => tokens.value.length, async(length, before) => {
+  if (props.wrap && length > before) {
+    await nextTick();
+    tokenList.value?.scrollTo({ top: tokenList.value.scrollHeight });
+  }
+});
+
 watch(hiddenTokens, (hidden) => {
   if (!hidden.length && moreOpen.value) {
     closeMore({ refocus: true });
@@ -338,9 +349,13 @@ defineExpose<RcSelectExpose>({
           ref="line"
           class="rc-select-multi-line"
         >
+          <!-- Handles clicks on tokens, and with `wrap` on the gaps of the scrolling list -->
           <ul
             v-if="tokens.length"
+            ref="tokenList"
             class="rc-select-multi-tokens"
+            @mousedown="onTokenMousedown"
+            @click="onTokenClick($event, disabled, toggle)"
           >
             <li
               v-for="(token, index) in tokens"
@@ -351,8 +366,6 @@ defineExpose<RcSelectExpose>({
                 'rc-select-multi-token-hidden': index >= visibleCount,
                 'rc-select-multi-token-shrink': visibleCount === 1,
               }"
-              @mousedown="onTokenMousedown"
-              @click="onTokenClick($event, disabled, toggle)"
             >
               <!-- The close button is not a Tab stop: keyboard users uncheck the value in the list -->
               <rc-tag
@@ -445,16 +458,19 @@ defineExpose<RcSelectExpose>({
 <style lang="scss" scoped>
 // Multiple choice select (Figma Rancher-DS 1819:6883)
 .rc-select-multi {
+  --rc-select-multi-token-height: 24px;
   --rc-select-multi-token-padding-x: 8px;
   --rc-select-multi-token-font-size: 14px;
   --rc-select-multi-line-padding-x: 4px;
 
   &.rc-field-small {
+    --rc-select-multi-token-height: 16px;
     --rc-select-multi-token-padding-x: 4px;
     --rc-select-multi-token-font-size: 12px;
   }
 
   &.rc-field-large {
+    --rc-select-multi-token-height: 32px;
     --rc-select-multi-token-padding-x: 12px;
     --rc-select-multi-token-font-size: 16px;
   }
@@ -493,6 +509,19 @@ defineExpose<RcSelectExpose>({
 
   .rc-select-multi-wrap &, &.rc-select-multi-tokens-view {
     flex-wrap: wrap;
+  }
+
+  // At most three lines of tokens, then the rest scroll, so a long selection
+  // doesn't push the form down (design). Takes the pointer to scroll.
+  .rc-select-multi-wrap .rc-select-multi-line & {
+    max-height: calc(3 * var(--rc-select-multi-token-height) + 2 * 3px);
+    overflow-y: auto;
+    pointer-events: auto;
+    cursor: pointer;
+
+    .rc-field-disabled & {
+      cursor: not-allowed;
+    }
   }
 
   &.rc-select-multi-tokens-view {

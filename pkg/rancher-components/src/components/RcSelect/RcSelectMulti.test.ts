@@ -576,6 +576,41 @@ describe('component: RcSelectMulti', () => {
     });
   });
 
+  describe('wrap', () => {
+    it('opens the list when a gap between tokens is clicked', async() => {
+      mountSelect({ modelValue: ['apple', 'cherry'], wrap: true });
+
+      await wrapper.find('.rc-select-multi-tokens').trigger('click');
+      await flushPromises();
+
+      expect([combobox().attributes('aria-expanded'), document.activeElement]).toStrictEqual(['true', combobox().element]);
+    });
+
+    it('scrolls to the token of a newly checked option', async() => {
+      mountSelect({ modelValue: ['apple'], wrap: true });
+      const scrollTo = jest.fn();
+
+      wrapper.find('.rc-select-multi-tokens').element.scrollTo = scrollTo;
+      await openList();
+      await options()[3].trigger('click');
+      await flushPromises();
+
+      expect(scrollTo).toHaveBeenCalledWith({ top: expect.any(Number) });
+    });
+
+    it('does not scroll when an option is unchecked', async() => {
+      mountSelect({ modelValue: ['apple', 'cherry'], wrap: true });
+      const scrollTo = jest.fn();
+
+      wrapper.find('.rc-select-multi-tokens').element.scrollTo = scrollTo;
+      await openList();
+      await options()[3].trigger('click');
+      await flushPromises();
+
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
   describe('reset', () => {
     it('shows no Reset link while the value holds the reset values in any order', () => {
       mountSelect({ modelValue: ['cherry', 'apple'], resetValue: ['apple', 'cherry'] });

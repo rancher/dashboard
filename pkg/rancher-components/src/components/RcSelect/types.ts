@@ -158,9 +158,9 @@ export type RcSelectMultiProps = Omit<RcFieldProps, 'resettable'> & RcSelectPagi
    */
   resetValue?: RcSelectOptionValue[];
   /**
-   * Wraps selected values onto multiple lines, growing the field. Otherwise,
-   * the field stays on one line and a "+N more" button lists overflowing
-   * values.
+   * Wraps selected values onto up to three lines, growing the field; more
+   * values scroll. Otherwise, the field stays on one line and a "+N more"
+   * button lists overflowing values.
    */
   wrap?: boolean;
 };

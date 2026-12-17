@@ -21,7 +21,7 @@ Options can be grouped under headings, and loaded a page at a time with `has-mor
 
 By default, the field keeps one line. Tokens that do not fit are counted by "+N more", which opens a popover below it listing those values, each with a remove button. Use this layout where height is limited.
 
-Set `wrap` to let tokens wrap onto more lines and the field grow:
+Set `wrap` to let tokens wrap onto more lines and the field grow, up to three lines of tokens. Past that the tokens scroll, and checking an option scrolls to its new token:
 
 <Canvas of={RcSelectMultiStories.Wrap} />
 
