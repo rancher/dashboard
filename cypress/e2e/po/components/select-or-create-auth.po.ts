@@ -52,27 +52,34 @@ export default class SelectOrCreateAuthPo extends ComponentPo {
   }
 
   createBasicAuth(username = 'auth-test-user', password = 'auth-test-password') {
-    this.authSelect().toggle();
+    this.openAuthSelect();
     this.authSelect().clickOptionWithLabel('Create an HTTP Basic Auth Secret');
     this.setBasicAuthSecret(username, password);
   }
 
   createSSHAuth(privateKey: string, publicKey: string, knownHosts?: string) {
-    this.authSelect().toggle();
+    this.openAuthSelect();
     this.authSelect().clickOptionWithLabel('Create an SSH Key Secret');
     this.setSSHSecret(privateKey, publicKey, knownHosts);
   }
 
   createRKEAuth(username = 'auth-test-user', password = 'auth-test-password') {
-    this.authSelect().toggle();
+    this.openAuthSelect();
     this.authSelect().clickOptionWithLabel('Create an RKE Auth Config Secret');
     this.authSelect().self().scrollIntoView();
     this.setBasicAuthSecret(username, password);
   }
 
   createGitHubAppAuth(appId = 'auth-test-app-id', installationId = 'auth-test-installation-id', privateKey = 'auth-test-private-key') {
-    this.authSelect().toggle();
+    this.openAuthSelect();
     this.authSelect().clickOptionWithLabel('Create a GitHub App Auth Secret');
     this.setGitHubAppSecret(appId, installationId, privateKey);
+  }
+
+  private openAuthSelect() {
+    // Exists first, so the spinner check cannot pass before the select has rendered
+    this.authSelect().checkExists();
+    this.loading().should('not.exist');
+    this.authSelect().toggle();
   }
 }
