@@ -3,6 +3,7 @@ import flushPromises from 'flush-promises';
 import FleetClusterTargets from '@shell/components/fleet/FleetClusterTargets/index.vue';
 import { _CREATE, _EDIT } from '@shell/config/query-params';
 import { Selector } from '@shell/types/fleet';
+import { FLEET } from '@shell/config/types';
 
 const mockedStore = () => {
   return {
@@ -2105,6 +2106,17 @@ describe('component: FleetClusterTargets', () => {
       await flushPromises();
 
       expect(wrapper.vm.selectedClusters).toStrictEqual(['c-m-abc123']);
+    });
+  });
+
+  describe('fetch', () => {
+    it('should load the BundleNamespaceMappings that targetClusters resolves mapped workspaces from', async() => {
+      const dispatch = jest.fn().mockResolvedValue([]);
+      const $store = { getters: { 'management/schemaFor': () => ({}) }, dispatch };
+
+      await (FleetClusterTargets as any).fetch.call({ $store });
+
+      expect(dispatch).toHaveBeenCalledWith('management/findAll', { type: FLEET.BUNDLE_NAMESPACE_MAPPING, opt: undefined });
     });
   });
 });
