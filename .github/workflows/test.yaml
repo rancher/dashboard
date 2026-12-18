@@ -532,44 +532,35 @@ jobs:
   # Aggregate required status check, on pull requests and in the merge queue
   # alike. Do not rename it without updating branch protection.
   #
-  # Required-check split. Branch protection should require, alongside this gate:
+  # Required checks. Branch protection requires only the three aggregate
+  # gates: ci-gate, plugins-gate and docs-gate (see valid-pr.yaml).
+  # Every job that should block a merge must therefore be listed in `needs`
+  # below; a job missing from it runs but never blocks.
   #
-  #     lint   type-check   unit-test   i18n
+  # Why aggregate. The required list lives in this file instead of the ruleset,
+  # so adding, removing or renaming a job is a reviewed change here rather than
+  # a settings change that can drift. It also copes with `e2e-test`: a skipped
+  # matrix job reports a single unexpanded check rather than its per-leg
+  # contexts, so requiring the legs directly would leave them pending in every
+  # merge group until the status-check timeout.
   #
-  # Those four run on every event, so they are never `skipped` and nothing stops
-  # them being required checks in their own right. Requiring them directly is
-  # what makes the merge queue fail fast, because GitHub ejects a pull request
-  # the moment a *required* check fails — and a check that reports in three
-  # minutes ejects in three minutes.
-  #
-  # Routed through this gate instead, that same failure surfaces nothing until
-  # the slowest dependency finishes: `if: always()` plus `needs` means the gate
-  # cannot report while any dependency is still running, so a lint break holds a
-  # queue slot and burns runners on results that can no longer change the
-  # outcome. Measured on a merge group carrying a deliberate lint break: `lint`
-  # concluded `failure` at 22:14:23, `unit-test` finished at 22:31:45, and the
-  # gate did not report until 22:31:55 — seventeen and a half minutes of queue
-  # slot spent on an outcome already decided.
-  #
-  # The aggregation is only load-bearing for the other nine. Those are
-  # legitimately `skipped` on merge_group, and `skipped` does not satisfy a
-  # required check, so requiring them individually would stall every merge group
-  # until the status-check timeout. Aggregate what skips; require what never
-  # does.
-  #
-  # The cost of requiring the four directly is four more job ids tracked in repo
-  # settings rather than in this file. Rename one without updating the ruleset
-  # and its required check never reports, which stalls the queue until the
-  # timeout — the same failure this gate exists to prevent, relocated.
+  # Possible follow-up, not part of this change: also require lint, type-check,
+  # unit-test and i18n directly. They run on every event, and the queue ejects
+  # the moment a *required* check fails, so a direct requirement fails fast.
+  # Through this gate alone a failure surfaces nothing until the slowest
+  # dependency finishes: measured on a merge group carrying a deliberate lint
+  # break, `lint` concluded `failure` at 22:14:23, `unit-test` finished at
+  # 22:31:45, and the gate did not report until 22:31:55. The cost is four more
+  # job ids tracked in repo settings; rename one without updating the ruleset
+  # and its required check never reports, which stalls the queue.
   #
   # Keep it side-effect free. `auto-retry.yaml` re-runs failed jobs, and because
   # this job also concludes `failure` it is itself re-run — after the jobs it
   # depends on, since `gh run rerun --failed` respects the `needs` graph.
   #
   # `if: always()` is load-bearing. Without it the gate is skipped whenever a
-  # dependency fails, and `skipped` is not a success for branch protection or for
-  # the merge queue — the queue would wait out the status-check timeout and then
-  # eject the pull request.
+  # dependency fails, and GitHub counts a skipped check as successful, even a
+  # required one, so the pull request could merge with a failing dependency.
   # ---------------------------------------------------------------------------
   ci-gate:
     name: ci-gate
@@ -578,10 +569,7 @@ jobs:
     needs:
       # Always-on. These four are the merge-queue check set: cheap, deterministic,
       # and free of secrets (merge-group runs are trusted, unlike fork PR runs).
-      # They are also required checks in their own right — see the header. Listing
-      # them here too is deliberate belt and braces: it keeps the gate's summary
-      # complete, and it keeps them covered if one is ever dropped from the
-      # ruleset by mistake.
+      # This gate is what makes them blocking — see the header.
       - lint
       - type-check
       - unit-test

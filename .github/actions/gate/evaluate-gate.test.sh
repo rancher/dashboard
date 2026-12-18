@@ -4,7 +4,7 @@
 #
 # The gate is the repository's only required status check, so a bug that makes
 # it pass unconditionally silently removes all branch protection, and a bug that
-# makes it hang on `skipped` stalls the merge queue for everyone.
+# makes it fail on an allowed `skipped` ejects every pull request from the queue.
 
 set -uo pipefail
 
@@ -70,8 +70,8 @@ expect 'merge_group: lint regression blocks' 1 \
 expect 'pull_request: e2e failure blocks' 1 \
   "{\"lint\":$(r success),\"e2e-test\":$(r failure)}" "$ALL_SKIPPABLE"
 
-# A skipped job is not a success for a required check. If a job that must run on
-# every event is skipped, that is a misconfiguration, not a pass.
+# GitHub would count a skipped job as a success; the gate must not. If a job that
+# must run on every event is skipped, that is a misconfiguration, not a pass.
 expect 'non-skippable job skipped blocks' 1 \
   "{\"lint\":$(r skipped)}" "$ALL_SKIPPABLE"
 

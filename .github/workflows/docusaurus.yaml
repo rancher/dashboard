@@ -74,9 +74,8 @@ jobs:
   # Every dependency here is PR-only, so unlike ci-gate there is nothing to
   # promote to a required check in its own right and no fail-fast to recover.
   # The corollary is that this gate verifies nothing inside a merge queue: on
-  # merge_group `build` skips and the gate reports green unconditionally. It
-  # exists so the required check reports rather than stalls. Docs build breakage
-  # is caught on the pull request or not at all.
+  # merge_group `build` skips and the gate reports green unconditionally. Docs
+  # build breakage is caught on the pull request or not at all.
   docs-gate:
     name: docs-gate
     if: always()

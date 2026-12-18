@@ -12,10 +12,10 @@
 # GitHub evaluates required status checks twice under a merge queue:
 #    1: on the pull request to enter
 #    2: on the merge group to merge
-# Using the same context names, and a `skipped` job is not a success for a
-# required check. Aggregating the expensive PR-only jobs behind one
-# always-running job is what allows the merge queue to run a reduced check set
-# without stalling.
+# Using the same context names. GitHub counts a skipped check as successful, so
+# the gate does not: a `skipped` result passes only for a job listed in
+# SKIPPABLE. That lets the expensive PR-only jobs skip in the merge queue while
+# a job that must always run cannot pass by being skipped.
 
 set -uo pipefail
 

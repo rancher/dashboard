@@ -6,24 +6,20 @@ description: >-
 
   Background: GitHub evaluates required status checks twice under a merge queue —
   once on the pull request to enter the queue, and again on the merge group to
-  merge — using the same context names. A `skipped` job does NOT count as success
-  for a required check, so expensive PR-only jobs cannot simply be skipped on
-  `merge_group` if they are individually required. Aggregating them behind one
-  always-running job is what lets the merge queue run a reduced check set.
+  merge — using the same context names. One always-running gate per workflow
+  keeps the required list in the repository instead of the ruleset, and lets
+  PR-only jobs skip on `merge_group` without each needing its own entry.
 
-  The calling job must set `if: always()`, otherwise the gate is itself skipped
-  when a dependency fails and the queue stalls waiting for a status that never
-  arrives.
+  The calling job must set `if: always()`. GitHub counts a skipped check as
+  successful, even a required one, so a gate skipped because a dependency
+  failed would let the pull request merge.
 
-  Aggregate only what actually skips. `if: always()` plus `needs` means this job
-  cannot report until its slowest dependency finishes, so every job routed
-  through the gate loses fail-fast: the merge queue ejects a pull request when a
-  *required* check fails, and while the gate is the only required check there is
-  nothing to fail on until the whole set has drained. A dependency that runs on
-  every event is never `skipped`, so it can be a required check on its own —
-  require it directly and let the queue eject on it in minutes. Reserve the gate
-  for dependencies that are conditionally skipped, where individual requirement
-  would stall the merge group until the status-check timeout.
+  Fail-fast cost. `if: always()` plus `needs` means this job cannot report until
+  its slowest dependency finishes, and the merge queue ejects a pull request only
+  when a *required* check fails. While the gate is the only required check, a
+  fast failure is not acted on until the whole set has drained. Requiring a
+  dependency that runs on every event directly, in addition to the gate, lets the
+  queue eject on it in minutes.
 
 inputs:
   needs:
