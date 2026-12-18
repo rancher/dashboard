@@ -109,7 +109,7 @@ expect 'skippable matches whole words only' 1 \
 
 # Short job id against a long list entry: the direction that actually broke.
 # `grep -w i18n` matches inside `check-i18n` because `-` is not a word
-# constituent, which silently excused a skipped `i18n` — one of the four
+# constituent, which silently excused a skipped `i18n` — one of the
 # always-on merge-queue checks — under the real ci-gate config.
 expect 'skippable does not excuse a job that is a suffix of an entry' 1 \
   "{\"i18n\":$(r skipped)}" 'check-i18n check-i18n-links'
