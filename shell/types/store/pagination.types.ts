@@ -476,8 +476,8 @@ export type NamespaceClassificationFilter = typeof NAMESPACE_CLASSIFICATION_FILT
  *
  * Add it to {@link PaginationArgs} `projectsOrNamespaces`.
  *
- * Only works when the Resources API's `supportsNamespaceClassification()` resolves true (Rancher v2.16.2 and later). Earlier versions
- * ignore it
+ * Only works when the Resources API's `supportsNamespaceClassification()` resolves true (Rancher APIs from v2.16.2). Rancher APIs before
+ * v2.16.2 ignore it
  */
 export class PaginationParamSystemNamespaces extends PaginationParam {
   constructor(value: NamespaceClassificationFilter) {
@@ -501,7 +501,8 @@ export class PaginationParamSystemNamespaces extends PaginationParam {
  *
  * Add it to {@link PaginationArgs} `projectsOrNamespaces`.
  *
- * Only works when the Resources API's `supportsNamespaceClassification()` resolves true (Rancher v2.16.2 and later).
+ * Only works when the Resources API's `supportsNamespaceClassification()` resolves true (Rancher APIs from v2.16.2). Rancher APIs before
+ * v2.16.2 ignore it
  */
 export class PaginationParamObscureNamespaces extends PaginationParam {
   constructor(value: NamespaceClassificationFilter) {

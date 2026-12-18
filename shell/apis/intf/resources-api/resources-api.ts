@@ -177,7 +177,7 @@ export interface ResourcesApi {
    * - Obscure namespaces are the system namespaces Rancher creates to manage clusters, projects and users, for example `p-x7k2m`.
    *   See {@link PaginationParamObscureNamespaces}.
    *
-   * When true those params can be added to the pagination `projectsOrNamespaces`. When false (Rancher before v2.16.2) Rancher
+   * When true those params can be added to the pagination `projectsOrNamespaces`. When false (Rancher APIs before v2.16.2) Rancher
    * ignores them and returns resources from every namespace.
    *
    * Rancher is checked once and the answer is reused
