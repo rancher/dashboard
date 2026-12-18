@@ -1,0 +1,56 @@
+name: 'Aggregate gate'
+description: >-
+  Evaluate the results of a job's `needs` and fail unless every dependency is
+  acceptable. Used by the aggregator jobs that are this repository's required
+  status checks: ci-gate, plugins-gate and docs-gate.
+
+  Background: GitHub evaluates required status checks twice under a merge queue —
+  once on the pull request to enter the queue, and again on the merge group to
+  merge — using the same context names. One always-running gate per workflow
+  keeps the required list in the repository instead of the ruleset, and lets
+  PR-only jobs skip on `merge_group` without each needing its own entry.
+
+  The calling job must set `if: always()`. GitHub counts a skipped check as
+  successful, even a required one, so a gate skipped because a dependency
+  failed would let the pull request merge.
+
+  Fail-fast cost. `if: always()` plus `needs` means this job cannot report until
+  its slowest dependency finishes, and the merge queue ejects a pull request only
+  when a *required* check fails. While the gate is the only required check, a
+  fast failure is not acted on until the whole set has drained. Requiring a
+  dependency that runs on every event directly, in addition to the gate, lets the
+  queue eject on it in minutes.
+
+inputs:
+  needs:
+    # Keep this description free of expression syntax. GitHub evaluates
+    # expressions throughout action metadata, descriptions included, and `needs`
+    # is not a valid context inside a composite action — wrapping toJSON(needs)
+    # in expression braces here makes the action fail to load before any step
+    # runs, taking every gate that uses it down with it.
+    description: 'The calling job''s `needs` context, passed by the caller as toJSON(needs).'
+    required: true
+  skippable:
+    description: >-
+      Space-separated job ids allowed to report `skipped` (because they are
+      PR-only, or gated behind a `ci/skip-*` label). A `failure` from one of
+      these is still fatal.
+    required: false
+    default: ''
+  soft:
+    description: >-
+      Space-separated job ids whose failure warns instead of blocking. Escape
+      hatch for promoting a check to required before it is trusted.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Evaluate dependency results
+      shell: bash
+      env:
+        NEEDS: ${{ inputs.needs }}
+        SKIPPABLE: ${{ inputs.skippable }}
+        SOFT: ${{ inputs.soft }}
+      run: ${{ github.action_path }}/evaluate-gate.sh
