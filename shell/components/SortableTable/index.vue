@@ -530,6 +530,15 @@ export default {
       this.debouncedPaginationChanged();
     },
 
+    /** Back to the first page: the old namespaces' page three may not exist in the new ones */
+    namespaceFilters(neu, old) {
+      if (!this.externalPaginationEnabled || JSON.stringify(neu || []) === JSON.stringify(old || [])) {
+        return;
+      }
+
+      this.setPage(1);
+    },
+
     eventualSearchQuery: debounce(function(q) {
       this.searchQuery = q;
 
@@ -659,6 +668,7 @@ export default {
   computed: {
     ...mapGetters({ isTooManyItemsToAutoUpdate: 'resource-fetch/isTooManyItemsToAutoUpdate' }),
     ...mapGetters({ isManualRefreshLoading: 'resource-fetch/manualRefreshIsLoading' }),
+    ...mapGetters(['namespaceFilters']),
     namespaces() {
       return this.$store.getters['activeNamespaceCache'];
     },

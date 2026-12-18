@@ -366,12 +366,13 @@ export default {
       }
     },
 
+    // New ns filters start from the first page, the table resets its own page to match
     'requestFilters.filters'() {
-      this.paginationChanged(this.paginationFromList);
+      this.paginationChanged(this.paginationFromList && { ...this.paginationFromList, page: 1 });
     },
 
     'requestFilters.projectsOrNamespaces'() {
-      this.paginationChanged(this.paginationFromList);
+      this.paginationChanged(this.paginationFromList && { ...this.paginationFromList, page: 1 });
     },
 
     // Clear filter, or Back, changes the states or name without opening the list again
