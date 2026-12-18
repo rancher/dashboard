@@ -287,6 +287,36 @@ describe('watch: namespaceFilters', () => {
   });
 });
 
+describe.each(['requestFilters.filters', 'requestFilters.projectsOrNamespaces'])('watch: %s', (key) => {
+  const watcher = paginationMixin.watch[key as 'requestFilters.filters'];
+  const listEvent = {
+    page: 3, perPage: 50, filter: { searchQuery: 'abc', searchFields: ['metadata.name'] }, sort: ['metadata.name'], descending: true
+  };
+  const run = (paginationFromList: typeof listEvent | null) => {
+    const paginationChanged = jest.fn();
+
+    watcher.call({ paginationChanged, paginationFromList });
+
+    return paginationChanged;
+  };
+
+  it('should ask for the list again from page 1, keeping the other fields of the last event', () => {
+    expect(run(listEvent)).toHaveBeenCalledWith({ ...listEvent, page: 1 });
+  });
+
+  it('should not make a request when there is no last event', () => {
+    const debouncedSetPagination = jest.fn();
+
+    watcher.call({
+      paginationChanged:  paginationMixin.methods.paginationChanged,
+      paginationFromList: null,
+      debouncedSetPagination,
+    });
+
+    expect(debouncedSetPagination).not.toHaveBeenCalled();
+  });
+});
+
 describe.each(['stateFilter', 'nameFilter'])('watch: %s', (key) => {
   const watcher = paginationMixin.watch[`$route.query.${ key }` as '$route.query.stateFilter'];
   const run = (tableViews: boolean) => {

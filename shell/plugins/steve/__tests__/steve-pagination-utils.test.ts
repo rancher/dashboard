@@ -424,6 +424,26 @@ describe('class StevePaginationUtils', () => {
         expect(result).toStrictEqual({ projectsOrNamespaces: [], filters: [] });
       });
 
+      it('should return the IN / NOTIN filters and no classification params if not supported', () => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection:                       [],
+          isAllNamespaces:                 true,
+          isLocalCluster:                  false,
+          showReservedRancherNamespaces:   false,
+          productHidesSystemNamespaces:    true,
+          supportsNamespaceClassification: false,
+        });
+
+        expect(classificationParams(result.projectsOrNamespaces)).toStrictEqual([]);
+        expect(result.filters).toHaveLength(1);
+        expect(result.filters[0].fields[0]).toMatchObject({
+          field:    'metadata.namespace',
+          equality: PaginationFilterEquality.NOT_IN,
+          value:    'obscure,system'
+        });
+      });
+
       it.each([
         [NAMESPACE_FILTER_ALL_USER],
         [NAMESPACE_FILTER_ALL_SYSTEM],

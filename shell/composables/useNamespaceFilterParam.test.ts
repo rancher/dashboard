@@ -71,6 +71,7 @@ describe('composable: useNamespaceFilterParam', () => {
     jest.clearAllMocks();
     setupGetters();
     paginationUtils.namespaceClassificationSupport = false;
+    jest.mocked(paginationUtils.isNamespaceClassificationSupported).mockResolvedValue(false);
   });
 
   it('should build the params from the namespace filter state', () => {
