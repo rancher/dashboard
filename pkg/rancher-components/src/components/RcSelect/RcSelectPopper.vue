@@ -68,26 +68,41 @@ watch(() => props.shown, (shown) => {
 });
 
 // floating-vue repositions on scroll and window resize, but not when the anchor
-// changes size, such as a multiple select gaining a line of tokens
+// moves or changes size in the layout, such as a multiple select gaining a line
+// of tokens or content above the field growing. Check the anchor each frame while shown.
 const dropdown = ref<{ onResize:() => void } | null>(null);
-let anchorObserver: ResizeObserver | undefined;
+let trackFrame: number | undefined;
+
+const stopTracking = () => {
+  if (trackFrame !== undefined) {
+    cancelAnimationFrame(trackFrame);
+    trackFrame = undefined;
+  }
+};
+
+const trackAnchor = (anchor: Element, last?: DOMRect) => {
+  const rect = anchor.getBoundingClientRect();
+
+  if (last && (rect.x !== last.x || rect.y !== last.y || rect.width !== last.width || rect.height !== last.height)) {
+    dropdown.value?.onResize();
+  }
+
+  trackFrame = requestAnimationFrame(() => trackAnchor(anchor, rect));
+};
 
 watch(() => props.shown, (shown) => {
-  anchorObserver?.disconnect();
-  anchorObserver = undefined;
+  stopTracking();
 
   const anchor = props.referenceNode();
 
-  // jsdom has no ResizeObserver
-  if (shown && anchor && typeof ResizeObserver !== 'undefined') {
-    anchorObserver = new ResizeObserver(() => dropdown.value?.onResize());
-    anchorObserver.observe(anchor);
+  if (shown && anchor) {
+    trackAnchor(anchor);
   }
 }, { immediate: true });
 
 onBeforeUnmount(() => {
   clearTimeout(hiddenTimer);
-  anchorObserver?.disconnect();
+  stopTracking();
 });
 </script>
 
