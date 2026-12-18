@@ -158,6 +158,20 @@ describe('class: PV', () => {
 
         await expect(pv.fetchPersistentVolumeClaim()).resolves.toBeNull();
       });
+
+      it('returns null when pagination is enabled and no claim is found', async() => {
+        const dispatch = jest.fn().mockResolvedValue({ data: [] });
+        const pv = buildPv(dispatch, true, claimRef);
+
+        await expect(pv.fetchPersistentVolumeClaim()).resolves.toBeNull();
+      });
+
+      it('returns null when pagination is disabled and the claim lookup fails', async() => {
+        const dispatch = jest.fn().mockRejectedValue(new Error('not found'));
+        const pv = buildPv(dispatch, false, claimRef);
+
+        await expect(pv.fetchPersistentVolumeClaim()).resolves.toBeNull();
+      });
     });
   });
 });
