@@ -18,6 +18,10 @@ import 'floating-vue/dist/style.css';
 // i18n
 import i18n from '@shell/plugins/i18n';
 
+// Docs pages with no stories never run the withThemeByClassName decorator below. Without a theme class the body
+// matches both `BODY, .theme-light` and `BODY, .theme-dark` in shell's theme styles and ends up dark
+document.body.classList.add('theme-light');
+
 setup((vueApp) => {
   vueApp.use(store);
   vueApp.use(i18n, { store });

@@ -9,8 +9,7 @@
   },
   "dependencies": {
     "remark-gfm": "^4.0.0",
-    "vue": "^3.5.10",
-    "vue-router": "4.6.4"
+    "vue": "^3.5.10"
   },
   "devDependencies": {
     "@storybook/addon-docs": "11.0.3",
@@ -26,6 +25,7 @@
     "ts-loader": "9.6.2",
     "typescript": "5.9.3",
     "vue-loader": "17.4.2",
+    "vue-router": "4.6.4",
     "vue-tsc": "^2.1.6",
     "webpack": "5.113.0"
   },
