@@ -20,15 +20,16 @@ on:
         type: environment
         required: true
 
-# Only `pull_request` runs may be cancelled.
-#   - A cancelled `merge_group` run reports `cancelled`, which the merge queue reads
-#     as a failure and ejects the pull request.
-#   - A cancelled `push` run loses the post-merge master signal, which is the only
-#     e2e coverage of merged code.
-# `github.event_name` is part of the key so a PR run and a push run for the same ref
-# can never cancel one another.
+# Only `pull_request` runs share a group, so only a superseded PR run is cancelled.
+#
+# Every other event is keyed on `github.run_id`, which gives each run a group of its
+# own. `cancel-in-progress: false` alone is not enough: a group holds at most one
+# pending run, and a newer pending run cancels the one already waiting. Sharing a
+# group would therefore drop queued `push` runs on master (the only e2e coverage of
+# merged code) and queued `merge_group` runs (reported `cancelled`, which ejects the
+# pull request from the queue).
 concurrency:
-  group: tests-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: tests-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
