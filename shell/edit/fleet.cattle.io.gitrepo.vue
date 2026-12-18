@@ -145,6 +145,20 @@ export default {
       return this.value.spec.repo?.toLowerCase().includes('https://github.com');
     },
 
+    gitAuthTypes() {
+      const repo = (this.value.spec.repo || '').trim().toLowerCase();
+
+      if (FleetUtils.HTTP_REGEX.test(repo)) {
+        return [AUTH_TYPE._BASIC, AUTH_TYPE._GITHUB_APP];
+      }
+
+      if (/^ssh:\/\//.test(repo) || /^([^\s/@]+@)?[^\s/:@]+:(?!\/\/)/.test(repo)) {
+        return [AUTH_TYPE._SSH];
+      }
+
+      return null;
+    },
+
     isBasicAuthSelected() {
       return this.tempCachedValues.clientSecretName?.selected === AUTH_TYPE._BASIC;
     },
@@ -667,6 +681,7 @@ export default {
         :register-before-hook="registerBeforeHook"
         :is-github-dot-com-repository="isGithubDotComRepository"
         :is-basic-auth-selected="isBasicAuthSelected"
+        :git-auth-types="gitAuthTypes"
         @update:tls-mode="updateTlsMode"
         @update:ca-bundle="caBundle = $event"
         @update:auth="updateAuth($event.value, $event.key)"
@@ -763,6 +778,7 @@ export default {
             :show-polling-interval-warning="showPollingIntervalWarning"
             :specify-option="_SPECIFY"
             :register-before-hook="registerBeforeHook"
+            :git-auth-types="gitAuthTypes"
             @update:tls-mode="updateTlsMode"
             @update:ca-bundle="caBundle = $event"
             @update:auth="updateAuth($event.value, $event.key)"

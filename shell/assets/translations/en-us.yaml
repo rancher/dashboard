@@ -3603,6 +3603,7 @@ fleet:
       title: Authentication
       label: Authentication
       git: Git Authentication
+      gitUrlMismatch: 'The selected Git Authentication does not match the Repository URL. An SSH URL needs an SSH key, and an HTTP(S) URL needs HTTP Basic Auth or a GitHub App.'
       helm: Helm Authentication
       githubdotcomPasswordBanner: 'GitHub no longer supports password authentication for repositories. Please enter a personal access token with the required permissions instead of your GitHub password.'
     caBundle:

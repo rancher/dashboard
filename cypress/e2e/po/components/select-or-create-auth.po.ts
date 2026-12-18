@@ -8,6 +8,10 @@ export default class SelectOrCreateAuthPo extends ComponentPo {
     return new LabeledSelectPo(`${ this.selector } [data-testid="auth-secret-select"]`, this.self());
   }
 
+  mismatchWarning() {
+    return this.self().find('[data-testid="auth-secret-mismatch-warning"]');
+  }
+
   loading() {
     return this.self().get(`${ this.selector } i.icon-spinner`);
   }
