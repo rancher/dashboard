@@ -481,6 +481,8 @@ defineExpose<RcSelectExpose>({
   --rc-select-multi-token-padding-x: 8px;
   --rc-select-multi-token-font-size: 14px;
   --rc-select-multi-line-padding-x: 4px;
+  // The chevron sits as far from the tokens (or their scrollbar) as from the border
+  --rc-select-end-padding-start: var(--rc-field-padding-x);
 
   &.rc-field-small {
     --rc-select-multi-token-height: 16px;

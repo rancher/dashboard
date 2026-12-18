@@ -600,7 +600,7 @@ defineExpose<RcSelectBaseExpose>({
   align-self: stretch;
   align-items: center;
   margin: 0 calc(-1 * var(--rc-field-padding-x)) 0 calc(-1 * var(--rc-field-gap));
-  padding: 0 var(--rc-field-padding-x) 0 var(--rc-field-gap);
+  padding: 0 var(--rc-field-padding-x) 0 var(--rc-select-end-padding-start, var(--rc-field-gap));
   gap: var(--rc-select-end-gap);
   cursor: pointer;
 
