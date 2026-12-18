@@ -32,7 +32,7 @@ const _VERIFY = 'verify';
 const _SKIP = 'skip';
 const _SPECIFY = 'specify';
 
-const SECRET_KEYS = ['clientSecretName', 'helmSecretName', 'ociRegistrySecret'];
+const SECRET_KEYS = ['clientSecretName', 'helmSecretName', 'helmSecretNameForPaths', 'ociRegistrySecret'];
 
 export default {
   name: 'CruGitRepo',
@@ -317,10 +317,14 @@ export default {
         last[key] = spec[key];
       }
 
-      if (spec.helmSecretName) {
-        if (spec.helmSecretName === original.helmSecretName && !spec.helmRepoURLRegex) {
+      if (spec.helmSecretName || spec.helmSecretNameForPaths) {
+        const helmSecretRestored = (!!spec.helmSecretName && spec.helmSecretName === original.helmSecretName) ||
+          (!!spec.helmSecretNameForPaths && spec.helmSecretNameForPaths === original.helmSecretNameForPaths);
+
+        if (helmSecretRestored && !spec.helmRepoURLRegex) {
           spec.helmRepoURLRegex = original.helmRepoURLRegex;
         }
+        this.displayHelmRepoUrlRegex = true;
       } else if (!this.tempCachedValues.helmSecretName) {
         this.toggleHelmRepoURLRegex(false);
       }
@@ -394,7 +398,9 @@ export default {
       this.value.spec.targets = value;
     },
 
-    toggleHelmRepoURLRegex(active) {
+    toggleHelmRepoURLRegex(helmAuthSelected) {
+      const active = helmAuthSelected || !!this.value.spec?.helmSecretNameForPaths;
+
       this.displayHelmRepoUrlRegex = active;
 
       if (!active) {
