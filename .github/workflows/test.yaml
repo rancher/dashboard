@@ -134,6 +134,9 @@ jobs:
       github.event_name != 'merge_group' &&
       !contains(github.event.pull_request.labels.*.name, 'ci/skip-e2e')
     needs: e2e-ui-build
+    # The @explorer2 shards are not required checks today, so a failure there is
+    # reported on the leg but kept out of `needs.e2e-test.result` and `ci-gate`.
+    continue-on-error: ${{ contains(matrix.features, '@explorer2') }}
     strategy:
       fail-fast: false
       matrix:
@@ -584,7 +587,8 @@ jobs:
       - unit-test
       - i18n
       # PR-only. Legitimately `skipped` on merge_group, and skippable on PRs via
-      # the ci/skip-e2e label.
+      # the ci/skip-e2e label. `e2e-test` excludes its @explorer2 legs through
+      # `continue-on-error` on that job.
       - check-licenses
       - extract-e2e-runtime-rancher-version
       - e2e-ui-build
