@@ -309,6 +309,7 @@ export const VIRTUAL_TYPES: {
     PROJECT_NAMESPACES: string;
     NAMESPACES: string;
     PROJECT_SECRETS: string;
+    FLEET_SECRETS: string;
     JWT_AUTHENTICATION: string;
 };
 export const HCI: {

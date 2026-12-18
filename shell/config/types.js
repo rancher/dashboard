@@ -386,6 +386,7 @@ export const VIRTUAL_TYPES = {
   PROJECT_NAMESPACES: 'projects-namespaces',
   NAMESPACES:         'namespaces',
   PROJECT_SECRETS:    'projectsecret',
+  FLEET_SECRETS:      'fleetsecret',
   JWT_AUTHENTICATION: 'jwt.authentication'
 };
 

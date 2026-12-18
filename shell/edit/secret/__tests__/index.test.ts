@@ -3,6 +3,8 @@ import { createStore } from 'vuex';
 import CruSecret from '@shell/edit/secret/index.vue';
 import GenericSecretData from '@shell/edit/secret/generic.vue';
 import { _CREATE, _EDIT } from '@shell/config/query-params';
+import { FLEET as FLEET_LABELS } from '@shell/config/labels-annotations';
+import { VIRTUAL_TYPES } from '@shell/config/types';
 import { SECRET_TYPES as TYPES } from '@shell/config/secret';
 
 const createWrapper = (value: any, mode = _EDIT): VueWrapper<any> => {
@@ -90,6 +92,79 @@ describe('component: CruSecret', () => {
       (CruSecret as any).computed.nameRules.call({ isCloud, getRules });
 
       expect(getRules).toHaveBeenCalledWith(path);
+    });
+  });
+
+  describe('in Fleet > Secrets', () => {
+    const createFleetWrapper = (value: any, mode = _CREATE): VueWrapper<any> => {
+      const store = createStore({ getters: { 'i18n/t': () => (key: string) => key } });
+
+      return shallowMount(CruSecret, {
+        props: {
+          value: {
+            metadata: { name: 'my-secret', namespace: 'default' },
+            data:     {},
+            ...value
+          },
+          mode,
+          realMode: mode,
+        },
+        global: {
+          plugins: [store],
+          mocks:   {
+            $store: {
+              getters: {
+                'i18n/t':                (key: string) => key,
+                'prefs/get':             () => true,
+                currentCluster:          { id: 'local' },
+                currentStore:            () => 'management',
+                workspace:               'fleet-default',
+                'type-map/optionsFor':   () => ({}),
+                'i18n/withFallback':     (key: string, args: any, fallback: string) => fallback,
+                'type-map/importDetail': () => undefined,
+              },
+              state:    { allWorkspaces: [], allNamespaces: [] },
+              dispatch: jest.fn(),
+            },
+            $route: {
+              name: 'test-route', params: { resource: VIRTUAL_TYPES.FLEET_SECRETS }, query: {}
+            },
+            $router:     { applyQuery: jest.fn() },
+            $fetchState: { pending: false },
+          },
+          stubs: {
+            CruResource: {
+              name: 'CruResource', template: '<div><slot /></div>', props: ['canYaml']
+            },
+            Tabbed: { template: '<div><slot /></div>' },
+            Tab:    { template: '<div><slot /></div>' },
+          },
+        },
+      });
+    };
+
+    it('should create in the workspace, with the label the App Bundle forms set', () => {
+      const wrapper = createFleetWrapper({});
+
+      expect(wrapper.vm.value.metadata.namespace).toBe('fleet-default');
+      expect(wrapper.vm.value.metadata.labels).toStrictEqual({ [FLEET_LABELS.MANAGED]: 'true' });
+    });
+
+    it('should offer the kinds of credentials Fleet uses', () => {
+      const wrapper = createFleetWrapper({});
+
+      expect(wrapper.vm.secretSubTypes.map((subtype: { id: string }) => subtype.id)).toStrictEqual([
+        TYPES.BASIC, TYPES.SSH, 'fleet-github-app', TYPES.DOCKER_JSON, TYPES.OPAQUE
+      ]);
+    });
+
+    it('should make a GitHub App an Opaque secret with the keys Fleet reads', () => {
+      const wrapper = createFleetWrapper({});
+
+      wrapper.vm.selectType('fleet-github-app');
+
+      expect(wrapper.vm.value._type).toBe(TYPES.OPAQUE);
+      expect(Object.keys(wrapper.vm.value.data)).toStrictEqual(['github_app_id', 'github_app_installation_id', 'github_app_private_key']);
     });
   });
 });

@@ -8,6 +8,7 @@ import {
   REGISTRATION_NOTIFICATION_ID
 } from '../config/constants';
 import { SECRET } from '@shell/config/types';
+import { FilterArgs, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
 import { dateTimeFormat } from '@shell/utils/time';
 import { useI18n } from '@shell/composables/useI18n';
 
@@ -402,11 +403,27 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
   };
 
   /**
+   * The secrets of the registration namespace, read without storing them: loading them into the store would replace
+   * a page of secrets a list is showing (Fleet > Secrets, Project Secrets)
+   */
+  const findRegistrationSecrets = async(): Promise<PartialSecret[]> => {
+    const result = await store.dispatch('management/findPage', {
+      type: SECRET,
+      opt:  {
+        transient:  true,
+        pagination: new FilterArgs({ projectsOrNamespaces: [new PaginationParamProjectOrNamespace({ projectOrNamespace: [REGISTRATION_NAMESPACE] })] }),
+      }
+    }).catch(() => undefined);
+
+    return result?.data || [];
+  };
+
+  /**
    * Get offline request secret matching the hash and name prefix
    * @param hash current registration hash
    */
   const findOfflineRequest = async(hash: string | null): Promise<PartialSecret | null> => {
-    const secrets: PartialSecret[] = await store.dispatch('management/findAll', { type: SECRET, opt: { namespaced: REGISTRATION_NAMESPACE } }).catch(() => []) || [];
+    const secrets = await findRegistrationSecrets();
     const request = secrets.find((secret) => secret.metadata?.namespace === REGISTRATION_NAMESPACE &&
       secret.metadata?.name.startsWith(REGISTRATION_REQUEST_PREFIX)) ?? null;
 
@@ -474,8 +491,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
    * Get unique secret code with hardcoded namespace and name
    */
   const getSecret = async(): Promise<PartialSecret | null> => {
-    const result = await store.dispatch('management/findAll', { type: SECRET, opt: { namespaced: REGISTRATION_NAMESPACE } }).catch(() => []) || [];
-    const secrets: PartialSecret[] = Array.isArray(result) ? result : [];
+    const secrets = await findRegistrationSecrets();
 
     return secrets.find((secret) => secret.metadata?.namespace === REGISTRATION_NAMESPACE &&
       secret.metadata?.name === REGISTRATION_SECRET) ?? null;

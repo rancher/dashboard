@@ -5,7 +5,9 @@ import { mapGetters } from 'vuex';
 import { ResourceListComponentName } from '../components/ResourceList/resource-list.config';
 import paginationUtils from '@shell/utils/pagination-utils';
 import debounce from 'lodash/debounce';
-import { PaginationParamFilter, PaginationFilterField, PaginationFilterEquality, PaginationArgs } from '@shell/types/store/pagination.types';
+import {
+  PaginationParamFilter, PaginationFilterField, PaginationFilterEquality, PaginationArgs, PaginationParamProjectOrNamespace
+} from '@shell/types/store/pagination.types';
 import stevePaginationUtils from '@shell/plugins/steve/steve-pagination-utils';
 import { STEVE_WATCH_MODE } from '@shell/types/store/subscribe.types';
 import { isConfigurableTablesEnabled } from '@shell/utils/table-views/feature';
@@ -187,9 +189,21 @@ export default {
     },
 
     /**
+     * With a workspace switcher (Fleet) the workspace is the namespace, as for lists that aren't paginated
+     */
+    paginationWorkspace() {
+      return this.currentProduct?.showWorkspaceSwitcher ? this.$store.getters['workspace'] : undefined;
+    },
+
+    /**
      * Does the user need to update the filter to supply valid options?
      */
     paginationNsFilterRequired() {
+      // The header's namespace filter isn't shown with a workspace switcher, so there's nothing to update
+      if (this.currentProduct?.showWorkspaceSwitcher) {
+        return false;
+      }
+
       return this.canPaginate && !this.__validPaginationNsFilter;
     },
 
@@ -347,6 +361,19 @@ export default {
 
         this.requestFilters.filters = filters;
         this.requestFilters.projectsOrNamespaces = projectsOrNamespaces;
+      }
+    },
+
+    // With a workspace switcher the header has no namespace filter, so the watcher above never sets one
+    paginationWorkspace: {
+      immediate: true,
+      handler(neu) {
+        if (!this.canPaginate || !this.isNamespaced || !this.currentProduct?.showWorkspaceSwitcher || this.isResourceList) {
+          return;
+        }
+
+        this.requestFilters.filters = [];
+        this.requestFilters.projectsOrNamespaces = neu ? [new PaginationParamProjectOrNamespace({ projectOrNamespace: [neu] })] : [];
       }
     },
 
