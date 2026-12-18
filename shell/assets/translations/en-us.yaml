@@ -5453,6 +5453,12 @@ namespace:
   selectNamespace: Select Namespace
   createNamespace: Create a new Namespace
   selectOrCreate: Select or Create a Namespace
+  select:
+    inFilter: In current filter
+    other: Other namespaces
+    showOther: '{count, plural, one {Show # other namespace} other {Show # other namespaces}}'
+    hideOther: Hide other namespaces
+    otherShown: '{count, plural, one {# other namespace shown} other {# other namespaces shown}}'
   snapshots:
     label: Snapshots
     totalSnapshotSize: Total Snapshot Size

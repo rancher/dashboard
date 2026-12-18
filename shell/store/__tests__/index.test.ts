@@ -139,6 +139,89 @@ describe('getters', () => {
       expect(result).toStrictEqual(expectation);
     });
   });
+
+  describe('productNamespaces', () => {
+    const makeState = (overrides: Record<string, unknown> = {}) => ({
+      allNamespaces:           [{ id: 'a' }, { id: 'b' }],
+      prefs:                   { data: { 'all-namespaces': false } },
+      namespaceFilters:        [] as string[],
+      workspace:               'my-workspace',
+      activeNamespaceCache:    { cached: true },
+      activeNamespaceCacheKey: 'cached-key',
+      ...overrides
+    });
+    const makeGetters = (overrides: Record<string, unknown> = {}) => ({
+      currentProduct: { inStore: 'whatever' },
+      currentCluster: { id: 'my-cluster' },
+      'whatever/all': () => [],
+      ...overrides
+    });
+
+    it('returns every namespace whatever the namespace filter holds', () => {
+      const state = makeState({ namespaceFilters: ['ns://a'] });
+
+      const result = getters.productNamespaces(state, makeGetters())();
+
+      expect(result).toStrictEqual({ a: true, b: true });
+    });
+
+    it.each([
+      ['leaves out obscure namespaces when the all-namespaces pref is off', false, { a: true }],
+      ['includes obscure namespaces when the all-namespaces pref is on', true, { a: true, obscure: true }],
+    ])('%s', (_label, allNamespacesPref, expected) => {
+      const state = makeState({
+        allNamespaces: [{ id: 'a' }, { id: 'obscure', isObscure: true }],
+        prefs:         { data: { 'all-namespaces': allNamespacesPref } }
+      });
+
+      const result = getters.productNamespaces(state, makeGetters())();
+
+      expect(result).toStrictEqual(expected);
+    });
+
+    it.each([
+      ['leaves out system namespaces when the product hides system resources', true, { a: true }],
+      ['includes system namespaces when the product shows system resources', false, { a: true, sys: true }],
+    ])('%s', (_label, hideSystemResources, expected) => {
+      const state = makeState({ allNamespaces: [{ id: 'a' }, { id: 'sys', isSystem: true }] });
+
+      const result = getters.productNamespaces(state, makeGetters({ currentProduct: { inStore: 'whatever', hideSystemResources } }))();
+
+      expect(result).toStrictEqual(expected);
+    });
+
+    it('returns only the workspace when the product has a workspace switcher', () => {
+      const result = getters.productNamespaces(makeState(), makeGetters({ currentProduct: { inStore: 'whatever', showWorkspaceSwitcher: true } }))();
+
+      expect(result).toStrictEqual({ 'my-workspace': true });
+    });
+
+    it.each([
+      ['no product', { currentProduct: undefined }],
+      ['no current cluster', { currentCluster: undefined }],
+      ['no inStore', { currentProduct: {} }],
+    ])('returns an empty object with %s', (_label, overrides) => {
+      const result = getters.productNamespaces(makeState(), makeGetters(overrides))();
+
+      expect(result).toStrictEqual({});
+    });
+
+    it('does not change the active namespace cache', () => {
+      const state = makeState({ namespaceFilters: ['ns://a'] });
+
+      getters.productNamespaces(state, makeGetters())();
+
+      expect({ cache: state.activeNamespaceCache, key: state.activeNamespaceCacheKey }).toStrictEqual({ cache: { cached: true }, key: 'cached-key' });
+    });
+
+    it('does not change what namespaces returns for the filter', () => {
+      const state = makeState({ namespaceFilters: ['ns://a'] });
+
+      const result = getters.namespaces(state, makeGetters({ isAllNamespaces: false }))();
+
+      expect(result).toStrictEqual({ a: true });
+    });
+  });
 });
 
 describe('actions', () => {

@@ -15,6 +15,7 @@ import type { Validator } from '@shell/utils/validators/formRules/index';
 defineOptions({ name: 'LabeledSelectWithCreate' });
 
 type FocusableInput = { focus: () => void };
+type OpenableSelect = { forceOpen: () => void, focusSearch: () => void, highlightOption: (value: string) => void };
 
 interface Props {
   value?: string | null;
@@ -64,7 +65,7 @@ const props = withDefaults(defineProps<Props>(), {
   required:          false,
 });
 
-const emit = defineEmits<{(e: 'update:value', value: string): void, (e: 'creating'): void, (e: 'cancel'): void}>();
+const emit = defineEmits<{(e: 'update:value', value: string): void, (e: 'creating'): void, (e: 'cancel'): void, (e: 'search', value: string): void, (e: 'open'): void}>();
 
 const store = useStore();
 const { t } = useI18n(store);
@@ -72,6 +73,22 @@ const { t } = useI18n(store);
 const creating = ref(false);
 const newValue = ref('');
 const inputRef = ref<FocusableInput | null>(null);
+const selectRef = ref<OpenableSelect | null>(null);
+
+defineExpose({
+  /**
+   * Open the dropdown, e.g. again after picking an option that closed it
+   */
+  forceOpen:       () => selectRef.value?.forceOpen(),
+  /**
+   * Move keyboard focus to the dropdown's search input
+   */
+  focusSearch:     () => selectRef.value?.focusSearch(),
+  /**
+   * Move the keyboard pointer to the option with this value
+   */
+  highlightOption: (value: string) => selectRef.value?.highlightOption(value),
+});
 
 const createLabelText = computed(() => props.createLabel || t('generic.createNew'));
 
@@ -147,7 +164,7 @@ function onSelectChange(val: string) {
         >
           <i
             v-clean-tooltip="t('generic.cancel')"
-            class="icon icon-close align-value"
+            class="icon icon-close"
           />
         </button>
       </template>
@@ -156,6 +173,7 @@ function onSelectChange(val: string) {
     <!-- Select mode -->
     <LabeledSelect
       v-else
+      ref="selectRef"
       :name="name"
       :value="value ?? undefined"
       :label="labelKey ? t(labelKey) : label"
@@ -172,6 +190,8 @@ function onSelectChange(val: string) {
       :searchable="true"
       @selecting="onSelecting"
       @update:value="onSelectChange"
+      @search="(search: string) => emit('search', search)"
+      @on-open="emit('open')"
     />
   </div>
 </template>
@@ -181,7 +201,9 @@ button {
   all: unset;
   display: flex;
   align-items: center;
-  align-self: flex-end;
+  // Centre on the typed text, below the space the input keeps for its label
+  align-self: stretch;
+  padding-top: $input-padding-lg;
   cursor: pointer;
 }
 
