@@ -1,5 +1,18 @@
-# Vue 3 + TypeScript + Vite
+# Rancher Storybook
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Component documentation for the Rancher Dashboard, built with Storybook and webpack.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+- Run locally: `yarn storybook` from the repository root, then open http://localhost:6006
+- Build: `yarn build-storybook` from the repository root
+
+## Webpack framework
+
+Storybook 9 removed its Vue 3 webpack framework (`@storybook/vue3-webpack5`) in favour of Vite. To keep building with
+webpack, like the dashboard itself, `.storybook/vue3-webpack5/preset.mjs` recreates it from the webpack builder and the
+Vue 3 renderer. `.storybook/main.ts` points `framework` at that folder.
+
+## MCP server
+
+`@storybook/addon-mcp` serves the component and docs tools to AI agents at http://localhost:6006/mcp while
+`yarn storybook` is running. Its test tools are not available, as they need `@storybook/addon-vitest`, which only works
+with Vite.

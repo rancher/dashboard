@@ -58,7 +58,7 @@ export default class LabeledSelectPo extends ComponentPo {
    */
   getOptionsAsStrings(): Cypress.Chainable<string[]> {
     return this.getOptions().then((options) => {
-      return options.toArray().map((option) => option.textContent.trim());
+      return options.toArray().map((option: HTMLElement) => option.textContent.trim());
     });
   }
 
@@ -140,7 +140,9 @@ export default class LabeledSelectPo extends ComponentPo {
    * Click on the page outside the select and its list (the select closes on a click outside it)
    */
   clickOutside(): Cypress.Chainable {
-    return cy.get('body').trigger('pointerdown').trigger('click');
+    // On `document`, which Cypress dispatches to directly. An element is hit at its centre, which may be another control
+    // (e.g. the header's namespace filter), and `body` is 0px high so fails the visibility check
+    return cy.document().trigger('pointerdown').trigger('click');
   }
 
   /**
@@ -149,7 +151,7 @@ export default class LabeledSelectPo extends ComponentPo {
   topVisibleOption(): Cypress.Chainable<{ text: string, offset: number }> {
     return this.dropdownList().then(($list) => {
       const listTop = $list[0].getBoundingClientRect().top;
-      const option = $list.find('.vs__dropdown-option').toArray().find((o) => o.getBoundingClientRect().bottom > listTop);
+      const option = $list.find('.vs__dropdown-option').toArray().find((o: HTMLElement) => o.getBoundingClientRect().bottom > listTop);
 
       return {
         text:   option?.textContent?.trim() || '',

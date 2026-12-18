@@ -18,6 +18,11 @@ import 'floating-vue/dist/style.css';
 // i18n
 import i18n from '@shell/plugins/i18n';
 
+// Backstop for the first load only: docs pages with no stories never run the withThemeByClassName decorator below,
+// and an unclassed body matches both `BODY, .theme-light` and `BODY, .theme-dark` in shell's theme styles, ending up dark.
+// The decorator replaces this class once any story renders, so story-less pages must not rely on the body theme class
+document.body.classList.add('theme-light');
+
 setup((vueApp) => {
   vueApp.use(store);
   vueApp.use(i18n, { store });
@@ -48,22 +53,6 @@ const preview: Preview = {
       matchers: {
         color: /(background|color)$/i,
         date: /Date$/i,
-      },
-    },
-    options: {
-      storySort: (a, b) => {
-        const order = ['Welcome', 'Foundation', 'Form', 'Components', 'Examples'];
-        const rank = (title) => {
-          const index = order.indexOf(title.split('/')[0]);
-
-          return index === -1 ? order.length : index;
-        };
-
-        if (a.title === b.title) {
-          return 0;
-        }
-
-        return rank(a.title) - rank(b.title) || a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
       },
     },
     docs: {

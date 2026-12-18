@@ -1,4 +1,4 @@
-import { Meta } from "@storybook/addon-docs";
+import { Meta } from "@storybook/addon-docs/blocks";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COLOR_TOKENS } from '@components/design-system/colors';
 import computedColors from './color-primitives-computed.json';
@@ -429,6 +429,10 @@ export const Primitives = () => {
 
 .ds-card, .ds-dialog {
   color: var(--color-gray-806);
+}
+
+.ds-card code, .ds-dialog code {
+  background: var(--color-gray-25);
 }
 
 .ds-card {
