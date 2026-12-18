@@ -165,6 +165,16 @@ describe('fx: detectCut', () => {
       expect(detectCut(rollLater, laterEdit)).toBeNull();
     });
 
+    it('falls back to the previous milestone when master has no shell block to read', () => {
+      // The line being cut normally comes from master's block. Without one there is nothing to
+      // read, so the roll itself has to say which line moved off.
+      const noBlock = (milestone: string) => ({ milestone: { version: milestone, eol: false } });
+      const entryOnlyNoBlock = metadata({ master: noBlock('v2.17.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
+      const rolledNoBlock = metadata({ master: noBlock('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
+
+      expect(detectCut(entryOnlyNoBlock, rolledNoBlock)?.branch).toStrictEqual('release-2.17');
+    });
+
     it('does nothing when the milestone rolls off a line that has no entry', () => {
       // Master moved on but nobody added the branch, so there is no shell block to read and
       // nothing to prepare. Not a cut, and not an error either.
@@ -359,21 +369,38 @@ describe('fx: detectCut', () => {
     expect(() => detectCut(before, after)).toThrow('still claims 2.17');
   });
 
-  it('refuses a milestone that skips a line, which would never version the one it skipped', () => {
-    // A mistyped milestone at the cut — v2.19.0 for what should be v2.18.0. Silent otherwise:
-    // master bumps to 219.0.0-rc.1, its shell block shifts by two, and 2.18 is never versioned.
-    const after = metadata({ master: masterOn('v2.19.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
+  describe('a milestone mistyped at the cut', () => {
+    // v2.19.0 where v2.18.0 was meant. Silent otherwise: master bumps to 219.0.0-rc.1, its shell
+    // block shifts by two, and 2.18 is never versioned at all.
+    const typo = metadata({ master: masterOn('v2.19.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
+    const corrected = metadata({ master: masterOn('v2.18.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
 
-    expect(() => detectCut(before, after)).toThrow('a cut of 2.17 rolls master on to 2.18, but master\'s milestone claims 2.19');
+    it('refuses the skip, which would never version the line it skipped', () => {
+      expect(() => detectCut(before, typo)).toThrow('a cut of 2.17 rolls master on to 2.18, but master\'s milestone claims 2.19');
+    });
+
+    it('points at the later correction as the fix, rather than a hand-run', () => {
+      expect(() => detectCut(before, typo)).toThrow('correcting the milestone in a later change is picked up as the same cut');
+    });
+
+    it('picks the cut up when the correction lands', () => {
+      // The refusal has already merged by then, so the entry is no longer new and the previous
+      // milestone names a line that does not exist. Master's shell block is what still knows.
+      expect(detectCut(typo, corrected)?.branch).toStrictEqual('release-2.17');
+    });
+
+    it('plans exactly what the single correct change would have', () => {
+      expect(detectCut(typo, corrected)).toStrictEqual(detectCut(before, corrected));
+    });
   });
 
   it('refuses a milestone that went backwards', () => {
-    // Reached through the milestone-rolled route: release-2.18 is already there and master's
-    // milestone moves back to 2.17 instead of on to 2.19.
-    const cutDone = metadata({ master: masterOn('v2.18.0'), 'release-2.18': { ...eolFlag(false), ...schemeShell(218) } });
-    const rolledBack = metadata({ master: masterOn('v2.17.0'), 'release-2.18': { ...eolFlag(false), ...schemeShell(218) } });
+    // The 2.18 cut is outstanding — master's block still names 2.18 — and the milestone is
+    // edited back to 2.17 instead of being left on 2.19.
+    const outstanding = metadata({ master: masterWith('v2.19.0', 218), 'release-2.18': { ...eolFlag(false), ...schemeShell(218) } });
+    const rolledBack = metadata({ master: masterWith('v2.17.0', 218), 'release-2.18': { ...eolFlag(false), ...schemeShell(218) } });
 
-    expect(() => detectCut(cutDone, rolledBack)).toThrow('A cut moves master on by exactly one line');
+    expect(() => detectCut(outstanding, rolledBack)).toThrow('A cut moves master on by exactly one line');
   });
 
   it('refuses when the milestone names no release line', () => {

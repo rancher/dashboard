@@ -104,9 +104,17 @@ function cutBranch(before, after, previousMasterLine, masterLine) {
     return { branch: added[0], added: true };
   }
 
-  const rolledOff = `release-${ previousMasterLine }`;
+  // The line master is still building, taken from its `shell` block rather than its milestone.
+  // The block is rolled by the master pull request this automation opens, so until the cut goes
+  // through it is the one field that still names the line being cut — and unlike the milestone
+  // it is never hand-edited. Keying off it means a milestone mistyped at the cut and corrected
+  // in a later change is still recognised as the same cut, rather than the correcting change
+  // reading as nothing at all. Falls back to the milestone for a master with no block to read.
+  const masterBlockLine = lineForShellRange(after.branches?.master?.shell?.supportedShell);
+  const buildingLine = masterBlockLine || previousMasterLine;
+  const rolledOff = `release-${ buildingLine }`;
 
-  if (previousMasterLine && masterLine !== previousMasterLine && (before.branches || {})[rolledOff]) {
+  if (buildingLine && masterLine !== previousMasterLine && (before.branches || {})[rolledOff]) {
     return { branch: rolledOff, added: false };
   }
 
@@ -135,10 +143,11 @@ function cutBranch(before, after, previousMasterLine, masterLine) {
   // own major reads as the block arriving. A typo in an in-service line's block, fixed a release
   // later, would plan a full cut of it — taking the release branch from 217.4.0 back to 217.0.0,
   // master from 219.0.0-rc.3 back to rc.1, and closing the live tracking issue for a new one.
-  const blockLine = lineForShellRange(after.branches?.master?.shell?.supportedShell);
-  const straightAfter = Number(String(masterLine).split('.')[1]) === Number(String(blockLine).split('.')[1]) + 1;
+  // No fallback to the milestone here, unlike the route above: the whole point is that the block
+  // disagrees with it, so reading the milestone instead would let the typo case back in.
+  const straightAfter = Number(String(masterLine).split('.')[1]) === Number(String(masterBlockLine).split('.')[1]) + 1;
 
-  if (gainedBlock.length && straightAfter && gainedBlock[0] === `release-${ blockLine }`) {
+  if (gainedBlock.length && straightAfter && gainedBlock[0] === `release-${ masterBlockLine }`) {
     return { branch: gainedBlock[0], added: false };
   }
 
@@ -196,7 +205,7 @@ function detectCut(before, after) {
   const nextLine = `2.${ Number(line.split('.')[1]) + 1 }`;
 
   if (masterLine !== nextLine) {
-    throw new Error(`a cut of ${ line } rolls master on to ${ nextLine }, but master's milestone claims ${ masterLine }. A cut moves master on by exactly one line — check the milestone in branches-metadata.json.`);
+    throw new Error(`a cut of ${ line } rolls master on to ${ nextLine }, but master's milestone claims ${ masterLine }. A cut moves master on by exactly one line — check the milestone in branches-metadata.json. If this has already merged, correcting the milestone in a later change is picked up as the same cut, so the fix is that correction rather than a re-run.`);
   }
 
   // The new entry has to carry the `shell` block for its own line. The creators generator
