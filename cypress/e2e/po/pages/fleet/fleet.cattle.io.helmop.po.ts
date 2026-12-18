@@ -3,6 +3,7 @@ import LabeledInputPo from '@/cypress/e2e/po/components/labeled-input.po';
 import LabeledSelectPo from '@/cypress/e2e/po/components/labeled-select.po';
 import SelectOrCreateAuthPo from '@/cypress/e2e/po/components/select-or-create-auth.po';
 import RadioGroupInputPo from '@/cypress/e2e/po/components/radio-group-input.po';
+import CodeMirrorPo from '@/cypress/e2e/po/components/code-mirror.po';
 
 export class FleetHelmOpCreateEditPo extends BaseDetailPagePo {
   private static createPath(fleetWorkspace?: string, helmOpName?: string) {
@@ -53,5 +54,26 @@ export class FleetHelmOpCreateEditPo extends BaseDetailPagePo {
 
   configMapsSelector(): LabeledSelectPo {
     return LabeledSelectPo.byLabel(this.self(), 'Config Maps');
+  }
+
+  valuesDefaultsPane() {
+    return this.self().find('[data-testid="helmop-values-defaults-pane"]');
+  }
+
+  valuesOverridesPane() {
+    return this.self().find('[data-testid="helmop-values-overrides-pane"]');
+  }
+
+  valuesDefaultsEditor(): CodeMirrorPo {
+    return CodeMirrorPo.bySelector(this.self(), '[data-testid="helmop-values-defaults-code-mirror"]');
+  }
+
+  valuesOverridesEditor(): CodeMirrorPo {
+    return CodeMirrorPo.bySelector(this.self(), '[data-testid="helmop-values-overrides-code-mirror"]');
+  }
+
+  /** The editor shown when the chart's default values can't be fetched */
+  valuesEditor(): CodeMirrorPo {
+    return CodeMirrorPo.bySelector(this.self(), '[data-testid="helmop-values-yaml-editor"]');
   }
 }
