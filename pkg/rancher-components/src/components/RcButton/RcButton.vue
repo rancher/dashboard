@@ -3,9 +3,14 @@
  * A button element used for performing actions, such as submitting forms or
  * opening dialogs.
  *
+ * It's `type="button"` unless given another `type`, so it doesn't submit an
+ * enclosing form. Pass `type="submit"` for a form's submit button.
+ *
  * Example:
  *
  * <rc-button variant="primary" @click="doAction">Perform an Action</rc-button>
+ *
+ * <rc-button variant="primary" type="submit">Save</rc-button>
  *
  * Ghost and link buttons can take be sized based on their surrounding text. For
  * example, an action that sits in a line of text or inside a field:
@@ -106,7 +111,8 @@ const linkProps = computed(() => {
     return { href: props.href };
   }
 
-  return {};
+  // A native button defaults to submit. A `type` attribute from the caller replaces this.
+  return { type: 'button' };
 });
 
 const activeVariantClassName = computed(() => {
