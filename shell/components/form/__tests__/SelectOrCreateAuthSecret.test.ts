@@ -12,6 +12,25 @@ const requiredSetup = () => {
 
 describe('component: SelectOrCreateAuthSecret', () => {
   it.each([
+    [undefined, true],
+    [true, true],
+    [false, false],
+  ])('with topMargin %p, should space the picker from what is above it: %p', (topMargin, spaced) => {
+    const wrapper = mount(SelectOrCreateAuthSecret, {
+      ...requiredSetup(),
+      props: {
+        mode:               _EDIT,
+        namespace:          'default',
+        value:              {},
+        registerBeforeHook: () => {},
+        ...(topMargin === undefined ? {} : { topMargin }),
+      },
+    });
+
+    expect(wrapper.find('.select-or-create-auth-secret > div').classes().includes('mt-20')).toBe(spaced);
+  });
+
+  it.each([
     ['display', true],
     ['not display', false],
     ['not display', undefined], // prop's default value is used
@@ -125,6 +144,40 @@ describe('component: SelectOrCreateAuthSecret', () => {
       data() {
         return { selected: AUTH_TYPE._GITHUB_APP } as any;
       }
+    });
+
+    // The page mounts the picker again after a workspace change, with what was typed in preSelect
+    it('should restore the GitHub App values from preSelect when it loads without a secret', async() => {
+      const store = createStore({
+        getters: {
+          'i18n/t':               () => (key: string) => key,
+          'management/schemaFor': () => () => null,
+        }
+      });
+      const wrapper = mount(SelectOrCreateAuthSecret, {
+        global: { plugins: [store], mocks: { $fetchState: {} } },
+        props:  {
+          mode:               _EDIT,
+          namespace:          'default',
+          value:              undefined,
+          inStore:            'management',
+          allowGithubApp:     true,
+          registerBeforeHook: () => {},
+          preSelect:          {
+            selected:                AUTH_TYPE._GITHUB_APP,
+            githubAppId:             'app-id',
+            githubAppInstallationId: 'installation-id',
+            githubAppPrivateKey:     'private-key',
+          },
+        },
+      });
+
+      await (SelectOrCreateAuthSecret as any).fetch.call(wrapper.vm);
+
+      expect((wrapper.vm as any).selected).toBe(AUTH_TYPE._GITHUB_APP);
+      expect((wrapper.vm as any).githubAppId).toBe('app-id');
+      expect((wrapper.vm as any).githubAppInstallationId).toBe('installation-id');
+      expect((wrapper.vm as any).githubAppPrivateKey).toBe('private-key');
     });
 
     it('should render the three GitHub App fields when selected', () => {

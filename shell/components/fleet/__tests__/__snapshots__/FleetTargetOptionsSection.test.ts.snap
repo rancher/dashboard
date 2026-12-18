@@ -1,9 +1,9 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`component: HelmOpTargetOptionsSection should match snapshot in compact mode 1`] = `
+exports[`component: FleetTargetOptionsSection should match snapshot 1`] = `
 <div
   class="col gap-md"
-  data-testid="helmop-target-options-section"
+  data-testid="fleet-target-options-section"
 >
   <p>
     %fleet.helmOp.target.clusterDeploymentDescription%
@@ -29,7 +29,7 @@ exports[`component: HelmOpTargetOptionsSection should match snapshot in compact 
     <labeled-input-stub
       arialabel=""
       class=""
-      data-testid="helmop-target-options-service-account"
+      data-testid="fleet-target-options-service-account"
       delay="0"
       disabled="false"
       hidearrows="false"
@@ -59,7 +59,7 @@ exports[`component: HelmOpTargetOptionsSection should match snapshot in compact 
     <labeled-input-stub
       arialabel=""
       class=""
-      data-testid="helmop-target-options-namespace"
+      data-testid="fleet-target-options-namespace"
       delay="0"
       disabled="false"
       hidearrows="false"
@@ -82,67 +82,6 @@ exports[`component: HelmOpTargetOptionsSection should match snapshot in compact 
     >
       %fleet.helmOp.targetNamespace.compactDescription%
     </p>
-  </div>
-</div>
-`;
-
-exports[`component: HelmOpTargetOptionsSection should match snapshot with default props 1`] = `
-<div
-  class="row"
-  data-testid="helmop-target-options-section"
->
-  <!--v-if-->
-  <div
-    class="col span-6 cluster-deployment-settings-input"
-  >
-    <labeled-input-stub
-      arialabel=""
-      class=""
-      data-testid="helmop-target-options-service-account"
-      delay="0"
-      disabled="false"
-      hidearrows="false"
-      hovertooltip="true"
-      ignorepasswordmanagers="false"
-      labelkey="fleet.helmOp.serviceAccount.label"
-      mode="edit"
-      overridearialabel="false"
-      placeholder=""
-      placeholderkey="fleet.helmOp.serviceAccount.placeholder"
-      required="false"
-      requiredirty="true"
-      rules=""
-      showcronhint="true"
-      type="text"
-      value="sa-1"
-    />
-    <!--v-if-->
-  </div>
-  <div
-    class="col span-6 cluster-deployment-settings-input"
-  >
-    <labeled-input-stub
-      arialabel=""
-      class=""
-      data-testid="helmop-target-options-namespace"
-      delay="0"
-      disabled="false"
-      hidearrows="false"
-      hovertooltip="true"
-      ignorepasswordmanagers="false"
-      labelkey="fleet.helmOp.targetNamespace.label"
-      mode="edit"
-      overridearialabel="false"
-      placeholder=""
-      placeholderkey="fleet.helmOp.targetNamespace.placeholder"
-      required="false"
-      requiredirty="true"
-      rules=""
-      showcronhint="true"
-      type="text"
-      value="ns-1"
-    />
-    <!--v-if-->
   </div>
 </div>
 `;

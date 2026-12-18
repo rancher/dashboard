@@ -12,7 +12,7 @@ export default {
 
   name: 'FleetOCIStorageSecret',
 
-  emits: ['update:value'],
+  emits: ['update:value', 'default'],
 
   components: { LabeledSelect },
 
@@ -142,6 +142,8 @@ export default {
   watch: {
     defaultSecret(neu) {
       if (this.mode === _CREATE) {
+        // Filled in for the workspace, not picked by the user
+        this.$emit('default', neu?.name);
         this.update(neu);
       }
     }

@@ -145,6 +145,8 @@ describe('Shell a11y testing', { tags: ['@adminUser', '@accessibility'], viewpor
       gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
         .name()
         .checkVisible();
+      // Check the fields of the collapsed Advanced section too
+      gitRepoCreatePage.advancedSection().expand();
 
       cy.injectAxe();
 
@@ -251,6 +253,8 @@ describe('Shell a11y testing', { tags: ['@adminUser', '@accessibility'], viewpor
         helmOpCreatePage.resourceDetail().createEditView().nameNsDescription()
           .name()
           .checkVisible();
+        // Check the fields of the collapsed Advanced section too
+        helmOpCreatePage.advancedSection().expand();
         cy.injectAxe();
 
         cy.checkPageAccessibility();

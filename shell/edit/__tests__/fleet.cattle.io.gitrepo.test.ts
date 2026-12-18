@@ -5,7 +5,11 @@ import { base64Encode } from '@shell/utils/crypto';
 import GitRepo from '@shell/models/fleet.cattle.io.gitrepo';
 import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
 import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
+import { RcSection } from '@components/RcSection';
+import CruResource from '@shell/components/CruResource';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
+import { BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
 const mockPolicyDefaults = getFleetPolicyDefaults as jest.Mock;
@@ -36,19 +40,6 @@ const mocks = {
       }
     }
   },
-};
-
-const mockComputed = {
-  ...GitRepoComponent.computed,
-  steps: () => [{
-    name:           'stepAdvanced',
-    title:          'title',
-    label:          'label',
-    subtext:        'subtext',
-    descriptionKey: 'description',
-    ready:          true,
-    weight:         1,
-  }],
 };
 
 const mockRepo = {
@@ -86,18 +77,46 @@ const initGitRepo = (props: any, value?: any) => {
       liveValue: initValue,
       ...props
     },
-    computed: mockComputed,
-    global:   { mocks },
+    global: {
+      mocks,
+      // Deploy To reads the matching clusters from the store, which these tests don't load
+      stubs: { FleetTargetSection: true },
+    },
   };
 };
 
-describe('view: fleet.cattle.io.gitrepo, mode: view - should', () => {
-  it('hide advanced options banner', () => {
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _VIEW }));
+describe('view: fleet.cattle.io.gitrepo, one page - should', () => {
+  it.each([
+    [_CREATE, false],
+    [_EDIT, false],
+    [_VIEW, true],
+  ])('in %p mode, open the Advanced section: %p', (mode, expanded) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode }));
+    const advanced = wrapper.findComponent<typeof RcSection>('[data-testid="gitrepo-advanced-section"]');
 
-    const advancedInfoBanner = wrapper.find('[data-testid="gitrepo-advanced-info"]');
+    expect(advanced.props('expanded')).toBe(expanded);
+  });
 
-    expect(advancedInfoBanner.exists()).toBeFalsy();
+  it.each([_CREATE, _EDIT, _VIEW])('in %p mode, show every section on one page, with a table of contents', (mode) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode }));
+    const cru = wrapper.findComponent(CruResource);
+
+    expect(cru.props('steps')).toStrictEqual([]);
+    expect(cru.props('showToc')).toBe(true);
+    expect(wrapper.find('[data-testid="gitrepo-source-section"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="gitrepo-target-section"]').exists()).toBe(true);
+    expect(wrapper.findComponent(FleetTargetSection).props('title')).toContain('fleet.gitRepo.target.label');
+    expect(wrapper.find('[data-testid="gitrepo-advanced-section"]').exists()).toBe(true);
+  });
+
+  it.each([
+    ['allow', 'master', true],
+    ['block', '', false],
+  ])('%p saving when the branch is %p', (descr, branch, passed) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }, { spec: { repo: 'https://github.com/rancher/fleet-examples', branch } }));
+    const cru = wrapper.findComponent(CruResource);
+
+    expect(cru.props('validationPassed')).toBe(passed);
   });
 });
 
@@ -106,12 +125,6 @@ describe.each([
   _EDIT,
 ])('view: fleet.cattle.io.gitrepo, mode: %p - should', (mode) => {
   const wrapper = mount(GitRepoComponent, initGitRepo({ mode }));
-
-  it('show advanced options banner', () => {
-    const advancedInfoBanner = wrapper.find('[data-testid="gitrepo-advanced-info"]');
-
-    expect(advancedInfoBanner.exists()).toBeTruthy();
-  });
 
   it('have self-healing checkbox and tooltip', () => {
     const correctDriftCheckbox = wrapper.find('[data-testid="gitRepo-correctDrift-checkbox"]');
@@ -370,63 +383,6 @@ describe('view: fleet.cattle.io.gitrepo, GitHub App auth - should', () => {
   });
 });
 
-describe('view: fleet.cattle.io.gitrepo, beforeNext dryRun validation', () => {
-  it('should call dryRunCreate when leaving stepMetadata in create mode', async() => {
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn().mockResolvedValue({});
-
-    await vm.beforeNext({ name: 'stepMetadata' });
-
-    expect(vm.value.dryRunCreate).toHaveBeenCalledWith(expect.objectContaining({
-      type:     'fleet.cattle.io.gitrepo',
-      metadata: expect.objectContaining({
-        name:      'test',
-        namespace: 'test',
-      }),
-      spec: expect.objectContaining({ repo: 'https://example.com/placeholder' }),
-    }));
-  });
-
-  it('should not call dryRunCreate for non-metadata steps', async() => {
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn();
-
-    await vm.beforeNext({ name: 'stepRepo' });
-
-    expect(vm.value.dryRunCreate).not.toHaveBeenCalled();
-  });
-
-  it('should not call dryRunCreate in edit mode', async() => {
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _EDIT }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn();
-
-    await vm.beforeNext({ name: 'stepMetadata' });
-
-    expect(vm.value.dryRunCreate).not.toHaveBeenCalled();
-  });
-
-  it('should reject with API errors when dryRunCreate fails', async() => {
-    const apiError = {
-      _status:    409,
-      message:    'gitrepos.fleet.cattle.io "test" already exists',
-      statusText: 'Conflict',
-    };
-
-    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _CREATE }));
-    const vm = wrapper.vm as any;
-
-    vm.value.dryRunCreate = jest.fn().mockRejectedValue(apiError);
-
-    await expect(vm.beforeNext({ name: 'stepMetadata' })).rejects.toStrictEqual(apiError);
-  });
-});
-
 describe('view: fleet.cattle.io.gitrepo, the credential a policy defaults to - should', () => {
   beforeEach(() => mockPolicyDefaults.mockReset());
 
@@ -461,5 +417,28 @@ describe('view: fleet.cattle.io.gitrepo, the credential a policy defaults to - s
     await wrapper.vm.applyPolicyDefaults();
 
     expect(wrapper.vm.value.spec.clientSecretName).toBeFalsy();
+  });
+});
+
+describe('view: fleet.cattle.io.gitrepo, options without a field - should', () => {
+  it('keep them when the form is saved', async() => {
+    const yamlOnly = {
+      deleteNamespace:        true,
+      helmSecretNameForPaths: 'per-path-creds',
+      webhookSecret:          'webhook-creds',
+      imageScanInterval:      '5m',
+      imageScanCommit:        {
+        authorName: 'fleet', authorEmail: 'fleet@example.com', messageTemplate: 'update images'
+      },
+    };
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _EDIT, realMode: _EDIT }, {
+      spec: {
+        ...mockRepo.spec, repo: 'https://github.com/rancher/fleet-examples', branch: 'master', ...yamlOnly
+      }
+    }));
+
+    await (wrapper.vm as any).applyHooks(BEFORE_SAVE_HOOKS);
+
+    expect(wrapper.vm.value.spec).toStrictEqual(expect.objectContaining(yamlOnly));
   });
 });

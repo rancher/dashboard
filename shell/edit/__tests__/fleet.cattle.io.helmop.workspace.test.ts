@@ -1,13 +1,16 @@
 import { reactive } from 'vue';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { _CREATE, _EDIT } from '@shell/config/query-params';
 import { CONFIG_MAP, SECRET } from '@shell/config/types';
 import { CATALOG } from '@shell/config/labels-annotations';
-import { AFTER_SAVE_HOOKS } from '@shell/mixins/child-hook';
+import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import HelmOp from '@shell/models/fleet.cattle.io.helmop';
 import HelmOpComponent from '@shell/edit/fleet.cattle.io.helmop.vue';
+import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
+import { sortBy } from '@shell/utils/sort';
 import { existsInNamespace, retargetToWorkspaceFromStore } from '@shell/utils/fleet-workspace';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
@@ -40,36 +43,35 @@ const mockStore = () => ({
     'features/get':                 () => false,
     'management/paginationEnabled': () => false,
     'management/all':               () => [],
+    'prefs/get':                    () => 'unified',
     workspace:                      'fleet-default',
   },
   rootGetters: { 'i18n/t': jest.fn() },
 });
 
-const basicsStep = () => [{
-  name:           'basics',
-  title:          'title',
-  label:          'label',
-  subtext:        'subtext',
-  descriptionKey: 'description',
-  ready:          true,
-  weight:         1,
-}];
-
 const mountHelmOp = ({
-  mode = _CREATE, spec = {}, annotations = {}, query = {}
+  mode = _CREATE, spec = {}, annotations = {}, query = {}, namespace = 'fleet-default',
+  stubs = {
+    HelmOpSourceSection:   true,
+    FleetTargetSection:    true,
+    HelmOpAdvancedSection: true,
+    HelmOpAppCoConfigTab:  true,
+  }
 }: any = {}) => {
   const value = reactive(new HelmOp({
     type:       'fleet.cattle.io.helmop',
     apiVersion: 'fleet.cattle.io/v1alpha1',
     kind:       'HelmOp',
     metadata:   {
-      name: 'op', namespace: 'fleet-default', annotations
+      name: 'op', namespace, annotations
     },
     spec:         { helm: { repo: 'https://charts.example.com', chart: 'app' }, ...spec },
     status:       {},
     currentRoute: () => {},
   }, {
-    getters:     { schemaFor: () => ({ linkFor: jest.fn() }) },
+    getters: {
+      schemaFor: () => ({ linkFor: jest.fn() }), byId: () => undefined, all: () => []
+    },
     dispatch:    jest.fn(),
     rootGetters: { 'i18n/t': jest.fn() },
   })) as any;
@@ -82,8 +84,13 @@ const mountHelmOp = ({
     props: {
       value, mode, realMode: mode
     },
-    computed: { ...HelmOpComponent.computed, steps: basicsStep },
-    global:   {
+    global: {
+      // These tests are about the page's workspace handling, not what the sections or the page frame render
+      stubs: {
+        CruResource: { template: '<div><slot /></div>' },
+        Loading:     true,
+        ...stubs,
+      },
       provide: {
         store: createStore({
           getters: {
@@ -209,6 +216,32 @@ describe('view: fleet.cattle.io.helmop - workspace', () => {
     expect(wrapper.find('[data-testid="helmop-workspace-notice"]').attributes('role')).toBe('status');
   });
 
+  it('lets the change settle before anything is saved', async() => {
+    const { wrapper, value } = mountHelmOp({ spec: { helmSecretName: 'helm-creds' } });
+    let settle: (v: boolean) => void = () => {};
+
+    mockExists.mockReturnValue(new Promise((resolve) => {
+      settle = resolve;
+    }));
+
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+
+    const [first] = sortBy((wrapper.vm as any)[BEFORE_SAVE_HOOKS], ['priority', 'name']);
+
+    expect(first.name).toBe('workspaceChange');
+
+    const waiting = first.fn();
+
+    await Promise.resolve();
+    expect(value.spec.helmSecretName).toBe('helm-creds');
+
+    settle(false);
+    await waiting;
+
+    expect(value.spec.helmSecretName).toBeUndefined();
+  });
+
   it('checks a helm secret stored with its namespace by its name only', async() => {
     const { wrapper, value } = mountHelmOp({ spec: { helmSecretName: 'fleet-default/helm-creds' } });
 
@@ -280,6 +313,143 @@ describe('view: fleet.cattle.io.helmop - workspace', () => {
     await move(wrapper, value, 'team-a');
 
     expect(value.spec.downstreamResources).toBeUndefined();
+  });
+
+  it('finishes one change before starting the next, so a slow first one does not undo the second', async() => {
+    const { wrapper, value } = mountHelmOp({ spec: { helmSecretName: 'helm-creds' } });
+    let release: () => void = () => {};
+
+    mockExists.mockImplementation((store, type, workspace) => Promise.resolve(workspace === 'team-a'));
+    mockRetarget.mockImplementationOnce((store, targets) => new Promise((resolve) => {
+      release = () => resolve({
+        targets, removedClusters: [], removedClusterGroups: []
+      });
+    }));
+
+    value.metadata.namespace = 'fleet-local';
+    await wrapper.vm.$nextTick();
+    await flushPromises();
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+    await flushPromises();
+    release();
+    await (wrapper.vm as any).workspaceChange;
+    await flushPromises();
+
+    expect(value.spec.helmSecretName).toBe('helm-creds');
+    expect((wrapper.vm as any).workspaceNotice).toBe('');
+    expect((wrapper.vm as any).movingWorkspace).toBe(false);
+  });
+
+  it('takes the sections off the page until the move is done, then mounts them on its result', async() => {
+    const { wrapper, value } = mountHelmOp({ spec: { helmSecretName: 'helm-creds' } });
+    let settle: (v: boolean) => void = () => {};
+
+    mockExists.mockReturnValue(new Promise((resolve) => {
+      settle = resolve;
+    }));
+
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('[data-testid="helmop-moving-workspace"]').exists()).toBe(true);
+    expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(false);
+
+    settle(true);
+    await wrapper.vm.workspaceChange;
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="helmop-moving-workspace"]').exists()).toBe(false);
+    expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(true);
+  });
+
+  it('keeps the Advanced section open when the sections come back', async() => {
+    const { wrapper, value } = mountHelmOp();
+
+    mockExists.mockResolvedValue(true);
+    wrapper.findComponent(HelmOpAdvancedSection).vm.$emit('update:expanded', true);
+    await move(wrapper, value, 'team-a');
+    await flushPromises();
+
+    expect(wrapper.findComponent(HelmOpAdvancedSection).props('expanded')).toBe(true);
+  });
+
+  // The values from picker clears itself on a namespace change; mounted during the move, it undid it
+  it('keeps the values from entries the move pointed at the new workspace', async() => {
+    const { wrapper, value } = mountHelmOp({
+      spec: {
+        helm: {
+          repo:       'https://charts.example.com',
+          chart:      'app',
+          valuesFrom: [{
+            configMapKeyRef: {
+              name: 'shared-values', key: 'values.yaml', namespace: 'fleet-default'
+            }
+          }],
+        }
+      },
+      stubs: {
+        HelmOpSourceSection:         true,
+        FleetTargetSection:          true,
+        HelmOpAppCoConfigTab:        true,
+        HelmOpAppCoResourcesSection: true,
+        FleetTargetOptionsSection:   true,
+        Labels:                      true,
+        Checkbox:                    true,
+        UnitInput:                   true,
+        Banner:                      true,
+        YamlEditor:                  true,
+        ButtonGroup:                 true,
+        ValueFromResource:           true,
+        ArrayList:                   true,
+        RcButton:                    true,
+        RcSection:                   { template: '<div><slot /></div>' },
+      },
+    });
+
+    mockExists.mockResolvedValue(true);
+    await flushPromises();
+    expect(wrapper.findComponent({ name: 'FleetValuesFrom' }).exists()).toBe(true);
+
+    await move(wrapper, value, 'team-a');
+    await flushPromises();
+
+    expect(value.spec.helm.valuesFrom).toStrictEqual([{
+      configMapKeyRef: {
+        name: 'shared-values', key: 'values.yaml', namespace: 'team-a'
+      }
+    }]);
+  });
+
+  it('keeps Save off while the sections are off the page', async() => {
+    const { wrapper, value } = mountHelmOp({ spec: { helmSecretName: 'helm-creds' } });
+    let settle: (v: boolean) => void = () => {};
+
+    await flushPromises();
+    mockExists.mockReturnValue(new Promise((resolve) => {
+      settle = resolve;
+    }));
+
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.validationPassed).toBe(false);
+
+    settle(true);
+    await wrapper.vm.workspaceChange;
+    await flushPromises();
+    expect(wrapper.vm.validationPassed).toBe(true);
+  });
+
+  it('keeps Save off without a workspace', async() => {
+    const { wrapper, value } = mountHelmOp();
+
+    await flushPromises();
+    expect(wrapper.vm.validationPassed).toBe(true);
+
+    value.metadata.namespace = '';
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.validationPassed).toBe(false);
   });
 
   it('leaves an App Collection bundle alone, whose workspace is the one of its credential', async() => {

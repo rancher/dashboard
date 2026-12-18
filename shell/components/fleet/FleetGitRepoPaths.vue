@@ -306,7 +306,6 @@ export default {
 };
 </script>
 <template>
-  <h3 v-t="'fleet.gitRepo.paths.title'" />
   <p class="text-label m-0">
     {{ t('fleet.gitRepo.paths.description1') }}<br>
     {{ t('fleet.gitRepo.paths.description2') }}

@@ -25,6 +25,22 @@ describe('component: ClusterSelectionFields', () => {
     expect(wrapper.element).toMatchSnapshot();
   });
 
+  it.each([
+    ['default', false, 'h3', false],
+    ['default', true, 'h3', true],
+    ['appco', true, 'h4', false],
+  ] as const)('with the %p variant and compact %p, should title the cluster groups as an %p', (variant, compact, tag, compactLook) => {
+    const wrapper = shallowMount(ClusterSelectionFields, {
+      props: {
+        ...defaultProps, variant, compact, mode: _VIEW, isView: true
+      }
+    });
+    const heading = wrapper.findAll(tag).find((h) => h.text() === '%fleet.clusterTargets.clusterGroups.title%');
+
+    expect(heading?.exists()).toBe(true);
+    expect(heading?.classes().includes('compact-heading')).toBe(compactLook);
+  });
+
   it('should emit select-clusters on cluster selection', () => {
     const wrapper = shallowMount(ClusterSelectionFields, { props: defaultProps });
 

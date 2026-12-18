@@ -14,7 +14,7 @@ const fakeMgmtClusterId = 'oci-fake-mgmt-id';
 const workspace = FLEET_DEFAULT_WORKSPACE;
 
 // OCI storage secrets are plain Secrets with this specific type. The GitRepo
-// Advanced step only lists secrets whose `_type` matches (and that are not the
+// Advanced section only lists secrets whose `_type` matches (and that are not the
 // auto-generated fallback), see shell/components/fleet/FleetOCIStorageSecret.vue
 const OCI_SECRET_TYPE = 'fleet.cattle.io/bundle-oci-storage/v1alpha1';
 
@@ -33,7 +33,7 @@ describe('Fleet GitRepo OCI registry and polling interval', { testIsolation: fal
     cy.login();
 
     // Create an OCI storage secret via the API so it appears as an option in the
-    // Advanced step's "OCI Storage Secret" selector.
+    // Advanced section's "OCI Storage Secret" selector.
     cy.createE2EResourceName('oci-storage-secret').then((name) => {
       ociSecretName = name;
       cy.createRancherResource('v1', 'secrets', {
@@ -61,27 +61,25 @@ describe('Fleet GitRepo OCI registry and polling interval', { testIsolation: fal
     gitRepoCreatePage.waitForPage();
 
     cy.createE2EResourceName('git-repo-oci-warning').then((name) => {
-      // Metadata step
       gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
         .name()
         .set(name);
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Repository step
+      // Source section
       gitRepoCreatePage.setGitRepoUrl(repoInfo.repoUrl);
       gitRepoCreatePage.setBranchName(repoInfo.branch);
       gitRepoCreatePage.setGitRepoPath(repoInfo.paths);
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Target step - target all clusters (index 0 of the radio group)
+      // Deploy To section - target all clusters (index 0 of the radio group)
       gitRepoCreatePage.targetClusterOptions().set(0);
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
       cy.wait('@getSecretsInitialLoad', EXTRA_LONG_TIMEOUT_OPT).its('response.statusCode').should('eq', 200);
 
-      // Advanced step - a value below the 15s recommended minimum shows a warning
+      // Advanced section - a value below the 15s recommended minimum shows a warning
+      gitRepoCreatePage.advancedSection().expand();
       gitRepoCreatePage.setPollingInterval(5);
-      gitRepoCreatePage.pollingIntervalMinimumWarning().should('be.visible');
+      // The warning shows above the field, which typing scrolled to the top of the page
+      gitRepoCreatePage.pollingIntervalMinimumWarning().scrollIntoView().should('be.visible');
 
       // Raising it above the minimum clears the warning
       gitRepoCreatePage.setPollingInterval(30);
@@ -102,25 +100,22 @@ describe('Fleet GitRepo OCI registry and polling interval', { testIsolation: fal
     gitRepoCreatePage.waitForPage();
 
     cy.createE2EResourceName('git-repo-oci').then((name) => {
-      // Metadata step
       gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
         .name()
         .set(name);
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Repository step
+      // Source section
       gitRepoCreatePage.setGitRepoUrl(repoInfo.repoUrl);
       gitRepoCreatePage.setBranchName(repoInfo.branch);
       gitRepoCreatePage.setGitRepoPath(repoInfo.paths);
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Target step - target all clusters
+      // Deploy To section - target all clusters
       gitRepoCreatePage.targetClusterOptions().set(0);
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
       cy.wait('@getSecretsInitialLoad', EXTRA_LONG_TIMEOUT_OPT).its('response.statusCode').should('eq', 200);
 
-      // Advanced step - pick the OCI storage secret and a valid polling interval
+      // Advanced section - pick the OCI storage secret and a valid polling interval
+      gitRepoCreatePage.advancedSection().expand();
       gitRepoCreatePage.ociStorageSecret().checkExists();
       gitRepoCreatePage.ociStorageSecret().toggle();
       gitRepoCreatePage.ociStorageSecret().clickLabel(ociSecretName);

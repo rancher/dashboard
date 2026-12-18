@@ -1,6 +1,7 @@
 import { shallowMount } from '@vue/test-utils';
 import HelmOpAppCoConfigTab from '@shell/components/fleet/HelmOpAppCoConfigTab.vue';
-import HelmOpAppCoResourcesSection from '@shell/components/fleet/HelmOpAppCoResourcesSection.vue';
+import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import { _EDIT } from '@shell/config/query-params';
 
 describe('component: HelmOpAppCoConfigTab', () => {
@@ -24,8 +25,6 @@ describe('component: HelmOpAppCoConfigTab', () => {
         stubs: {
           RcSection:      { template: '<div><slot /></div>' },
           RcIcon:         true,
-          Tab:            { template: '<div><slot /></div>' },
-          Tabbed:         { template: '<div><slot /></div>' },
           RcContentGroup: false,
         }
       }
@@ -78,9 +77,9 @@ describe('component: HelmOpAppCoConfigTab', () => {
         'fleet-appco-auth-2n9px',
       ]);
 
-      const resourcesSection = wrapper.findComponent(HelmOpAppCoResourcesSection);
+      const advancedSection = wrapper.findComponent(HelmOpAdvancedSection);
 
-      expect(resourcesSection.props('lockedSecrets')).toStrictEqual([
+      expect(advancedSection.props('lockedSecrets')).toStrictEqual([
         'fleet-appco-auth-2n9px-image-pull-secret',
       ]);
     });
@@ -91,9 +90,15 @@ describe('component: HelmOpAppCoConfigTab', () => {
         'some-other-secret',
       ]);
 
-      const resourcesSection = wrapper.findComponent(HelmOpAppCoResourcesSection);
+      const advancedSection = wrapper.findComponent(HelmOpAdvancedSection);
 
-      expect(resourcesSection.props('lockedSecrets')).toStrictEqual([]);
+      expect(advancedSection.props('lockedSecrets')).toStrictEqual([]);
     });
+  });
+
+  it('should title its targets section with the chart wording', () => {
+    const wrapper = mountWithSecrets([]);
+
+    expect(wrapper.findComponent(FleetTargetSection).props('title')).toContain('fleet.helmOp.target.title');
   });
 });
