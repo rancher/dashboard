@@ -16,9 +16,11 @@
 // copy that is authoritative — a release branch may carry a stale inherited one.
 //
 // Usage:
-//   generate-creators-annotations.js           rewrite the shipped files
-//   generate-creators-annotations.js --check   fail if the committed files are out of date
-//   generate-creators-annotations.js --local   read the working copy's metadata, not master's
+//   generate-creators-annotations.js                   rewrite the shipped files
+//   generate-creators-annotations.js --check           fail if the committed files are out of date
+//   generate-creators-annotations.js --local           read the working copy's metadata, not master's
+//   generate-creators-annotations.js --metadata <path> read master's metadata from a file already
+//                                                      on disk, rather than fetching it
 
 const fs = require('fs');
 const path = require('path');
@@ -66,11 +68,18 @@ function milestoneLine(milestone) {
 }
 
 // branches-metadata.json is only authoritative on master. A release branch may carry a stale
-// inherited copy, so read master's unless --local is passed — which is what lets a change to the
+// inherited copy, so read master's unless told otherwise — which is what lets a change to the
 // metadata and the files generated from it be validated together in one pull request.
-function loadMetadata(local) {
-  if (local) {
-    return JSON.parse(fs.readFileSync(METADATA_FILE, 'utf8'));
+//
+// `file` is the working copy's metadata for --local, an explicit path for --metadata, and null
+// when master's copy has to be fetched.
+function loadMetadata(file) {
+  if (file) {
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (e) {
+      return fail(`could not read branches-metadata.json from ${ file }: ${ e.message }`);
+    }
   }
 
   try {
@@ -78,6 +87,26 @@ function loadMetadata(local) {
   } catch (e) {
     return fail(`could not read branches-metadata.json from master (${ METADATA_URL }): ${ e.message }`);
   }
+}
+
+// The path --metadata was given, or null when it was not passed. Used by the branch cut, which
+// already has master checked out beside the branch it is preparing: raw.githubusercontent serves
+// that file with `max-age=300`, and the cut runs within a minute of the metadata push, so a fetch
+// there can still be serving the copy from before the cut.
+function metadataOption() {
+  const at = process.argv.indexOf('--metadata');
+
+  if (at === -1) {
+    return null;
+  }
+
+  const value = process.argv[at + 1];
+
+  if (!value || value.startsWith('--')) {
+    return fail('--metadata needs the path to a branches-metadata.json');
+  }
+
+  return value;
 }
 
 // The branch that owns a line is its release branch once cut, and master before that.
@@ -175,7 +204,8 @@ function plan(branch, creatorsVersion) {
 }
 
 const check = process.argv.includes('--check');
-const local = process.argv.includes('--local');
+// An explicit path wins over --local, which is itself the shorthand for this checkout's copy
+const metadataFile = metadataOption() || (process.argv.includes('--local') ? METADATA_FILE : null);
 const creatorsVersion = JSON.parse(fs.readFileSync(CREATORS_PKG, 'utf8')).version;
 const line = releaseLine(creatorsVersion);
 
@@ -206,7 +236,7 @@ if (!line) {
   process.exit(0);
 }
 
-const branch = resolveBranch(line, loadMetadata(local));
+const branch = resolveBranch(line, loadMetadata(metadataFile));
 
 if (!branch) {
   fail(`branches-metadata.json has no shell block for ${ line }. Add one to "release-${ line }", or to "master" while master is still building that line.`);
