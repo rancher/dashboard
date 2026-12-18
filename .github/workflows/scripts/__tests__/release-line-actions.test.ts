@@ -2,7 +2,7 @@
 // list of things that edit obliges the repo to do. Editing the file is manual; this decides what
 // follows from it.
 import {
-  majorForLine, lineForBranch, lineForMilestone, isSchemeLine, detectCut, detectEol, plan
+  majorForLine, lineForBranch, lineForMilestone, lineForShellRange, isSchemeLine, detectCut, detectEol, plan
 } from '../release-line-actions';
 
 // A line on the new scheme carries its own 2NN major in supportedShell
@@ -17,7 +17,11 @@ const metadata = (branches: Record<string, unknown>) => ({ branches });
 // branch level they agreed with each other and with nothing in branches-metadata.json.
 const eolFlag = (value: boolean) => ({ milestone: { eol: value } });
 
-const masterOn = (milestone: string) => ({ milestone: { version: milestone, eol: false }, ...schemeShell(217) });
+// Master's milestone, and the shell block this automation rolls along behind it. The two agree
+// except between a cut's metadata change merging and the master pull request going through, which
+// is the only window in which a cut is outstanding.
+const masterWith = (milestone: string, blockMajor: number) => ({ milestone: { version: milestone, eol: false }, ...schemeShell(blockMajor) });
+const masterOn = (milestone: string) => masterWith(milestone, 217);
 
 describe('helpers', () => {
   it.each([
@@ -54,6 +58,20 @@ describe('helpers', () => {
     ['v2.17.4', '2.17'],
   ])('lineForMilestone(%p) is %p', (milestone, expected) => {
     expect(lineForMilestone(milestone)).toStrictEqual(expected);
+  });
+
+  it.each([
+    ['>= 217.0.0 < 220.0.0', '2.17'],
+    ['>= 2100.0.0 < 2103.0.0', '2.100'],
+  ])('lineForShellRange(%p) is %p', (range, expected) => {
+    expect(lineForShellRange(range)).toStrictEqual(expected);
+  });
+
+  it.each([
+    // a pre-scheme range names no line, and neither does an empty or malformed one
+    ['>= 3.0.0 < 4.0.0'], [''], ['217'], ['latest'],
+  ])('lineForShellRange rejects %p', (range) => {
+    expect(lineForShellRange(range)).toBeNull();
   });
 });
 
@@ -217,28 +235,66 @@ describe('fx: detectCut', () => {
       expect(detectCut(entryNoBlock, after)).toBeNull();
     });
 
+    it('leaves an in-service line alone once master has rolled its block past it', () => {
+      // Master settled on 2.19, with 2.18 and 2.17 in service. A typo in 2.17's supportedShell,
+      // fixed two lines later, looks exactly like the block arriving — but no cut is outstanding,
+      // and planning one would take release-2.17 from 217.4.0 back to 217.0.0 and master from
+      // 219.0.0-rc.3 back to rc.1.
+      const live = metadata({
+        master:         masterWith('v2.19.0', 219),
+        'release-2.18': { ...eolFlag(false), ...schemeShell(218) },
+        'release-2.17': { ...eolFlag(false), ...schemeShell(218) }
+      });
+      const typoFixed = metadata({ ...live.branches, 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
+
+      expect(detectCut(live, typoFixed)).toBeNull();
+    });
+
+    it('leaves the newest line alone too, with master straight after it', () => {
+      // The newest entry with master one line on is the ordinary state for a whole release, so
+      // being newest is not what marks the cut — master's own block disagreeing with it is.
+      const live = metadata({ master: masterWith('v2.19.0', 219), 'release-2.18': { ...eolFlag(false), ...schemeShell(219) } });
+      const typoFixed = metadata({ ...live.branches, 'release-2.18': { ...eolFlag(false), ...schemeShell(218) } });
+
+      expect(detectCut(live, typoFixed)).toBeNull();
+    });
+
     it('refuses when two entries gain their block at once, since a cut prepares one line', () => {
       const twoWaiting = metadata({
-        master: masterOn('v2.19.0'), 'release-2.17': { ...eolFlag(false) }, 'release-2.18': { ...eolFlag(false) }
+        master: masterWith('v2.19.0', 217), 'release-2.17': { ...eolFlag(false) }, 'release-2.18': { ...eolFlag(false) }
       });
       const bothFixed = metadata({
-        master: masterOn('v2.19.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.18': { ...eolFlag(false), ...schemeShell(218) }
+        master: masterWith('v2.19.0', 217), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) }, 'release-2.18': { ...eolFlag(false), ...schemeShell(218) }
       });
 
       expect(() => detectCut(twoWaiting, bothFixed)).toThrow('more than one release branch gained its shell block at once');
     });
+
+    it('does not piece a cut together when the one block that lands is not the outstanding one', () => {
+      // Master two lines ahead of its block means two cuts never went through. Each milestone
+      // roll refused loudly at the time, and there is no one line for this route to prepare.
+      const twoWaiting = metadata({
+        master: masterWith('v2.19.0', 217), 'release-2.17': { ...eolFlag(false) }, 'release-2.18': { ...eolFlag(false) }
+      });
+      const oneFixed = metadata({ ...twoWaiting.branches, 'release-2.18': { ...eolFlag(false), ...schemeShell(218) } });
+
+      expect(detectCut(twoWaiting, oneFixed)).toBeNull();
+    });
   });
 
   describe('the shell block roll it describes', () => {
-    it('shifts by the number of lines moved, keeping the support window', () => {
+    it('keeps whatever support window the block was published with', () => {
+      // Four lines wide rather than the usual three, to prove the width is carried rather than
+      // hardcoded. The arithmetic for a move of more than one line is tested where it lives, in
+      // apply-release-line-changes.test.ts — a cut can only ever move master on by one.
       const after = metadata({
-        master:         { ...masterOn('v2.20.0'), shell: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' } },
+        master:         { ...masterOn('v2.18.0'), shell: { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 221.0.0' } },
         'release-2.17': { ...eolFlag(false), ...schemeShell(217) }
       });
 
       expect(detectCut(before, after).master.shellBlock.to).toStrictEqual({
-        supportedRancher: '>= 2.20.0-0',
-        supportedShell:   '>= 220.0.0 < 223.0.0'
+        supportedRancher: '>= 2.18.0-0',
+        supportedShell:   '>= 218.0.0 < 222.0.0'
       });
     });
 
@@ -301,6 +357,23 @@ describe('fx: detectCut', () => {
     const after = metadata({ master: masterOn('v2.17.0'), 'release-2.17': { ...eolFlag(false) } });
 
     expect(() => detectCut(before, after)).toThrow('still claims 2.17');
+  });
+
+  it('refuses a milestone that skips a line, which would never version the one it skipped', () => {
+    // A mistyped milestone at the cut — v2.19.0 for what should be v2.18.0. Silent otherwise:
+    // master bumps to 219.0.0-rc.1, its shell block shifts by two, and 2.18 is never versioned.
+    const after = metadata({ master: masterOn('v2.19.0'), 'release-2.17': { ...eolFlag(false), ...schemeShell(217) } });
+
+    expect(() => detectCut(before, after)).toThrow('a cut of 2.17 rolls master on to 2.18, but master\'s milestone claims 2.19');
+  });
+
+  it('refuses a milestone that went backwards', () => {
+    // Reached through the milestone-rolled route: release-2.18 is already there and master's
+    // milestone moves back to 2.17 instead of on to 2.19.
+    const cutDone = metadata({ master: masterOn('v2.18.0'), 'release-2.18': { ...eolFlag(false), ...schemeShell(218) } });
+    const rolledBack = metadata({ master: masterOn('v2.17.0'), 'release-2.18': { ...eolFlag(false), ...schemeShell(218) } });
+
+    expect(() => detectCut(cutDone, rolledBack)).toThrow('A cut moves master on by exactly one line');
   });
 
   it('refuses when the milestone names no release line', () => {

@@ -44,7 +44,9 @@ const run = (side: string, plan: unknown = PLAN) => {
 
   return execFileSync('node', [SCRIPT, side, planFile], {
     encoding: 'utf8',
-    env:      { ...process.env, RELEASE_LINE_BASE_DIR: workDir, RELEASE_LINE_MASTER_DIR: masterDir }
+    env:      {
+      ...process.env, RELEASE_LINE_BASE_DIR: workDir, RELEASE_LINE_MASTER_DIR: masterDir
+    }
   }).trim().split('\n').filter(Boolean);
 };
 
@@ -89,6 +91,42 @@ beforeEach(() => {
 afterEach(() => {
   fs.rmSync(workDir, { recursive: true, force: true });
   fs.rmSync(masterDir, { recursive: true, force: true });
+});
+
+describe('fx: rolledShellBlock', () => {
+  // Shared with release-line-actions.js, which quotes the roll in the master pull request body.
+  // A cut only ever moves master on by one line, but the shift is written in terms of a delta so
+  // that it keeps whatever support window the block was published with rather than hardcoding a
+  // width — these cover the arithmetic directly, since the detector refuses a bigger move.
+  const { rolledShellBlock } = require('../apply-release-line-changes');
+
+  const block = { supportedRancher: '>= 2.17.0-0', supportedShell: '>= 217.0.0 < 220.0.0' };
+
+  it('moves both ranges on by one line', () => {
+    expect(rolledShellBlock(block, '2.18')).toStrictEqual({
+      from: block,
+      to:   { supportedRancher: '>= 2.18.0-0', supportedShell: '>= 218.0.0 < 221.0.0' }
+    });
+  });
+
+  it('shifts by the number of lines moved, keeping the window width', () => {
+    expect(rolledShellBlock(block, '2.20').to).toStrictEqual({
+      supportedRancher: '>= 2.20.0-0',
+      supportedShell:   '>= 220.0.0 < 223.0.0'
+    });
+  });
+
+  it('carries a block that has no supportedRancher', () => {
+    expect(rolledShellBlock({ supportedShell: '>= 217.0.0 < 220.0.0' }, '2.18').to).toStrictEqual({ supportedShell: '>= 218.0.0 < 221.0.0' });
+  });
+
+  it.each([
+    ['no block at all', undefined],
+    ['a block already on the target line', { supportedShell: '>= 218.0.0 < 221.0.0' }],
+    ['a pre-scheme block, which this does not know how to move', { supportedShell: '>= 3.0.0 < 4.0.0' }],
+  ])('has nothing to roll for %s', (_label, shell) => {
+    expect(rolledShellBlock(shell, '2.18')).toBeNull();
+  });
 });
 
 describe('the release-branch side', () => {
