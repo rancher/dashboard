@@ -32,6 +32,9 @@ popd
 
 cp -R ${STORYBOOK_PATH}* ${DIST}/docs
 
+# Disable Jekyll on GitHub Pages so directories starting with '_' (e.g. sb-manager/_manager-chunks) are served
+touch ${DIST}/docs/.nojekyll
+
 MSG=$(git log -1  --pretty='%s')
 echo $MSG
 
