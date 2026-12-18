@@ -1,6 +1,5 @@
 import ComponentPo from '@/cypress/e2e/po/components/component.po';
 import { CypressChainable } from '@/cypress/e2e/po/po.types';
-import { HeaderPo } from '@/cypress/e2e/po/components/header.po';
 
 export default class LabeledSelectPo extends ComponentPo {
   toggle() {
@@ -141,7 +140,9 @@ export default class LabeledSelectPo extends ComponentPo {
    * Click on the page outside the select and its list (the select closes on a click outside it)
    */
   clickOutside(): Cypress.Chainable {
-    return new HeaderPo().self().trigger('pointerdown').trigger('click');
+    // On `document`, which Cypress dispatches to directly. An element is hit at its centre, which may be another control
+    // (e.g. the header's namespace filter), and `body` is 0px high so fails the visibility check
+    return cy.document().trigger('pointerdown').trigger('click');
   }
 
   /**
