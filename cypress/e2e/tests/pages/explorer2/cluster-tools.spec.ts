@@ -146,7 +146,7 @@ describe('Cluster Tools', { tags: ['@explorer2', '@adminUser'] }, () => {
     const appId = (name: string) => `${ chartNamespace }/${ name }`;
 
     const appState = (name: string): Cypress.Chainable<string> => cy.request({
-      url:              `${ Cypress.env('api') }/v1/catalog.cattle.io.apps/${ appId(name) }`,
+      url:              `${ Cypress.expose('api') }/v1/catalog.cattle.io.apps/${ appId(name) }`,
       headers:          { Accept: 'application/json' },
       failOnStatusCode: false
     }).then((resp) => (resp.status === 200 ? resp.body?.metadata?.state?.name || 'unknown' : 'absent'));
@@ -164,10 +164,10 @@ describe('Cluster Tools', { tags: ['@explorer2', '@adminUser'] }, () => {
     };
 
     const newestCompatibleVersion = (): Cypress.Chainable<any> => cy.getRancherVersion().then(({ Version }) => {
-      const rancherVersion = coerce(Cypress.env('rancherVersion') || Version);
+      const rancherVersion = coerce(Cypress.expose('rancherVersion') || Version);
 
       return cy.request({
-        url:     `${ Cypress.env('api') }${ CLUSTER_REPOS_BASE_URL }/${ CRD_CHART.repo }?link=index`,
+        url:     `${ Cypress.expose('api') }${ CLUSTER_REPOS_BASE_URL }/${ CRD_CHART.repo }?link=index`,
         headers: { Accept: 'application/json' }
       }).then((resp) => {
         const versions = resp.body.entries[CRD_CHART.id];

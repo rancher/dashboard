@@ -18,33 +18,34 @@ describe('Deploy GKE cluster with default settings', { tags: ['@manager', '@admi
   let gkeVersion = '';
   let clusterId = '';
   let clusterDescription = '';
-  const base64EncodedServiceAccount = Cypress.env('gkeServiceAccount');
-  let serviceAccount: any;
   let gkeProjectId = '';
-
-  // Check if the base64 string is defined and valid
-  if (base64EncodedServiceAccount) {
-    try {
-      // Decode the base64 string into a JSON string
-      const decodedServiceAccountJson = Buffer.from(base64EncodedServiceAccount, 'base64').toString('utf-8');
-
-      // Parse the decoded JSON string
-      serviceAccount = JSON.parse(decodedServiceAccountJson);
-      // Now you can access the project_id
-      gkeProjectId = serviceAccount.project_id;
-      /* eslint-disable no-console */
-    } catch (error) {
-      // Handle any error that occurs during decoding or parsing
-      console.error('Error decoding or parsing service account JSON:', error);
-    }
-  } else {
-    console.warn('gkeServiceAccount environment variable is undefined or empty.');
-  }
-
-  // Convert service account object to JSON string for input field
-  const serviceAccountJsonString = serviceAccount ? JSON.stringify(serviceAccount) : '';
+  // Input field value, populated from the `gkeServiceAccount` env var in `before`
+  let serviceAccountJsonString = '';
 
   before(() => {
+    cy.env(['gkeServiceAccount']).then(({ gkeServiceAccount }) => {
+      // Check if the base64 string is defined and valid
+      if (gkeServiceAccount) {
+        try {
+          // Decode the base64 string into a JSON string
+          const decodedServiceAccountJson = Buffer.from(gkeServiceAccount, 'base64').toString('utf-8');
+
+          // Parse the decoded JSON string
+          const serviceAccount = JSON.parse(decodedServiceAccountJson);
+
+          // Now you can access the project_id
+          gkeProjectId = serviceAccount.project_id;
+          serviceAccountJsonString = JSON.stringify(serviceAccount);
+          /* eslint-disable no-console */
+        } catch (error) {
+          // Handle any error that occurs during decoding or parsing
+          console.error('Error decoding or parsing service account JSON:', error);
+        }
+      } else {
+        console.warn('gkeServiceAccount environment variable is undefined or empty.');
+      }
+    });
+
     cy.login();
     HomePagePo.goTo();
 

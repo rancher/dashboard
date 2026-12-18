@@ -68,8 +68,10 @@ describe('Create EKS cluster', { testIsolation: false, tags: ['@manager', '@admi
     cy.createE2EResourceName('ekscloudcredential').then((eksCloudCredentialName) => {
       cloudCredForm.nameNsDescription().name().set(eksCloudCredentialName);
     });
-    cloudCredForm.accessKey().set(Cypress.env('awsAccessKey'));
-    cloudCredForm.secretKey().set(Cypress.env('awsSecretKey'));
+    cy.env(['awsAccessKey', 'awsSecretKey']).then(({ awsAccessKey, awsSecretKey }) => {
+      cloudCredForm.accessKey().set(awsAccessKey);
+      cloudCredForm.secretKey().set(awsSecretKey);
+    });
     cloudCredForm.saveButton().expectToBeEnabled();
 
     cy.intercept('GET', `/v1/management.cattle.io.users?*`).as('pageLoad');

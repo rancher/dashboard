@@ -64,8 +64,13 @@ Or extend the base configuration:
 import { extendConfig } from '@rancher/cypress/extend-config';
 
 export default extendConfig({
+  // Sensitive values, read in tests with `cy.env()`
   env: {
-    yourCustomEnvVar: 'value',
+    yourSecret: 'value',
+  },
+  // Non-sensitive values, read in tests with `Cypress.expose()`
+  expose: {
+    yourCustomVar: 'value',
   },
   e2e: {
     supportFile: 'your/custom/support/file.ts',

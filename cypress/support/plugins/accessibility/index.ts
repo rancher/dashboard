@@ -334,7 +334,7 @@ function summariseRules() {
 
 function registerHooks(on, config) {
   // Get the folder to write the reports into
-  folder = config.env.a11yFolder;
+  folder = config.expose.a11yFolder;
 
   // fs.rmdirSync(folder);
   if (!fs.existsSync(folder)) {

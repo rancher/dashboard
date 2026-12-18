@@ -15,12 +15,22 @@ let rancherVersion: Cypress.RancherVersion | undefined;
  * Login local authentication, including first login and bootstrap if not cached
  */
 Cypress.Commands.add('login', (
-  username = Cypress.env('username'),
-  password = Cypress.env('password'),
+  username = Cypress.expose('username'),
+  password?: string,
   cacheSession = true,
   skipNavigation = false,
   acceptConfirmation = '', // Use when we expect the confirmation dialog to be present (expected button text)
 ) => {
+  if (password === undefined) {
+    return cy.env(['password']).then((env) => {
+      if (env.password === undefined) {
+        throw new Error('No password configured, provide CATTLE_BOOTSTRAP_PASSWORD or TEST_PASSWORD');
+      }
+
+      return cy.login(username, env.password, cacheSession, skipNavigation, acceptConfirmation);
+    });
+  }
+
   const login = () => {
     // Note - `loginReq` has been used outside here....
     const loginReqAlias = cacheSession ? `loginReq_${ Date.now() }` : 'loginReq';
@@ -87,7 +97,7 @@ Cypress.Commands.add('login', (
       // endpoint and force a fresh login if it doesn't return 200.
       validate: () => cy.request({
         method:           'GET',
-        url:              `${ Cypress.env('api') }${ USERS_BASE_URL }?pagesize=1`,
+        url:              `${ Cypress.expose('api') }${ USERS_BASE_URL }?pagesize=1`,
         failOnStatusCode: false
       }).its('status').should('eq', 200)
     });
@@ -150,7 +160,8 @@ Cypress.Commands.add('createUser', (params: CreateUserParams, options = { }) => 
 
             const userPrincipalId = userDataResp.body.principalIds[0];
 
-            return cy.createUserPasswordAsSecret(resp.body.id, password || Cypress.env('password'))
+            return cy.env(['password'])
+              .then((env) => cy.createUserPasswordAsSecret(resp.body.id, password || env.password))
               .then(() => {
                 if (globalRole) {
                   return cy.setGlobalRoleBinding(resp.body.id, globalRole.role)
@@ -187,7 +198,7 @@ Cypress.Commands.add('createUser', (params: CreateUserParams, options = { }) => 
 Cypress.Commands.add('createUserPasswordAsSecret', (userId, password) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/v1/secrets`,
+    url:     `${ Cypress.expose('api') }/v1/secrets`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -212,7 +223,7 @@ Cypress.Commands.add('createUserPasswordAsSecret', (userId, password) => {
 Cypress.Commands.add('setGlobalRoleBinding', (userId, role) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/v3/globalrolebindings`,
+    url:     `${ Cypress.expose('api') }/v3/globalrolebindings`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -235,7 +246,7 @@ Cypress.Commands.add('setGlobalRoleBinding', (userId, role) => {
 Cypress.Commands.add('setClusterRoleBinding', (clusterId, userPrincipalId, role) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/v3/clusterroletemplatebindings`,
+    url:     `${ Cypress.expose('api') }/v3/clusterroletemplatebindings`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -260,7 +271,7 @@ Cypress.Commands.add('setProjectRoleBinding', (clusterId, userPrincipalId, proje
   return cy.getProjectByName(clusterId, projectName)
     .then((project: any) => cy.request({
       method:  'POST',
-      url:     `${ Cypress.env('api') }/v3/projectroletemplatebindings`,
+      url:     `${ Cypress.expose('api') }/v3/projectroletemplatebindings`,
       headers: {
         'x-api-csrf': token.value,
         Accept:       'application/json'
@@ -283,7 +294,7 @@ Cypress.Commands.add('setProjectRoleBinding', (clusterId, userPrincipalId, proje
 Cypress.Commands.add('getProjectByName', (clusterId, projectName) => {
   return cy.request({
     method:  'GET',
-    url:     `${ Cypress.env('api') }/v3/projects?name=${ projectName }&clusterId=${ clusterId }`,
+    url:     `${ Cypress.expose('api') }/v3/projects?name=${ projectName }&clusterId=${ clusterId }`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -303,7 +314,7 @@ Cypress.Commands.add('getProjectByName', (clusterId, projectName) => {
 Cypress.Commands.add('createProject', (projName, clusterId, userId) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/v3/projects`,
+    url:     `${ Cypress.expose('api') }/v3/projects`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -331,7 +342,7 @@ Cypress.Commands.add('createProject', (projName, clusterId, userId) => {
 Cypress.Commands.add('createNamespaceInProject', (nsName, projId) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/v1/namespaces`,
+    url:     `${ Cypress.expose('api') }/v1/namespaces`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -363,7 +374,7 @@ Cypress.Commands.add('createNamespaceInProject', (nsName, projId) => {
 Cypress.Commands.add('createNamespace', (nsName) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/v1/namespaces`,
+    url:     `${ Cypress.expose('api') }/v1/namespaces`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -390,7 +401,7 @@ Cypress.Commands.add('createPod', (nsName, podName, image, failOnStatusCode = tr
     .then((e2eName) => {
       return cy.request({
         method:  'POST',
-        url:     `${ Cypress.env('api') }/v1/pods`,
+        url:     `${ Cypress.expose('api') }/v1/pods`,
         headers: {
           'x-api-csrf': token.value,
           Accept:       'application/json'
@@ -429,7 +440,7 @@ Cypress.Commands.add('createPod', (nsName, podName, image, failOnStatusCode = tr
 Cypress.Commands.add('createAwsCloudCredentials', (nsName, cloudCredName, defaultRegion, accessKey, secretKey) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/v3/cloudcredentials`,
+    url:     `${ Cypress.expose('api') }/v3/cloudcredentials`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -508,7 +519,7 @@ Cypress.Commands.add('getRancherVersion', (forceRefresh = false): Cypress.Chaina
 
   return cy.request({
     method:           'GET',
-    url:              `${ Cypress.env('api') }/rancherversion`,
+    url:              `${ Cypress.expose('api') }/rancherversion`,
     headers:          { Accept: 'application/json' },
     failOnStatusCode: false
   }).then<Cypress.RancherVersion>((resp) => {
@@ -528,7 +539,7 @@ Cypress.Commands.add('getRancherVersion', (forceRefresh = false): Cypress.Chaina
  */
 
 Cypress.Commands.add('getRancherResource', (prefix, resourceType, resourceId?, expectedStatusCode = 200) => {
-  let url = `${ Cypress.env('api') }/${ prefix }/${ resourceType }`;
+  let url = `${ Cypress.expose('api') }/${ prefix }/${ resourceType }`;
 
   if (resourceId) {
     url += `/${ resourceId }`;
@@ -565,7 +576,7 @@ Cypress.Commands.add('getRancherResource', (prefix, resourceType, resourceId?, e
 Cypress.Commands.add('setRancherResource', (prefix, resourceType, resourceId, body) => {
   return cy.request({
     method:  'PUT',
-    url:     `${ Cypress.env('api') }/${ prefix }/${ resourceType }/${ resourceId }`,
+    url:     `${ Cypress.expose('api') }/${ prefix }/${ resourceType }/${ resourceId }`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -588,7 +599,7 @@ Cypress.Commands.add('setRancherResource', (prefix, resourceType, resourceId, bo
 Cypress.Commands.add('deleteRancherResource', (prefix, resourceType, resourceId, failOnStatusCode = true, { explicitFailOnStatusCodes } = { explicitFailOnStatusCodes: undefined }) => {
   return cy.request({
     method:  'DELETE',
-    url:     `${ Cypress.env('api') }/${ prefix }/${ resourceType }/${ resourceId }`,
+    url:     `${ Cypress.expose('api') }/${ prefix }/${ resourceType }/${ resourceId }`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -612,7 +623,7 @@ Cypress.Commands.add('deleteRancherResource', (prefix, resourceType, resourceId,
 Cypress.Commands.add('createRancherResource', (prefix, resourceType, body, failOnStatusCode = true) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/${ prefix }/${ resourceType }`,
+    url:     `${ Cypress.expose('api') }/${ prefix }/${ resourceType }`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -629,7 +640,7 @@ Cypress.Commands.add('createRancherResource', (prefix, resourceType, body, failO
 });
 
 Cypress.Commands.add('waitForRancherResource', (prefix, resourceType, resourceId, testFn, retries = 20, config): Cypress.Chainable => {
-  const url = `${ Cypress.env('api') }/${ prefix }/${ resourceType }/${ resourceId }`;
+  const url = `${ Cypress.expose('api') }/${ prefix }/${ resourceType }/${ resourceId }`;
 
   const retry = (): Cypress.Chainable => {
     cy.log('waitForRancherResource: ', retries, url);
@@ -666,7 +677,7 @@ Cypress.Commands.add('waitForRancherResource', (prefix, resourceType, resourceId
 });
 
 Cypress.Commands.add('waitForRancherResources', (prefix, resourceType, expectedResourcesTotal, greaterThan = undefined, config = { requestTimeout: MEDIUM_TIMEOUT_OPT.timeout }): Cypress.Chainable => {
-  const url = `${ Cypress.env('api') }/${ prefix }/${ resourceType }`;
+  const url = `${ Cypress.expose('api') }/${ prefix }/${ resourceType }`;
   let retries = 20;
 
   let _token: { value: string };
@@ -723,7 +734,7 @@ Cypress.Commands.add('waitForRancherResources', (prefix, resourceType, expectedR
  * a transient extra resource that later disappears.
  */
 Cypress.Commands.add('waitForStableFilteredResourceCount', (prefix, resourceType, namespaces, config): Cypress.Chainable => {
-  const url = `${ Cypress.env('api') }/${ prefix }/${ resourceType }`;
+  const url = `${ Cypress.expose('api') }/${ prefix }/${ resourceType }`;
   const requiredStableReads = config?.stableReads ?? 2;
   const maxReads = config?.maxReads ?? 30;
   const intervalMs = config?.intervalMs ?? 1500;
@@ -830,7 +841,7 @@ Cypress.Commands.add('deleteNodeTemplate', (nodeTemplateId, timeout = 30000, fai
   const retry = (): Cypress.Chainable => {
     return cy.request({
       method:  'DELETE',
-      url:     `${ Cypress.env('api') }/v3/nodetemplate/${ nodeTemplateId }`,
+      url:     `${ Cypress.expose('api') }/v3/nodetemplate/${ nodeTemplateId }`,
       failOnStatusCode,
       headers: {
         'x-api-csrf': token.value,
@@ -856,7 +867,7 @@ Cypress.Commands.add('deleteNodeTemplate', (nodeTemplateId, timeout = 30000, fai
 Cypress.Commands.add('getKubernetesReleases', (rkeType: 'rke2' | 'k3s') => {
   return cy.request({
     method:  'GET',
-    url:     `${ Cypress.env('api') }/v1-${ rkeType }-release/releases`,
+    url:     `${ Cypress.expose('api') }/v1-${ rkeType }-release/releases`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -894,7 +905,7 @@ Cypress.Commands.add('createAmazonRke2Cluster', (params: CreateAmazonRke2Cluster
 
             return cy.request({
               method:           'POST',
-              url:              `${ Cypress.env('api') }/v1/provisioning.cattle.io.clusters`,
+              url:              `${ Cypress.expose('api') }/v1/provisioning.cattle.io.clusters`,
               failOnStatusCode: true,
               headers:          {
                 'x-api-csrf': token.value,
@@ -1014,7 +1025,7 @@ Cypress.Commands.add('createAmazonRke2ClusterWithoutMachineConfig', (params: Cre
 
       return cy.request({
         method:           'POST',
-        url:              `${ Cypress.env('api') }/v1/provisioning.cattle.io.clusters`,
+        url:              `${ Cypress.expose('api') }/v1/provisioning.cattle.io.clusters`,
         failOnStatusCode: true,
         headers:          {
           'x-api-csrf': token.value,
@@ -1119,7 +1130,7 @@ Cypress.Commands.add('createAmazonRke2ClusterWithoutMachineConfig', (params: Cre
 Cypress.Commands.add('createAmazonMachineConfig', (instanceType, region, vpcId, zone, type, clusterName, namespace) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/v1/rke-machine-config.cattle.io.amazonec2configs/${ namespace }`,
+    url:     `${ Cypress.expose('api') }/v1/rke-machine-config.cattle.io.amazonec2configs/${ namespace }`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -1269,7 +1280,7 @@ Cypress.Commands.add('updateNamespaceFilter', (clusterName: string, groupBy:stri
 Cypress.Commands.add('createToken', (description: string, ttl = 3600000, failOnStatusCode = true, clusterId?: string) => {
   return cy.request({
     method:  'POST',
-    url:     `${ Cypress.env('api') }/v3/tokens`,
+    url:     `${ Cypress.expose('api') }/v3/tokens`,
     headers: {
       'x-api-csrf': token.value,
       Accept:       'application/json'
@@ -1300,7 +1311,7 @@ Cypress.Commands.add('createGlobalRole', (name, apiGroups: string[], resourceNam
     .then((e2eName) => {
       return cy.request({
         method:  'POST',
-        url:     `${ Cypress.env('api') }/v3/globalroles`,
+        url:     `${ Cypress.expose('api') }/v3/globalroles`,
         headers: {
           'x-api-csrf': token.value,
           Accept:       'application/json'
@@ -1336,7 +1347,7 @@ Cypress.Commands.add('createFleetWorkspace', (name: string, description?: string
     .then((e2eName) => {
       return cy.request({
         method:  'POST',
-        url:     `${ Cypress.env('api') }/v3/fleetworkspaces`,
+        url:     `${ Cypress.expose('api') }/v3/fleetworkspaces`,
         headers: {
           'x-api-csrf': token.value,
           Accept:       'application/json'
@@ -1650,7 +1661,7 @@ const EXPERIMENTAL = 'catalog.cattle.io/experimental';
  * are not experimental, and are not deprecated (matching the UI's filterAndArrangeCharts logic).
  */
 Cypress.Commands.add('getClusterToolsChartCount', (repoName = 'rancher-charts') => {
-  const baseUrl = `${ Cypress.env('api') }/v1/catalog.cattle.io.clusterrepos/${ repoName }`;
+  const baseUrl = `${ Cypress.expose('api') }/v1/catalog.cattle.io.clusterrepos/${ repoName }`;
 
   const headers = {
     'x-api-csrf': token.value,
@@ -1692,7 +1703,7 @@ Cypress.Commands.add('getClusterToolsChartCount', (repoName = 'rancher-charts') 
  * `skipFilter=true` => bypasses Rancher filtering so we can confirm the chart exists in the index at all.
  */
 Cypress.Commands.add('checkChartPresence', (repoName: string, chartKey: string) => {
-  const baseUrl = `${ Cypress.env('api') }/v1/catalog.cattle.io.clusterrepos/${ repoName }`;
+  const baseUrl = `${ Cypress.expose('api') }/v1/catalog.cattle.io.clusterrepos/${ repoName }`;
 
   const headers = {
     'x-api-csrf': token.value,
@@ -1724,7 +1735,7 @@ Cypress.Commands.add('checkChartPresence', (repoName: string, chartKey: string) 
  * Callers can pick whichever version they need (e.g. `versions[0]` for latest).
  */
 Cypress.Commands.add('getChartVersions', (repo: string, chartId: string) => {
-  const baseUrl = `${ Cypress.env('api') }/v1/catalog.cattle.io.clusterrepos/${ repo }`;
+  const baseUrl = `${ Cypress.expose('api') }/v1/catalog.cattle.io.clusterrepos/${ repo }`;
 
   const headers = {
     'x-api-csrf': token.value,
@@ -1797,7 +1808,7 @@ export function runTestWhenChartAvailable(
     }
 
     if (!inFiltered) {
-      if (String(Cypress.env('allowFilteredCatalogSkip')).toLowerCase() === 'true') {
+      if (String(Cypress.expose('allowFilteredCatalogSkip')).toLowerCase() === 'true') {
         cy.log(`Skipping: chart '${ chartKey }' is intentionally hidden from the filtered catalog index`);
 
         return mochaContext.skip();

@@ -58,7 +58,7 @@ describe('Events', { testIsolation: false, tags: ['@explorer', '@adminUser'] }, 
       const waitForUniquePodEvent = (filter: string, retries = 60): void => {
         cy.request({
           method:           'GET',
-          url:              `${ Cypress.env('api') }/v1/events?filter=${ filter }`,
+          url:              `${ Cypress.expose('api') }/v1/events?filter=${ filter }`,
           failOnStatusCode: false,
         }).then((resp) => {
           const hasEvent = resp.status === 200 && (resp.body?.data || []).some(

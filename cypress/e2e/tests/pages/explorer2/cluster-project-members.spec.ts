@@ -247,9 +247,8 @@ describe('Cluster Membership Add button', { tags: ['@explorer2', '@adminUser'] }
       username:    `${ usernamePrefix }${ clusterRole }-${ Date.now() }`,
       globalRole:  { role: 'user' },
       clusterRole: { clusterId: 'local', role: clusterRole },
-      password:    Cypress.env('password'),
     }).then((resp: Cypress.Response<any>) => {
-      cy.login(resp.body.username, Cypress.env('password'), false);
+      cy.login(resp.body.username, undefined, false);
     });
     cy.waitForRancherResource('v1', 'management.cattle.io.clusters', 'local', (resp: Cypress.Response<any>) => resp.status === 200, 20, { failOnStatusCode: false })
       .should('eq', true);

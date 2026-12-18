@@ -25,7 +25,7 @@ describe('Logging Chart', { testIsolation: false, tags: ['@charts', '@adminUser'
 
   // The state of an app in the logging namespace: 'absent', 'error', or its state name (e.g. 'deployed').
   const appState = (name: string): Cypress.Chainable<string> => cy.request({
-    url:              `${ Cypress.env('api') }/v1/catalog.cattle.io.apps/${ chartNamespace }/${ name }`,
+    url:              `${ Cypress.expose('api') }/v1/catalog.cattle.io.apps/${ chartNamespace }/${ name }`,
     headers:          { Accept: 'application/json' },
     failOnStatusCode: false
   }).then((resp) => {
@@ -128,7 +128,7 @@ describe('Logging Chart', { testIsolation: false, tags: ['@charts', '@adminUser'
         // schemas. The top-level /v1 collection can answer 200 while the cluster schemas do not have the
         // type yet, and the list page then renders blank (no Create button, no list request at all).
         const waitForServed = (url: string, retries = 60): void => {
-          cy.request({ url: `${ Cypress.env('api') }${ url }`, failOnStatusCode: false }).then((resp) => {
+          cy.request({ url: `${ Cypress.expose('api') }${ url }`, failOnStatusCode: false }).then((resp) => {
             if (resp.status === 200 || retries === 0) {
               return;
             }
@@ -146,7 +146,7 @@ describe('Logging Chart', { testIsolation: false, tags: ['@charts', '@adminUser'
         // itself includes the resource. Logs instead of asserting on exhaustion; the row check fails then.
         const waitForInCollection = (type: string, name: string, retries = 30): void => {
           cy.request({
-            url:              `${ Cypress.env('api') }/v1/${ type }?pagesize=100000`,
+            url:              `${ Cypress.expose('api') }/v1/${ type }?pagesize=100000`,
             headers:          { Accept: 'application/json' },
             failOnStatusCode: false
           }).then((resp) => {

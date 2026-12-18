@@ -21,7 +21,11 @@ describe('Cluster Explorer', { tags: ['@explorer', '@adminUser'] }, () => {
         expect($els.length).to.be.greaterThan(count - 1);
       });
 
-      cy.keyboardControls({ shiftKey: true, key: 'j' }, count);
+      // The table throttles shift+j, so wait for each row to be selected before pressing again
+      for (let i = 1; i <= count; i++) {
+        cy.keyboardControls({ shiftKey: true, key: 'j' });
+        sortableTable.selectedCount().should('eq', i);
+      }
 
       sortableTable.selectedCountText().should(($el) => expect($el.text().toLowerCase()).to.contain(`${ count } selected`));
 

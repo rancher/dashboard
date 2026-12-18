@@ -123,7 +123,7 @@ describe('User Retention', { testIsolation: false }, () => {
       cy.wait('@getUsers');
 
       // login as test user once to activate the retention
-      cy.login(usernameBlock, Cypress.env('password'), false);
+      cy.login(usernameBlock, undefined, false);
     });
 
     it('verify the user account has countdown timers', () => {

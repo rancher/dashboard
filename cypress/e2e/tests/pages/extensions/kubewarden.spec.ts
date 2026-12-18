@@ -85,7 +85,7 @@ describe('Kubewarden Extension', { tags: ['@extensions', '@adminUser'] }, () => 
       // rather than an empty index or a 404, so callers cannot tell "not ready yet" from a real
       // server error without ignoring status codes entirely.
       cy.request({
-        url:              `${ Cypress.env('api') }/v1/catalog.cattle.io.clusterrepos/${ gitRepoName }?link=index`,
+        url:              `${ Cypress.expose('api') }/v1/catalog.cattle.io.clusterrepos/${ gitRepoName }?link=index`,
         failOnStatusCode: false,
       }).then((resp) => {
         if (resp.status === 200 && resp.body?.entries?.kubewarden) {

@@ -37,38 +37,38 @@ describe('JWT Authentication', { testIsolation: false, tags: ['@manager', '@admi
     cy.get<string>('@rke2Ec2ClusterName0').then((name) => {
       instance0 = name;
       // create real cluster
-      cy.createAmazonRke2ClusterWithoutMachineConfig({
+      cy.env(['awsAccessKey', 'awsSecretKey']).then(({ awsAccessKey, awsSecretKey }) => cy.createAmazonRke2ClusterWithoutMachineConfig({
         cloudCredentialsAmazon: {
           workspace: namespace,
           name,
           region,
-          accessKey: Cypress.env('awsAccessKey'),
-          secretKey: Cypress.env('awsSecretKey')
+          accessKey: awsAccessKey,
+          secretKey: awsSecretKey
         },
         rke2ClusterAmazon: {
           clusterName: name,
           namespace,
         }
-      }).then(() => {
+      })).then(() => {
         removeCluster0 = true;
       });
     });
     cy.get<string>('@rke2Ec2ClusterName1').then((name) => {
       instance1 = name;
       // create real cluster
-      cy.createAmazonRke2ClusterWithoutMachineConfig({
+      cy.env(['awsAccessKey', 'awsSecretKey']).then(({ awsAccessKey, awsSecretKey }) => cy.createAmazonRke2ClusterWithoutMachineConfig({
         cloudCredentialsAmazon: {
           workspace: namespace,
           name,
           region,
-          accessKey: Cypress.env('awsAccessKey'),
-          secretKey: Cypress.env('awsSecretKey')
+          accessKey: awsAccessKey,
+          secretKey: awsSecretKey
         },
         rke2ClusterAmazon: {
           clusterName: name,
           namespace,
         }
-      }).then(() => {
+      })).then(() => {
         removeCluster1 = true;
       });
     });
@@ -224,19 +224,19 @@ describe('Visual Testing', { tags: ['@percy', '@manager', '@adminUser'] }, () =>
       cy.get<string>('@rke2Ec2ClusterName0').then((name) => {
         instance0 = name;
         // create real cluster
-        cy.createAmazonRke2ClusterWithoutMachineConfig({
+        cy.env(['awsAccessKey', 'awsSecretKey']).then(({ awsAccessKey, awsSecretKey }) => cy.createAmazonRke2ClusterWithoutMachineConfig({
           cloudCredentialsAmazon: {
             workspace: namespace,
             name,
             region,
-            accessKey: Cypress.env('awsAccessKey'),
-            secretKey: Cypress.env('awsSecretKey')
+            accessKey: awsAccessKey,
+            secretKey: awsSecretKey
           },
           rke2ClusterAmazon: {
             clusterName: name,
             namespace,
           }
-        }).then(() => {
+        })).then(() => {
           removeCluster0 = true;
         });
       });

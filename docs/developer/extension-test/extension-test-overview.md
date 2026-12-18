@@ -68,7 +68,7 @@ Bootstrap Rancher (admin login w/ retry, server-url, eula, first-login)
 Wait for cluster API schemas  ──►  Wait for UI login + active local cluster
         │
         ▼
-Run Cypress spec (extension-compatibility.spec.ts) with per-version CYPRESS_skip_* flags
+Run Cypress spec (extension-compatibility.spec.ts) with per-version `--expose skip_*` flags
         │
         ▼
 Upload videos (always) + screenshots (on failure) + cluster diagnostics (on failure)

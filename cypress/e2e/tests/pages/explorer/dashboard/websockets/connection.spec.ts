@@ -1,5 +1,5 @@
 function executeWebSocket(command: string, podName: string, namespace: string, containerName: string, bearerToken:string) {
-  const websocketUrl = Cypress.env('api').replace('https', 'wss');
+  const websocketUrl = Cypress.expose('api').replace('https', 'wss');
 
   return cy.setupWebSocket(
     websocketUrl,

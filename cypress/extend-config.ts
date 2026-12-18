@@ -14,6 +14,10 @@ export const extendConfig = (customConfig: Partial<Cypress.ConfigOptions>) => {
       ...baseConfig.env,
       ...customConfig.env
     },
+    expose: {
+      ...baseConfig.expose,
+      ...customConfig.expose
+    },
     e2e: {
       ...baseConfig.e2e,
       ...customConfig.e2e

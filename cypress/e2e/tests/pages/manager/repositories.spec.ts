@@ -1,3 +1,4 @@
+import { ExecResult } from '@/cypress/globals';
 import { CURRENT_RANCHER_VERSION } from '@/cypress/support/utils/version';
 import PromptRemove from '@/cypress/e2e/po/prompts/promptRemove.po';
 import ChartRepositoriesPagePo from '@/cypress/e2e/po/pages/chart-repositories.po';
@@ -50,7 +51,8 @@ describe('Cluster Management Helm Repositories', { testIsolation: false, tags: [
     // and never written to the repo.
     const keyPath = '/tmp/e2e-ssh-repo-key';
 
-    cy.exec(`rm -f ${ keyPath } ${ keyPath }.pub && ssh-keygen -t ed25519 -N '' -C e2e-test -f ${ keyPath } -q`);
+    cy.task<ExecResult>('execCommand', `rm -f ${ keyPath } ${ keyPath }.pub && ssh-keygen -t ed25519 -N '' -C e2e-test -f ${ keyPath } -q`)
+      .its('exitCode').should('eq', 0);
     cy.readFile(keyPath).then((key) => {
       sshPrivateKey = key;
     });

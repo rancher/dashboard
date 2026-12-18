@@ -378,7 +378,6 @@ describe('Cluster Dashboard', { testIsolation: false, tags: ['@explorer', '@admi
       stdProjectName = `standard-user-project${ +new Date() }`;
       stdNsName = `standard-user-ns${ +new Date() }`;
       stdUsername = `standard-user`;
-      const password = Cypress.env('password');
 
       // log in as admin
       cy.login();
@@ -400,14 +399,13 @@ describe('Cluster Dashboard', { testIsolation: false, tags: ['@explorer', '@admi
               projectRole: {
                 clusterId: 'local', projectName: stdProjectName, role: 'project-owner'
               },
-              password
             })
               .as('createUserRequest')
               .then((resp) => {
                 stdUsername = resp.body.username;
 
                 // log in as new standard user
-                cy.login(stdUsername, password, false);
+                cy.login(stdUsername, undefined, false);
 
                 // go to cluster dashboard
                 ClusterDashboardPagePo.navTo();

@@ -165,7 +165,7 @@ export default class PagePo extends ComponentPo {
       ),
     );
 
-    const base = `${ Cypress.env('api') }/k8s/clusters/${ clusterId }/v1`;
+    const base = `${ Cypress.expose('api') }/k8s/clusters/${ clusterId }/v1`;
     const roundServing = (): Cypress.Chainable<boolean> => cy.request({
       url: `${ base }/schemas`, failOnStatusCode: false, retryOnNetworkFailure: true
     })
