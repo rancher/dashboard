@@ -1,5 +1,5 @@
 import Namespace from '@shell/models/namespace';
-import { RESOURCE_QUOTA, SYSTEM_NAMESPACE } from '@shell/config/labels-annotations';
+import { RESOURCE_QUOTA, SYSTEM_NAMESPACE, SYSTEM_PROJECT } from '@shell/config/labels-annotations';
 import SYSTEM_NAMESPACES from '@shell/config/system-namespaces';
 import { LOCAL_CLUSTER } from '@shell/config/types';
 import { NAME as MANAGER } from '@shell/config/product/manager';
@@ -40,6 +40,7 @@ describe('class Namespace', () => {
     assertionsArr.push(['c-whatever-system', false]);
     assertionsArr.push(['cattle-whatever', false]);
     assertionsArr.push(['k3k-system', true]);
+    assertionsArr.push(['cert-manager', true]);
     assertionsArr.push(['', false]);
 
     it.each(assertionsArr)('should return true if it belongs to the curated list of namespaces', (name, expectation) => {
@@ -58,6 +59,22 @@ describe('class Namespace', () => {
       const namespace = new Namespace({});
 
       namespace.metadata = { ...namespace.metadata, name };
+
+      expect(namespace.isSystem).toBe(expectation);
+    });
+
+    it.each([
+      ['true', undefined, true],
+      ['true', { isSystem: false }, true],
+      ['false', { isSystem: true }, false],
+      ['false', undefined, false],
+      [undefined, { isSystem: true }, true],
+      [undefined, { isSystem: false }, false],
+      [undefined, undefined, false],
+    ])('given System project label %p and project %p, should return %p', (label, project, expectation) => {
+      const namespace = new Namespace({ metadata: { name: 'whatever', labels: label === undefined ? {} : { [SYSTEM_PROJECT]: label } } });
+
+      jest.spyOn(namespace, 'project', 'get').mockReturnValue(project);
 
       expect(namespace.isSystem).toBe(expectation);
     });
@@ -83,6 +100,38 @@ describe('class Namespace', () => {
       namespace.metadata = metadata;
 
       expect(namespace.isObscure).toBe(expectation);
+    });
+
+    it.each([
+      ['c-abc', true],
+      ['p-abc', true],
+      ['user-abc', true],
+      ['u-abc', true],
+      ['m-abc', true],
+      ['local', true],
+      ['localtest', false],
+      ['local-path-storage', false],
+      ['abc-u-', false],
+    ])('given system namespace %p, should return %p', (name, expectation) => {
+      const namespace = new Namespace({ metadata: { name, annotations: { [SYSTEM_NAMESPACE]: 'true' } } });
+
+      expect(namespace.isObscure).toBe(expectation);
+    });
+
+    it.each([
+      'u-abc',
+      'm-abc',
+      'local',
+    ])('given non-system namespace %p, should return false', (name) => {
+      const namespace = new Namespace({ metadata: { name } });
+
+      expect(namespace.isObscure).toBe(false);
+    });
+
+    it('should return true for a System project namespace with an obscure prefix', () => {
+      const namespace = new Namespace({ metadata: { name: 'p-abc', labels: { [SYSTEM_PROJECT]: 'true' } } });
+
+      expect(namespace.isObscure).toBe(true);
     });
   });
 

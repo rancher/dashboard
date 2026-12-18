@@ -1,6 +1,7 @@
 import { ActionFindPageArgs } from '@shell/types/store/dashboard-store.types';
 import {
-  PaginationParam, PaginationFilterField, PaginationParamProjectOrNamespace, PaginationParamFilter, PaginationFilterEquality
+  PaginationParam, PaginationFilterField, PaginationParamProjectOrNamespace, PaginationParamFilter, PaginationFilterEquality,
+  PaginationParamSystemNamespaces, PaginationParamObscureNamespaces, PaginationParamNamespaceScope, NAMESPACE_CLASSIFICATION_FILTER
 } from '@shell/types/store/pagination.types';
 import { NAMESPACE_FILTER_ALL_SYSTEM, NAMESPACE_FILTER_ALL_USER, NAMESPACE_FILTER_P_FULL_PREFIX } from '@shell/utils/namespace-filter';
 import ModelNamespace from '@shell/models/namespace';
@@ -192,6 +193,8 @@ class NamespaceProjectFilters {
       // In this case
       // - We're including resources in the project and it's related namespace (via projectsornamespaces)
       // - We're also then excluding resources in the related namespace (via below `filter`)
+      // The server-side `obscurenamespaces=exclude` also removes the related namespace, but it isn't sent when the user shows obscure
+      // namespaces, so this is still needed
 
       // Exclude resources NOT in project's backing namespace 1 AND not in project's backing namespace 2
       // &filter=metadata.namespace!=pn1&filter=metadata.namespace!=pn2
@@ -206,6 +209,48 @@ class NamespaceProjectFilters {
     }
 
     return { projectsOrNamespaces, filters: [] };
+  }
+
+  /**
+   * Server-side version of {@link handlePrefAndSettingFilter} and {@link handleSystemOrUserFilter}. Steve classifies each namespace,
+   * so the namespaces don't need to be listed in the request
+   */
+  protected handleClassificationFilter(args: {
+    selection: string[],
+    isLocalCluster: boolean,
+    showReservedRancherNamespaces: boolean,
+    productHidesSystemNamespaces: boolean,
+  }): {
+    projectsOrNamespaces: PaginationParamNamespaceScope[],
+    filters: PaginationParamFilter[]
+  } {
+    const {
+      selection, isLocalCluster, showReservedRancherNamespaces, productHidesSystemNamespaces
+    } = args;
+    const isAllSystem = selection.length === 1 && selection[0] === NAMESPACE_FILTER_ALL_SYSTEM;
+    const isAllUser = selection.length === 1 && selection[0] === NAMESPACE_FILTER_ALL_USER;
+    // As with the client-side filters, hiding namespaces given the product wins over the user's selection
+    const excludeSystem = productHidesSystemNamespaces || isAllUser;
+    const classification: PaginationParamNamespaceScope[] = [];
+
+    if (excludeSystem) {
+      classification.push(new PaginationParamSystemNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE));
+    } else if (isAllSystem) {
+      classification.push(new PaginationParamSystemNamespaces(NAMESPACE_CLASSIFICATION_FILTER.ONLY));
+    }
+
+    // Obscure namespaces are also system namespaces, so are already excluded along with them
+    if (!showReservedRancherNamespaces && !excludeSystem) {
+      classification.push(new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE));
+    }
+
+    if (isAllSystem || isAllUser) {
+      return { projectsOrNamespaces: classification, filters: [] };
+    }
+
+    const res = this.handleSelectionFilter(selection, isLocalCluster);
+
+    return { projectsOrNamespaces: [...res.projectsOrNamespaces, ...classification], filters: res.filters };
   }
 }
 
@@ -382,7 +427,8 @@ class StevePaginationUtils extends NamespaceProjectFilters {
   }
 
   /**
-   * Given the selection of projects or namespaces come up with `filter` and `projectsornamespace` query params
+   * Given the selection of projects or namespaces come up with `filter`, `projectsornamespace`, `systemnamespaces` and `obscurenamespaces`
+   * query params
    */
   public createParamsFromNsFilter({
     allNamespaces,
@@ -391,6 +437,7 @@ class StevePaginationUtils extends NamespaceProjectFilters {
     isLocalCluster,
     showReservedRancherNamespaces,
     productHidesSystemNamespaces,
+    supportsNamespaceClassification = false,
   }: {
     allNamespaces: Namespace[],
     selection: string[],
@@ -414,8 +461,15 @@ class StevePaginationUtils extends NamespaceProjectFilters {
      * Links to ns.isSystem and covers things like ns with system annotation, hardcoded list, etc
      */
     productHidesSystemNamespaces: boolean,
+    /**
+     * Steve can filter by system and obscure namespaces itself (see {@link PaginationParamSystemNamespaces} and {@link PaginationParamObscureNamespaces}).
+     *
+     * When true system and obscure namespaces are filtered by their classification server-side (in `projectsOrNamespaces`) instead of
+     * listing them in `filters` client-side
+     */
+    supportsNamespaceClassification?: boolean,
   }): {
-    projectsOrNamespaces: PaginationParamProjectOrNamespace[],
+    projectsOrNamespaces: PaginationParamNamespaceScope[],
     filters: PaginationParamFilter[]
   } {
     // Hold up, why are we doing yet another way to convert the user's project / namespace filter to a set of something?
@@ -434,6 +488,12 @@ class StevePaginationUtils extends NamespaceProjectFilters {
         projectsOrNamespaces: [],
         filters:              []
       };
+    }
+
+    if (supportsNamespaceClassification) {
+      return this.handleClassificationFilter({
+        selection, isLocalCluster, showReservedRancherNamespaces, productHidesSystemNamespaces
+      });
     }
 
     // used to return resources in / not in projects/namespaces (entries are checked in both types)

@@ -1,15 +1,25 @@
 import {
   defineComponent, h, nextTick, reactive, ref, type MaybeRefOrGetter
 } from 'vue';
-import { shallowMount } from '@vue/test-utils';
+import { flushPromises, shallowMount } from '@vue/test-utils';
 import { useNamespaceFilterParam } from '@shell/composables/useNamespaceFilterParam';
 import stevePaginationUtils from '@shell/plugins/steve/steve-pagination-utils';
+import paginationUtils from '@shell/utils/pagination-utils';
 import { NAMESPACE } from '@shell/config/types';
 import { ALL_NAMESPACES } from '@shell/store/prefs';
 
 const mockGetters: Record<string, any> = reactive({});
+const mockDispatch = jest.fn();
 
-jest.mock('vuex', () => ({ useStore: () => ({ getters: mockGetters }) }));
+jest.mock('vuex', () => ({ useStore: () => ({ getters: mockGetters, dispatch: mockDispatch }) }));
+
+jest.mock('@shell/utils/pagination-utils', () => ({
+  __esModule: true,
+  default:    {
+    namespaceClassificationSupport:     false,
+    isNamespaceClassificationSupported: jest.fn(),
+  },
+}));
 
 jest.mock('@shell/plugins/steve/steve-pagination-utils', () => ({
   __esModule: true,
@@ -60,19 +70,49 @@ describe('composable: useNamespaceFilterParam', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     setupGetters();
+    paginationUtils.namespaceClassificationSupport = false;
+    jest.mocked(paginationUtils.isNamespaceClassificationSupported).mockResolvedValue(false);
   });
 
   it('should build the params from the namespace filter state', () => {
     const { wrapper } = mountComposable();
 
     expect(stevePaginationUtils.createParamsFromNsFilter).toHaveBeenCalledWith({
-      allNamespaces:                 namespaces,
-      selection:                     ['ns://default'],
-      isAllNamespaces:               false,
-      isLocalCluster:                true,
-      showReservedRancherNamespaces: true,
-      productHidesSystemNamespaces:  true,
+      allNamespaces:                   namespaces,
+      selection:                       ['ns://default'],
+      isAllNamespaces:                 false,
+      isLocalCluster:                  true,
+      showReservedRancherNamespaces:   true,
+      productHidesSystemNamespaces:    true,
+      supportsNamespaceClassification: false,
     });
+    wrapper.unmount();
+  });
+
+  it('should not check steve support again once it is known', () => {
+    const { wrapper } = mountComposable();
+
+    expect(paginationUtils.isNamespaceClassificationSupported).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('should rebuild with the server-side params once steve support is known', async() => {
+    let resolveSupport: (supported: boolean) => void = () => {};
+
+    paginationUtils.namespaceClassificationSupport = undefined;
+    jest.mocked(paginationUtils.isNamespaceClassificationSupported).mockReturnValueOnce(new Promise((resolve) => {
+      resolveSupport = resolve;
+    }));
+    const { wrapper } = mountComposable();
+
+    expect(paginationUtils.isNamespaceClassificationSupported).toHaveBeenCalledWith(expect.objectContaining({ dispatch: mockDispatch }));
+    expect(stevePaginationUtils.createParamsFromNsFilter).toHaveBeenLastCalledWith(expect.objectContaining({ supportsNamespaceClassification: false }));
+
+    paginationUtils.namespaceClassificationSupport = true;
+    resolveSupport(true);
+    await flushPromises();
+
+    expect(stevePaginationUtils.createParamsFromNsFilter).toHaveBeenLastCalledWith(expect.objectContaining({ supportsNamespaceClassification: true }));
     wrapper.unmount();
   });
 

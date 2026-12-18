@@ -77,6 +77,10 @@ export default {
       requestFilters: {
         filters:              [],
         projectsOrNamespaces: [],
+        /**
+         * The filters are being worked out, so a request now would include resources they'll remove
+         */
+        pending:              false,
       },
 
       paginationFromList: null,
@@ -110,6 +114,12 @@ export default {
       }
 
       this.paginationFromList = event;
+
+      if (this.requestFilters.pending) {
+        // Made once the ns filters are ready
+        return;
+      }
+
       const {
         page, perPage, filter, sort, descending, viewFilters
       } = event;
@@ -333,6 +343,9 @@ export default {
           }
         }
 
+        this.requestFilters.pending = true;
+        const supportsNamespaceClassification = await paginationUtils.isNamespaceClassificationSupported({ dispatch: this.$store.dispatch });
+
         const {
           projectsOrNamespaces,
           filters
@@ -343,19 +356,23 @@ export default {
           isLocalCluster:                this.$store.getters['currentCluster']?.isLocal,
           showReservedRancherNamespaces: this.showDynamicRancherNamespaces,
           productHidesSystemNamespaces:  this.productHidesSystemNamespaces,
+          supportsNamespaceClassification,
         });
 
         this.requestFilters.filters = filters;
         this.requestFilters.projectsOrNamespaces = projectsOrNamespaces;
+        // The requestFilters watchers make the request
+        this.requestFilters.pending = false;
       }
     },
 
+    // New ns filters start from the first page, the table resets its own page to match
     'requestFilters.filters'() {
-      this.paginationChanged(this.paginationFromList);
+      this.paginationChanged(this.paginationFromList && { ...this.paginationFromList, page: 1 });
     },
 
     'requestFilters.projectsOrNamespaces'() {
-      this.paginationChanged(this.paginationFromList);
+      this.paginationChanged(this.paginationFromList && { ...this.paginationFromList, page: 1 });
     },
 
     // Clear filter, or Back, changes the states or name without opening the list again

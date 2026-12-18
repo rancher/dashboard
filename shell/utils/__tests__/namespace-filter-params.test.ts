@@ -1,11 +1,17 @@
 import { getNamespaceFilterParams } from '@shell/utils/namespace-filter-params';
 import stevePaginationUtils from '@shell/plugins/steve/steve-pagination-utils';
+import paginationUtils from '@shell/utils/pagination-utils';
 import { NAMESPACE } from '@shell/config/types';
 import { ALL_NAMESPACES } from '@shell/store/prefs';
 
 jest.mock('@shell/plugins/steve/steve-pagination-utils', () => ({
   __esModule: true,
   default:    { createParamsFromNsFilter: jest.fn() },
+}));
+
+jest.mock('@shell/utils/pagination-utils', () => ({
+  __esModule: true,
+  default:    { namespaceClassificationSupport: undefined },
 }));
 
 const mockCreateParams = stevePaginationUtils.createParamsFromNsFilter as jest.Mock;
@@ -29,6 +35,7 @@ function makeStore(overrides: Record<string, any> = {}) {
 describe('fn: getNamespaceFilterParams', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    paginationUtils.namespaceClassificationSupport = undefined;
   });
 
   it('should return the params built from the namespace filter', () => {
@@ -43,13 +50,26 @@ describe('fn: getNamespaceFilterParams', () => {
     getNamespaceFilterParams(makeStore());
 
     expect(mockCreateParams).toHaveBeenCalledWith({
-      allNamespaces:                 namespaces,
-      selection:                     ['ns://default'],
-      isAllNamespaces:               false,
-      isLocalCluster:                true,
-      showReservedRancherNamespaces: true,
-      productHidesSystemNamespaces:  true,
+      allNamespaces:                   namespaces,
+      selection:                       ['ns://default'],
+      isAllNamespaces:                 false,
+      isLocalCluster:                  true,
+      showReservedRancherNamespaces:   true,
+      productHidesSystemNamespaces:    true,
+      supportsNamespaceClassification: false,
     });
+  });
+
+  it.each([
+    [undefined, false],
+    [false, false],
+    [true, true],
+  ])('given steve namespace classification support is %p, should pass %p', (support, expected) => {
+    paginationUtils.namespaceClassificationSupport = support;
+
+    getNamespaceFilterParams(makeStore());
+
+    expect(mockCreateParams).toHaveBeenCalledWith(expect.objectContaining({ supportsNamespaceClassification: expected }));
   });
 
   it('should fetch all namespaces from the cluster store', () => {

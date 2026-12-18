@@ -169,6 +169,48 @@ export interface ResourcesApi {
   ): Promise<I[] | ResourceInstance<T>[] | ActionFindPageTransientResponse<ResourceInstance<T>>>;
 
   /**
+   * Can `findFiltered` include or leave out resources in system namespaces, or in namespaces Rancher creates for itself? Rancher
+   * APIs from v2.16.2 can.
+   *
+   * - System namespaces hold the resources Kubernetes and Rancher run on, rather than user workloads, for example `kube-system`
+   *   and `cattle-system`. See {@link PaginationParamSystemNamespaces}.
+   * - Obscure namespaces are the system namespaces Rancher creates to manage clusters, projects and users, for example `p-x7k2m`.
+   *   See {@link PaginationParamObscureNamespaces}.
+   *
+   * When true those params can be added to the pagination `projectsOrNamespaces`. When false (Rancher APIs before v2.16.2) Rancher
+   * ignores them and returns resources from every namespace.
+   *
+   * Rancher is checked once and the answer is reused
+   *
+   * @returns true if Rancher supports filtering by system and obscure namespaces
+   *
+   * @example
+   * ```ts
+   * import {
+   *   useResources, K8S, PaginationParamSystemNamespaces, NAMESPACE_CLASSIFICATION_FILTER
+   * } from '@shell/apis';
+   *
+   * const resources = useResources();
+   *
+   * // Substitute `resources.cluster` for the API you want, e.g. `resources.mgmt` for management resources
+   * const api = resources.cluster;
+   *
+   * if (await api.supportsNamespaceClassification()) {
+   *   const pods = await api.findFiltered(K8S.POD, {
+   *     pagination: {
+   *       page:                 1,
+   *       pageSize:             10,
+   *       projectsOrNamespaces: [new PaginationParamSystemNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)],
+   *       filters:              [],
+   *       sort:                 []
+   *     }
+   *   });
+   * }
+   * ```
+   */
+  supportsNamespaceClassification(): Promise<boolean>;
+
+  /**
    * Fetches all resources of a specific type with advanced options.
    * This method provides additional capabilities like incremental loading and namespace filtering.
    *

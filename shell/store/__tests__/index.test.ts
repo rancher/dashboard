@@ -1,5 +1,5 @@
 import { actions, getters, mutations } from '../index';
-import { HELM } from '@shell/config/types';
+import { HELM, NAMESPACE } from '@shell/config/types';
 import paginationUtils from '@shell/utils/pagination-utils';
 
 describe('mutations', () => {
@@ -325,6 +325,49 @@ describe('actions', () => {
       });
 
       expect(dispatch).not.toHaveBeenCalledWith('management/load', expect.anything());
+    });
+  });
+
+  describe('loadManagement', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    const load = (hasNamespaceSchema: boolean) => {
+      const commit = jest.fn();
+      const dispatch = jest.fn(() => Promise.resolve());
+      const storeGetters = {
+        'management/schemaFor': (type: string) => (hasNamespaceSchema && type === NAMESPACE ? {} : undefined),
+        'management/canList':   () => false,
+        'management/byId':      () => undefined,
+      };
+
+      return {
+        dispatch,
+        commit,
+        run: () => actions.loadManagement({
+          getters: storeGetters, state: { managementReady: false }, commit, dispatch, rootGetters: {}
+        }),
+      };
+    };
+
+    it('starts the namespace classification support check with dispatch, without waiting on it', async() => {
+      const check = jest.spyOn(paginationUtils, 'isNamespaceClassificationSupported').mockReturnValue(new Promise(() => {}));
+      const { run, dispatch, commit } = load(true);
+
+      await run();
+
+      expect(check).toHaveBeenCalledWith({ dispatch });
+      expect(commit).toHaveBeenCalledWith('managementChanged', expect.objectContaining({ ready: true }));
+    });
+
+    it('does not start the namespace classification support check without the namespace schema', async() => {
+      const check = jest.spyOn(paginationUtils, 'isNamespaceClassificationSupported').mockResolvedValue(true);
+      const { run } = load(false);
+
+      await run();
+
+      expect(check).not.toHaveBeenCalledWith(expect.anything());
     });
   });
 

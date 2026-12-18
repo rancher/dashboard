@@ -3,7 +3,7 @@ import { useStore } from 'vuex';
 import { useRouter, type RouteLocationRaw } from 'vue-router';
 import debounce from 'lodash/debounce';
 import { useI18n } from '@shell/composables/useI18n';
-import { PaginationParamFilter, type PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
+import { PaginationParamFilter } from '@shell/types/store/pagination.types';
 import type { StateColor } from '@shell/utils/style';
 import { getNamespaceFilterParams } from '@shell/utils/namespace-filter-params';
 import { WORKLOAD_DASHBOARD_RESOURCE_TYPES } from '../types';
@@ -36,7 +36,7 @@ export function useWorkloadSearch() {
   async function fetchOptionsForType(
     type: string,
     term: string,
-    namespaceFilter: { projectsOrNamespaces: PaginationParamProjectOrNamespace[]; filters: PaginationParamFilter[] }
+    namespaceFilter: ReturnType<typeof getNamespaceFilterParams>
   ): Promise<WorkloadSearchOption[]> {
     if (!store.getters['cluster/schemaFor'](type) || !store.getters['cluster/canList'](type)) {
       return [];

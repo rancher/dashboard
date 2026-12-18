@@ -120,6 +120,36 @@ describe('sortableTable methods', () => {
   });
 });
 
+describe('sortableTable namespaceFilters watcher', () => {
+  const watchers = SortableTable.watch as unknown as {
+    namespaceFilters: (this: { externalPaginationEnabled: boolean, setPage: jest.Mock }, neu: string[] | undefined, old: string[] | undefined) => void;
+  };
+
+  it('should go back to the first page when the filters change with external pagination', () => {
+    const ctx = { externalPaginationEnabled: true, setPage: jest.fn() };
+
+    watchers.namespaceFilters.call(ctx, ['ns://a'], ['ns://b']);
+
+    expect(ctx.setPage).toHaveBeenCalledWith(1);
+  });
+
+  it('should not change the page when the filters change without external pagination', () => {
+    const ctx = { externalPaginationEnabled: false, setPage: jest.fn() };
+
+    watchers.namespaceFilters.call(ctx, ['ns://a'], ['ns://b']);
+
+    expect(ctx.setPage).not.toHaveBeenCalled();
+  });
+
+  it('should not change the page when the filters are recomputed with the same values', () => {
+    const ctx = { externalPaginationEnabled: true, setPage: jest.fn() };
+
+    watchers.namespaceFilters.call(ctx, ['ns://a'], ['ns://a']);
+
+    expect(ctx.setPage).not.toHaveBeenCalled();
+  });
+});
+
 describe('sortableTable row menu', () => {
   it('should pass the table to the actions asking for it', () => {
     const headers = [{

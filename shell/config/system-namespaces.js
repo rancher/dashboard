@@ -1,5 +1,6 @@
 // These are used to determine what is considered a User vs System namespace in the namespace picker,
-// along with the `isSystem` property of the project associated with the namespace, if in Rancher mode.
+// along with the namespace's System project label (or its project, if in Rancher mode).
+// Matches steve's list (dashboard's list plus the default of Rancher's `system-namespaces` setting), minus names caught by `cattle-*-system`
 export default [
   'cattle-dashboards',
   'cattle-global-data',
@@ -16,4 +17,18 @@ export default [
   'istio-system',
   'k3k-system',
   'longhorn-system',
+  'cattle-alerting',
+  'cattle-logging',
+  'cattle-prometheus',
+  'cattle-istio',
+  'cert-manager',
+  'cattle-global-nt',
+  'calico-system',
+  'tigera-operator',
+  'rancher-operator-system',
+  'calico-apiserver',
+  'cattle-local-user-passwords',
+  'cattle-tokens',
+  'cattle-oidc-codes',
+  'cattle-oidc-client-secrets',
 ];

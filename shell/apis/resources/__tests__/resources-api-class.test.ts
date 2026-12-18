@@ -1,5 +1,6 @@
 import { ResourcesApiClassImpl } from '../resources-api-class';
 import { PATCH_CONTENT_TYPE, clearPatchStrategyCache } from '@shell/apis/resources/patch-content-type';
+import paginationUtils from '@shell/utils/pagination-utils';
 import { Store } from 'vuex';
 
 describe.each(['cluster', 'management'] as const)('resourcesApiClassImpl with storeType: %s', (storeType) => {
@@ -436,6 +437,21 @@ describe.each(['cluster', 'management'] as const)('resourcesApiClassImpl with st
         type: 'pod',
         opt:  paginationOptions
       });
+    });
+  });
+
+  describe('supportsNamespaceClassification', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each([true, false])('should return the shared check\'s answer of %p', async(supported) => {
+      const isSupported = jest.spyOn(paginationUtils, 'isNamespaceClassificationSupported').mockResolvedValue(supported);
+
+      const result = await resourcesApi.supportsNamespaceClassification();
+
+      expect(result).toStrictEqual(supported);
+      expect(isSupported).toHaveBeenCalledWith({ dispatch: mockDispatch });
     });
   });
 

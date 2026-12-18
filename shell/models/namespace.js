@@ -1,6 +1,6 @@
 import SYSTEM_NAMESPACES from '@shell/config/system-namespaces';
 import {
-  PROJECT, SYSTEM_NAMESPACE, ISTIO as ISTIO_LABELS, FLEET, RESOURCE_QUOTA
+  PROJECT, SYSTEM_NAMESPACE, SYSTEM_PROJECT, ISTIO as ISTIO_LABELS, FLEET, RESOURCE_QUOTA
 } from '@shell/config/labels-annotations';
 import { ISTIO, MANAGEMENT, LOCAL_CLUSTER } from '@shell/config/types';
 
@@ -18,6 +18,8 @@ import { PSAIconsDisplay, PSALabelsNamespaceVersion } from '@shell/config/pod-se
  * obscure namespaces are reserved and have special meaning if they're also classed as `system`
  *
  * (by default hidden from user given by default `show dynamic namespaces` preference is disabled and `user namespaces` filter is on)
+ *
+ * These match steve's obscure namespace rules, which are used when filtering lists server-side
  */
 const OBSCURE_NAMESPACE_PREFIX = [
   'c-', // cluster namespace
@@ -31,8 +33,11 @@ const OBSCURE_NAMESPACE_PREFIX = [
   'p-',
 
   'user-', // user namespace
-  'local', // local namespace
+  'u-', // user namespace
+  'm-', // user namespace
 ];
+
+const OBSCURE_NAMESPACE_NAME = 'local'; // local namespace
 
 function parseResourceQuota(annotation) {
   try {
@@ -113,6 +118,13 @@ export default class Namespace extends SteveModel {
       return true;
     }
 
+    // Rancher copies the System project's label onto its namespaces. Older Rancher doesn't, so fall back on the project
+    const systemProjectLabel = this.metadata.labels?.[SYSTEM_PROJECT];
+
+    if ( systemProjectLabel !== undefined ) {
+      return systemProjectLabel === 'true';
+    }
+
     if ( this.project ) {
       return this.project.isSystem;
     }
@@ -127,7 +139,9 @@ export default class Namespace extends SteveModel {
   // These are namespaces that are created by rancher to serve purposes in the background but the user shouldn't have
   // to worry themselves about them.
   get isObscure() {
-    return OBSCURE_NAMESPACE_PREFIX.some((prefix) => this.metadata.name.startsWith(prefix)) && this.isSystem;
+    const name = this.metadata.name;
+
+    return (name === OBSCURE_NAMESPACE_NAME || OBSCURE_NAMESPACE_PREFIX.some((prefix) => name.startsWith(prefix))) && this.isSystem;
   }
 
   get projectId() {

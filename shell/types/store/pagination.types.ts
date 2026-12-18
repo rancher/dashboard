@@ -24,6 +24,8 @@ import { KubeLabelSelector } from '@shell/types/kube/kube-api';
 //   - Examples
 //     - projectsornamespaces=123
 //     - projectsornamespaces=123,456 (projects or namespaces that have id 123 OR 456)
+//   - sits alongside `systemnamespaces` and `obscurenamespaces` (`PaginationParamSystemNamespaces` and `PaginationParamObscureNamespaces`),
+//     which also scope the request by namespace
 //
 //
 // Some of the types below are defined using classes instead of TS types/interfaces
@@ -446,6 +448,77 @@ export class PaginationParamProjectOrNamespace extends PaginationParam {
 }
 
 /**
+ * Whether {@link PaginationParamSystemNamespaces} and {@link PaginationParamObscureNamespaces} keep or remove resources in the kind of
+ * namespace they describe
+ */
+export const NAMESPACE_CLASSIFICATION_FILTER = {
+  /**
+   * Return only resources in that kind of namespace. For example only resources in system namespaces
+   */
+  ONLY:    'only',
+  /**
+   * Return resources not in that kind of namespace. For example every resource except those in system namespaces
+   */
+  EXCLUDE: 'exclude',
+} as const;
+
+export type NamespaceClassificationFilter = typeof NAMESPACE_CLASSIFICATION_FILTER[keyof typeof NAMESPACE_CLASSIFICATION_FILTER];
+
+/**
+ * Filters resources by whether they are in a system namespace (the `systemnamespaces` param).
+ *
+ * System namespaces hold the resources Kubernetes and Rancher run on, rather than user workloads. For example `kube-system`,
+ * `cattle-system`, `cert-manager` and any namespace in a cluster's System project. These are the namespaces the UI's
+ * "Only System Namespaces" option shows.
+ *
+ * Use {@link NAMESPACE_CLASSIFICATION_FILTER} for the value. For example `new PaginationParamSystemNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)`
+ * returns only resources outside system namespaces, the same as the UI's "Only User Namespaces" option.
+ *
+ * Add it to {@link PaginationArgs} `projectsOrNamespaces`.
+ *
+ * Only works when the Resources API's `supportsNamespaceClassification()` resolves true (Rancher APIs from v2.16.2). Rancher APIs before
+ * v2.16.2 ignore it
+ */
+export class PaginationParamSystemNamespaces extends PaginationParam {
+  constructor(value: NamespaceClassificationFilter) {
+    super({
+      param:  'systemnamespaces',
+      fields: [new PaginationFilterField({ value })]
+    });
+  }
+}
+
+/**
+ * Filters resources by whether they are in an obscure namespace (the `obscurenamespaces` param).
+ *
+ * Obscure namespaces are system namespaces that Rancher creates to manage its own records of clusters, projects and users. Their names
+ * start with `c-`, `p-`, `u-`, `user-` or `m-`, or are exactly `local`, for example `p-x7k2m`. The UI hides them unless the user turns on the
+ * "Show dynamic Namespaces managed by Rancher" preference. Every obscure namespace is also a system namespace
+ * (see {@link PaginationParamSystemNamespaces}).
+ *
+ * Use {@link NAMESPACE_CLASSIFICATION_FILTER} for the value. For example `new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)`
+ * returns every resource except those in obscure namespaces, the same as the UI's "All Namespaces" option with the preference off.
+ *
+ * Add it to {@link PaginationArgs} `projectsOrNamespaces`.
+ *
+ * Only works when the Resources API's `supportsNamespaceClassification()` resolves true (Rancher APIs from v2.16.2). Rancher APIs before
+ * v2.16.2 ignore it
+ */
+export class PaginationParamObscureNamespaces extends PaginationParam {
+  constructor(value: NamespaceClassificationFilter) {
+    super({
+      param:  'obscurenamespaces',
+      fields: [new PaginationFilterField({ value })]
+    });
+  }
+}
+
+/**
+ * Params that limit a request to resources in certain namespaces, see {@link PaginationArgs} `projectsOrNamespaces`
+ */
+export type PaginationParamNamespaceScope = PaginationParamProjectOrNamespace | PaginationParamSystemNamespaces | PaginationParamObscureNamespaces;
+
+/**
  * Pagination settings sent to actions and persisted to store
  *
  * Use this for making pagination requests that utilise the new vai cache backed API
@@ -472,11 +545,15 @@ export class PaginationArgs {
    */
   filters: PaginationParamFilter[];
   /**
-   * A collection of `projectsornamespace` params
+   * A collection of params that limit the request to resources in certain namespaces
    *
-   * For more info see {@link PaginationParamProjectOrNamespace}
+   * - specific projects or namespaces, see {@link PaginationParamProjectOrNamespace}
+   * - system namespaces, see {@link PaginationParamSystemNamespaces}
+   * - obscure namespaces (namespaces Rancher creates to manage clusters, projects and users), see {@link PaginationParamObscureNamespaces}
+   *
+   * Each becomes its own url param, and a resource must match all of them (e.g. `projectsornamespaces=p-1,ns-a&obscurenamespaces=exclude`)
    */
-  projectsOrNamespaces: PaginationParamProjectOrNamespace[];
+  projectsOrNamespaces: PaginationParamNamespaceScope[];
 
   /**
    * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
@@ -521,7 +598,7 @@ export class PaginationArgs {
      *
      * For definition see {@link PaginationArgs} `projectsOrNamespaces`
      */
-    projectsOrNamespaces?: PaginationParamProjectOrNamespace | PaginationParamProjectOrNamespace[],
+    projectsOrNamespaces?: PaginationParamNamespaceScope | PaginationParamNamespaceScope[],
     /**
      * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
      */
@@ -578,11 +655,11 @@ export class FilterArgs extends PaginationArgs {
      *
      * For definition see {@link PaginationArgs} `projectsOrNamespaces`
      */
-    projectsOrNamespaces?: PaginationParamProjectOrNamespace | PaginationParamProjectOrNamespace[],
+    projectsOrNamespaces?: PaginationParamNamespaceScope | PaginationParamNamespaceScope[],
     /**
      * Traditional Kube labelSelector consisting of matchLabels and matchExpressions
      */
-    labelSelector?: KubeLabelSelector
+    labelSelector?: KubeLabelSelector,
   }) {
     super({
       page: null, pageSize: null, sort, filters, projectsOrNamespaces, labelSelector

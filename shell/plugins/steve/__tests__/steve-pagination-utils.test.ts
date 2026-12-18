@@ -1,5 +1,8 @@
 
-import { PaginationFilterEquality, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
+import {
+  PaginationArgs, PaginationFilterEquality, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace,
+  PaginationParamSystemNamespaces, PaginationParamObscureNamespaces, PaginationParamNamespaceScope, NAMESPACE_CLASSIFICATION_FILTER
+} from '@shell/types/store/pagination.types';
 import { NAMESPACE_FILTER_ALL_SYSTEM, NAMESPACE_FILTER_ALL_USER, NAMESPACE_FILTER_P_FULL_PREFIX } from '@shell/utils/namespace-filter';
 import stevePaginationUtils from '../steve-pagination-utils';
 import { Schema } from '@shell/plugins/steve/schema';
@@ -367,6 +370,152 @@ describe('class StevePaginationUtils', () => {
 
       expect(result.projectsOrNamespaces).toHaveLength(1);
       expect(result.projectsOrNamespaces[0].fields[0].value).toBe('ns-1');
+    });
+
+    describe('with server-side namespace classification', () => {
+      const { ONLY, EXCLUDE } = NAMESPACE_CLASSIFICATION_FILTER;
+      const excludeSystem = new PaginationParamSystemNamespaces(EXCLUDE);
+      const onlySystem = new PaginationParamSystemNamespaces(ONLY);
+      const excludeObscure = new PaginationParamObscureNamespaces(EXCLUDE);
+      const projectOrNamespaceParams = (params: PaginationParamNamespaceScope[]) => params.filter((p) => p instanceof PaginationParamProjectOrNamespace);
+      const classificationParams = (params: PaginationParamNamespaceScope[]) => params.filter((p) => !(p instanceof PaginationParamProjectOrNamespace));
+
+      const cases: [string, string[], boolean, boolean, boolean, PaginationParamNamespaceScope[]][] = [
+        // description, selection, isAllNamespaces, showReservedRancherNamespaces, productHidesSystemNamespaces, expected
+        ['all, hiding obscure', [], true, false, false, [excludeObscure]],
+        ['all, product hides system', [], true, true, true, [excludeSystem]],
+        ['all, hiding obscure and product hides system', [], true, false, true, [excludeSystem]],
+        ['only user, showing obscure', [NAMESPACE_FILTER_ALL_USER], false, true, false, [excludeSystem]],
+        ['only user, hiding obscure', [NAMESPACE_FILTER_ALL_USER], false, false, false, [excludeSystem]],
+        ['only system, showing obscure', [NAMESPACE_FILTER_ALL_SYSTEM], false, true, false, [onlySystem]],
+        ['only system, hiding obscure', [NAMESPACE_FILTER_ALL_SYSTEM], false, false, false, [onlySystem, excludeObscure]],
+        ['only system, product hides system', [NAMESPACE_FILTER_ALL_SYSTEM], false, true, true, [excludeSystem]],
+        ['selection, showing obscure', ['ns-1'], false, true, false, []],
+        ['selection, hiding obscure', ['ns-1'], false, false, false, [excludeObscure]],
+        ['selection, product hides system', ['ns-1'], false, true, true, [excludeSystem]],
+      ];
+
+      it.each(cases)('given %s, should return the classification params and no namespace filters', (_desc, selection, isAllNamespaces, showReservedRancherNamespaces, productHidesSystemNamespaces, expected) => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection,
+          isAllNamespaces,
+          isLocalCluster:                  false,
+          showReservedRancherNamespaces,
+          productHidesSystemNamespaces,
+          supportsNamespaceClassification: true,
+        });
+
+        expect(classificationParams(result.projectsOrNamespaces)).toStrictEqual(expected);
+        expect(result.filters).toStrictEqual([]);
+      });
+
+      it('should return nothing if all namespaces requested and settings allow all', () => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection:                       [],
+          isAllNamespaces:                 true,
+          isLocalCluster:                  false,
+          showReservedRancherNamespaces:   true,
+          productHidesSystemNamespaces:    false,
+          supportsNamespaceClassification: true,
+        });
+
+        expect(result).toStrictEqual({ projectsOrNamespaces: [], filters: [] });
+      });
+
+      it('should return the IN / NOTIN filters and no classification params if not supported', () => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection:                       [],
+          isAllNamespaces:                 true,
+          isLocalCluster:                  false,
+          showReservedRancherNamespaces:   false,
+          productHidesSystemNamespaces:    true,
+          supportsNamespaceClassification: false,
+        });
+
+        expect(classificationParams(result.projectsOrNamespaces)).toStrictEqual([]);
+        expect(result.filters).toHaveLength(1);
+        expect(result.filters[0].fields[0]).toMatchObject({
+          field:    'metadata.namespace',
+          equality: PaginationFilterEquality.NOT_IN,
+          value:    'obscure,system'
+        });
+      });
+
+      it.each([
+        [NAMESPACE_FILTER_ALL_USER],
+        [NAMESPACE_FILTER_ALL_SYSTEM],
+      ])('given %p, should not return a projectsornamespaces param', (selection) => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection:                       [selection],
+          isAllNamespaces:                 false,
+          isLocalCluster:                  false,
+          showReservedRancherNamespaces:   false,
+          productHidesSystemNamespaces:    false,
+          supportsNamespaceClassification: true,
+        });
+
+        expect(projectOrNamespaceParams(result.projectsOrNamespaces)).toStrictEqual([]);
+      });
+
+      it('should keep the selection and the local cluster project namespace filters', () => {
+        const result = stevePaginationUtils.createParamsFromNsFilter({
+          allNamespaces,
+          selection:                       [`${ NAMESPACE_FILTER_P_FULL_PREFIX }p-1`],
+          isAllNamespaces:                 false,
+          isLocalCluster:                  true,
+          showReservedRancherNamespaces:   false,
+          productHidesSystemNamespaces:    false,
+          supportsNamespaceClassification: true,
+        });
+
+        expect(result.projectsOrNamespaces).toHaveLength(2);
+        expect(result.projectsOrNamespaces[0].fields[0].value).toBe('p-1');
+        expect(result.projectsOrNamespaces[1]).toStrictEqual(excludeObscure);
+        expect(result.filters).toHaveLength(1);
+        expect(result.filters[0].fields[0]).toMatchObject({
+          field:    'metadata.namespace',
+          equality: '!=',
+          value:    'p-1'
+        });
+      });
+    });
+  });
+
+  describe('method: createParamsForPagination with namespace classification params', () => {
+    const { ONLY, EXCLUDE } = NAMESPACE_CLASSIFICATION_FILTER;
+
+    it.each([
+      [[new PaginationParamSystemNamespaces(ONLY), new PaginationParamObscureNamespaces(EXCLUDE)], 'systemnamespaces=only&obscurenamespaces=exclude'],
+      [[new PaginationParamSystemNamespaces(EXCLUDE)], 'systemnamespaces=exclude'],
+      [[new PaginationParamObscureNamespaces(EXCLUDE)], 'obscurenamespaces=exclude'],
+    ])('given %p, should add %p', (projectsOrNamespaces, expected) => {
+      const result = stevePaginationUtils.createParamsForPagination({
+        schema,
+        opt: { pagination: new PaginationArgs({ pageSize: 10, projectsOrNamespaces }) }
+      });
+
+      expect(result).toBe(`${ expected }&page=1&pagesize=10`);
+    });
+
+    it('should add them alongside a projectsornamespaces param', () => {
+      const result = stevePaginationUtils.createParamsForPagination({
+        schema,
+        opt: {
+          pagination: new PaginationArgs({
+            pageSize:             10,
+            projectsOrNamespaces: [
+              new PaginationParamProjectOrNamespace({ projectOrNamespace: ['p-1'] }),
+              new PaginationParamObscureNamespaces(EXCLUDE),
+            ]
+          })
+        }
+      });
+
+      expect(result).toBe('projectsornamespaces=p-1&obscurenamespaces=exclude&page=1&pagesize=10');
     });
   });
 
