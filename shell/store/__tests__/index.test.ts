@@ -1,6 +1,8 @@
-import { actions, getters, mutations } from '../index';
-import { HELM } from '@shell/config/types';
+import { actions, getters, mutations, state as initialState } from '../index';
+import { FLEET, HELM } from '@shell/config/types';
+import { WORKSPACE_ANNOTATION } from '@shell/config/labels-annotations';
 import paginationUtils from '@shell/utils/pagination-utils';
+import { LAST_NAMESPACE } from '@shell/store/prefs';
 
 describe('mutations', () => {
   describe('updateNamespaces', () => {
@@ -141,18 +143,176 @@ describe('getters', () => {
   });
 });
 
+const workspaceGetters = (state: any, storeGetters: Record<string, unknown> = {}, namespaces: unknown[] = []) => {
+  const all: Record<string, unknown> = {
+    'prefs/get':            () => undefined,
+    ...storeGetters,
+    'management/schemaFor': () => ({ id: 'namespace' }),
+    'management/all':       () => namespaces,
+  };
+
+  Object.defineProperty(all, 'fleetWorkspaceOptions', { get: () => getters.fleetWorkspaceOptions(state, all) });
+
+  return all;
+};
+
+describe('getters: workspaces', () => {
+  const fleet = { currentProduct: { showWorkspaceSwitcher: true } };
+
+  it('should start with no workspace selected until the selection is restored', () => {
+    expect(initialState()).toStrictEqual(expect.objectContaining({ workspace: null, selectedWorkspaces: null }));
+  });
+  const workspaceState = (selectedWorkspaces: string[] | null, allWorkspaces = [{ id: 'fleet-default' }, { id: 'team-a' }]) => ({ selectedWorkspaces, allWorkspaces });
+  const teamNamespaces = [
+    {
+      id: 'team-a', nameDisplay: 'Team A', metadata: { annotations: { [WORKSPACE_ANNOTATION]: 'workspace' } }
+    },
+    { id: 'kube-system', metadata: { annotations: {} } },
+  ];
+
+  describe('fleetWorkspaceOptions', () => {
+    it('should be the workspaces when they can be listed', () => {
+      const state = workspaceState(null, [{ id: 'fleet-default', nameDisplay: 'Default' }] as any) as any;
+
+      expect(getters.fleetWorkspaceOptions(state, workspaceGetters(state, {}, teamNamespaces))).toStrictEqual([{ label: 'Default', value: 'fleet-default' }]);
+    });
+
+    it('should be the workspace namespaces when the workspaces cannot be listed', () => {
+      const state = workspaceState(null, []) as any;
+
+      expect(getters.fleetWorkspaceOptions(state, workspaceGetters(state, {}, teamNamespaces))).toStrictEqual([{ label: 'Team A', value: 'team-a' }]);
+    });
+
+    it('should be nothing when neither the workspaces nor the namespaces can be listed', () => {
+      const all = jest.fn(() => teamNamespaces);
+      const state = workspaceState(null, []) as any;
+
+      expect(getters.fleetWorkspaceOptions(state, { 'management/schemaFor': () => undefined, 'management/all': all })).toStrictEqual([]);
+      expect(all).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('workspace', () => {
+    const teams = [{ id: 'fleet-default' }, { id: 'team-a' }, { id: 'team-b' }];
+
+    it.each([
+      ['the selected workspace when exactly one is selected', ['team-a'], undefined, undefined, 'team-a'],
+      ['the selected workspace when exactly one is selected, whatever was used last', ['team-a'], undefined, 'team-b', 'team-a'],
+      ['the workspace used last when it is selected', ['team-a', 'team-b'], teams, 'team-b', 'team-b'],
+      ['the workspace used last when all are selected', [], teams, 'team-b', 'team-b'],
+      ['the default workspace when it is selected and the one used last is not', ['team-a', 'fleet-default'], teams, 'team-b', 'fleet-default'],
+      ['the first selected workspace when neither the one used last nor the default one is selected', ['team-b', 'team-a'], teams, 'kube-system', 'team-b'],
+      ['the default workspace when all are selected and none was used', [], undefined, undefined, 'fleet-default'],
+      ['the default workspace before the selection is restored', null, undefined, 'team-a', 'fleet-default'],
+      ['the first workspace when all are selected and the default one is not known', [], [{ id: 'team-a' }, { id: 'team-b' }], undefined, 'team-a'],
+      ['the default workspace when no workspace is known', [], [], undefined, 'fleet-default'],
+    ])('should be %s', (_, selected, all, lastUsed, expected) => {
+      const state = workspaceState(selected, all) as any;
+      const prefsGet = (pref: string) => (pref === LAST_NAMESPACE ? lastUsed : undefined);
+
+      expect(getters.workspace(state, workspaceGetters(state, { 'prefs/get': prefsGet }))).toBe(expected);
+    });
+  });
+
+  it('should give the selected workspaces', () => {
+    expect(getters.selectedWorkspaces(workspaceState(['team-a']) as any)).toStrictEqual(['team-a']);
+  });
+
+  describe('savedWorkspaces', () => {
+    const prefs = (values: Record<string, unknown>) => ({ 'prefs/get': (pref: string) => values[pref] });
+
+    it.each([
+      ['the saved selection', { workspaces: ['team-a', 'fleet-default'], workspace: 'fleet-local' }, ['team-a', 'fleet-default']],
+      ['all workspaces when that was saved', { workspaces: [], workspace: 'fleet-local' }, []],
+      ['the single workspace older versions saved', { workspaces: null, workspace: 'fleet-local' }, ['fleet-local']],
+      ['nothing when nothing was saved', { workspaces: null, workspace: '' }, undefined],
+    ])('should be %s', (_, values, expected) => {
+      expect(getters.savedWorkspaces({} as any, prefs(values))).toStrictEqual(expected);
+    });
+  });
+
+  describe('defaultNamespace in a workspace product', () => {
+    it.each([
+      ['the selected workspace when exactly one is selected', 'team-a'],
+      ['the workspace picked for new resources when several are selected', 'fleet-default'],
+    ])('should be %s, whatever namespace was used last', (_, workspace) => {
+      const storeGetters = {
+        currentProduct: { showWorkspaceSwitcher: true, inStore: 'management' }, workspace, 'prefs/get': () => 'team-b'
+      };
+
+      expect(getters.defaultNamespace({} as any, storeGetters, {}, storeGetters)).toBe(workspace);
+    });
+
+    it('should be the namespace used last outside a workspace product, whatever workspace is selected', () => {
+      const storeGetters = {
+        currentProduct:       { inStore: 'cluster' },
+        workspace:            'team-a',
+        activeNamespaceCache: { 'team-b': true },
+        isAllNamespaces:      false,
+        'cluster/all':        () => [{ id: 'team-b' }],
+        'prefs/get':          () => 'team-b',
+      };
+
+      expect(getters.defaultNamespace({} as any, storeGetters, {}, storeGetters)).toBe('team-b');
+    });
+  });
+
+  describe('namespaces in a workspace product', () => {
+    it.each([
+      ['the selected workspaces', ['team-a'], { 'team-a': true }],
+      ['every known workspace when all are selected', [], { 'fleet-default': true, 'team-a': true }],
+      ['nothing before the selection is restored', null, {}],
+    ])('should be %s', (_, selected, expected) => {
+      const state = workspaceState(selected) as any;
+
+      expect(getters.namespaces(state, workspaceGetters(state, fleet))()).toStrictEqual(expected);
+      expect(state.activeNamespaceCache).toStrictEqual(expected);
+    });
+
+    it('should be every workspace namespace when all are selected and the workspaces cannot be listed', () => {
+      const state = workspaceState([], []) as any;
+
+      expect(getters.namespaces(state, workspaceGetters(state, fleet, teamNamespaces))()).toStrictEqual({ 'team-a': true });
+    });
+
+    it('should be the default workspace when all are selected and no workspace is known', () => {
+      const state = workspaceState([], []) as any;
+
+      expect(getters.namespaces(state, workspaceGetters(state, fleet))()).toStrictEqual({ 'fleet-default': true });
+    });
+  });
+});
+
 describe('actions', () => {
+  describe('loadManagement', () => {
+    it('should restore the saved workspaces against the workspaces it loads', async() => {
+      const workspaces = [{ id: 'fleet-default' }, { id: 'team-a' }];
+      const known: Record<string, unknown> = {
+        savedWorkspaces:        ['team-a'],
+        'management/schemaFor': (type: string) => (type === FLEET.WORKSPACE ? { links: { collection: '/v1/workspaces' } } : undefined),
+      };
+      const storeGetters = new Proxy(known, { get: (all, key: string) => (key in all ? all[key] : () => undefined) });
+      const dispatch = jest.fn((action: string, opt?: { type?: string }) => Promise.resolve(action === 'management/findAll' && opt?.type === FLEET.WORKSPACE ? workspaces : []));
+
+      await actions.loadManagement({
+        getters: storeGetters, state: { managementReady: false }, commit: jest.fn(), dispatch, rootGetters: storeGetters
+      } as any);
+
+      expect(dispatch).toHaveBeenCalledWith('restoreWorkspace', { value: ['team-a'], all: workspaces });
+    });
+  });
+
   describe('restoreWorkspace', () => {
     const workspaces = [{ id: 'fleet-default' }, { id: 'fleet-local' }, { id: 'my-workspace' }];
 
     const context = (allWorkspaces: { id: string }[] = workspaces) => {
-      const state = { allWorkspaces, workspace: '' };
-      const storeGetters = { currentProduct: { showWorkspaceSwitcher: true } };
+      const state = { allWorkspaces, selectedWorkspaces: null as string[] | null };
+      const storeGetters = workspaceGetters(state, { currentProduct: { showWorkspaceSwitcher: true } });
 
       return {
         state,
         getters: storeGetters,
-        commit:  (name: string, payload: { value: string, all: { id: string }[], getters: unknown }) => {
+        commit:  (name: string, payload: { value: string | string[], all: { id: string }[], getters: unknown }) => {
           expect(name).toBe('updateWorkspace');
 
           return mutations.updateWorkspace(state, payload);
@@ -160,54 +320,85 @@ describe('actions', () => {
       };
     };
 
-    it('should keep a workspace that exists', () => {
+    it.each([
+      ['keep workspaces that exist', ['my-workspace', 'fleet-local'], ['my-workspace', 'fleet-local']],
+      ['keep all workspaces', [], []],
+      ['drop a workspace that no longer exists', ['removed-workspace', 'fleet-local'], ['fleet-local']],
+      ['replace workspaces that no longer exist with the default one', ['removed-workspace'], ['fleet-default']],
+      ['start on the default workspace when nothing was saved', undefined, ['fleet-default']],
+      ['accept the single workspace older versions saved', 'my-workspace', ['my-workspace']],
+    ])('should %s', (_, value, expected) => {
       const ctx = context();
 
-      actions.restoreWorkspace(ctx, { value: 'my-workspace', all: undefined });
+      actions.restoreWorkspace(ctx, { value, all: undefined });
 
-      expect(ctx.state.workspace).toBe('my-workspace');
-    });
-
-    it('should replace a workspace that no longer exists with the default one', () => {
-      const ctx = context();
-
-      actions.restoreWorkspace(ctx, { value: 'removed-workspace', all: undefined });
-
-      expect(ctx.state.workspace).toBe('fleet-default');
+      expect(ctx.state.selectedWorkspaces).toStrictEqual(expected);
     });
 
     it('should fall back to the first workspace when there is no default one', () => {
       const ctx = context([{ id: 'my-workspace' }]);
 
-      actions.restoreWorkspace(ctx, { value: 'removed-workspace', all: undefined });
+      actions.restoreWorkspace(ctx, { value: ['removed-workspace'], all: undefined });
 
-      expect(ctx.state.workspace).toBe('my-workspace');
+      expect(ctx.state.selectedWorkspaces).toStrictEqual(['my-workspace']);
     });
 
     it('should keep the value when no workspaces are known', () => {
       const ctx = context([]);
 
-      actions.restoreWorkspace(ctx, { value: 'my-workspace', all: undefined });
+      actions.restoreWorkspace(ctx, { value: ['my-workspace'], all: undefined });
 
-      expect(ctx.state.workspace).toBe('my-workspace');
+      expect(ctx.state.selectedWorkspaces).toStrictEqual(['my-workspace']);
     });
 
     it('should not correct the value when the caller sets it directly', () => {
       const ctx = context();
 
-      actions.setWorkspace(ctx, { value: 'removed-workspace' });
+      actions.setWorkspace(ctx, { value: ['removed-workspace'] });
 
-      expect(ctx.state.workspace).toBe('removed-workspace');
+      expect(ctx.state.selectedWorkspaces).toStrictEqual(['removed-workspace']);
       expect(ctx.state.allWorkspaces).toStrictEqual(workspaces);
     });
 
     it('should validate against a list given to it', () => {
       const ctx = context([]);
 
-      actions.restoreWorkspace(ctx, { value: 'removed-workspace', all: workspaces });
+      actions.restoreWorkspace(ctx, { value: ['removed-workspace'], all: workspaces });
 
       expect(ctx.state.allWorkspaces).toStrictEqual(workspaces);
-      expect(ctx.state.workspace).toBe('fleet-default');
+      expect(ctx.state.selectedWorkspaces).toStrictEqual(['fleet-default']);
+    });
+
+    it('should keep the selection it has when given the same workspaces again', () => {
+      const ctx = context();
+
+      actions.restoreWorkspace(ctx, { value: ['my-workspace', 'fleet-local'], all: undefined });
+      const selection = ctx.state.selectedWorkspaces;
+
+      actions.setWorkspace(ctx, { value: ['my-workspace', 'fleet-local'] });
+
+      expect(ctx.state.selectedWorkspaces).toBe(selection);
+    });
+
+    it.each([
+      ['the selected workspace when exactly one is selected', ['my-workspace'], 'my-workspace'],
+      ['the first selected workspace when several are selected without the default one', ['my-workspace', 'fleet-local'], 'my-workspace'],
+      ['the default workspace when several are selected with it', ['my-workspace', 'fleet-default'], 'fleet-default'],
+      ['the default workspace when all are selected', [], 'fleet-default'],
+    ])('should keep the deprecated single workspace as %s', (_, value, expected) => {
+      const ctx = context();
+
+      actions.restoreWorkspace(ctx, { value, all: undefined });
+
+      expect((ctx.state as any).workspace).toBe(expected);
+    });
+
+    it('should put the selected workspaces in view', () => {
+      const ctx = context();
+
+      actions.restoreWorkspace(ctx, { value: ['my-workspace', 'fleet-local'], all: undefined });
+
+      expect((ctx.state as any).activeNamespaceCache).toStrictEqual({ 'my-workspace': true, 'fleet-local': true });
     });
   });
 

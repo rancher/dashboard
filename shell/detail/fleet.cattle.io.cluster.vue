@@ -7,6 +7,7 @@ import Tab from '@shell/components/Tabbed/Tab';
 import { MANAGEMENT, FLEET, SCHEMA } from '@shell/config/types';
 import { FLEET as FLEET_LABELS } from '@shell/config/labels-annotations';
 import { allHash } from '@shell/utils/promise';
+import { showFleetWorkspace } from '@shell/utils/fleet-workspace';
 
 export default {
   name: 'FleetDetailCluster',
@@ -60,9 +61,7 @@ export default {
   },
 
   created() {
-    if (this.workspace !== this.value.namespace) {
-      this.$store.commit('updateWorkspace', { value: this.value.namespace, getters: this.$store.getters });
-    }
+    showFleetWorkspace(this.$store, this.value.namespace);
   },
 
   computed: {
@@ -112,6 +111,7 @@ export default {
           :schema="appSchema || {}"
           :paging="true"
           paging-label="sortableTable.paging.resource"
+          :ignore-filter="true"
         />
       </Tab>
     </ResourceTabs>

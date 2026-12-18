@@ -1,6 +1,6 @@
 import type { Store } from 'vuex';
 import isEqual from 'lodash/isEqual';
-import { FLEET } from '@shell/config/types';
+import { DEFAULT_WORKSPACE, FLEET } from '@shell/config/types';
 import { WORKSPACE_ANNOTATION } from '@shell/config/labels-annotations';
 import { WORKSPACE } from '@shell/store/prefs';
 import { checkSchemasForFindAllHash } from '@shell/utils/auth';
@@ -43,12 +43,45 @@ export function fleetWorkspaceOptions(allWorkspaces: WorkspaceLike[] = [], allNa
 }
 
 /**
- * Point the header workspace at the workspace of the resource being worked on, so the list the
- * user returns to contains it.
+ * The workspace to use when one is needed and the selection does not name exactly one
+ * @param ids - the known workspaces
+ * @returns fleet-default, unless it is not among `ids`, then the first of them
+ */
+export function defaultWorkspace(ids: string[]): string {
+  return !ids.length || ids.includes(DEFAULT_WORKSPACE) ? DEFAULT_WORKSPACE : ids[0];
+}
+
+/**
+ * Correct a workspace selection against the known workspaces
+ * @param selected - the selected workspaces, empty for all of them
+ * @param ids - the known workspaces
+ * @returns the selected workspaces that exist, or the default workspace when none of them does or nothing
+ * was selected. An empty selection is kept, as is any selection while no workspace is known
+ */
+export function validWorkspaces(selected: string[] | null | undefined, ids: string[]): string[] {
+  if (selected && (!selected.length || !ids.length)) {
+    return selected;
+  }
+
+  const valid = (selected || []).filter((ws) => ids.includes(ws));
+
+  return valid.length ? valid : [defaultWorkspace(ids)];
+}
+
+/**
+ * Make sure the header workspace selection shows the workspace of the resource being worked on, so
+ * the list the user returns to contains it. A selection that already shows it is left alone.
  */
 export function showFleetWorkspace(store: Store<any>, workspace?: string): void {
-  if (workspace && store.getters.workspace !== workspace) {
-    store.commit('updateWorkspace', { value: workspace, getters: store.getters });
+  if (!workspace) {
+    return;
+  }
+
+  const selected: string[] | null = store.getters.selectedWorkspaces;
+  const shown = !!selected && (!selected.length || selected.includes(workspace));
+
+  if (!shown) {
+    store.commit('updateWorkspace', { value: [workspace], getters: store.getters });
   }
 }
 

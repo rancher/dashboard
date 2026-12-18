@@ -72,6 +72,7 @@ export const CHART = 'chart';
 export const VERSION = 'version';
 export const NAME = 'name';
 export const NAMESPACE = 'namespace';
+export const WORKSPACE = 'workspace';
 export const DESCRIPTION = 'description';
 export const CATEGORY = 'category';
 export const TAG = 'tag';

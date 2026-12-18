@@ -1,4 +1,6 @@
 import HelmOpComponent from '@shell/edit/fleet.cattle.io.helmop.vue';
+import { _CREATE, _EDIT } from '@shell/config/query-params';
+import { SUSE_APP_COLLECTION_REPO_URL } from '@shell/utils/fleet-appco';
 
 /**
  * Unit tests for the App Collection deprecated-chart handling in `fetchAppCoCharts`.
@@ -74,5 +76,92 @@ describe('fleet.cattle.io.helmop: fetchAppCoCharts', () => {
 
     expect(ctx.$store.dispatch).not.toHaveBeenCalled();
     expect(catalogChartGetter).not.toHaveBeenCalled();
+  });
+});
+
+describe('fleet.cattle.io.helmop: App Collection workspace', () => {
+  const component = HelmOpComponent as any;
+  const followHeader = component.watch.workspace;
+
+  const makeContext = (query: Record<string, string>, realMode = _CREATE) => {
+    const ctx: any = {
+      realMode,
+      isCreate:            realMode === _CREATE,
+      isSuseAppCollection: true,
+      sourceType:          'chart',
+      $route:              { query },
+      workspaceOptions:    ['fleet-default', 'team-a', 'team-b'],
+      value:               {
+        metadata:      { namespace: 'fleet-default' },
+        spec:          { helm: { repo: SUSE_APP_COLLECTION_REPO_URL } },
+        applyDefaults: jest.fn(),
+      },
+      updateValidationRules:         jest.fn(),
+      updateAuth:                    jest.fn(),
+      addAppCoImagePullSecretToSpec: jest.fn(),
+      fetchAppCoCharts:              jest.fn(),
+    };
+
+    ctx.appCoWorkspace = component.computed.appCoWorkspace.call(ctx);
+
+    return ctx;
+  };
+
+  it('should create the bundle in the workspace picked for the access token', () => {
+    const ctx = makeContext({
+      chart: 'redis', secret: 'appco-auth-abc', workspace: 'team-a'
+    });
+
+    component.mounted.call(ctx);
+
+    expect(ctx.value.metadata.namespace).toBe('team-a');
+    expect(ctx.updateAuth).toHaveBeenCalledWith('team-a/appco-auth-abc', 'helmSecretName');
+  });
+
+  it.each([
+    ['it is the one the header showed before', 'fleet-default', ['fleet-default', 'team-a', 'team-b']],
+    ['the form does not know the workspaces', 'team-a', []],
+  ])('should keep the picked workspace when the header workspace changes and %s', (_, picked, workspaceOptions) => {
+    const ctx = makeContext({ secret: 'appco-auth-abc', workspace: picked });
+
+    ctx.workspaceOptions = workspaceOptions;
+    component.mounted.call(ctx);
+    followHeader.call(ctx, 'team-b', 'fleet-default');
+
+    expect(ctx.value.metadata.namespace).toBe(picked);
+  });
+
+  it('should follow the header when no workspace was picked', () => {
+    const ctx = makeContext({ secret: 'appco-auth-abc' });
+
+    component.mounted.call(ctx);
+
+    expect(ctx.updateAuth).toHaveBeenCalledWith('fleet-default/appco-auth-abc', 'helmSecretName');
+
+    followHeader.call(ctx, 'team-b', 'fleet-default');
+
+    expect(ctx.value.metadata.namespace).toBe('team-b');
+  });
+
+  it('should go back to the chart in the picked workspace on cancel', () => {
+    const ctx = makeContext({
+      chart: 'redis', version: '1.0.0', secret: 'fleet-appco-auth-abc', workspace: 'team-a'
+    });
+
+    ctx.$route.params = { cluster: '_' };
+    ctx.$router = { push: jest.fn() };
+    component.methods.onCancel.call(ctx);
+
+    expect(ctx.$router.push).toHaveBeenCalledWith({
+      name:   'c-cluster-fleet-application-appco-chart',
+      params: { cluster: '_' },
+      query:  {
+        'repo-type': 'cluster', repo: 'fleet-appco-repo-abc', chart: 'redis', version: '1.0.0', secret: 'fleet-appco-auth-abc', workspace: 'team-a'
+      },
+    });
+  });
+
+  it('should not take a workspace from the URL when editing', () => {
+    expect(makeContext({ workspace: 'team-a' }, _EDIT).appCoWorkspace).toBeUndefined();
   });
 });

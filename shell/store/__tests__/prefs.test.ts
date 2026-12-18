@@ -14,6 +14,7 @@ import {
   PLUGIN_DEVELOPER,
   LOCALE,
   ROWS_PER_PAGE,
+  WORKSPACES,
   EXPANDED_GROUPS,
   NAMESPACE_FILTERS,
   PINNED_CLUSTERS,
@@ -893,6 +894,19 @@ describe('prefs store', () => {
         } as any, { key: ROWS_PER_PAGE, value: 50 });
 
         expect(serverData[ROWS_PER_PAGE]).toStrictEqual('50');
+      });
+
+      it('saves the workspaces selected in the header as JSON, so the list is read back as a list', async() => {
+        const s = state();
+        const serverData: Record<string, unknown> = {};
+        const serverObj = { data: serverData, save: jest.fn().mockResolvedValue(undefined) };
+        const dispatch = jest.fn().mockResolvedValue(serverObj);
+
+        await actions.set({
+          dispatch, commit: jest.fn(), rootGetters: { 'auth/loggedIn': true }, state: s
+        } as any, { key: WORKSPACES, value: ['team-a', 'fleet-default'] });
+
+        expect(serverData[WORKSPACES]).toStrictEqual('["team-a","fleet-default"]');
       });
 
       it('returns error type and status when loadServer call throws', async() => {

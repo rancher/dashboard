@@ -150,7 +150,7 @@ export default {
   },
 
   computed: {
-    ...mapState(['workspace', 'allNamespaces']),
+    ...mapState(['allNamespaces']),
     ...mapGetters({ isOpenSlideInPanel: 'slideInPanel/isOpen' }),
     ...mapGetters({ isClosingSlideInPanel: 'slideInPanel/isClosing' }),
 
@@ -327,7 +327,7 @@ export default {
       this.$store.dispatch('showWorkspaceSwitcher', true);
 
       this.$nextTick(() => {
-        this.$store.commit('updateWorkspace', { value: workspace, getters: this.$store.getters });
+        this.$store.commit('updateWorkspace', { value: [workspace], getters: this.$store.getters });
         this.$router.push(this.createRoute);
       });
     },
