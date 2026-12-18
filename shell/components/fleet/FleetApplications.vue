@@ -14,6 +14,7 @@ import {
   FLEET_APPLICATION_TARGET,
   FLEET_APPLICATION_CLUSTERS_READY,
   FLEET_APPLICATION_RESOURCES_SUMMARY,
+  FLEET_REPO_CLUSTER_SUMMARY,
 } from '@shell/config/table-headers';
 
 interface Permissions {
@@ -131,6 +132,11 @@ export default {
     },
 
     headers() {
+      const resources = this.isClusterView ? {
+        ...FLEET_REPO_CLUSTER_SUMMARY,
+        formatterOpts: { clusterId: this.clusterId },
+      } : FLEET_APPLICATION_RESOURCES_SUMMARY;
+
       return [
         STATE,
         NAME,
@@ -138,7 +144,7 @@ export default {
         FLEET_APPLICATION_SOURCE,
         FLEET_APPLICATION_TARGET,
         FLEET_APPLICATION_CLUSTERS_READY,
-        FLEET_APPLICATION_RESOURCES_SUMMARY,
+        resources,
         AGE
       ];
     },

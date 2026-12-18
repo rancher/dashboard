@@ -493,7 +493,7 @@ describe('Fleet CLuster List - resources', { tags: ['@fleet', '@adminUser'] }, (
     fleetClusterDetailsPage.waitForPage(null, 'applications');
 
     // check table headers
-    const expectedHeadersDetailsView = ['State', 'Name', 'Type', 'Source', 'Target', 'Clusters Ready', 'Resources', 'Age'];
+    const expectedHeadersDetailsView = ['State', 'Name', 'Type', 'Source', 'Target', 'Clusters Ready', 'Cluster Resources', 'Age'];
 
     // Select flat list
     fleetClusterDetailsPage.appBundlesList().sortableTable().groupBy('None');
