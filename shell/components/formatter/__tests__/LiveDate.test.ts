@@ -79,6 +79,17 @@ describe('component: LiveDate', () => {
     expect(element.text()).toContain('5 %unit.sec% ago');
   });
 
+  it('should not add the ago suffix to just now', async() => {
+    const wrapper = await mount(LiveDate, {
+      props:  { value: dayjs().toString(), addSuffix: true },
+      global: { mocks: defaultMock }
+    });
+
+    const element = wrapper.find('span');
+
+    expect(element.text()).toBe('Just now');
+  });
+
   it.each([
     [86400000, '1 %unit.day%'],
     [82800000, '23 %unit.hour%'],

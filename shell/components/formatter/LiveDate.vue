@@ -4,6 +4,8 @@ import { DATE_FORMAT, TIME_FORMAT } from '@shell/store/prefs';
 import { escapeHtml } from '@shell/utils/string';
 import { diffFrom } from '@shell/utils/time';
 
+const JUST_NOW = 'Just now';
+
 export default {
   props: {
     value: {
@@ -78,7 +80,7 @@ export default {
 
       let out = this.label || '';
 
-      if (out && this.addSuffix) {
+      if (out && out !== JUST_NOW && this.addSuffix) {
         const exists = this.$store.getters['i18n/exists'];
         const suffixKey = `suffix.${ this.suffix }`;
         const suffix = exists(suffixKey) ? this.t(suffixKey) : this.suffix;
@@ -126,7 +128,7 @@ export default {
       let label = diff.label;
 
       if ( diff.diff === 0 ) {
-        label = 'Just now';
+        label = JUST_NOW;
       } else {
         label += ` ${ prefix }${ this.t(diff.unitsKey, { count: diff.label }) }`;
         label = label.trim();
