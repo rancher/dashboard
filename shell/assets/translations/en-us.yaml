@@ -55,6 +55,7 @@ generic:
     always: Always
     ifNotPresent: IfNotPresent
     never: Never
+  justNow: Just now
   labels: Labels
   labelsAndAnnotations: Labels & Annotations
   podSecurityAdmission: Pod Security Admission

@@ -38,7 +38,7 @@ describe('component: LiveDate', () => {
 
     const element = wrapper.find('span');
 
-    expect(element.text()).toContain('Just now');
+    expect(element.text()).toContain('%generic.justNow%');
   });
 
   it('should display difference between value and current time', async() => {
@@ -61,7 +61,7 @@ describe('component: LiveDate', () => {
 
     let element = wrapper.find('span');
 
-    expect(element.text()).toContain('Just now');
+    expect(element.text()).toContain('%generic.justNow%');
     await wrapper.vm.liveUpdate(Date.now() + 1000);
 
     element = wrapper.find('span');
@@ -87,7 +87,7 @@ describe('component: LiveDate', () => {
 
     const element = wrapper.find('span');
 
-    expect(element.text()).toBe('Just now');
+    expect(element.text()).toBe('%generic.justNow%');
   });
 
   it.each([
