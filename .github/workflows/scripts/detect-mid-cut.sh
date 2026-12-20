@@ -94,6 +94,8 @@ if [ -n "$MERGE_BASE" ]; then
       DAYS=0
     fi
   fi
+else
+  echo "::warning::No merge base between ${MASTER_REF} and origin/${RELEASE_BRANCH}, so the branch cut's age cannot be measured and it will not be reported as overdue"
 fi
 
 report days "$DAYS"

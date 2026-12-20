@@ -23,6 +23,8 @@ interface Fixture {
   rawMetadata?: string;
   /** create origin/release-<line> at the commit master was cut from */
   releaseBranch?: string;
+  /** put origin/release-<line> on a history unrelated to master's, so they have no merge base */
+  unrelatedReleaseBranch?: boolean;
   /** commits on master after the cut, as committer dates in epoch seconds */
   masterAfterCut?: number[];
 }
@@ -56,6 +58,7 @@ const makeRepo = (fixture: Fixture = {}): string => {
     masterMilestone = 'v2.18.0',
     rawMetadata,
     releaseBranch = 'release-2.17',
+    unrelatedReleaseBranch = false,
     masterAfterCut = [NOW - DAY],
   } = fixture;
 
@@ -85,7 +88,9 @@ const makeRepo = (fixture: Fixture = {}): string => {
   git(['commit', '-q', '-m', 'the commit the line was cut from'], NOW - (30 * DAY));
 
   if (releaseBranch) {
-    git(['update-ref', `refs/remotes/origin/${ releaseBranch }`, 'HEAD']);
+    const releaseCommit = unrelatedReleaseBranch ? git(['commit-tree', 'HEAD^{tree}', '-m', 'an unrelated history']) : 'HEAD';
+
+    git(['update-ref', `refs/remotes/origin/${ releaseBranch }`, releaseCommit]);
   }
 
   masterAfterCut.forEach((date, i) => git(['commit', '-q', '--allow-empty', '-m', `master after the cut ${ i }`], date));
@@ -217,6 +222,14 @@ describe('detect-mid-cut.sh', () => {
       const { values } = run(makeRepo({ masterAfterCut: [] }));
 
       expect(values.days).toStrictEqual('0');
+    });
+
+    it('warns, and reports 0 days, when master and the release branch have no merge base', () => {
+      const { code, output, values } = run(makeRepo({ unrelatedReleaseBranch: true }));
+
+      expect(code).toStrictEqual(0);
+      expect(values).toMatchObject({ mid_cut: 'true', days: '0' });
+      expect(output).toContain('::warning::No merge base between origin/master and origin/release-2.17');
     });
 
     it.each([
