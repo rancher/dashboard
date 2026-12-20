@@ -20,8 +20,9 @@ Rancher versions we support?**
 The key property is that it exercises the **stock dashboard UI shipped with each Rancher
 version** — the workflow never overrides the shipped UI. The same externally-built extension
 is dynamically loaded ("developer load") into 2.10, 2.11, 2.12, 2.13, 2.14 and `latest`
-(head = 2.15), and a Cypress spec drives every extension point (actions, tabs, panels, cards,
-table hooks/columns, and the Shell API).
+(head = 2.15), and, from 2.17, into every live release line in `branches-metadata.json` (see
+[Release-line rows](#release-line-rows-217-and-later)). A Cypress spec drives every extension
+point (actions, tabs, panels, cards, table hooks/columns, and the Shell API).
 
 Version-to-version differences are expressed with `skip_*` flags per matrix row (some
 extension points only exist from a given version) rather than by forking the spec — see the
@@ -38,8 +39,53 @@ extension points only exist from a given version) rather than by forking the spe
 | `2.14` | `v2.14-head` | `v1.35.5+k3s1` | release-2.14 / Docker Hub |
 | `latest` | `head` (2.15) | `v1.36.1+k3s1` | release-2.15 / Docker Hub |
 
+These rows are written by hand in the `test-matrix` job. Lines from **2.17** on, where the
+release-line Shell versioning starts, are not: see [Release-line rows](#release-line-rows-217-and-later).
+
 Each row runs on its own runner with its own k3s, so the rows are independent. The matrix is
 `fail-fast: false` with `max-parallel: 3` (to bound concurrent multi-GB image pulls).
+
+### Release-line rows (2.17 and later)
+
+The `prepare-matrix` job runs
+[`extension-compat-matrix.sh`](../../../.github/workflows/scripts/extension-compat-matrix.sh)
+over the checkout's `branches-metadata.json`. Every `master` or `release-X.Y` entry that is not
+`eol: true` and whose line is 2.17 or later becomes a row of the `test-release-lines` job, which
+runs the same steps as `test-matrix` (shared through a YAML anchor). `master`'s line comes from
+its `milestone.version`; mid branch cut, while it still names the line just cut, only the release
+branch's row is kept. A line joins the test when its entry is added and leaves when it is marked
+`eol`.
+
+Each of those entries needs an `extension-compat` block:
+
+```json
+"extension-compat": {
+  "rancher-image": { "tag": "head" },
+  "helm": { "repo-url": "https://charts.optimus.rancher.io/server-charts/release-2.17" },
+  "kube": { "version": "v1.36.1+k3s1" },
+  "skip": {
+    "shell-api-tests": false,
+    "tab-resource-detail-page": false,
+    "table-hook": false,
+    "about-top": false,
+    "cluster-create-rke2": false,
+    "resource-detail-legacy": true,
+    "row-name-assert": false
+  }
+}
+```
+
+- `rancher-image.registry` is optional (Docker Hub when absent).
+- `kube.version` is the k3s the line's **stock** Rancher image can run. It is not `e2e.kube.version`,
+  which is the k3s our own e2e runs the branch's Dashboard on, with the UI overridden.
+- The `skip` flags are the `skip_*` flags of the [correlation doc](./extension-test-correlation.md),
+  written by hand. All seven are required.
+
+A selected line with no block, a missing field or an unknown or non-boolean skip flag fails
+`prepare-matrix` with an error naming the branch, and Slack reports the run as failed. So when a
+`release-X.Y` entry is added at a branch cut, add its `extension-compat` block with it. The cut
+automation doesn't touch these blocks, so at the same time move `master`'s `helm.repo-url` on to
+the new line's chart channel and check its `kube.version` still suits Rancher `head`.
 
 ## How a run is assembled
 
@@ -99,7 +145,7 @@ Defined in the workflow's `on:` block:
 
 | Input | Default | Effect |
 |---|---|---|
-| `rancher_version` | `""` (all) | Test a single row only, e.g. `v2.14-head`. Empty = full matrix. |
+| `rancher_version` | `""` (all) | Test a single row only, e.g. `v2.14-head`. Empty = full matrix. `head` matches both the `latest` row and `master`'s release-line row. |
 | `extension_repo` | `rancher/elemental-ui.git` | Override the test extension repo. |
 | `extension_branch` | `compatibility-tests-version` | Override the extension branch/tag. |
 
@@ -117,7 +163,8 @@ runs are for debugging).
 
 ## Slack notifications
 
-After the matrix finishes, the `notify-slack` job collapses the six outcomes into a single
+After the matrix finishes, the `notify-slack` job collapses the per-version outcomes (the
+hand-written rows, then one per release line) into a single
 status line and posts it to Slack, so the daily result is visible without opening the Actions
 tab:
 
@@ -142,11 +189,13 @@ the run's **job summary** and log.
 | `🚫` | `cancelled` |
 | `⚪` | unknown / job not found |
 
-**How it works.** `notify-slack` declares `needs: test-matrix` and `if: always()`, so it fires
-even when some rows fail (`always()` overrides the default "skip if a dependency failed"). It
-uses no artifacts: each matrix job is named `Rancher <version_label>`, and the job reads each
-one's `conclusion` from the GitHub API (`listJobsForWorkflowRun`, which is why it declares
-`permissions: actions: read`), then builds the table string.
+**How it works.** `notify-slack` declares `needs: [prepare-matrix, test-matrix, test-release-lines]`
+and `if: always()`, so it fires even when some rows fail (`always()` overrides the default "skip
+if a dependency failed"). It uses no artifacts: each matrix job is named `Rancher <version_label>`,
+and the job reads each one's `conclusion` from the GitHub API (`listJobsForWorkflowRun`, which is
+why it declares `permissions: actions: read`), then builds the table string. The release-line
+columns come from `prepare-matrix`'s `labels` output; if `prepare-matrix` itself failed, a
+`release lines ❌` cell is added and the run is reported as failed.
 
 **Delivery — Workflow Builder trigger.** The target is a Slack
 [Workflow Builder](https://slack.com/help/articles/17542172840595-Create-a-workflow-that-starts-with-a-webhook-in-Slack)
@@ -212,6 +261,8 @@ failure (a real extension-point regression) by which step is red.
 | Run the full matrix on demand | Actions → *Extension Compatibility Test (Cypress)* → **Run workflow** (leave `rancher_version` empty), or `gh workflow run extension-compatibility-test.yml --ref <branch>` |
 | Debug a single version | Run workflow with `rancher_version` = e.g. `v2.14-head` (no Slack post) |
 | Test an extension branch/PR | Set `extension_repo` / `extension_branch` inputs |
+| Add a release line (2.17+) | Add an `extension-compat` block to its `branches-metadata.json` entry ([Release-line rows](#release-line-rows-217-and-later)) |
+| Retire a release line (2.17+) | Set its `milestone.eol` to `true` |
 | Disable the whole workflow | Repo variable `DISABLE_EXTENSION_COMPAT_TEST=true` |
 | Disable only the Slack post | Repo variable `DISABLE_EXTENSION_COMPAT_SLACK=true` |
 | Re-run failed versions | `gh run rerun <run_id> --failed` |

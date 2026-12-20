@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       rancher_version:
-        description: "Test a specific version only (e.g., v2.14-head). Leave empty for all."
+        description: "Test a specific version only (e.g., v2.14-head; head runs both the latest row and master's release-line row). Leave empty for all."
         required: false
         type: string
         default: ""
@@ -31,6 +31,27 @@ env:
   EXTENSION_SERVER_PORT: "8080"
 
 jobs:
+  # The rows for release lines from 2.17 on, where the release-line Shell versioning starts. They
+  # come from each line's `extension-compat` block in branches-metadata.json: a line joins when its
+  # entry is added (an entry without the block fails this job) and leaves when it is marked `eol`.
+  # The older lines are the hand-written rows in `test-matrix`.
+  prepare-matrix:
+    name: Release line matrix
+    runs-on: ubuntu-latest
+    if: >-
+      vars.DISABLE_EXTENSION_COMPAT_TEST != 'true'
+      && (github.repository_owner == 'rancher' || github.event_name == 'workflow_dispatch')
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      labels: ${{ steps.matrix.outputs.labels }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Build the matrix from branches-metadata.json
+        id: matrix
+        run: ./.github/workflows/scripts/extension-compat-matrix.sh
+
   test-matrix:
     timeout-minutes: 45
     runs-on: ubuntu-latest
@@ -169,7 +190,8 @@ jobs:
 
     name: "Rancher ${{ matrix.version_label }}"
 
-    steps:
+    # Shared with `test-release-lines` through the anchor, so both row sources run the same steps
+    steps: &compat-steps
       - name: Skip non-matching versions (single-version mode)
         if: >-
           github.event.inputs.rancher_version != ''
@@ -506,13 +528,33 @@ jobs:
           kubectl -n cattle-system get pods || true
           kubectl -n cattle-system logs -l app=rancher --tail 100 --all-containers || true
 
+  test-release-lines:
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    needs: prepare-matrix
+    # A matrix with no rows is an error in GitHub Actions, so skip the job instead
+    if: >-
+      vars.DISABLE_EXTENSION_COMPAT_TEST != 'true'
+      && needs.prepare-matrix.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      # Per job, so it runs alongside test-matrix's 3: the total is 3 plus the release-line rows
+      # until the hand-written rows retire
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.prepare-matrix.outputs.matrix) }}
+
+    name: "Rancher ${{ matrix.version_label }}"
+
+    steps: *compat-steps
+
   # Aggregates the per-version outcomes of the matrix above into a single status
   # table and posts it to a Slack Workflow Builder webhook trigger. The trigger
   # exposes one data variable ("text"), so the whole table is sent as that string
   # and the Slack workflow's "Send a message" step renders it.
   notify-slack:
     name: Notify Slack
-    needs: test-matrix
+    needs: [prepare-matrix, test-matrix, test-release-lines]
     # Run even when some matrix rows failed (that is exactly what we want to report),
     # but only for full runs (not single-version manual dispatches) and only where the
     # webhook secret exists. Set the repo variable DISABLE_EXTENSION_COMPAT_SLACK to
@@ -531,10 +573,14 @@ jobs:
       - name: Build status table
         id: build
         uses: actions/github-script@d746ffe35508b1917358783b479e04febd2b8f71 # v9.0.0
+        env:
+          PREPARE_RESULT: ${{ needs.prepare-matrix.result }}
+          RELEASE_LINE_LABELS: ${{ needs.prepare-matrix.outputs.labels }}
         with:
           script: |
-            // Columns match the test-matrix version_labels, in display order.
-            const versions = ['2.10', '2.11', '2.12', '2.13', '2.14', '2.15', 'latest'];
+            // Columns match the version_labels of the test-matrix rows, then the release-line rows,
+            // in display order.
+            const versions = ['2.10', '2.11', '2.12', '2.13', '2.14', '2.15', 'latest', ...JSON.parse(process.env.RELEASE_LINE_LABELS || '[]')];
 
             // Each matrix row is a job named "Rancher <version_label>"; read its conclusion.
             // This job can start a few seconds before the API records the last row's conclusion,
@@ -567,6 +613,13 @@ jobs:
               if (!c || c === 'failure' || c === 'cancelled') { anyFail = true; }
               return `${v} ${emoji[c] || '⚪'}`;
             });
+
+            // Without the metadata there are no release-line rows to report, which would otherwise
+            // read as a green run
+            if (process.env.PREPARE_RESULT !== 'success') {
+              anyFail = true;
+              cells.push(`release lines ${emoji[process.env.PREPARE_RESULT] || '❌'}`);
+            }
 
             const overall = anyFail ? 'failed' : 'passed';
             const headEmoji = anyFail ? '❌' : '✅';
