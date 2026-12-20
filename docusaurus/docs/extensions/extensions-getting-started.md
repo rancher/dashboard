@@ -23,15 +23,18 @@ To develop a new extension, you need an application UI to host it during develop
 
 Rancher publishes a single npm package, `@rancher/extension`, to help bootstrap the creation of the development app and your first extension. This replaces the previous separate creators (`@rancher/app` and `@rancher/pkg`). These can target different Rancher systems.
 
-When creating extensions, it is important to match the version of the `@rancher/extension` package with the target Rancher version:
+When creating extensions, it is important to match the version of the `@rancher/extension` package with the target Rancher version. From Rancher 2.17, `@rancher/extension` and `@rancher/shell` are published per Rancher line, under the npm dist-tag `rancher-<line>`:
 
-- **For Rancher `v2.10` or later:** Use the `latest` version of `@rancher/extension`.
+- **`latest`** points at the newest supported (GA) Rancher line. Use it when you want to build for that line.
+- **`rancher-2.17`** (and `rancher-2.18`, and so on) targets one specific Rancher line, for example `npm init @rancher/extension@rancher-2.17 my-app`.
 
-> Note: The development app references the Rancher dashboard code via the `@rancher/shell` npm module. Each version is bound to different Rancher versions. You can check the `shell` support matrix **[here](./support-matrix.md)**.
+The creators package scaffolds the extension with the `@rancher/shell` version, chart annotations and workflow pins of the line it was published for. It stops with an error if that line has no published Shell yet.
+
+> Note: The development app references the Rancher dashboard code via the `@rancher/shell` npm module. Each version is bound to a Rancher line. See **[Versioning and compatibility](./versioning.mdx)** for which Shell goes with which Rancher.
 
 ### Usage for `latest` tag
 
-To create a `development app` with an extension targeting Rancher `v2.10` or later, run:
+To create a `development app` with an extension targeting the newest supported Rancher line, run:
 
 ```sh
 npm init @rancher/extension@latest my-app
@@ -48,7 +51,7 @@ There are a few options available to be passed as an argument to the `@rancher/e
 
 |          Option           | Description                                                                                                                                                                                                                                                                             |
 | :-----------------------: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|     `--update \| -u`      | This will update all dependencies within the extension to match the declared version of the `@rancher/shell` library based on the tag.                                                                                             |
+| `--update \| -u [line]`  | Repins `@rancher/shell` to the Shell for this creators build's Rancher line and runs `yarn install`; it doesn't overwrite files you own. Give a line, e.g. `--update 2.18`, to also move the extension's chart annotations and reusable workflow pins onto that line. Needs a clean git tree unless `-f` is passed. The line must be written exactly as `2.18`: `v2.18`, `2.18.0` and `release-2.18` are refused. If the move can't finish (most likely because the target line has no branch or published Shell yet), nothing is written, including the `@rancher/shell` pin. See [Migrating to release-line Shell](./migrating-to-release-lines.md). |
 | `--app-name \| -a <name>` | Allows specifying a different name for the development app instead of using the extension name.                                                                                                                                                                                    |
 |  `--skeleton-only \| -s`  | Installs only the development app without creating the extension package.                                                                                                                                                                                                          |
 |           `-l`            | This will automatically add the [`.gitlab-ci.yml`](https://github.com/rancher/dashboard/blob/master/creators/extension/app/files/.gitlab-ci.yml) pipeline file for integration with GitLab                                                                                              |

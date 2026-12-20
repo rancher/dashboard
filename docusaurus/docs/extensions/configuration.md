@@ -12,7 +12,8 @@ These annotations allow you to specify compatibility with Kubernetes, Rancher Ma
 | `catalog.cattle.io/kube-version` | `Range` | v2.7.0 | Semver range of Kubernetes versions the extension supports. Prevents loading on clusters running a version outside the range. |
 | `catalog.cattle.io/rancher-version` | `Range` | v2.7.0 | Semver range of Rancher Manager versions the extension supports. Prevents loading on a Rancher version outside the range. |
 | `catalog.cattle.io/ui-extensions-host` | `String` | v2.7.0 | Host application the extension targets (e.g. `rancher-manager`). Prevents loading when the host doesn't match. |
-| `catalog.cattle.io/ui-extensions-version` | `Range` | v2.9.0 | Semver range of the Extensions API (Shell package) the extension is built against for compatibility purposes. Some Rancher versions might bump it to a fixed major due to architectural changes: 2.8 → v1, 2.9 → v2, 2.10 → v3. Pin to the major you built against (e.g. `>= 3.0.0 < 4.0.0`). **Mandatory from Rancher 2.10 onwards — extensions without this annotation will not be loaded.** |
+| `catalog.cattle.io/ui-shell-version` | `Range` | v2.17.0 | Semver range of the Shell package versions the extension runs on. The Shell major is the Rancher version without the dot, so `217.x.y` is Rancher 2.17 and an extension built for it declares e.g. `>= 217.0.0 < 220.0.0`. **Mandatory from Rancher 2.17 onwards, and the only Shell annotation Rancher compares from 2.17.** See [Versioning and compatibility](./versioning.mdx#which-annotation-rancher-checks). |
+| `catalog.cattle.io/ui-extensions-version` | `Range` | v2.9.0 | Semver range of the Extensions API (Shell package) the extension is built against. **Rancher 2.10 up to and including 2.16 compare it and it is mandatory there; from Rancher 2.17 it is not compared.** An extension that must load on 2.16 and 2.17 carries both annotations. From 2.17, an extension carrying only this annotation with a range that includes 3.x is treated as `>= 217.0.0 < 220.0.0`, so it keeps loading until **Rancher 2.20**. See [Versioning and compatibility](./versioning.mdx#which-annotation-rancher-checks). |
 | `catalog.cattle.io/display-name` | `String` | v2.7.0 | Friendly name shown on the extension's card on the Extensions page. Falls back to the package name when omitted. |
 
 ### Other properties
@@ -33,8 +34,9 @@ ___`./pkg/my-package/package.json`___
   "rancher": {
     "annotations": {
       "catalog.cattle.io/kube-version": ">= v1.28.0-0 < v1.32.0-0",
-      "catalog.cattle.io/rancher-version": ">= 2.10.0-0",
-      "catalog.cattle.io/ui-extensions-version": ">= 3.0.0 < 4.0.0",
+      "catalog.cattle.io/rancher-version": ">= 2.17.0-0",
+      "catalog.cattle.io/ui-shell-version": ">= 217.0.0 < 220.0.0",
+      "catalog.cattle.io/ui-extensions-version": ">= 217.0.0 < 220.0.0",
       "catalog.cattle.io/display-name": "My Super Great Extension"
     },
     "noAuth": true
