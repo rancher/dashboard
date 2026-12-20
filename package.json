@@ -129,6 +129,7 @@
     "papaparse": "5.3.0",
     "portal-vue": "3.0.0",
     "sass": "1.97.3",
+    "semver": "7.8.5",
     "ufo": "0.7.11",
     "unfetch": "4.2.0",
     "vee-validate": "4.15.0",
