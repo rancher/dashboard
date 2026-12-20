@@ -1,8 +1,12 @@
-name: Test Extension workflows - Master (3.x)
+name: Test Extension workflows
+run-name: Test Extension workflows (${{ github.ref_name }})
 
+# Runs nightly on master, which also starts it on every supported release branch. Each branch runs
+# its own copy of this file, so every job works on the ref the run was started on.
 on:
   schedule:
     - cron: "0 0 * * *"
+  workflow_dispatch:
 
 defaults:
   run:
@@ -10,6 +14,22 @@ defaults:
     working-directory: ./
 
 jobs:
+  dispatch-release-branches:
+    if: ${{ github.repository_owner == 'rancher' && github.event_name == 'schedule' && github.ref_name == 'master' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Start the nightly on supported release branches
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/workflows/scripts/dispatch-release-nightlies.sh
+
   test-extensions-creators-and-update-paths:
     if: ${{ github.repository_owner == 'rancher' }}
     runs-on: ubuntu-latest
@@ -34,18 +54,15 @@ jobs:
   creators-shipped-worflows-checks:
     if: ${{ github.repository_owner == 'rancher' }}
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        branch: [master]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - name: Validate shipped workflows with creator for branch ${{ matrix.branch }}
+      - name: Validate shipped workflows with creator for branch ${{ github.ref_name }}
         shell: bash
-        run: .github/workflows/scripts/check-creators-workflows-code.sh "${{ matrix.branch }}"
+        run: .github/workflows/scripts/check-creators-workflows-code.sh "${{ github.ref_name }}"
 
-  retrieve-tags-master:
+  retrieve-tags:
     if: ${{ github.repository_owner == 'rancher' }}
     runs-on: ubuntu-latest
     outputs:
@@ -58,29 +75,27 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          ref: master
 
       - name: Retrieve Shell and Creators versions
         run: source ./.github/workflows/scripts/retrieve-versions.sh
         id: retrieve-data
         shell: bash
 
-  test-build-extension-charts-master:
-    needs: retrieve-tags-master
+  test-build-extension-charts:
+    needs: retrieve-tags
     uses: rancher/dashboard/.github/workflows/build-extension-charts.yml@9bf23dff6650116673346447bcf0b088e0edb27f # creators-pkg-v3.0.12
     permissions:
       contents: write
       pull-requests: write
     with:
       target_branch: 'gh-pages'
-      tagged_release:  ${{ needs.retrieve-tags-master.outputs.EXTENSION_TAG }}
+      tagged_release:  ${{ needs.retrieve-tags.outputs.EXTENSION_TAG }}
       is_test:  'true'
       test_ext_repo: 'ui-plugin-examples'
       test_ext_branch:  'main'
 
-  test-build-extension-catalog-master:
-    needs: retrieve-tags-master
+  test-build-extension-catalog:
+    needs: retrieve-tags
     uses: rancher/dashboard/.github/workflows/build-extension-catalog.yml@9bf23dff6650116673346447bcf0b088e0edb27f # creators-pkg-v3.0.12
     permissions:
       actions: write
@@ -89,39 +104,39 @@ jobs:
     with:
       registry_target: ghcr.io
       registry_user: ${{ github.actor }}
-      tagged_release: ${{ needs.retrieve-tags-master.outputs.ECI_TAG }}
+      tagged_release: ${{ needs.retrieve-tags.outputs.ECI_TAG }}
       is_test:  'true'
       test_ext_repo: 'ui-plugin-examples'
       test_ext_branch:  'main'
-    secrets: 
+    secrets:
       registry_token: ${{ secrets.GITHUB_TOKEN }}
 
-  test-release-shell-pkg-master:
-    needs: retrieve-tags-master
+  test-release-shell-pkg:
+    needs: retrieve-tags
     uses: rancher/dashboard/.github/workflows/release-shell-pkg.yaml@9eb70a732e9be146722e1dbab431338366c2afc6 # creators-pkg-v3.0.10
     permissions:
       id-token: write
       contents: read
     with:
       is_test:  'true'
-      test_branch:  'master'
-      tag: ${{ needs.retrieve-tags-master.outputs.SHELL_TAG }}
+      test_branch:  ${{ github.ref_name }}
+      tag: ${{ needs.retrieve-tags.outputs.SHELL_TAG }}
 
-  test-release-creators-pkg-master:
-    needs: retrieve-tags-master
+  test-release-creators-pkg:
+    needs: retrieve-tags
     uses: rancher/dashboard/.github/workflows/release-shell-pkg.yaml@9eb70a732e9be146722e1dbab431338366c2afc6 # creators-pkg-v3.0.10
     permissions:
       id-token: write
       contents: read
     with:
       is_test: 'true'
-      test_branch: 'master'
-      tag: ${{ needs.retrieve-tags-master.outputs.CREATORS_TAG }}
+      test_branch: ${{ github.ref_name }}
+      tag: ${{ needs.retrieve-tags.outputs.CREATORS_TAG }}
 
   # Between a release line being cut and master's version bump merging, the publish dry runs and
-  # the creators check cannot pass. Detected here so the Slack message can say so.
+  # the creators check cannot pass on master. Detected here so the Slack message can say so.
   detect-mid-cut:
-    if: ${{ github.repository_owner == 'rancher' }}
+    if: ${{ github.repository_owner == 'rancher' && github.ref_name == 'master' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -137,7 +152,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
-          ref: master
           fetch-depth: 0
 
       - name: Detect a branch cut waiting on master's version bump
@@ -150,36 +164,44 @@ jobs:
   slack-message:
     if: ${{ always() && github.repository_owner == 'rancher' }}
     runs-on: ubuntu-latest
-    needs: [creators-shipped-worflows-checks, test-extensions-creators-and-update-paths, retrieve-tags-master, test-build-extension-charts-master, test-build-extension-catalog-master, test-release-shell-pkg-master, test-release-creators-pkg-master, detect-mid-cut]
+    needs: [dispatch-release-branches, creators-shipped-worflows-checks, test-extensions-creators-and-update-paths, retrieve-tags, test-build-extension-charts, test-build-extension-catalog, test-release-shell-pkg, test-release-creators-pkg, detect-mid-cut]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          ref: master
 
       - name: Slack message for workflow
         if: always()
         shell: bash
         env:
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL_EXT_WFS }}
+          BRANCH: ${{ github.ref_name }}
+          DISPATCH_RESULT: ${{ needs.dispatch-release-branches.result }}
           MID_CUT: ${{ needs.detect-mid-cut.outputs.mid_cut }}
-          MID_CUT_EXPECTED: creators-shipped-worflows-checks,test-release-shell-pkg-master,test-release-creators-pkg-master
+          MID_CUT_EXPECTED: creators-shipped-worflows-checks,test-release-shell-pkg,test-release-creators-pkg
           LINE: ${{ needs.detect-mid-cut.outputs.line }}
           SHELL_VERSION: ${{ needs.detect-mid-cut.outputs.shell_version }}
           DAYS: ${{ needs.detect-mid-cut.outputs.days }}
           ESCALATE: ${{ needs.detect-mid-cut.outputs.escalate }}
           PR_URL: ${{ needs.detect-mid-cut.outputs.pr_url }}
         run: |
-          MSG=$(.github/workflows/scripts/extension-workflows-slack-message.sh \
-            "creators-shipped-worflows-checks=${{ needs.creators-shipped-worflows-checks.result }}" \
-            "test-extensions-creators-and-update-paths=${{ needs.test-extensions-creators-and-update-paths.outputs.test-extensions-creators-and-update-paths-job-status }}" \
-            "retrieve-tags-master=${{ needs.retrieve-tags-master.outputs.tags-job-status }}" \
-            "test-build-extension-charts-master=${{ needs.test-build-extension-charts-master.outputs.build-job-status }}" \
-            "test-build-extension-catalog-master=${{ needs.test-build-extension-catalog-master.outputs.build-extension-catalog-job-status }}" \
-            "test-release-shell-pkg-master=${{ needs.test-release-shell-pkg-master.outputs.build-release-shell-creators-status }}" \
-            "test-release-creators-pkg-master=${{ needs.test-release-creators-pkg-master.outputs.build-release-shell-creators-status }}")
+          JOBS=(
+            "creators-shipped-worflows-checks=${{ needs.creators-shipped-worflows-checks.result }}"
+            "test-extensions-creators-and-update-paths=${{ needs.test-extensions-creators-and-update-paths.outputs.test-extensions-creators-and-update-paths-job-status }}"
+            "retrieve-tags=${{ needs.retrieve-tags.outputs.tags-job-status }}"
+            "test-build-extension-charts=${{ needs.test-build-extension-charts.outputs.build-job-status }}"
+            "test-build-extension-catalog=${{ needs.test-build-extension-catalog.outputs.build-extension-catalog-job-status }}"
+            "test-release-shell-pkg=${{ needs.test-release-shell-pkg.outputs.build-release-shell-creators-status }}"
+            "test-release-creators-pkg=${{ needs.test-release-creators-pkg.outputs.build-release-shell-creators-status }}"
+          )
+
+          # Only master's scheduled run starts the release branches, so only its message reports it
+          if [ "$DISPATCH_RESULT" != "skipped" ]; then
+            JOBS+=("dispatch-release-branches=${DISPATCH_RESULT}")
+          fi
+
+          MSG=$(.github/workflows/scripts/extension-workflows-slack-message.sh "${JOBS[@]}")
 
           echo "message sent: $MSG"
 
           curl -X POST -H 'Content-type: application/json; charset=utf-8' \
-          --data "{\"branch\": \"master\", \"message\": \"$MSG\", \"workflow_run\": ${{ github.run_id }} }" $SLACK_WEBHOOK
+          --data "{\"branch\": \"${BRANCH}\", \"message\": \"$MSG\", \"workflow_run\": ${{ github.run_id }} }" $SLACK_WEBHOOK
