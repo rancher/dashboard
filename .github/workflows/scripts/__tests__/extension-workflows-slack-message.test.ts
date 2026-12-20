@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 // Unit tests for .github/workflows/scripts/extension-workflows-slack-message.sh, which builds the
-// nightly extension workflows Slack message. On a normal night it must send exactly the message
-// the workflow sent before it moved into this script; during a branch cut it marks the jobs that
-// cannot pass as expected.
+// nightly extension workflows Slack message. On a normal night it must send the message the
+// workflow sent before it moved into this script (only the "succeeded" typo fixed); during a
+// branch cut it marks the jobs that cannot pass as expected.
 const { execFileSync } = require('child_process');
 const path = require('path');
 
@@ -50,7 +50,7 @@ describe('extension-workflows-slack-message.sh', () => {
   describe('a normal night, which sends the same message as before', () => {
     it('reports every job passing', () => {
       expect(message({})).toStrictEqual(
-        `\\nWorkflows testing for extensions succedded! ✅${ JOBS.map((job) => status(job, 'success ✅')).join('') }`
+        `\\nWorkflows testing for extensions succeeded! ✅${ JOBS.map((job) => status(job, 'success ✅')).join('') }`
       );
     });
 

@@ -53,7 +53,7 @@ elif [ "$MID_CUT" == "true" ] && [ "$ESCALATE" == "true" ]; then
 elif [ "$MID_CUT" == "true" ]; then
   MSG="\nWorkflows testing for extensions: mid branch cut 🔶"
 else
-  MSG="\nWorkflows testing for extensions succedded! ✅"
+  MSG="\nWorkflows testing for extensions succeeded! ✅"
 fi
 
 for INDEX in "${!JOB_NAMES[@]}"; do
