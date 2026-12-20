@@ -3,9 +3,11 @@
 ## Shell support matrix
 
 The Shell package enables Extensions to integrate with Rancher.  
-It's important to know which version of the Shell package is compatible with each Rancher version:
+It's important to know which version of the Shell package is compatible with each Rancher version.
 
-| | Rancher 2.7.x | Rancher 2.8.x <br/> (Extensions API V1) | Rancher 2.9.x <br/> (Extensions API V2) | Rancher 2.10.x and onwards <br/> (Extensions API V3) |
+From Rancher 2.17, the Shell major follows the Rancher line (Shell `217.x.y` is for Rancher 2.17). See **[Versioning and compatibility](./versioning.mdx)** for those lines. Up to Rancher 2.16:
+
+| | Rancher 2.7.x | Rancher 2.8.x <br/> (Extensions API V1) | Rancher 2.9.x <br/> (Extensions API V2) | Rancher 2.10.x – 2.16.x <br/> (Extensions API V3) |
 |---|---|---|---|---|
 |Shell **0.3.8**|**Supported**|Limited support|Not supported|Not supported|
 |Shell 0.5.3/**1.2.3**|Limited support|**Supported**|Not supported|Not supported|

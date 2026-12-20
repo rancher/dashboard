@@ -159,7 +159,8 @@ const config = {
         },
       },
     ],
-    ['./plugins/catalog', {}]
+    ['./plugins/catalog', {}],
+    ['./plugins/release-lines', {}]
   ],
 
   themeConfig:
