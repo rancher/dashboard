@@ -7,6 +7,16 @@ internalApiUi:
     new: New tab
     close: "Close {name}"
     closeAll: Close all
+  sessions:
+    menu: "Session: {name}"
+    unsaved: Unsaved session
+    new: New session
+    saveAs: Save as new session
+    open: Open session
+    delete: "Delete {name}"
+    name: Name
+    defaultName: "Session {n}"
+    duplicate: "There's already a session called {name}"
   urlBar:
     label: API url
     placeholder: "/v3, /v1 or /k8s/clusters/<cluster>/v1"

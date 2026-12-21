@@ -52,6 +52,7 @@ async function mountTabs(api?: string | string[], tabs: ReturnType<typeof tab>[]
     attachTo: document.body,
     global:   {
       plugins: [store, router],
+      provide: { $shell: { modal: { open: jest.fn() } } },
       stubs:   { ApiUi: ApiUiStub, RcButton },
     },
   });
@@ -66,6 +67,8 @@ const storedTabs = () => JSON.parse(sessionStorage.getItem(TABS_STORAGE_KEY) as 
 describe('component: ApiTabs', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    // jsdom has no layout, and the strip scrolls the tab it focuses into view
+    Element.prototype.scrollIntoView = jest.fn();
   });
 
   afterEach(() => {

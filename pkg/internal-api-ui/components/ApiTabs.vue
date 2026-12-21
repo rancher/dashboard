@@ -3,21 +3,31 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { RcButton } from '@components/RcButton';
+import {
+  RcDropdown, RcDropdownItem, RcDropdownSeparator, RcDropdownSubmenu, RcDropdownTrigger
+} from '@components/RcDropdown';
+import { RcIcon } from '@components/RcIcon';
 import { RcTabStrip, type RcTabStripApi, type RcTabStripTab } from '@components/RcTabStrip';
+import { useShell } from '@shell/apis';
 import { useI18n } from '@shell/composables/useI18n';
 import { ApiTab, useApiTabs } from '../composables/useApiTabs';
 import { apiUrlOf } from '../utils/api-url';
 import ApiUi from './ApiUi.vue';
+import SessionNameModal from './SessionNameModal.vue';
 
 const route = useRoute();
 const router = useRouter();
+const shell = useShell();
 const { t } = useI18n(useStore());
 
 const {
-  tabs, active, urlOf, titleOf, add, select, close, closeAll, reorder, navigate, replace, setTitle, canGoBack, canGoForward, back, forward
+  tabs, active, urlOf, titleOf, add, select, close, closeAll, reorder, navigate, replace, setTitle, canGoBack, canGoForward, back, forward,
+  sessions, session, saveSession, loadSession, deleteSession
 } = useApiTabs();
 
 const strip = ref<RcTabStripApi>();
+
+const sessionName = computed(() => session.value?.name || t('internalApiUi.sessions.unsaved', {}, true));
 
 const label = (tab: ApiTab) => titleOf(tab) || urlOf(tab) || t('internalApiUi.intro.title', {}, true);
 
@@ -67,6 +77,30 @@ function closeTab(id: string) {
   close(id);
   strip.value?.focusTab(active.value.id);
 }
+
+/**
+ * Asks for a new session's name, suggesting the first "Session n" not taken
+ *
+ * @param keepTabs whether it starts with the open tabs (save as) or one at the root (new)
+ */
+function nameSession(keepTabs: boolean) {
+  const taken = sessions.value.map((s) => s.name);
+  let n = sessions.value.length + 1;
+
+  while (taken.includes(t('internalApiUi.sessions.defaultName', { n }, true))) {
+    n++;
+  }
+
+  shell.modal.open(SessionNameModal, {
+    props: {
+      title:        t(keepTabs ? 'internalApiUi.sessions.saveAs' : 'internalApiUi.sessions.new', {}, true),
+      confirmLabel: t(keepTabs ? 'generic.save' : 'generic.create'),
+      initialName:  t('internalApiUi.sessions.defaultName', { n }, true),
+      taken,
+      onConfirm:    (name: string) => saveSession(name, keepTabs),
+    }
+  });
+}
 </script>
 
 <template>
@@ -74,6 +108,86 @@ function closeTab(id: string) {
     class="api-tabs"
     data-testid="api-ui-tabs"
   >
+    <div class="api-tabs-bar">
+      <RcDropdown placement="bottom-start">
+        <RcDropdownTrigger
+          variant="tertiary"
+          size="small"
+          :aria-label="t('internalApiUi.sessions.menu', { name: sessionName }, true)"
+          data-testid="api-ui-sessions"
+        >
+          <template #before>
+            <RcIcon
+              type="folder"
+              size="inherit"
+            />
+          </template>
+          {{ sessionName }}
+          <template #after>
+            <RcIcon
+              type="chevron-down"
+              size="inherit"
+            />
+          </template>
+        </RcDropdownTrigger>
+        <template #dropdownCollection>
+          <RcDropdownItem
+            data-testid="api-ui-sessions-new"
+            @click="nameSession(false)"
+          >
+            {{ t('internalApiUi.sessions.new', {}, true) }}…
+          </RcDropdownItem>
+          <RcDropdownItem
+            data-testid="api-ui-sessions-save-as"
+            @click="nameSession(true)"
+          >
+            {{ t('internalApiUi.sessions.saveAs', {}, true) }}…
+          </RcDropdownItem>
+          <RcDropdownSeparator />
+          <RcDropdownSubmenu
+            :disabled="!sessions.length"
+            data-testid="api-ui-sessions-open"
+          >
+            {{ t('internalApiUi.sessions.open', {}, true) }}
+            <template #submenu>
+              <RcDropdownItem
+                v-for="saved in sessions"
+                :key="saved.id"
+                data-testid="api-ui-sessions-open-item"
+                @click="loadSession(saved.id)"
+              >
+                {{ saved.name }}
+                <template
+                  v-if="saved.id === session?.id"
+                  #after
+                >
+                  <RcIcon
+                    type="checkmark"
+                    size="inherit"
+                  />
+                </template>
+              </RcDropdownItem>
+            </template>
+          </RcDropdownSubmenu>
+          <RcDropdownItem
+            v-if="session"
+            data-testid="api-ui-sessions-delete"
+            @click="deleteSession(session.id)"
+          >
+            {{ t('internalApiUi.sessions.delete', { name: session.name }, true) }}
+          </RcDropdownItem>
+        </template>
+      </RcDropdown>
+      <RcButton
+        variant="tertiary"
+        size="small"
+        data-testid="api-ui-tabs-close-all"
+        @click="closeAll"
+      >
+        {{ t('internalApiUi.tabs.closeAll', {}, true) }}
+      </RcButton>
+    </div>
+
     <RcTabStrip
       ref="strip"
       :tabs="stripTabs"
@@ -102,16 +216,6 @@ function closeTab(id: string) {
             aria-hidden="true"
           />
         </button>
-      </template>
-      <template #row-end>
-        <RcButton
-          variant="tertiary"
-          size="small"
-          data-testid="api-ui-tabs-close-all"
-          @click="closeAll"
-        >
-          {{ t('internalApiUi.tabs.closeAll', {}, true) }}
-        </RcButton>
       </template>
     </RcTabStrip>
 
@@ -151,5 +255,12 @@ function closeTab(id: string) {
     height: auto;
     padding-bottom: 40px;
   }
+}
+
+// The session menu at the start, Close all at the end
+.api-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 </style>
