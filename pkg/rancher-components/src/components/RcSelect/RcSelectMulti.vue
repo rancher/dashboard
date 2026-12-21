@@ -391,7 +391,7 @@ defineExpose<RcSelectExpose>({
                 :disabled="disabled"
                 :show-close="!disabled && !token.locked"
                 :close-focusable="false"
-                :close-aria-label="t('component.rcSelectMulti.remove', { label: token.label })"
+                :close-aria-label="t('component.rcSelectMulti.remove', { label: token.label }, true)"
                 class="rc-select-multi-tag"
                 @close="remove(token.value)"
               >
@@ -425,7 +425,7 @@ defineExpose<RcSelectExpose>({
         <span
           class="rc-sr-only"
           aria-live="polite"
-        >{{ removedLabel ? t('component.rcSelectMulti.removed', { label: removedLabel }) : '' }}</span>
+        >{{ removedLabel ? t('component.rcSelectMulti.removed', { label: removedLabel }, true) : '' }}</span>
 
         <!-- Mount on open because floating-vue reads the reference node once on
              mount, and unmount after the close fade finishes. -->
@@ -458,7 +458,7 @@ defineExpose<RcSelectExpose>({
                 :size="props.size"
                 :disabled="disabled"
                 :show-close="!disabled && !token.locked"
-                :close-aria-label="t('component.rcSelectMulti.remove', { label: token.label })"
+                :close-aria-label="t('component.rcSelectMulti.remove', { label: token.label }, true)"
                 class="rc-select-multi-tag"
                 @close="remove(token.value, { fromMore: true })"
               >

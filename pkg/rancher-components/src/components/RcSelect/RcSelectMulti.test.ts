@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { stringFor } from '@shell/plugins/i18n';
 import RcSelectMulti from './RcSelectMulti.vue';
 import RcSelectListbox from './RcSelectListbox.vue';
 import type { RcSelectOption, RcSelectOptionValue } from './types';
@@ -17,10 +18,11 @@ let wrapper: ReturnType<typeof mount>;
 /**
  * Mounts a select whose v-model updates its own prop, as a parent would.
  */
-const mountSelect = (props: Record<string, unknown> = {}, { attrs }: { attrs?: Record<string, unknown> } = {}) => {
+const mountSelect = (props: Record<string, unknown> = {}, { attrs, global }: { attrs?: Record<string, unknown>, global?: { mocks: Record<string, unknown> } } = {}) => {
   wrapper = mount(RcSelectMulti, {
     attachTo: document.body,
     attrs,
+    global,
     props:    {
       options:               OPTIONS,
       label:                 'Fruit',
@@ -705,6 +707,28 @@ describe('component: RcSelectMulti', () => {
       mountSelect({}, { attrs: { 'data-testid': 'fruit' } });
 
       expect(combobox().attributes('data-testid')).toStrictEqual('fruit');
+    });
+  });
+
+  describe('labels with HTML characters', () => {
+    const label = 'R&D "east"';
+    const props = { options: [{ label, value: 'rd' }], modelValue: ['rd'] };
+    const store = { getters: { 'i18n/t': (key: string, args?: { label?: string }) => [key, args?.label].filter(Boolean).join(' ') } };
+    // Dashboard's `t`, which escapes HTML unless asked for plain text
+    const global = { mocks: { t: (key: string, args?: Record<string, unknown>, raw?: boolean) => stringFor(store, key, args, raw) } };
+
+    it('names the remove button with the plain label', () => {
+      mountSelect(props, { global });
+
+      expect(wrapper.find('.rc-tag-close').attributes('aria-label')).toStrictEqual(`component.rcSelectMulti.remove ${ label }`);
+    });
+
+    it('announces the plain label when its value is removed', async() => {
+      mountSelect(props, { global });
+
+      await wrapper.find('.rc-tag-close').trigger('click');
+
+      expect(wrapper.find('[aria-live="polite"].rc-sr-only').text()).toStrictEqual(`component.rcSelectMulti.removed ${ label }`);
     });
   });
 
