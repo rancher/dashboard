@@ -224,6 +224,36 @@ describe('class GitRepo', () => {
       ]);
     });
 
+    it('should list them after what owns it and when it was deleted', () => {
+      const owner = { id: 'fleet-default/parent', metadata: { name: 'parent', uid: 'parent-uid' } };
+      const instance = new GitRepo({
+        metadata: {
+          name:              'repo',
+          namespace:         'fleet-default',
+          deletionTimestamp: '2026-12-21T12:00:00Z',
+          ownerReferences:   [{
+            kind: 'Bundle', name: 'parent', uid: 'parent-uid'
+          }],
+        },
+        spec: { clientSecretName: 'git' }
+      }, {
+        rootGetters: {
+          'i18n/t':               (key: string) => key,
+          'management/schemaFor': () => ({}),
+          'cluster/schema':       () => ({ id: 'fleet.cattle.io.bundle' }),
+          'cluster/all':          () => [owner],
+        }
+      });
+
+      expect(instance.details.map(({ label }: { label: string }) => label)).toStrictEqual([
+        'resourceDetail.detailTop.ownerReferences',
+        'resourceDetail.detailTop.deleted',
+        'fleet.gitRepo.auth.git',
+      ]);
+      expect(instance.details[0].content[0].row).toStrictEqual(owner);
+      expect(instance.details[1].content).toStrictEqual('2026-12-21T12:00:00Z');
+    });
+
     it('should only name them when the user cannot read secrets', () => {
       expect(gitRepo({ clientSecretName: 'git' }, false).details).toStrictEqual([
         {

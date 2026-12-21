@@ -1,3 +1,4 @@
+import { shallowMount } from '@vue/test-utils';
 import paginationMixin, { parseNameFilter, parseStateFilter } from '@shell/mixins/resource-fetch-api-pagination';
 import { PaginationFilterEquality, PaginationFilterField, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
 import stevePaginationUtils from '@shell/plugins/steve/steve-pagination-utils';
@@ -227,6 +228,41 @@ describe('workspace', () => {
         }
       }
     })).toContain('projectsornamespaces=fleet-default');
+  });
+
+  it('should ask for the workspace from the first request of the list', () => {
+    const list = shallowMount({
+      mixins:   [paginationMixin],
+      template: '<div />',
+      data:     () => ({ resource: 'secret', inStore: 'management' }),
+    } as any, {
+      props:  { namespaced: true },
+      global: {
+        mocks: {
+          $route: { query: {} },
+          $store: {
+            dispatch: jest.fn(),
+            getters:  {
+              currentProduct:                 FLEET,
+              workspace:                      'fleet-default',
+              namespaceFilters:               [],
+              'features/get':                 () => false,
+              'prefs/get':                    () => false,
+              'management/byId':              () => undefined,
+              'management/havePage':          () => undefined,
+              'management/paginationEnabled': () => true,
+            }
+          }
+        }
+      }
+    }) as any;
+
+    list.vm.paginationChanged({
+      page: 1, perPage: 10, filter: { searchFields: [] }, sort: [], descending: false
+    });
+    list.vm.debouncedSetPagination.flush();
+
+    expect(list.vm.pagination.projectsOrNamespaces).toStrictEqual([new PaginationParamProjectOrNamespace({ projectOrNamespace: ['fleet-default'] })]);
   });
 
   it('should leave a product without a workspace switcher to the header filter', () => {

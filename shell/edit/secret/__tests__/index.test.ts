@@ -6,6 +6,7 @@ import Basic from '@shell/edit/secret/basic.vue';
 import Registry from '@shell/edit/secret/registry.vue';
 import Ssh from '@shell/edit/secret/ssh.vue';
 import Tls from '@shell/edit/secret/tls.vue';
+import NameNsDescription from '@shell/components/form/NameNsDescription.vue';
 import { _CREATE, _EDIT } from '@shell/config/query-params';
 import { FLEET as FLEET_LABELS } from '@shell/config/labels-annotations';
 import { VIRTUAL_TYPES } from '@shell/config/types';
@@ -112,6 +113,12 @@ describe('component: CruSecret', () => {
     expect(dataComponent.call({ typeKey: key })).toStrictEqual(expected);
   });
 
+  it('should leave the namespaces to the form outside Fleet', () => {
+    const wrapper = createWrapper({ _type: TYPES.OPAQUE });
+
+    expect(wrapper.findComponent(NameNsDescription).props()).toMatchObject({ namespaceOptions: null, namespaceCreateAllowed: true });
+  });
+
   describe('in Fleet > Secrets', () => {
     const createFleetWrapper = (value: any, mode = _CREATE): VueWrapper<any> => {
       const store = createStore({ getters: { 'i18n/t': () => (key: string) => key } });
@@ -140,7 +147,7 @@ describe('component: CruSecret', () => {
                 'i18n/withFallback':     (key: string, args: any, fallback: string) => fallback,
                 'type-map/importDetail': () => undefined,
               },
-              state:    { allWorkspaces: [], allNamespaces: [] },
+              state:    { allWorkspaces: [{ id: 'fleet-default' }, { id: 'fleet-local' }], allNamespaces: [{ id: 'default' }] },
               dispatch: jest.fn(),
             },
             $route: {
@@ -165,6 +172,29 @@ describe('component: CruSecret', () => {
 
       expect(wrapper.vm.value.metadata.namespace).toBe('fleet-default');
       expect(wrapper.vm.value.metadata.labels).toStrictEqual({ [FLEET_LABELS.MANAGED]: 'true' });
+    });
+
+    it('should keep the namespace and labels of a secret being edited', () => {
+      const wrapper = createFleetWrapper({
+        _type:    TYPES.OPAQUE,
+        metadata: {
+          name: 'my-secret', namespace: 'fleet-local', labels: { team: 'a' }
+        }
+      }, _EDIT);
+
+      expect(wrapper.vm.value.metadata).toStrictEqual({
+        name: 'my-secret', namespace: 'fleet-local', labels: { team: 'a' }
+      });
+    });
+
+    it.each([_CREATE, _EDIT])('should only offer the workspaces as namespaces, none of them new, on %s', (mode) => {
+      const wrapper = createFleetWrapper({ _type: TYPES.OPAQUE }, mode);
+
+      expect(wrapper.findComponent(NameNsDescription).props()).toMatchObject({
+        namespaceLabel:         'nameNsDescription.workspace.label',
+        namespaceOptions:       ['fleet-default', 'fleet-local'],
+        namespaceCreateAllowed: false,
+      });
     });
 
     it('should offer the kinds of credentials Fleet uses', () => {
