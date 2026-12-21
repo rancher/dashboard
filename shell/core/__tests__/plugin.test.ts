@@ -6,7 +6,7 @@ describe('plugin.addAction', () => {
 
   it('stores a header menu action under the header-menu-action key with its location config', () => {
     const plugin = new Plugin('test-extension');
-    const when = { path: [{ urlPath: '/c/_/internal-api-global' }] };
+    const when = { path: [{ urlPath: '/internal-api-global' }] };
 
     plugin.addAction(ActionLocation.HEADER_MENU, when, action);
 
