@@ -38,7 +38,7 @@ import isString from 'lodash/isString';
 import { defineAsyncComponent, markRaw } from 'vue';
 
 import { handleConflict } from '@shell/plugins/dashboard-store/normalize';
-import { ExtensionPoint, ActionLocation } from '@shell/core/types';
+import { ExtensionPoint, ActionLocation, TABLE_ROW_ACTION_ID } from '@shell/core/types';
 import { getApplicableExtensionEnhancements } from '@shell/core/plugin-helpers';
 import { parse } from '@shell/utils/selector';
 import { useResourceCardRow, useResourceCardRowFromRelationships } from '@shell/components/Resource/Detail/Card/StateCard/composables';
@@ -957,12 +957,47 @@ export default class Resource {
     }, { root: true });
   }
 
-  // You can add custom actions by overriding your own availableActions (and probably reading super._availableActions)
-  get _availableActions() {
-    // get menu actions available by plugins configuration
+  /**
+   * The extensions' row actions for this resource, after a divider, or none. A model that lists its own actions
+   * rather than reading `super._availableActions` adds these at its end
+   */
+  get extensionTableActions() {
     const currentRoute = this.currentRouter().currentRoute.value;
     const extensionMenuActions = getApplicableExtensionEnhancements(this.$rootState, ExtensionPoint.ACTION, ActionLocation.TABLE, currentRoute, this);
 
+    if (!extensionMenuActions.length) {
+      return [];
+    }
+
+    return [{ divider: true }, ...extensionMenuActions.map((action) => {
+      const newActionInstance = { ...action };
+
+      const enabledFn = newActionInstance.enabled;
+      const typeofEnabled = typeof enabledFn;
+
+      switch (typeofEnabled) {
+      case 'undefined':
+        newActionInstance.enabled = true;
+        break;
+      case 'function':
+        Object.defineProperty(newActionInstance, 'enabled', { get: () => enabledFn(this) });
+        break;
+      case 'boolean':
+        // no op, just use it directly
+        break;
+      default:
+        // unsupported value
+        console.warn(`Unsupported 'enabled' property type for action: ${ action.label || action.labelKey }` ); // eslint-disable-line no-console
+        delete newActionInstance.enabled;
+        break;
+      }
+
+      return newActionInstance;
+    })];
+  }
+
+  // You can add custom actions by overriding your own availableActions (and probably reading super._availableActions)
+  get _availableActions() {
     const currRancherVersionData = getVersionData();
     const parsedRancherVersion = parseRancherVersion(currRancherVersionData.Version);
 
@@ -1012,12 +1047,6 @@ export default class Resource {
         weight:     -9,
       },
       {
-        action:  'viewInApi',
-        label:   this.t('action.viewInApi'),
-        icon:    'icon icon-external-link',
-        enabled: this.canViewInApi,
-      },
-      {
         action:     'promptRemove',
         altAction:  'remove',
         label:      this.t('action.remove'),
@@ -1027,39 +1056,9 @@ export default class Resource {
         bulkAction: 'promptRemove',
         weight:     -10, // Delete always goes last
       },
+      // Extension actions go at the end
+      ...this.extensionTableActions,
     ];
-
-    // Extension actions get added to the end, so add a divider if there are any
-    if (extensionMenuActions.length) {
-      // Add a divider first
-      all.push({ divider: true });
-
-      extensionMenuActions.forEach((action) => {
-        const newActionInstance = { ...action };
-
-        const enabledFn = newActionInstance.enabled;
-        const typeofEnabled = typeof enabledFn;
-
-        switch (typeofEnabled) {
-        case 'undefined':
-          newActionInstance.enabled = true;
-          break;
-        case 'function':
-          Object.defineProperty(newActionInstance, 'enabled', { get: () => enabledFn(this) });
-          break;
-        case 'boolean':
-          // no op, just use it directly
-          break;
-        default:
-          // unsupported value
-          console.warn(`Unsupported 'enabled' property type for action: ${ action.label || action.labelKey }` ); // eslint-disable-line no-console
-          delete newActionInstance.enabled;
-          break;
-        }
-
-        all.push(newActionInstance);
-      });
-    }
 
     return all;
   }
@@ -1723,8 +1722,16 @@ export default class Resource {
     downloadFile('resources.zip', zip, 'application/zip');
   }
 
+  /**
+   * Runs the View in API action an extension provides (`TABLE_ROW_ACTION_ID.VIEW_IN_API`), if one does. `canViewInApi`
+   * doesn't ask whether one does
+   */
   viewInApi() {
-    window.open(this.links.self, '_blank');
+    const action = this.extensionTableActions.find((a) => a.id === TABLE_ROW_ACTION_ID.VIEW_IN_API);
+
+    if (action?.enabled) {
+      action.invoke({ action }, [this]);
+    }
   }
 
   promptRemove(resources) {

@@ -9678,7 +9678,6 @@ action:
   refresh: Refresh
   remove: Delete
   view: View Config
-  viewInApi: View in API
   viewYaml: View YAML
   activate: Activate
   deactivate: Deactivate

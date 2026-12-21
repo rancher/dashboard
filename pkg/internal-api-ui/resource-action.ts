@@ -1,19 +1,21 @@
-import { ActionLocation, IExtension, TableRowAction } from '@shell/core/types';
+import { ActionLocation, IExtension, TableRowAction, TABLE_ROW_ACTION_ID } from '@shell/core/types';
 import { STORE } from '@shell/store/store-types';
 import { apiPagePath } from './utils/view-in-api';
 import ApiSlideIn from './components/ApiSlideIn.vue';
 
 /**
- * Every resource's action menu entry: View in API, a slide-in panel showing the resource
+ * Every resource's action menu entry: View in API, a slide-in panel showing the resource. A resource's `viewInApi()` runs
+ * it too (e.g. the members page's role links), by its id
  *
  * @param extension the extension to add it to
  * @param store the root store, whose shell api opens the panel
  */
 export function addResourceAction(extension: IExtension, store: any): void {
   const viewInApi: TableRowAction = {
+    id:       TABLE_ROW_ACTION_ID.VIEW_IN_API,
     labelKey: 'internalApiUi.resourceAction',
     icon:     'icon-code',
-    // The resource's own check: a self link and the preference, and the models that hide View in API hide this too
+    // The resource's own check: a self link and the preference
     enabled:  (resource: any) => !!resource.canViewInApi,
     invoke(_opts, [resource]) {
       // `isClusterStore` is only set on an extension's own stores, not the core `cluster` store

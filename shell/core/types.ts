@@ -174,7 +174,19 @@ export type HeaderMenuAction = BaseAction & {
 export type TableRowAction = BaseAction & {
   /** Whether the action can be run on several selected rows at once */
   multiple?: boolean;
+  /**
+   * Identifies the action, so the shell can run it for a resource outside the action menu. A model that keeps only
+   * some of its actions by name doesn't keep it: that name is `action`, which extension actions don't have.
+   * See `TABLE_ROW_ACTION_ID`
+   */
+  id?: string;
 };
+
+/** The ids of the `TableRowAction`s the shell itself runs */
+export const TABLE_ROW_ACTION_ID = {
+  /** Shows a resource in the API: a resource's `viewInApi()` runs it, e.g. for the members page's role links */
+  VIEW_IN_API: 'view-in-api',
+} as const;
 
 /**
  * Options for an extension action at any location: every location's options together. Prefer the location's own type

@@ -6886,7 +6886,6 @@ action:
   refresh: 刷新
   remove: 删除
   view: 查看配置
-  viewInApi: 在 API 中查看
   viewYaml: 查看 YAML
   activate: 激活
   deactivate: 停用
