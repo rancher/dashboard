@@ -689,21 +689,6 @@ BODY, .theme-light {
   --gap-md                     : 16px;
   --gap-lg                     : 24px;
 
-  --click-badge-error          : #{$lightest};
-  --click-badge-error-bg       : #B13333;
-  --click-badge-error-border   : #7C0015;
-
-  --click-badge-warning        : #473900;
-  --click-badge-warning-bg     : #FFE47A;
-  --click-badge-warning-border : #E5A200;
-
-  --click-badge-success        : #007032;
-  --click-badge-success-bg     : #CEE4D7;
-  --click-badge-success-border : #1F7043;
-
-  --click-badge-info           : #{$lightest};
-  --click-badge-info-bg        : #{$info};
-  --click-badge-info-border    : #2673A6;
   --bubble-bg                : #{$lighter};
 
 
@@ -1067,21 +1052,6 @@ BODY, .theme-dark {
   --badge-state-disabled-bg    : #{$medium};
   --badge-state-disabled-border: #{$lighter};
 
-  --click-badge-error          : #{$lightest};
-  --click-badge-error-bg       : #F43434;
-  --click-badge-error-border   : #FF8080;
-
-  --click-badge-warning        : #662E00;
-  --click-badge-warning-bg     : #FFCA4D;
-  --click-badge-warning-border : #F2870D;
-
-  --click-badge-success        : #00FF32;
-  --click-badge-success-bg     : #354240;
-  --click-badge-success-border : #4DFF70;
-  
-  --click-badge-info           : #{$lightest};
-  --click-badge-info-bg        : #{$info};
-  --click-badge-info-border    : #ACD2EC;
   --bubble-bg                  : #{$darkest};
 
   $slate: #4B4F6B;

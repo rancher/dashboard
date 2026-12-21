@@ -33,4 +33,36 @@ describe('class FleetCluster', () => {
       expect(Object.getOwnPropertyNames(fleetCluster.bundleInfo)).toContain('noValidData');
     });
   });
+
+  describe('isNotReporting', () => {
+    const NOW = new Date('2026-12-21T12:00:00Z');
+    const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60 * 1000).toISOString();
+    const cluster = (status: Record<string, unknown> | undefined) => new FleetCluster({
+      metadata: {}, spec: {}, status
+    });
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('should be true once its agent missed three check-ins', () => {
+      expect(cluster({ agent: { lastSeen: minutesAgo(46) } }).isNotReporting).toBe(true);
+    });
+
+    it.each([
+      ['it was seen recently', { agent: { lastSeen: minutesAgo(5) } }],
+      ['three check-ins have only just passed', { agent: { lastSeen: minutesAgo(45) } }],
+      ['its agent never said when it was seen', { agent: {} }],
+      ['its agent was never seen', { agent: { lastSeen: null } }],
+      ['the time cannot be read', { agent: { lastSeen: 'yesterday-ish' } }],
+      ['it has no agent', {}],
+      ['it has no status', undefined],
+    ])('should be false when %s', (_, status) => {
+      expect(cluster(status).isNotReporting).toBe(false);
+    });
+  });
 });

@@ -7,6 +7,8 @@ import { insertAt } from '@shell/utils/array';
 import jsyaml from 'js-yaml';
 import { FLEET_WORKSPACE_BACK } from '@shell/store/features';
 
+const AGENT_SILENT_MS = 3 * 15 * 60 * 1000;
+
 export default class FleetCluster extends SteveModel {
   get _availableActions() {
     const out = super._availableActions;
@@ -123,6 +125,16 @@ export default class FleetCluster extends SteveModel {
     }
 
     return this.metadata?.state?.name || 'unknown';
+  }
+
+  /**
+   * Its agent has missed three check-ins at Fleet's default interval of 15 minutes. An agent that never
+   * reported a time says nothing either way: the local cluster's agent doesn't
+   */
+  get isNotReporting() {
+    const lastSeen = Date.parse(this.status?.agent?.lastSeen || '');
+
+    return !Number.isNaN(lastSeen) && Date.now() - lastSeen > AGENT_SILENT_MS;
   }
 
   get repoInfo() {

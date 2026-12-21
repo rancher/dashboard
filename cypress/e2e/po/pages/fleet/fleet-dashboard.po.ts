@@ -1,7 +1,6 @@
 import { BaseListPagePo } from '@/cypress/e2e/po/pages/base/base-list-page.po';
-import FleetDashboardWorkspaceCardPo from '@/cypress/e2e/po/components/fleet/fleet-dashboard-workspace-card.po';
+import FleetDashboardWorkspacePo from '@/cypress/e2e/po/components/fleet/fleet-dashboard-workspace.po';
 import BurgerMenuPo from '@/cypress/e2e/po/side-bars/burger-side-menu.po';
-import ButtonGroupPo from '@/cypress/e2e/po/components/button-group.po';
 import { LONG_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
 
 export class FleetDashboardListPagePo extends BaseListPagePo {
@@ -36,23 +35,67 @@ export class FleetDashboardListPagePo extends BaseListPagePo {
     super(FleetDashboardListPagePo.createPath(clusterId));
   }
 
-  workspaceCard(name) {
-    return new FleetDashboardWorkspaceCardPo(name);
+  workspace(name: string) {
+    return new FleetDashboardWorkspacePo(name);
   }
 
-  slideInPanel() {
-    return cy.get('[data-testid="slide-in-panel-component"]');
+  emptyState() {
+    return cy.get('[data-testid="fleet-dashboard-empty"]');
   }
 
-  fleetDashboardEmptyState() {
-    return this.self().get('.fleet-empty-dashboard');
+  emptyStateCreateButton() {
+    return cy.get('[data-testid="fleet-dashboard-empty-create"]');
   }
 
-  getStartedButton() {
-    return this.self().get('.btn').contains('Get started');
+  noMatches() {
+    return cy.get('[data-testid="fleet-dashboard-no-matches"]');
   }
 
-  viewModeButton() {
-    return new ButtonGroupPo('[data-testid="view-button"]', this.self());
+  clearFilterButton() {
+    return cy.get('[data-testid="fleet-dashboard-clear-filter"]');
+  }
+
+  query() {
+    return cy.get('[data-testid="fleet-dashboard"] [data-testid="table-views-query"]');
+  }
+
+  /** Types a query, then leaves the box so its suggestions don't cover the page */
+  filter(text: string) {
+    this.query().focus().clear();
+
+    return this.query().type(text).blur();
+  }
+
+  viewMenuButton() {
+    return cy.get('[data-testid="fleet-dashboard"] [data-testid="table-views-view-menu"]');
+  }
+
+  /**
+   * Picks an entry of one of the View menu's lists, eg `('table-views-view-layout', 'table-views-layout-list')`.
+   * Forced: the list is drawn beside the View menu but sits inside its popper, so Cypress can think the popper covers it
+   */
+  pickInViewMenu(submenu: string, option: string) {
+    this.viewMenuButton().click();
+    cy.get(`[data-testid="${ submenu }"]`).click();
+    cy.get(`[data-testid="${ option }"]`).click({ force: true });
+
+    return this.viewMenuButton().click();
+  }
+
+  setLayout(layout: 'cards' | 'list') {
+    return this.pickInViewMenu('table-views-view-layout', `table-views-layout-${ layout }`);
+  }
+
+  /** The app bundle's details, in the slide-in panel */
+  details() {
+    return cy.get('[data-testid="fleet-dashboard-details"]');
+  }
+
+  detailsLink() {
+    return cy.get('[data-testid="fleet-dashboard-details-link"]');
+  }
+
+  detailsClusters() {
+    return cy.get('[data-testid="fleet-dashboard-details-clusters"]');
   }
 }
