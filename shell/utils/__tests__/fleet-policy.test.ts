@@ -7,7 +7,7 @@ describe('fx: getFleetPolicyDefaults', () => {
   });
 
   const storeWith = (policies: any[], schema: boolean = true) => ({
-    getters:  { 'management/schemaFor': () => (schema ? {} : undefined) },
+    getters:  { 'management/schemaFor': (type: string) => (schema && type === FLEET.POLICY ? {} : undefined) },
     dispatch: jest.fn().mockImplementation(() => Promise.resolve(policies)),
   } as any);
 
