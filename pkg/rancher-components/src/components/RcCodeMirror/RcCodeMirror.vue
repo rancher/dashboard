@@ -36,9 +36,10 @@ import {
   ref, shallowRef, computed, onMounted, onBeforeUnmount, watch, useAttrs
 } from 'vue';
 import type { Extension } from '@codemirror/state';
-import { EditorState, Compartment } from '@codemirror/state';
+import { EditorState, Compartment, Prec } from '@codemirror/state';
 import {
   EditorView,
+  keymap as cmKeymap,
   drawSelection,
   dropCursor,
   highlightActiveLineGutter,
@@ -54,7 +55,9 @@ import {
   syntaxHighlighting,
   defaultHighlightStyle,
   bracketMatching,
-  foldGutter as cmFoldGutter
+  foldGutter as cmFoldGutter,
+  foldAll,
+  unfoldAll
 } from '@codemirror/language';
 import { closeBrackets, autocompletion } from '@codemirror/autocomplete';
 import { linter as cmLinter, lintGutter, type LintSource } from '@codemirror/lint';
@@ -66,7 +69,9 @@ import { bottomPanelsExtension } from './extensions/panels';
 import { clickBelowContent } from './extensions/clickBelowContent';
 import { openSearchPanelQuietly } from './extensions/searchPanel';
 import { rancherInputTheme, rancherTheme } from './extensions/theme';
-import type { RcCodeMirrorKeymap, RcCodeMirrorProps, RcCodeMirrorTheme, RcCodeMirrorVariant } from './types';
+import type {
+  RcCodeMirrorFoldActions, RcCodeMirrorKeymap, RcCodeMirrorProps, RcCodeMirrorTheme, RcCodeMirrorVariant
+} from './types';
 
 defineOptions({ inheritAttrs: false });
 
@@ -84,7 +89,8 @@ const props = withDefaults(defineProps<RcCodeMirrorProps>(), {
   foldOptions:     undefined,
   linter:          undefined,
   keymapIndicator: false,
-  searchOpen:      false
+  searchOpen:      false,
+  foldActions:     false
 });
 
 const emit = defineEmits<{
@@ -120,6 +126,57 @@ function keymapPhrase(phrase: string): string {
 
 const keymapIndicatorTooltip = computed(() => keymapPhrase('Key mapping: $'));
 const keymapIndicatorLabel = computed(() => keymapPhrase('Hide key mapping: $'));
+
+const CODEMIRROR_FOLD_ACTIONS: RcCodeMirrorFoldActions = {
+  collapseAll: (editor) => foldAll(editor),
+  expandAll:   (editor) => unfoldAll(editor)
+};
+
+function getFoldActions(actions: RcCodeMirrorProps['foldActions'], variant: RcCodeMirrorVariant): RcCodeMirrorFoldActions | undefined {
+  if (!actions || variant === 'input') {
+    return undefined;
+  }
+
+  return actions === true ? CODEMIRROR_FOLD_ACTIONS : actions;
+}
+
+const foldActions = computed(() => getFoldActions(props.foldActions, props.variant));
+// The fold actions sit left of the editor's vertical scrollbar, which shows only when the document overflows
+const scrollbarWidth = ref(0);
+
+function measureScrollbar(editor: EditorView): void {
+  scrollbarWidth.value = editor.scrollDOM.offsetWidth - editor.scrollDOM.clientWidth;
+}
+const collapseAllLabel = computed(() => view.value?.state.phrase('Collapse all') ?? 'Collapse all');
+const expandAllLabel = computed(() => view.value?.state.phrase('Expand all') ?? 'Expand all');
+
+// Above the keymaps' own Ctrl-Alt-[ and Ctrl-Alt-], which run CodeMirror's fold all and unfold all
+function getFoldActionsExtension(actions?: RcCodeMirrorFoldActions): Extension {
+  if (!actions) {
+    return [];
+  }
+
+  const run = (action: keyof RcCodeMirrorFoldActions) => (editor: EditorView) => {
+    actions[action](editor);
+
+    return true;
+  };
+
+  return Prec.high(cmKeymap.of([
+    {
+      key: 'Ctrl-Alt-[', run: run('collapseAll'), preventDefault: true
+    },
+    {
+      key: 'Ctrl-Alt-]', run: run('expandAll'), preventDefault: true
+    }
+  ]));
+}
+
+function runFoldAction(action: keyof RcCodeMirrorFoldActions): void {
+  if (view.value && foldActions.value) {
+    foldActions.value[action](view.value);
+  }
+}
 
 // The indicator is removed as it is selected, so give focus to the editor rather than losing it
 function dismissKeymapIndicator(): void {
@@ -161,6 +218,7 @@ const lineWrappingCompartment = new Compartment();
 const foldGutterCompartment = new Compartment();
 const lintCompartment = new Compartment();
 const contentAttributesCompartment = new Compartment();
+const foldActionsCompartment = new Compartment();
 
 function getThemeExtension(theme?: RcCodeMirrorTheme, variant?: RcCodeMirrorVariant): Extension {
   if (theme === 'rancher') {
@@ -272,6 +330,9 @@ onMounted(() => {
 
   const updateListener = EditorView.updateListener.of((update) => {
     isSearchPanelOpen.value = searchPanelOpen(update.state);
+    if (update.geometryChanged && foldActions.value) {
+      measureScrollbar(update.view);
+    }
     if (update.docChanged) {
       const value = update.state.doc.toString();
 
@@ -314,6 +375,7 @@ onMounted(() => {
       lineWrappingCompartment.of(getLineWrappingExtension(wrapLines())),
       readOnlyCompartment.of(getReadOnlyExtension(props.readOnly ?? false)),
       contentAttributesCompartment.of(getContentAttributesExtension(editorAttributes())),
+      foldActionsCompartment.of(getFoldActionsExtension(foldActions.value)),
       updateListener,
       clickBelowContent,
       ...(bottomPanels.value ? [bottomPanelsExtension(bottomPanels.value)] : []),
@@ -329,6 +391,7 @@ onMounted(() => {
   });
 
   view.value = editorView;
+  measureScrollbar(editorView);
   if (props.searchOpen && props.variant !== 'input') {
     openSearchPanelQuietly(editorView);
   }
@@ -436,6 +499,14 @@ watch(
   }
 );
 
+// Hot-swap the fold actions' keys
+watch(
+  foldActions,
+  (actions) => {
+    view.value?.dispatch({ effects: foldActionsCompartment.reconfigure(getFoldActionsExtension(actions)) });
+  }
+);
+
 defineExpose({ view });
 </script>
 
@@ -461,6 +532,7 @@ defineExpose({ view });
       type="button"
       variant="ghost"
       class="rc-cm-keymap-indicator"
+      :class="{ 'rc-cm-keymap-indicator--below-fold-actions': !!foldActions }"
       data-testid="code-mirror-keymap"
       :aria-label="keymapIndicatorLabel"
       @click="dismissKeymapIndicator"
@@ -474,6 +546,41 @@ defineExpose({ view });
         aria-hidden="true"
       />
     </RcButton>
+    <!-- Left of the editor's scrollbar, when it has one -->
+    <div
+      v-if="view && foldActions"
+      class="rc-cm-fold-actions"
+      :style="{ right: `${ 7 + scrollbarWidth }px` }"
+    >
+      <RcButton
+        v-clean-tooltip="collapseAllLabel"
+        type="button"
+        variant="ghost"
+        class="rc-cm-fold-action"
+        data-testid="code-mirror-collapse-all"
+        :aria-label="collapseAllLabel"
+        @click="runFoldAction('collapseAll')"
+      >
+        <i
+          class="icon icon-chevron-up"
+          aria-hidden="true"
+        />
+      </RcButton>
+      <RcButton
+        v-clean-tooltip="expandAllLabel"
+        type="button"
+        variant="ghost"
+        class="rc-cm-fold-action"
+        data-testid="code-mirror-expand-all"
+        :aria-label="expandAllLabel"
+        @click="runFoldAction('expandAll')"
+      >
+        <i
+          class="icon icon-chevron-down"
+          aria-hidden="true"
+        />
+      </RcButton>
+    </div>
     <!-- CodeMirror gives the panels' container the editor's theme classes, whose root styles would unstick it -->
     <div class="rc-cm-bottom-panels">
       <div ref="bottomPanels" />
@@ -569,6 +676,41 @@ defineExpose({ view });
       outline: 2px solid var(--primary-keyboard-focus);
       outline-offset: 1px;
     }
+  }
+
+  $fold-action-size: 32px;
+
+  .rc-cm-fold-actions {
+    position: absolute;
+    top: 7px;
+    z-index: 2;
+    display: flex;
+    gap: 4px;
+
+    // Styled as the keymap indicator, so they read as controls over the text
+    .rc-cm-fold-action {
+      --rc-button-padding: 0;
+
+      width: $fold-action-size;
+      height: $fold-action-size;
+      border: 1px solid var(--border);
+      border-radius: var(--border-radius);
+      color: var(--darker);
+      background-color: var(--body-bg);
+
+      &:hover, &:focus-visible {
+        border-color: var(--primary);
+      }
+
+      .icon {
+        font-size: 16px;
+      }
+    }
+  }
+
+  // Below the fold actions, which take its corner
+  .rc-cm-keymap-indicator--below-fold-actions {
+    top: $fold-action-size + 11px;
   }
 
   :deep(.cm-editor) {

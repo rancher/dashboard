@@ -3165,6 +3165,8 @@ codeMirror:
   leaveEditor: Press Escape, then Tab to leave the editor
   foldLine: Fold line
   unfoldLine: Unfold line
+  collapseAll: Collapse all
+  expandAll: Expand all
   search:
     find: Find
     next: Next
