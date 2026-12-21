@@ -328,7 +328,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
     registrationCode.value = null;
 
     // Offline request generation can take longer while the SCC operator prepares resources
-    return await pollResource(originalHash, findOfflineRequest, getRegistrationRequest, undefined, 250, 60000);
+    return await pollResource(originalHash, findOfflineRequest, getRegistrationRequest, undefined, 2000, 60000);
   };
 
   /**
@@ -686,7 +686,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
  * Polls periodically until a condition is met or timeout is reached.
  * @param fetchFn Function to fetch the resource (e.g., findRegistration or findOfflineRequest)
  * @param mapResult Function to map the result before resolving
- * @param frequency Polling frequency in ms
+ * @param frequency Polling frequency in ms. A poll is skipped while the previous fetch is pending
  * @param timeout Timeout in ms
  * @param extraConditionFn Optional function to apply additional conditions on the resource; it must return true to resolve
  * @return Promise that resolves with the mapped result
@@ -701,6 +701,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
   ): Promise<T> => {
     return new Promise<T>((resolve, reject) => {
       const startTime = Date.now();
+      let fetching = false;
 
       const interval = setInterval(async() => {
         if (Date.now() - startTime > timeout) {
@@ -710,9 +711,17 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
           return;
         }
 
+        if (fetching) {
+          return;
+        }
+
         // Get resource with matching hash
         const hash = secretHash.value;
-        const resource = await fetchFn(hash);
+
+        fetching = true;
+        const resource = await fetchFn(hash).finally(() => {
+          fetching = false;
+        });
         const newHash: string = resource?.metadata?.labels[REGISTRATION_LABEL];
 
         const passExtraConditions = (!extraConditionFn || extraConditionFn(resource)); // Run further conditions, default none

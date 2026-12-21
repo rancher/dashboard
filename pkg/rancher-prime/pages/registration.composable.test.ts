@@ -24,7 +24,7 @@ const createStore = (schemaFor = jest.fn().mockReturnValue({})): any => ({
 jest.mock('@shell/utils/download', () => ({ downloadFile: (...args: any) => downloadSpy(...args) }));
 
 /**
- * Fake clock helper for pollResource (250ms interval, 60s timeout).
+ * Fake clock helper for pollResource (60s timeout for an offline request, polled every 2s).
  * Install before starting the polled flow, then advance past the timeout,
  * then restore. Keeps timer-driving logic out of the individual test bodies.
  *
@@ -49,8 +49,8 @@ const useFakePollClock = () => {
     advance: async() => {
       // Let the flow progress to pollResource so startTime is captured at `now`
       await flushMicrotasks();
-      // 245 ticks * 250ms = 61.25s, past the 60s poll timeout
-      for (let i = 0; i < 245; i++) {
+      // 250 ticks * 250ms = 62.5s, past the first poll after the 60s timeout
+      for (let i = 0; i < 250; i++) {
         now += 250;
         jest.advanceTimersByTime(250);
         await flushMicrotasks();
@@ -212,8 +212,12 @@ describe('registration composable', () => {
       const store = createStore();
       const { downloadOfflineRequest } = usePrimeRegistration(store);
 
-      await downloadOfflineRequest(() => { });
-      jest.setTimeout(0);
+      const clock = useFakePollClock();
+      const downloadPromise = downloadOfflineRequest(() => { });
+
+      await clock.advance();
+      await downloadPromise;
+      clock.restore();
 
       expect(downloadSpy).toHaveBeenCalledWith(REGISTRATION_REQUEST_FILENAME, expectation, 'application/json');
     });
@@ -252,6 +256,43 @@ describe('registration composable', () => {
       expect(resolved).toBe(false);
       expect(errors.value[0]).toStrictEqual(expectation);
     }, 15000);
+
+    describe('while the request secret is not ready', () => {
+      const isRead = ([action]: [string]) => action === 'management/findPage';
+
+      const pollsUntilTimeout = async(poll: () => Promise<any>) => {
+        dispatchSpy = jest.fn().mockImplementation((action: string) => {
+          if (action === 'management/findPage') {
+            return dispatchSpy.mock.calls.filter(isRead).length === 1 ? Promise.resolve({ data: [] }) : poll();
+          }
+
+          return Promise.resolve(action === 'management/create' ? {
+            metadata: { labels: {} }, save: () => Promise.resolve(), remove: () => Promise.resolve()
+          } : undefined);
+        });
+
+        const { downloadOfflineRequest } = usePrimeRegistration(createStore());
+        const asyncButtonResolution = jest.fn();
+        const clock = useFakePollClock();
+        const downloadPromise = downloadOfflineRequest(asyncButtonResolution);
+
+        await clock.advance();
+        await downloadPromise;
+        clock.restore();
+
+        expect(asyncButtonResolution).toHaveBeenCalledWith(false);
+
+        return dispatchSpy.mock.calls.filter(isRead).length - 1;
+      };
+
+      it('should read the secrets every two seconds', async() => {
+        expect(await pollsUntilTimeout(() => Promise.resolve({ data: [] }))).toStrictEqual(30);
+      });
+
+      it('should not read them again while a read is pending', async() => {
+        expect(await pollsUntilTimeout(() => new Promise(() => {}))).toStrictEqual(1);
+      });
+    });
   });
 
   describe('changing registration type', () => {
