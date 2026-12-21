@@ -367,7 +367,7 @@ describe('actions', () => {
 
       await run();
 
-      expect(check).not.toHaveBeenCalledWith(expect.anything());
+      expect(check.mock.calls).toStrictEqual([]);
     });
   });
 
