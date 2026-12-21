@@ -1,0 +1,35 @@
+// The look of a tab's trailing control (a menu trigger, a close button). The consumer renders it in
+// RcTabStrip's `tab-trailing` slot, so only the consumer's scoped styles reach it: include this at the root
+// of them with the control's selector, e.g. `@include rc-tab-strip-action('.view-tab-caret');`.
+// Three classes deep, plus the scope's attribute, beats RcButton's own `.btn-medium` padding
+@mixin rc-tab-strip-action($selector) {
+  .view-tabs-list .view-tab-wrap #{$selector} {
+    display: flex;
+    align-items: center;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--link);
+    height: 100%;
+    min-height: 32px;
+    padding: 0;
+
+    .icon {
+      font-size: 14px;
+    }
+
+    // `!important` and `:focus`: RcButton's own scoped rule would otherwise ring it on click
+    &:focus,
+    &:focus-visible {
+      outline: none !important;
+    }
+  }
+
+  .view-tabs-list .view-tab-wrap.active #{$selector} {
+    color: var(--active, var(--primary));
+  }
+
+  .view-tabs-list.is-reordering #{$selector} {
+    cursor: grabbing;
+  }
+}

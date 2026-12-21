@@ -1,0 +1,432 @@
+import { h, nextTick } from 'vue';
+import { mount } from '@vue/test-utils';
+import RcTabStrip from '../RcTabStrip.vue';
+import type { RcTabStripApi, RcTabStripTab } from '../types';
+
+const TABS: RcTabStripTab[] = [
+  {
+    id: 'a', label: 'Alpha', testid: 'tab-a'
+  },
+  {
+    id: 'b', label: 'Beta', testid: 'tab-b'
+  },
+  {
+    id: 'c', label: 'Gamma', testid: 'tab-c', title: 'The third'
+  },
+];
+
+type MountOptions = {
+  props?: Record<string, unknown>;
+  slots?: Record<string, unknown>;
+  attach?: boolean;
+};
+
+const mountStrip = ({ props = {}, slots = {}, attach = false }: MountOptions = {}) => mount(RcTabStrip, {
+  props: {
+    tabs: TABS, activeId: 'b', ariaLabel: 'Views', ...props
+  },
+  slots,
+  attachTo: attach ? document.body : undefined,
+});
+
+type Wrapper = ReturnType<typeof mountStrip>;
+
+const tab = (wrapper: Wrapper, id: string) => wrapper.find(`[data-testid="tab-${ id }"]`);
+
+const api = (wrapper: Wrapper) => wrapper.vm as unknown as RcTabStripApi;
+
+const focusedTestid = () => (document.activeElement as HTMLElement | null)?.dataset.testid;
+
+describe('component: RcTabStrip', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = jest.fn();
+    Element.prototype.scrollTo = jest.fn();
+  });
+
+  describe('the tablist', () => {
+    it('should render a tab button per tab, with its label', () => {
+      const wrapper = mountStrip();
+
+      expect(wrapper.findAll('[role="tab"]').map((el) => el.text())).toStrictEqual(['Alpha', 'Beta', 'Gamma']);
+    });
+
+    it('should name the tablist', () => {
+      const wrapper = mountStrip();
+
+      expect(wrapper.find('[role="tablist"]').attributes('aria-label')).toBe('Views');
+    });
+
+    it('should keep the tablist empty, owning every tab button instead', () => {
+      const wrapper = mountStrip();
+      const tablist = wrapper.find('[role="tablist"]');
+
+      expect(tablist.element.children).toHaveLength(0);
+      expect(tablist.attributes('aria-owns')?.split(' ')).toStrictEqual(wrapper.findAll('[role="tab"]').map((el) => el.attributes('id')));
+    });
+
+    it.each([
+      ['a', 'false'],
+      ['b', 'true'],
+      ['c', 'false'],
+    ])('should mark tab %s aria-selected=%s', (id, selected) => {
+      const wrapper = mountStrip();
+
+      expect(tab(wrapper, id).attributes('aria-selected')).toBe(selected);
+    });
+
+    it.each([
+      ['the active tab', 'b', ['-1', '0', '-1']],
+      ['the first tab when none is active', null, ['0', '-1', '-1']],
+      ['the first tab when the active one isn\'t among them', 'gone', ['0', '-1', '-1']],
+    ])('should give only %s a tab stop', (_, activeId, tabindexes) => {
+      const wrapper = mountStrip({ props: { activeId } });
+
+      expect(wrapper.findAll('[role="tab"]').map((el) => el.attributes('tabindex'))).toStrictEqual(tabindexes);
+    });
+
+    it('should mark the active tab\'s wrapper', () => {
+      const wrapper = mountStrip();
+
+      expect(wrapper.findAll('.view-tab-wrap').map((el) => el.classes('active'))).toStrictEqual([false, true, false]);
+    });
+
+    it('should give a tab its title', () => {
+      const wrapper = mountStrip();
+
+      expect(tab(wrapper, 'c').attributes('title')).toBe('The third');
+    });
+  });
+
+  describe('selecting', () => {
+    it('should emit select when a tab is clicked', async() => {
+      const wrapper = mountStrip();
+
+      await tab(wrapper, 'c').trigger('click');
+
+      expect(wrapper.emitted('select')).toStrictEqual([['c']]);
+    });
+
+    it('should leave the active tab to the consumer', async() => {
+      const wrapper = mountStrip();
+
+      await tab(wrapper, 'c').trigger('click');
+
+      expect(tab(wrapper, 'c').attributes('aria-selected')).toBe('false');
+    });
+
+    it.each([
+      ['ArrowRight', 'b', 'c'],
+      ['ArrowRight', 'c', 'a'],
+      ['ArrowLeft', 'b', 'a'],
+      ['ArrowLeft', 'a', 'c'],
+      ['Home', 'c', 'a'],
+      ['End', 'a', 'c'],
+    ])('should select on %s from tab %s to tab %s', async(key, from, to) => {
+      const wrapper = mountStrip({ attach: true });
+
+      (tab(wrapper, from).element as HTMLElement).focus();
+      await tab(wrapper, from).trigger('keydown', { key });
+      const emitted = wrapper.emitted('select');
+
+      wrapper.unmount();
+
+      expect(emitted).toStrictEqual([[to]]);
+    });
+
+    it.each([
+      ['ArrowRight', 'b', 'c'],
+      ['ArrowLeft', 'a', 'c'],
+      ['Home', 'c', 'a'],
+      ['End', 'a', 'c'],
+    ])('should move focus on %s from tab %s to tab %s', async(key, from, to) => {
+      const wrapper = mountStrip({ attach: true });
+
+      (tab(wrapper, from).element as HTMLElement).focus();
+      await tab(wrapper, from).trigger('keydown', { key });
+      await nextTick();
+      const focused = focusedTestid();
+
+      wrapper.unmount();
+
+      expect(focused).toBe(`tab-${ to }`);
+    });
+
+    it('should step from the active tab when no tab has focus', async() => {
+      const wrapper = mountStrip();
+
+      await tab(wrapper, 'a').trigger('keydown', { key: 'ArrowRight' });
+
+      expect(wrapper.emitted('select')).toStrictEqual([['c']]);
+    });
+
+    it('should not step along a strip of one tab', async() => {
+      const wrapper = mountStrip({ props: { tabs: [TABS[0]], activeId: 'a' } });
+
+      await tab(wrapper, 'a').trigger('keydown', { key: 'ArrowRight' });
+
+      expect(wrapper.emitted('select')).toBeUndefined();
+    });
+
+    it('should emit menu-key on the down arrow, for the consumer to open the tab\'s menu', async() => {
+      const wrapper = mountStrip();
+
+      await tab(wrapper, 'a').trigger('keydown', { key: 'ArrowDown' });
+
+      expect(wrapper.emitted('menu-key')).toStrictEqual([['a']]);
+    });
+  });
+
+  describe('the add button', () => {
+    it('should not be there without a label', () => {
+      const wrapper = mountStrip();
+
+      expect(wrapper.find('.new-view-tab').exists()).toBe(false);
+    });
+
+    it('should show its label', () => {
+      const wrapper = mountStrip({ props: { addLabel: 'New tab', addTestid: 'add' } });
+
+      expect(wrapper.find('[data-testid="add"]').text()).toBe('New tab');
+    });
+
+    it('should be outside the tabs\' list', () => {
+      const wrapper = mountStrip({ props: { addLabel: 'New tab', addTestid: 'add' } });
+
+      expect(wrapper.find('.view-tabs-list [data-testid="add"]').exists()).toBe(false);
+    });
+
+    it('should emit add when clicked', async() => {
+      const wrapper = mountStrip({ props: { addLabel: 'New tab', addTestid: 'add' } });
+
+      await wrapper.find('[data-testid="add"]').trigger('click');
+
+      expect(wrapper.emitted('add')).toStrictEqual([[]]);
+    });
+  });
+
+  describe('renaming', () => {
+    const renaming = {
+      renamingId: 'b', renameValue: 'Beta', renameTestid: 'rename', renameAriaLabel: 'Rename'
+    };
+
+    it('should show a name field instead of the tab\'s button', () => {
+      const wrapper = mountStrip({ props: renaming });
+
+      expect([wrapper.find('[data-testid="rename"]').exists(), tab(wrapper, 'b').exists()]).toStrictEqual([true, false]);
+    });
+
+    it('should name the field', () => {
+      const wrapper = mountStrip({ props: renaming });
+
+      expect(wrapper.find('[data-testid="rename"]').attributes('aria-label')).toBe('Rename');
+    });
+
+    it('should focus the field once it opens', async() => {
+      const wrapper = mountStrip({ attach: true });
+
+      await wrapper.setProps(renaming);
+      await nextTick();
+      const focused = focusedTestid();
+
+      wrapper.unmount();
+
+      expect(focused).toBe('rename');
+    });
+
+    it('should update the rename value as it is typed', async() => {
+      const wrapper = mountStrip({ props: renaming });
+
+      await wrapper.find('[data-testid="rename"]').setValue('Renamed');
+
+      expect(wrapper.emitted('update:renameValue')).toStrictEqual([['Renamed']]);
+    });
+
+    it('should commit on Enter', async() => {
+      const wrapper = mountStrip({ props: renaming });
+
+      await wrapper.find('[data-testid="rename"]').trigger('keydown', { key: 'Enter' });
+
+      expect(wrapper.emitted('rename-commit')).toStrictEqual([['b', 'Beta']]);
+    });
+
+    it('should commit on blur', async() => {
+      const wrapper = mountStrip({ props: renaming });
+
+      await wrapper.find('[data-testid="rename"]').trigger('blur');
+
+      expect(wrapper.emitted('rename-commit')).toStrictEqual([['b', 'Beta']]);
+    });
+
+    it('should cancel on Escape', async() => {
+      const wrapper = mountStrip({ props: renaming });
+
+      await wrapper.find('[data-testid="rename"]').trigger('keydown', { key: 'Escape' });
+
+      expect(wrapper.emitted('rename-cancel')).toStrictEqual([[]]);
+    });
+
+    it.each([
+      ['', '4'],
+      ['A much longer name', '18'],
+    ])('should size the field to a value of "%s" as %s', (renameValue, size) => {
+      const wrapper = mountStrip({ props: { ...renaming, renameValue } });
+
+      expect(wrapper.find('[data-testid="rename"]').attributes('size')).toBe(size);
+    });
+  });
+
+  describe('dragging to reorder', () => {
+    // A drop swallows the click that follows it until a timer has run, which would take a later test's click
+    afterEach(() => new Promise((resolve) => setTimeout(resolve)));
+
+    const drag = async(wrapper: Wrapper, id: string) => {
+      const wrap = wrapper.findAll('.view-tab-wrap')[TABS.findIndex((candidate) => candidate.id === id)];
+
+      await wrap.trigger('mousedown', { button: 0, clientX: 0 });
+      // jsdom lays nothing out, so every gap between tabs is at 0 and anywhere right of it is the end
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: 20 }));
+      await nextTick();
+      window.dispatchEvent(new MouseEvent('mouseup'));
+      await nextTick();
+    };
+
+    it('should emit the new order once a tab is dropped', async() => {
+      const wrapper = mountStrip({ props: { reorderable: true } });
+
+      await drag(wrapper, 'a');
+
+      expect(wrapper.emitted('reorder')).toStrictEqual([[['b', 'c', 'a']]]);
+    });
+
+    it('should emit drag-start as a tab is picked up', async() => {
+      const wrapper = mountStrip({ props: { reorderable: true } });
+
+      await drag(wrapper, 'a');
+
+      expect(wrapper.emitted('drag-start')).toStrictEqual([[]]);
+    });
+
+    it.each([
+      ['the strip isn\'t reorderable', 'b', {}],
+      ['the tab is locked at the front', 'a', { reorderable: true, lockedCount: 1 }],
+      ['a tab is being renamed', 'c', {
+        reorderable: true, renamingId: 'b', renameValue: 'Beta'
+      }],
+    ])('should not drag when %s', async(_, id, props) => {
+      const wrapper = mountStrip({ props });
+
+      await drag(wrapper, id);
+
+      expect(wrapper.emitted('reorder')).toBeUndefined();
+    });
+
+    it('should not drop anything before the locked tabs', async() => {
+      const wrapper = mountStrip({ props: { reorderable: true, lockedCount: 1 } });
+      const wrap = wrapper.findAll('.view-tab-wrap')[2];
+
+      await wrap.trigger('mousedown', { button: 0, clientX: 20 });
+      // Left of every gap: the front, which is locked
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: -20 }));
+      await nextTick();
+      window.dispatchEvent(new MouseEvent('mouseup'));
+
+      expect(wrapper.emitted('reorder')).toStrictEqual([[['a', 'c', 'b']]]);
+    });
+
+    it('should not drag on a button other than the left', async() => {
+      const wrapper = mountStrip({ props: { reorderable: true } });
+
+      await wrapper.findAll('.view-tab-wrap')[0].trigger('mousedown', { button: 2, clientX: 0 });
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: 20 }));
+      window.dispatchEvent(new MouseEvent('mouseup'));
+
+      expect(wrapper.emitted('reorder')).toBeUndefined();
+    });
+  });
+
+  describe('slots', () => {
+    it('should render tab-before and tab-after inside the tab\'s button, either side of its label', () => {
+      const wrapper = mountStrip({
+        slots: {
+          'tab-before': ({ tab: slotTab }: { tab: RcTabStripTab }) => h('i', { class: 'before' }, slotTab.id),
+          'tab-after':  ({ active }: { active: boolean }) => h('span', { class: 'after' }, String(active)),
+        }
+      });
+
+      expect(tab(wrapper, 'b').text()).toBe('b Beta true');
+    });
+
+    it('should render tab-trailing in the tab\'s wrapper, outside its button', () => {
+      const wrapper = mountStrip({ slots: { 'tab-trailing': ({ tab: slotTab }: { tab: RcTabStripTab }) => h('button', { class: 'view-tab-caret', 'data-testid': `caret-${ slotTab.id }` }) } });
+
+      expect(wrapper.findAll('.view-tab-wrap > [data-testid^="caret-"]').map((el) => el.attributes('data-testid'))).toStrictEqual(['caret-a', 'caret-b', 'caret-c']);
+    });
+
+    it('should hand focus from trailing content back to its tab with returnFocus', async() => {
+      const wrapper = mountStrip({
+        attach: true,
+        slots:  { 'tab-trailing': ({ tab: slotTab, returnFocus }: { tab: RcTabStripTab, returnFocus: () => void }) => h('button', { 'data-testid': `caret-${ slotTab.id }`, onClick: returnFocus }) }
+      });
+      const caret = wrapper.find('[data-testid="caret-c"]');
+
+      (caret.element as HTMLElement).focus();
+      await caret.trigger('click');
+      await nextTick();
+      const focused = focusedTestid();
+
+      wrapper.unmount();
+
+      expect(focused).toBe('tab-c');
+    });
+
+    it('should put row-end after the scroller', () => {
+      const wrapper = mountStrip({ slots: { 'row-end': () => h('button', { 'data-testid': 'close-all' }) } });
+
+      expect(wrapper.find('.view-tabs ~ .view-tabs-row-end [data-testid="close-all"]').exists()).toBe(true);
+    });
+  });
+
+  describe('exposed', () => {
+    it('should focus a tab with focusTab', async() => {
+      const wrapper = mountStrip({ attach: true });
+
+      api(wrapper).focusTab('c');
+      await nextTick();
+      const focused = focusedTestid();
+
+      wrapper.unmount();
+
+      expect(focused).toBe('tab-c');
+    });
+
+    it('should give a tab\'s wrapper with wrapEl', () => {
+      const wrapper = mountStrip();
+
+      expect(api(wrapper).wrapEl('b')).toBe(wrapper.findAll('.view-tab-wrap')[1].element);
+    });
+
+    describe('flash', () => {
+      beforeEach(() => jest.useFakeTimers());
+      afterEach(() => jest.useRealTimers());
+
+      it('should flash the tab once the strip is back at its start', async() => {
+        const wrapper = mountStrip();
+
+        api(wrapper).flash('b');
+        await nextTick();
+
+        expect(wrapper.findAll('.view-tab-wrap').map((el) => el.classes('flash'))).toStrictEqual([false, true, false]);
+      });
+
+      it('should stop flashing after a moment', async() => {
+        const wrapper = mountStrip();
+
+        api(wrapper).flash('b');
+        jest.runAllTimers();
+        await nextTick();
+
+        expect(wrapper.findAll('.view-tab-wrap.flash')).toHaveLength(0);
+      });
+    });
+  });
+});

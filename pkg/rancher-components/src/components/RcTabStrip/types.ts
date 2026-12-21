@@ -1,0 +1,66 @@
+export interface RcTabStripTab {
+  /** Unique within the strip. Also what `select`, `reorder` and the rename events name the tab by */
+  id: string;
+
+  /** The tab button's text */
+  label: string;
+
+  /** The tab button's tooltip */
+  title?: string;
+
+  /** The tab button's `data-testid` */
+  testid?: string;
+}
+
+export interface RcTabStripProps<T extends RcTabStripTab = RcTabStripTab> {
+  tabs: T[];
+
+  /**
+   * The selected tab. Clicking or arrowing to a tab emits `select`, it doesn't set this: the strip
+   * marks whatever this says, so selection can follow asynchronously
+   */
+  activeId?: string | null;
+
+  /** Names the tablist for assistive technology */
+  ariaLabel: string;
+
+  /** Tabs can be dragged into a new order, emitted as `reorder` */
+  reorderable?: boolean;
+
+  /** How many tabs at the front can't be dragged, nor anything dropped before them */
+  lockedCount?: number;
+
+  /** The trailing add button's text. Without it there is no add button */
+  addLabel?: string;
+
+  addTestid?: string;
+
+  addAriaLabel?: string;
+
+  /** The tab shown as a name field rather than its button. Its value is the `renameValue` model */
+  renamingId?: string | null;
+
+  renameAriaLabel?: string;
+
+  renameTestid?: string;
+}
+
+export interface RcTabStripFocusOptions {
+  /**
+   * Run the strip to its end rather than bring the tab into view: a tab just added is there before the
+   * strip has laid it out
+   */
+  toEnd?: boolean;
+}
+
+/** What a template ref to the strip can call */
+export interface RcTabStripApi {
+  /** Focus a tab (after the next render) and bring it into view */
+  focusTab: (id: string, options?: RcTabStripFocusOptions) => void;
+
+  /** Scroll the strip back to its start, where a tab moved to the front is, then flash that tab */
+  flash: (id: string) => void;
+
+  /** A tab's wrapper: its button (or name field) and trailing content */
+  wrapEl: (id: string) => HTMLElement | undefined;
+}

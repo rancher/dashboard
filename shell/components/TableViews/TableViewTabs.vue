@@ -4,7 +4,7 @@
  * applied view lives in the `view` prop; the filter and View menu below are TableViewControls
  */
 import {
-  computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch
+  computed, nextTick, onBeforeUnmount, onMounted, ref, watch
 } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
 import { useStore } from 'vuex';
@@ -12,7 +12,6 @@ import { useStore } from 'vuex';
 import TableViewExportModal from '@shell/components/TableViews/TableViewExportModal.vue';
 import TableViewShareModal from '@shell/components/TableViews/TableViewShareModal.vue';
 import TableViewPublishModal from '@shell/components/TableViews/TableViewPublishModal.vue';
-import { useDragReorder } from '@shell/composables/useDragReorder';
 import { useI18n } from '@shell/composables/useI18n';
 import { useSavedTableViews } from '@shell/composables/useSavedTableViews';
 import { useGlobalTableViews } from '@shell/composables/useGlobalTableViews';
@@ -28,16 +27,9 @@ import { TABLE_VIEWS } from '@shell/store/prefs';
 import { ALL_TAB_KEY, defaultViewIdFor, tabOrderFor } from '@shell/utils/table-views/global';
 import type { TableViewSaved, TableViewState } from '@shell/types/table-views';
 import { RcDropdown, RcDropdownItem, RcDropdownSeparator, RcDropdownTrigger } from '@components/RcDropdown';
+import { RcTabStrip } from '@components/RcTabStrip';
+import type { RcTabStripApi } from '@components/RcTabStrip';
 
-
-/** How close to an end of the strip a held tab has to be before the strip scrolls that way */
-const TAB_SCROLL_EDGE = 56;
-
-const TAB_SCROLL_STEP = 12;
-
-const TAB_SCROLL_SETTLE_MAX_MS = 1200;
-
-const TAB_FLASH_MS = 600;
 
 /** Longer than a growl's usual 5s: it is the only way back */
 const UNDO_TIMEOUT = 10000;
@@ -106,16 +98,10 @@ const tableKey = computed(() => sharedTableKey(props.resourceType, props.tableVi
 
 const root = ref<HTMLElement | null>(null);
 
-const tabStrip = ref<HTMLElement | null>(null);
+const strip = ref<RcTabStripApi | null>(null);
 
-/** Function refs, as there is a set per tab */
-const tabWraps = new Map<string, HTMLElement>();
-
-const tabButtons = new Map<string, HTMLElement>();
-
+/** A function ref, as there is one per tab */
 const tabCarets = new Map<string, Element | ComponentPublicInstance>();
-
-const renameInputs = new Map<string, HTMLInputElement>();
 
 const keepRef = <T, >(map: Map<string, T>, key: string, el: T | null) => {
   if (el) {
@@ -151,17 +137,7 @@ const renamingId = ref<string | null>(null);
 
 const renameDraft = ref('');
 
-const tabBounds = ref<number[] | null>(null);
-
 const openTabMenuId = ref<string | null>(null);
-
-const flashTabId = ref<string | null>(null);
-
-let flashTimer: ReturnType<typeof setTimeout> | undefined;
-
-let flashFrame = 0;
-
-let tabScrollFrame = 0;
 
 const shortcuts = computed(() => {
   const modifier = isMac ? '⌘' : 'Ctrl';
@@ -174,7 +150,7 @@ const shortcuts = computed(() => {
 });
 
 /** The saved strip: the view the list opens on leads, then the table's own tab and the other views */
-const baseTabs = computed<Tab[]>(() => {
+const tabs = computed<Tab[]>(() => {
   const byKey: Record<string, Tab> = {
     [ALL_TAB_KEY]: {
       id: null, name: t('tableViews.tabs.all'), isDefaultTab: true
@@ -202,34 +178,12 @@ const baseTabs = computed<Tab[]>(() => {
   return [tabs[lead]].concat(tabs.filter((_, i) => i !== lead));
 });
 
-const tabs = computed<Tab[]>(() => {
-  // eslint-disable-next-line @typescript-eslint/no-use-before-define
-  if (!tabDragOrder.value) {
-    return baseTabs.value;
-  }
-
-  const byKey: Record<string, Tab> = {};
-
-  baseTabs.value.forEach((tab) => {
-    byKey[tabKey(tab)] = tab;
-  });
-
-  // eslint-disable-next-line @typescript-eslint/no-use-before-define
-  return tabDragOrder.value.map((key) => byKey[key]).filter(Boolean);
-});
-
 /** The tab the list opens on can't be dragged out of the front, nor anything dropped before it */
 const LOCKED_TAB_COUNT = 1;
 
 const selectedViewId = computed(() => selectedViewIdFor(allViews.value, props.view, pickedViewId.value));
 
-/** The one tab Tab can land on (roving tabindex); the first if the current view isn't among them */
-const focusableTabId = computed(() => {
-  const list = tabs.value || [];
-  const selected = list.find((tab) => tab.id === selectedViewId.value);
-
-  return (selected || list[0])?.id;
-});
+const tabOf = (key: string) => tabs.value.find((tab) => tabKey(tab) === key);
 
 const isDirty = computed(() => isViewDirty(allViews.value, props.view, pickedViewId.value));
 
@@ -285,17 +239,17 @@ const ownsTarget = (target: EventTarget | null) => {
   return !!mine && listOf(target) === mine;
 };
 
-const tabWrap = (tab: Tab) => tabWraps.get(tabKey(tab));
-
-const tabButton = (tab: Tab) => tabButtons.get(tabKey(tab));
-
-const uid = useId();
-
-const tabElementId = (tab: Tab) => `${ uid }-${ tabKey(tab) }`;
+/** The strip names a tab by its key; its slots get the tab back as `source` */
+const stripTabs = computed(() => tabs.value.map((tab) => ({
+  id:     tabKey(tab),
+  label:  tabLabel(tab),
+  testid: tab.isDefaultTab ? 'table-views-tab-all' : `table-views-tab-${ tab.id }`,
+  source: tab,
+})));
 
 /** A component, so its element is one step down */
-const tabCaret = (tab: Tab) => {
-  const cmp = tabCarets.get(tabKey(tab));
+const tabCaret = (key: string) => {
+  const cmp = tabCarets.get(key);
 
   return cmp instanceof Element ? cmp : cmp?.$el;
 };
@@ -303,79 +257,6 @@ const tabCaret = (tab: Tab) => {
 /** The menu is positioned against its tab, so it closes when the tab moves */
 const closeTabMenus = () => {
   openTabMenuId.value = null;
-};
-
-/**
- * Measured once as the drag begins, relative to the list: measuring the live order swaps tabs back
- * and forth
- */
-const captureTabSlots = () => {
-  const list = tabStrip.value?.querySelector('.view-tabs-list');
-
-  if (!list) {
-    return;
-  }
-
-  const base = list.getBoundingClientRect().left;
-  const boxes = baseTabs.value.map((tab) => {
-    const rect = tabWrap(tab)?.getBoundingClientRect();
-
-    return rect ? { left: rect.left - base, right: rect.right - base } : null;
-  }).filter(Boolean) as { left: number, right: number }[];
-
-  // The middle of the gap between two tabs
-  tabBounds.value = boxes.slice(0, -1).map((box, i) => (box.right + boxes[i + 1].left) / 2);
-};
-
-const tabIndexAt = (clientX: number) => {
-  const list = tabStrip.value?.querySelector('.view-tabs-list');
-
-  if (!list) {
-    return 0;
-  }
-
-  const x = clientX - list.getBoundingClientRect().left;
-  const bounds = tabBounds.value || [];
-  let i = 0;
-
-  while (i < bounds.length && x >= bounds[i]) {
-    i++;
-  }
-
-  return i;
-};
-
-/** A frame loop, so holding still at the edge keeps it scrolling */
-const runTabScroll = () => {
-  const step = () => {
-    // eslint-disable-next-line @typescript-eslint/no-use-before-define
-    if (!tabDragMoved.value) {
-      return;
-    }
-
-    const strip = tabStrip.value;
-
-    if (strip) {
-      const rect = strip.getBoundingClientRect();
-
-      // eslint-disable-next-line @typescript-eslint/no-use-before-define
-      if (tabDragPointer.value < rect.left + TAB_SCROLL_EDGE) {
-        strip.scrollLeft -= TAB_SCROLL_STEP;
-        // eslint-disable-next-line @typescript-eslint/no-use-before-define
-        placeDraggedTab();
-      // eslint-disable-next-line @typescript-eslint/no-use-before-define
-      } else if (tabDragPointer.value > rect.right - TAB_SCROLL_EDGE) {
-        strip.scrollLeft += TAB_SCROLL_STEP;
-        // eslint-disable-next-line @typescript-eslint/no-use-before-define
-        placeDraggedTab();
-      }
-    }
-
-    tabScrollFrame = requestAnimationFrame(step);
-  };
-
-  cancelAnimationFrame(tabScrollFrame);
-  tabScrollFrame = requestAnimationFrame(step);
 };
 
 /**
@@ -395,38 +276,6 @@ const persistOrder = (order: string[], own: TableViewSaved[] = ownViews.value) =
   const rest = own.filter((view) => !order.includes(view.id));
 
   persistAll(ordered.concat(rest), ownDefaultViewId.value, allIndex, sharedViews.value.length || tabOrder.value ? order : undefined);
-};
-
-/** The table's own tab isn't a saved view, so its place is kept beside them */
-const {
-  heldId: heldTabKey, order: tabDragOrder, moved: tabDragMoved, pointer: tabDragPointer, start: armTabDrag, place: placeDraggedTab
-} = useDragReorder({
-  axis:         'x',
-  initialOrder: () => baseTabs.value.map(tabKey),
-  measure:      captureTabSlots,
-  indexAt:      tabIndexAt,
-  firstMovable: () => LOCKED_TAB_COUNT,
-  onBegin:      () => {
-    closeTabMenus();
-    // Otherwise the pointer selects the tab names it crosses
-    window.getSelection()?.removeAllRanges();
-    runTabScroll();
-  },
-  onEnd: () => {
-    cancelAnimationFrame(tabScrollFrame);
-    tabBounds.value = null;
-  },
-  onCommit: persistOrder,
-});
-
-const startTabDrag = (tab: Tab, event: MouseEvent) => {
-  const key = tabKey(tab);
-
-  if (event.button !== 0 || renamingId.value || baseTabs.value.findIndex((t) => tabKey(t) === key) < LOCKED_TAB_COUNT) {
-    return;
-  }
-
-  armTabDrag(key, event);
 };
 
 const forgetDraft = (id: string | null | undefined) => {
@@ -538,31 +387,7 @@ const discardChanges = (tab = selectedTab()) => {
  * before the strip has laid it out
  */
 const focusTab = (id: string | null, toEnd = false) => {
-  nextTick(() => {
-    const tab = (tabs.value || []).find((candidate) => candidate.id === id);
-    const btn = tab && tabButton(tab);
-
-    if (!btn) {
-      return;
-    }
-
-    // Focus would scroll the strip itself, fighting the run to the end
-    btn.focus({ preventScroll: !!toEnd });
-
-    if (!toEnd) {
-      btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-
-      return;
-    }
-
-    requestAnimationFrame(() => {
-      const strip = tabStrip.value;
-
-      if (strip) {
-        strip.scrollLeft = strip.scrollWidth;
-      }
-    });
-  });
+  strip.value?.focusTab(tabKey({ id }), { toEnd });
 };
 
 /** The view this user is deleting, which moves the list itself */
@@ -595,7 +420,7 @@ const leaveGoneView = (before: TableViewSaved[] = []) => {
     modal.value = { ...modal.value, view: { ...props.view } };
   }
 
-  const hadFocus = tabWraps.get(id)?.contains(document.activeElement);
+  const hadFocus = strip.value?.wrapEl(id)?.contains(document.activeElement);
   const landing = defaultTabWithout(id);
   const name = before.find((view) => view.id === id)?.name;
 
@@ -616,15 +441,9 @@ const openRename = (saved?: { id?: string, name?: string } | null) => {
     return;
   }
 
+  // The strip focuses the field once it is there
   renamingId.value = saved.id;
   renameDraft.value = saved.name || '';
-
-  nextTick(() => {
-    const input = renameInputs.get(saved.id as string);
-
-    input?.focus();
-    input?.select();
-  });
 };
 
 const nextNewViewName = () => unusedViewName(t('tableViews.tab.newViewName'), 1);
@@ -688,34 +507,12 @@ const addView = (): TableViewSaved => {
   return view;
 };
 
-/** Focus follows: with a roving tabindex, the tab left behind is no longer reachable */
-const goToTab = (tab: Tab) => {
-  applyView(tab.view || null);
-  focusTab(tab.id);
-};
+/** Clicking a tab, or arrowing to it, picks its view */
+const selectTab = (key: string) => {
+  const tab = tabOf(key);
 
-/** Moving focus picks the view too, as the product's other tabs do */
-const stepTab = (delta: number) => {
-  const list = tabs.value || [];
-
-  if (list.length < 2) {
-    return;
-  }
-
-  // Not always the tab in force: deleting a view leaves focus on the one before
-  const focused = list.findIndex((tab) => tabButton(tab) === document.activeElement);
-  const at = focused >= 0 ? focused : list.findIndex((tab) => tab.id === focusableTabId.value);
-  const next = list[((at < 0 ? 0 : at) + delta + list.length) % list.length];
-
-  goToTab(next);
-};
-
-const edgeTab = (which: string) => {
-  const list = tabs.value || [];
-  const next = which === 'first' ? list[0] : list[list.length - 1];
-
-  if (next) {
-    goToTab(next);
+  if (tab) {
+    applyView(tab.view || null);
   }
 };
 
@@ -723,8 +520,8 @@ const edgeTab = (which: string) => {
  * The chevron is out of the tab sequence, so the down arrow opens the menu. Flagged as a key press
  * first, so the menu focuses its first row
  */
-const openTabMenu = (tab: Tab) => {
-  const caret = tabCaret(tab);
+const openTabMenu = (key: string) => {
+  const caret = tabCaret(key);
 
   if (!caret) {
     return;
@@ -738,41 +535,12 @@ const openTabMenu = (tab: Tab) => {
  * The chevron takes focus back on close, but it answers no arrows - return it to the tab, unless a
  * click has moved focus elsewhere
  */
-const onTabMenuToggle = (tab: Tab, open: boolean) => {
+const onTabMenuToggle = (tab: Tab, open: boolean, returnFocus: () => void) => {
   openTabMenuId.value = open ? tabKey(tab) : null;
 
-  if (open) {
-    return;
+  if (!open) {
+    returnFocus();
   }
-
-  nextTick(() => {
-    if (document.activeElement === tabCaret(tab)) {
-      tabButton(tab)?.focus();
-    }
-  });
-};
-
-/** Waits for the scroll to finish rather than a fixed delay; the cap covers one that never does */
-const flashTabWhenScrolled = (strip: HTMLElement, key: string) => {
-  clearTimeout(flashTimer);
-  cancelAnimationFrame(flashFrame);
-
-  const deadline = Date.now() + TAB_SCROLL_SETTLE_MAX_MS;
-
-  const settle = () => {
-    if (strip.scrollLeft > 1 && Date.now() < deadline) {
-      flashFrame = requestAnimationFrame(settle);
-
-      return;
-    }
-
-    flashTabId.value = key;
-    flashTimer = setTimeout(() => {
-      flashTabId.value = null;
-    }, TAB_FLASH_MS);
-  };
-
-  settle();
 };
 
 const commitRename = () => {
@@ -896,16 +664,7 @@ const setDefaultView = (tab: Tab) => {
   // The tab just moved to the front, so scroll there and flash it to say why the strip moved
   const key = tabKey(tab.isDefaultTab ? { id: null } : { id: tab.view?.id });
 
-  nextTick(() => {
-    const strip = tabStrip.value;
-
-    if (!strip) {
-      return;
-    }
-
-    strip.scrollTo({ left: 0, behavior: 'smooth' });
-    flashTabWhenScrolled(strip, key);
-  });
+  nextTick(() => strip.value?.flash(key));
 };
 
 const isDefaultTab = (tab: Tab) => (tab.isDefaultTab ? !defaultViewId.value : defaultViewId.value === tab.view?.id);
@@ -1025,7 +784,7 @@ const deleteView = async(saved?: TableViewSaved) => {
 };
 
 /** The strip's order as it stands, so a view moving between the user's and the shared keeps its place */
-const currentOrder = () => baseTabs.value.map(tabKey);
+const currentOrder = () => tabs.value.map(tabKey);
 
 const publish = async(view: TableViewSaved) => {
   const order = currentOrder();
@@ -1171,8 +930,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unregisterShortcuts?.();
-  clearTimeout(flashTimer);
-  cancelAnimationFrame(flashFrame);
 });
 </script>
 
@@ -1182,281 +939,231 @@ onBeforeUnmount(() => {
     class="table-views"
     data-testid="table-views-tabs"
   >
-    <!-- The rule belongs to the row, so it spans the width however far the tabs scroll -->
-    <div class="view-tabs-row">
-      <div
-        role="tablist"
-        :aria-label="t('tableViews.tabs.label')"
-        :aria-owns="tabs.map(tabElementId).join(' ')"
-      />
-      <div
-        ref="tabStrip"
-        class="view-tabs"
-        @scroll="closeTabMenus"
-      >
-        <!-- One tab stop for the strip: arrows walk it, Tab leaves for Add View -->
-        <TransitionGroup
-          tag="div"
-          name="view-tab"
-          class="view-tabs-list"
-          :class="{ 'is-reordering': heldTabKey !== null }"
+    <!-- The table's own tab is first and never renamed: its null id means "nothing being renamed" -->
+    <RcTabStrip
+      ref="strip"
+      v-model:rename-value="renameDraft"
+      :tabs="stripTabs"
+      :active-id="tabKey({ id: selectedViewId })"
+      :aria-label="t('tableViews.tabs.label')"
+      reorderable
+      :locked-count="LOCKED_TAB_COUNT"
+      :add-label="t('tableViews.tabs.newView')"
+      add-testid="table-views-new-tab"
+      :renaming-id="renamingId"
+      :rename-aria-label="t('tableViews.tab.rename')"
+      :rename-testid="`table-views-rename-input-${ renamingId }`"
+      @select="selectTab"
+      @add="addView"
+      @reorder="persistOrder"
+      @rename-commit="commitRename"
+      @rename-cancel="cancelRename"
+      @menu-key="openTabMenu"
+      @scroll="closeTabMenus"
+      @drag-start="closeTabMenus"
+    >
+      <template #tab-before="{ tab: { source: tab } }">
+        <i
+          v-if="tab.shared"
+          v-clean-tooltip="t('tableViews.tab.shared')"
+          class="icon icon-groups shared-mark"
+          role="img"
+          :aria-label="t('tableViews.tab.shared')"
+          :data-testid="`table-views-shared-${ tab.id }`"
+        />
+      </template>
+      <template #tab-after="{ tab: { source: tab } }">
+        <span
+          v-if="isTabDirty(tab)"
+          v-clean-tooltip="t('tableViews.view.unsavedShort')"
+          class="unsaved-dot"
+          data-testid="table-views-unsaved"
+        />
+      </template>
+      <template #tab-trailing="{ tab: { id: key, source: tab }, returnFocus }">
+        <!-- Positioned against the whole tab, not the chevron -->
+        <rc-dropdown
+          :open="openTabMenuId === key"
+          :placement="'bottom-start'"
+          :distance="9"
+          :reference-node="() => strip?.wrapEl(key)"
+          @update:open="onTabMenuToggle(tab, $event, returnFocus)"
         >
-          <div
-            v-for="tab in tabs"
-            :key="tab.id || 'all'"
-            :ref="(el) => keepRef(tabWraps, tab.id || 'all', el)"
-            class="view-tab-wrap"
-            :class="{
-              active: selectedViewId === tab.id,
-              held: heldTabKey === (tab.id || 'all'),
-              flash: flashTabId === (tab.id || 'all'),
-            }"
-            @mousedown="startTabDrag(tab, $event)"
+          <!-- Out of the tab sequence: the down arrow on the tab opens this -->
+          <rc-dropdown-trigger
+            :ref="(el) => keepRef(tabCarets, key, el)"
+            variant="link"
+            class="view-tab-caret"
+            tabindex="-1"
+            :aria-label="t('tableViews.tab.menu')"
+            :data-testid="tab.isDefaultTab ? 'table-views-tab-menu-all' : `table-views-tab-menu-${ tab.id }`"
           >
-            <!-- Not for the table's own tab: it has no name, and its null id means "nothing being renamed" -->
-            <input
-              v-if="!tab.isDefaultTab && renamingId === tab.id"
-              :ref="(el) => keepRef(renameInputs, tab.id || '', el)"
-              v-model="renameDraft"
-              type="text"
-              class="view-tab rename-input"
-              :size="Math.max(renameDraft.length, 4)"
-              :aria-label="t('tableViews.tab.rename')"
-              :data-testid="`table-views-rename-input-${ tab.id }`"
-              @keydown.enter.prevent="commitRename"
-              @keydown.esc.prevent="cancelRename"
-              @blur="commitRename"
-              @click.stop
-            >
-            <button
-              v-else
-              :id="tabElementId(tab)"
-              :ref="(el) => keepRef(tabButtons, tab.id || 'all', el)"
-              type="button"
-              role="tab"
-              class="view-tab"
-              :aria-selected="selectedViewId === tab.id"
-              :tabindex="tab.id === focusableTabId ? 0 : -1"
-              :data-testid="tab.isDefaultTab ? 'table-views-tab-all' : `table-views-tab-${ tab.id }`"
-              @click="applyView(tab.view || null)"
-              @keydown.left.prevent="stepTab(-1)"
-              @keydown.right.prevent="stepTab(1)"
-              @keydown.home.prevent="edgeTab('first')"
-              @keydown.end.prevent="edgeTab('last')"
-              @keydown.down.prevent="openTabMenu(tab)"
-            >
-              <i
-                v-if="tab.shared"
-                v-clean-tooltip="t('tableViews.tab.shared')"
-                class="icon icon-groups shared-mark"
-                role="img"
-                :aria-label="t('tableViews.tab.shared')"
-                :data-testid="`table-views-shared-${ tab.id }`"
-              />
-              {{ tabLabel(tab) }}
-              <span
-                v-if="isTabDirty(tab)"
-                v-clean-tooltip="t('tableViews.view.unsavedShort')"
-                class="unsaved-dot"
-                data-testid="table-views-unsaved"
-              />
-            </button>
-
-            <!-- Positioned against the whole tab, not the chevron -->
-            <rc-dropdown
-              :open="openTabMenuId === (tab.id || 'all')"
-              :placement="'bottom-start'"
-              :distance="9"
-              :reference-node="() => tabWrap(tab)"
-              @update:open="onTabMenuToggle(tab, $event)"
-            >
-              <!-- Out of the tab sequence: the down arrow on the tab opens this -->
-              <rc-dropdown-trigger
-                :ref="(el) => keepRef(tabCarets, tab.id || 'all', el)"
-                variant="link"
-                class="view-tab-caret"
-                tabindex="-1"
-                :aria-label="t('tableViews.tab.menu')"
-                :data-testid="tab.isDefaultTab ? 'table-views-tab-menu-all' : `table-views-tab-menu-${ tab.id }`"
-              >
-                <i class="icon icon-chevron-down" />
-              </rc-dropdown-trigger>
-              <template #dropdownCollection>
-                <div :class="['menu-panel', { 'has-notice': isTabDirty(tab) }]">
-                  <template v-if="isTabDirty(tab)">
-                    <div class="menu-notice">
-                      <span class="unsaved-dot" />
-                      {{ t('tableViews.view.unsaved') }}
-                    </div>
-                    <rc-dropdown-item
-                      v-if="!tab.isDefaultTab && (!tab.shared || canEditShared(tab.id))"
-                      data-testid="table-views-save-changes"
-                      @click="saveChanges(tab)"
-                    >
-                      <template #before>
-                        <i class="icon icon-download" />
-                      </template>
-                      {{ t('tableViews.view.saveChanges') }}
-                      <template #after>
-                        <span class="menu-shortcut">{{ shortcuts.save }}</span>
-                      </template>
-                    </rc-dropdown-item>
-                    <rc-dropdown-item
-                      data-testid="table-views-save-as-new"
-                      @click="openSaveAsNew(tab)"
-                    >
-                      <template #before>
-                        <i class="menu-gutter" />
-                      </template>
-                      {{ t('tableViews.view.saveAsNew') }}
-                      <template #after>
-                        <span class="menu-shortcut">{{ shortcuts.saveAsNew }}</span>
-                      </template>
-                    </rc-dropdown-item>
-                    <rc-dropdown-item
-                      data-testid="table-views-discard"
-                      @click="discardChanges(tab)"
-                    >
-                      <template #before>
-                        <i class="menu-gutter" />
-                      </template>
-                      {{ t('tableViews.view.discard') }}
-                    </rc-dropdown-item>
-                    <rc-dropdown-separator />
-                  </template>
-
-                  <!-- The table's own tab can't be renamed, saved over or deleted, nor can a shared view by most -->
-                  <rc-dropdown-item
-                    v-if="!tab.isDefaultTab && (!tab.shared || canEditShared(tab.id))"
-                    :data-testid="`table-views-rename-${ tab.id }`"
-                    @click="openRename(tab.view)"
-                  >
-                    <template #before>
-                      <i class="icon icon-edit" />
-                    </template>
-                    {{ t('tableViews.tab.rename') }}
-                  </rc-dropdown-item>
-                  <rc-dropdown-item
-                    :data-testid="tab.isDefaultTab ? 'table-views-duplicate-all' : `table-views-duplicate-${ tab.id }`"
-                    @click="duplicateTab(tab)"
-                  >
-                    <template #before>
-                      <i class="icon icon-copy" />
-                    </template>
-                    {{ t('tableViews.tab.duplicate') }}
-                    <template #after>
-                      <span class="menu-shortcut">{{ shortcuts.duplicate }}</span>
-                    </template>
-                  </rc-dropdown-item>
-                  <rc-dropdown-item
-                    v-if="!tab.isDefaultTab"
-                    :disabled="!isViewModified(tabState(tab))"
-                    :data-testid="`table-views-reset-${ tab.id }`"
-                    @click="resetTab(tab)"
-                  >
-                    <template #before>
-                      <i class="menu-gutter" />
-                    </template>
-                    {{ t('tableViews.view.reset') }}
-                  </rc-dropdown-item>
-
-                  <rc-dropdown-item
-                    :data-testid="tab.isDefaultTab ? 'table-views-export-all' : `table-views-export-${ tab.id }`"
-                    @click="openExport(tab)"
-                  >
-                    <template #before>
-                      <i class="menu-gutter" />
-                    </template>
-                    {{ t('tableViews.export.label') }}
-                  </rc-dropdown-item>
-
-                  <rc-dropdown-item
-                    :class="{ selected: isDefaultTab(tab) }"
-                    :data-testid="tab.isDefaultTab ? 'table-views-set-default-all' : `table-views-set-default-${ tab.id }`"
-                    @click="setDefaultView(tab)"
-                  >
-                    <template #before>
-                      <i class="menu-gutter" />
-                    </template>
-                    {{ t('tableViews.tab.setDefault') }}
-                    <template
-                      v-if="isDefaultTab(tab)"
-                      #after
-                    >
-                      <i class="icon icon-checkmark" />
-                    </template>
-                  </rc-dropdown-item>
-
-                  <rc-dropdown-item
-                    v-if="!tab.isDefaultTab && !tab.shared && canShare"
-                    :data-testid="`table-views-publish-${ tab.id }`"
-                    @click="shareView(tab)"
-                  >
-                    <template #before>
-                      <i class="icon icon-groups" />
-                    </template>
-                    {{ t('tableViews.tab.share') }}
-                  </rc-dropdown-item>
-                  <rc-dropdown-item
-                    v-if="tab.shared && canRemoveShared(tab.id)"
-                    :data-testid="`table-views-unpublish-${ tab.id }`"
-                    @click="unshareView(tab)"
-                  >
-                    <template #before>
-                      <i class="menu-gutter" />
-                    </template>
-                    {{ t('tableViews.tab.unshare') }}
-                  </rc-dropdown-item>
-
-                  <rc-dropdown-separator />
-                  <rc-dropdown-item
-                    :data-testid="tab.isDefaultTab ? 'table-views-share-all' : `table-views-share-${ tab.id }`"
-                    @click="openShare(tab)"
-                  >
-                    <template #before>
-                      <i class="menu-gutter" />
-                    </template>
-                    {{ t('tableViews.tab.shareView') }}
-                  </rc-dropdown-item>
-                  <rc-dropdown-item
-                    :data-testid="tab.isDefaultTab ? 'table-views-import-all' : `table-views-import-${ tab.id }`"
-                    @click="openImport(tab)"
-                  >
-                    <template #before>
-                      <i class="menu-gutter" />
-                    </template>
-                    {{ t('tableViews.tab.importView') }}
-                  </rc-dropdown-item>
-
-                  <template v-if="!tab.isDefaultTab && (!tab.shared || canRemoveShared(tab.id))">
-                    <rc-dropdown-separator />
-                    <rc-dropdown-item
-                      :data-testid="`table-views-delete-${ tab.id }`"
-                      @click="deleteView(tab.view)"
-                    >
-                      <template #before>
-                        <i class="icon icon-trash" />
-                      </template>
-                      {{ t('tableViews.tab.delete') }}
-                    </rc-dropdown-item>
-                  </template>
+            <i class="icon icon-chevron-down" />
+          </rc-dropdown-trigger>
+          <template #dropdownCollection>
+            <div :class="['menu-panel', { 'has-notice': isTabDirty(tab) }]">
+              <template v-if="isTabDirty(tab)">
+                <div class="menu-notice">
+                  <span class="unsaved-dot" />
+                  {{ t('tableViews.view.unsaved') }}
                 </div>
+                <rc-dropdown-item
+                  v-if="!tab.isDefaultTab && (!tab.shared || canEditShared(tab.id))"
+                  data-testid="table-views-save-changes"
+                  @click="saveChanges(tab)"
+                >
+                  <template #before>
+                    <i class="icon icon-download" />
+                  </template>
+                  {{ t('tableViews.view.saveChanges') }}
+                  <template #after>
+                    <span class="menu-shortcut">{{ shortcuts.save }}</span>
+                  </template>
+                </rc-dropdown-item>
+                <rc-dropdown-item
+                  data-testid="table-views-save-as-new"
+                  @click="openSaveAsNew(tab)"
+                >
+                  <template #before>
+                    <i class="menu-gutter" />
+                  </template>
+                  {{ t('tableViews.view.saveAsNew') }}
+                  <template #after>
+                    <span class="menu-shortcut">{{ shortcuts.saveAsNew }}</span>
+                  </template>
+                </rc-dropdown-item>
+                <rc-dropdown-item
+                  data-testid="table-views-discard"
+                  @click="discardChanges(tab)"
+                >
+                  <template #before>
+                    <i class="menu-gutter" />
+                  </template>
+                  {{ t('tableViews.view.discard') }}
+                </rc-dropdown-item>
+                <rc-dropdown-separator />
               </template>
-            </rc-dropdown>
-          </div>
-        </TransitionGroup>
 
-        <button
-          type="button"
-          class="view-tab new-view-tab"
-          data-testid="table-views-new-tab"
-          @click="addView"
-        >
-          <i class="icon icon-plus" />
-          {{ t('tableViews.tabs.newView') }}
-        </button>
-      </div>
-    </div>
+              <!-- The table's own tab can't be renamed, saved over or deleted, nor can a shared view by most -->
+              <rc-dropdown-item
+                v-if="!tab.isDefaultTab && (!tab.shared || canEditShared(tab.id))"
+                :data-testid="`table-views-rename-${ tab.id }`"
+                @click="openRename(tab.view)"
+              >
+                <template #before>
+                  <i class="icon icon-edit" />
+                </template>
+                {{ t('tableViews.tab.rename') }}
+              </rc-dropdown-item>
+              <rc-dropdown-item
+                :data-testid="tab.isDefaultTab ? 'table-views-duplicate-all' : `table-views-duplicate-${ tab.id }`"
+                @click="duplicateTab(tab)"
+              >
+                <template #before>
+                  <i class="icon icon-copy" />
+                </template>
+                {{ t('tableViews.tab.duplicate') }}
+                <template #after>
+                  <span class="menu-shortcut">{{ shortcuts.duplicate }}</span>
+                </template>
+              </rc-dropdown-item>
+              <rc-dropdown-item
+                v-if="!tab.isDefaultTab"
+                :disabled="!isViewModified(tabState(tab))"
+                :data-testid="`table-views-reset-${ tab.id }`"
+                @click="resetTab(tab)"
+              >
+                <template #before>
+                  <i class="menu-gutter" />
+                </template>
+                {{ t('tableViews.view.reset') }}
+              </rc-dropdown-item>
+
+              <rc-dropdown-item
+                :data-testid="tab.isDefaultTab ? 'table-views-export-all' : `table-views-export-${ tab.id }`"
+                @click="openExport(tab)"
+              >
+                <template #before>
+                  <i class="menu-gutter" />
+                </template>
+                {{ t('tableViews.export.label') }}
+              </rc-dropdown-item>
+
+              <rc-dropdown-item
+                :class="{ selected: isDefaultTab(tab) }"
+                :data-testid="tab.isDefaultTab ? 'table-views-set-default-all' : `table-views-set-default-${ tab.id }`"
+                @click="setDefaultView(tab)"
+              >
+                <template #before>
+                  <i class="menu-gutter" />
+                </template>
+                {{ t('tableViews.tab.setDefault') }}
+                <template
+                  v-if="isDefaultTab(tab)"
+                  #after
+                >
+                  <i class="icon icon-checkmark" />
+                </template>
+              </rc-dropdown-item>
+
+              <rc-dropdown-item
+                v-if="!tab.isDefaultTab && !tab.shared && canShare"
+                :data-testid="`table-views-publish-${ tab.id }`"
+                @click="shareView(tab)"
+              >
+                <template #before>
+                  <i class="icon icon-groups" />
+                </template>
+                {{ t('tableViews.tab.share') }}
+              </rc-dropdown-item>
+              <rc-dropdown-item
+                v-if="tab.shared && canRemoveShared(tab.id)"
+                :data-testid="`table-views-unpublish-${ tab.id }`"
+                @click="unshareView(tab)"
+              >
+                <template #before>
+                  <i class="menu-gutter" />
+                </template>
+                {{ t('tableViews.tab.unshare') }}
+              </rc-dropdown-item>
+
+              <rc-dropdown-separator />
+              <rc-dropdown-item
+                :data-testid="tab.isDefaultTab ? 'table-views-share-all' : `table-views-share-${ tab.id }`"
+                @click="openShare(tab)"
+              >
+                <template #before>
+                  <i class="menu-gutter" />
+                </template>
+                {{ t('tableViews.tab.shareView') }}
+              </rc-dropdown-item>
+              <rc-dropdown-item
+                :data-testid="tab.isDefaultTab ? 'table-views-import-all' : `table-views-import-${ tab.id }`"
+                @click="openImport(tab)"
+              >
+                <template #before>
+                  <i class="menu-gutter" />
+                </template>
+                {{ t('tableViews.tab.importView') }}
+              </rc-dropdown-item>
+
+              <template v-if="!tab.isDefaultTab && (!tab.shared || canRemoveShared(tab.id))">
+                <rc-dropdown-separator />
+                <rc-dropdown-item
+                  :data-testid="`table-views-delete-${ tab.id }`"
+                  @click="deleteView(tab.view)"
+                >
+                  <template #before>
+                    <i class="icon icon-trash" />
+                  </template>
+                  {{ t('tableViews.tab.delete') }}
+                </rc-dropdown-item>
+              </template>
+            </div>
+          </template>
+        </rc-dropdown>
+      </template>
+    </RcTabStrip>
   </div>
 
   <!-- Each draws its own RcModal, as the Export As... action's does through the modal manager -->
@@ -1487,301 +1194,25 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 @import '@shell/components/TableViews/_table-views.scss';
+@import '@components/RcTabStrip/_rc-tab-strip.scss';
 
-// Same as `cluster-scroll-shadow` in TopLevelMenu: shown along the scroll, gone at the end
-@keyframes view-tab-scroll-shadow {
-  0%, 88% {
-    opacity: 1;
+// Each tab's menu trigger
+@include rc-tab-strip-action('.view-tab-caret');
+
+// The strip's own look is RcTabStrip's; these are for what this puts in its tabs
+.table-views .view-tab {
+  // Out of the flow, so a dirty tab is no wider than a clean one
+  > .unsaved-dot {
+    position: absolute;
+    top: 2px;
+    left: 100%;
+    margin-left: 1px;
   }
 
-  100% {
-    opacity: 0;
-  }
-}
-
-.table-views {
-  .view-tabs-row {
-    width: 100%;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .view-tabs {
-    display: flex;
-    align-items: stretch;
-    gap: 24px;
-    // Naming one axis sets the other to `auto`
-    overflow-x: auto;
-    overflow-y: hidden;
-    // Room for focus rings, which a scroll box clips. None on the right, where it would show a ring
-    // passing behind Add View
-    padding: 3px 0 3px 3px;
-    margin: -3px 0 -4px -3px;
-
-    > * {
-      flex: none;
-    }
-
-    scrollbar-width: thin;
-
-    &::-webkit-scrollbar {
-      height: 4px;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      border-radius: 2px;
-      background: var(--scrollbar-thumb, var(--border));
-    }
-
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-  }
-
-  .view-tabs-list {
-    display: flex;
-    align-items: stretch;
-    gap: 24px;
-
-    > * {
-      flex: none;
-    }
-  }
-
-  // Only while carrying: FLIP also fires on renames and count changes
-  .view-tabs-list.is-reordering {
-    cursor: grabbing;
-
-    .view-tab-move {
-      transition: transform 0.2s $drag-displace-curve;
-    }
-
-    .view-tab,
-    .view-tab-caret,
-    .view-tab-wrap {
-      cursor: grabbing;
-    }
-
-    // Lifted like the app bar's pinned shelf rows; the extra room is given back as margin so the
-    // strip doesn't reflow
-    .view-tab-wrap.held {
-      position: relative;
-      z-index: 1;
-      transform: scale(1.02);
-      transition: transform 0.2s $drag-displace-curve;
-
-      border-bottom-color: transparent;
-
-      // Painted behind rather than padded, so the tab's box doesn't move when it is picked up
-      &::before {
-        content: '';
-        position: absolute;
-        inset: 0 -12px;
-        z-index: -1;
-        border-radius: var(--border-radius);
-        background: color-mix(in srgb, var(--primary) 14%, transparent);
-        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
-      }
-    }
-  }
-
-  // Drawn the way the app bar marks a cluster arriving on the pinned shelf
-  @keyframes view-tab-arrive {
-    0%   { opacity: 0; transform: translateX(-6px) scale(0.985); }
-    100% { opacity: 1; transform: none; }
-  }
-
-  @keyframes view-tab-wash {
-    0%   { background: color-mix(in srgb, var(--primary) 15%, transparent); }
-    100% { background: transparent; }
-  }
-
-  .view-tab-wrap.flash {
-    position: relative;
-    animation: view-tab-arrive 0.16s ease-out;
-
-    // Behind the tab, so the mark doesn't move it
-    &::before {
-      content: '';
-      position: absolute;
-      inset: 0 -12px;
-      z-index: -1;
-      border-radius: var(--border-radius);
-      animation: view-tab-wash 0.6s ease-out;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .view-tab-wrap.flash {
-      animation: none;
-    }
-  }
-
-  .view-tab-wrap {
-    user-select: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    border-bottom: 2px solid transparent;
-
-    // One ring around the name and chevron together, drawn as a shadow so it passes under Add View.
-    // Not while renaming: the field has its own
-    &:has(> .view-tab:focus-visible):not(:has(.rename-input)) {
-      border-radius: var(--border-radius);
-      outline: none;
-      box-shadow: 0 0 0 1px var(--body-bg), 0 0 0 3px var(--primary-keyboard-focus);
-    }
-
-    // The wrap rings the pair, so neither half does. `!important` and `:focus`: RcButton's own
-    // scoped rule would otherwise ring the chevron on click
-    .view-tab:focus,
-    .view-tab:focus-visible,
-    .view-tab-caret:focus,
-    .view-tab-caret:focus-visible {
-      outline: none !important;
-    }
-
-    // Like the product's other tabs: every tab a link, the active one marked by its rule
-    &.active {
-      border-bottom-color: var(--active, var(--primary));
-
-      .view-tab,
-      .view-tab-caret {
-        color: var(--active, var(--primary));
-      }
-    }
-  }
-
-  .view-tab {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 100%;
-
-    // Out of the flow, so a dirty tab is no wider than a clean one
-    > .unsaved-dot {
-      position: absolute;
-      top: 2px;
-      left: 100%;
-      margin-left: 1px;
-    }
-
-    // Closer to its name than the tab's gap
-    > .shared-mark {
-      font-size: 14px;
-      margin-right: -4px;
-    }
-    // The global button rule's 40px min-height
-    min-height: 32px;
-    background: transparent;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    color: var(--link);
+  // Closer to its name than the tab's gap
+  > .shared-mark {
     font-size: 14px;
-    line-height: 20px;
-    white-space: nowrap;
-
-    &.rename-input {
-      min-width: 60px;
-      max-width: 220px;
-      height: 28px;
-      min-height: 28px;
-      padding: 0 8px;
-      border: 1px solid var(--primary);
-      border-radius: var(--border-radius);
-      background: var(--input-bg);
-      color: var(--input-text);
-      font: inherit;
-      outline: none;
-
-      // Its own ring, written out with `!important`: the global text input rule removes outlines
-      &:focus-visible {
-        outline: 2px solid var(--primary-keyboard-focus) !important;
-        outline-offset: -1px;
-      }
-    }
-
-    // Sticky at the end of the strip, casting the scroll shadow over the tabs passing under it
-    &.new-view-tab {
-      position: sticky;
-      // Painted above the tabs passing under it
-      z-index: 1;
-      gap: 8px;
-      height: auto;
-      min-height: 32px;
-      // Room on its left for tabs to pass under, given back as margin
-      padding: 3px 3px 3px 8px;
-      // Covers the strip's full height and padding, including the pixel an active tab's underline
-      // hangs over the rule
-      right: 0;
-      margin: -3px 0 -3px -8px;
-      align-self: stretch;
-      // Square, so tabs don't show through rounded corners
-      border-radius: 0;
-      // The row's rule drawn back over the page colour, as a background layer
-      background-color: var(--body-bg);
-      background-image: linear-gradient(var(--border), var(--border));
-      background-repeat: no-repeat;
-      background-position: left calc(100% - 3px);
-      background-size: 100% 1px;
-      color: var(--link);
-
-      &::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        // Stops at the row's rule, which doesn't scroll
-        bottom: 4px;
-        right: 100%;
-        width: 8px;
-        pointer-events: none;
-        background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--body-text) 8%, transparent) 100%);
-        opacity: 0;
-        animation: view-tab-scroll-shadow linear both;
-        animation-timeline: scroll(nearest inline);
-
-        @supports not (animation-timeline: scroll()) {
-          opacity: 1;
-        }
-      }
-
-      // Drawn, since the scroller would clip an outline
-      &:focus-visible {
-        outline: none;
-      }
-
-      &:focus-visible::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        border: 2px solid var(--primary-keyboard-focus);
-        border-radius: var(--border-radius);
-      }
-
-      .icon {
-        @include toolbar-icon(14px, 14px);
-      }
-    }
-  }
-
-  // Two classes deep to beat `.btn-medium`'s padding
-  .view-tab-wrap .view-tab-caret {
-    display: flex;
-    align-items: center;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    color: var(--link);
-    height: 100%;
-    min-height: 32px;
-    padding: 0;
-
-    .icon {
-      font-size: 14px;
-    }
+    margin-right: -4px;
   }
 }
 

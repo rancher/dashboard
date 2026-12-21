@@ -119,7 +119,7 @@ describe('TableViewTabs', () => {
         props: {
           view: { ...EMPTY }, resourceType: 'test', initialViewId
         },
-        global:  { plugins: [store] },
+        global:  { plugins: [store], stubs: { RcTabStrip: false } },
         shallow: true,
       });
     }
@@ -152,7 +152,7 @@ describe('TableViewTabs', () => {
           matchCount:    7,
           viewCounts:    { 'state:Running': 7, 'name:foo': 51 },
         },
-        global:  { plugins: [store] },
+        global:  { plugins: [store], stubs: { RcTabStrip: false } },
         shallow: true,
       });
     }
@@ -233,7 +233,7 @@ describe('TableViewTabs', () => {
         props: {
           view, resourceType: 'test', initialViewId
         },
-        global:  { plugins: [store] },
+        global:  { plugins: [store], stubs: { RcTabStrip: false } },
         shallow: true,
       });
 
@@ -660,6 +660,7 @@ describe('TableViewTabs', () => {
         global: {
           plugins: [store],
           stubs:   {
+            RcTabStrip:        false,
             RcDropdown:        { template: '<div><slot /></div>' },
             RcDropdownTrigger: { template: '<button><slot /></button>' },
           },
@@ -790,7 +791,7 @@ describe('TableViewTabs', () => {
         props: {
           view, resourceType: 'test', initialViewId
         },
-        global:  { plugins: [store] },
+        global:  { plugins: [store], stubs: { RcTabStrip: false } },
         shallow: true,
         attachTo,
       });
