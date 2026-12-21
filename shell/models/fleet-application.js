@@ -279,6 +279,40 @@ export default class FleetApplication extends SteveModel {
     return normalizeStateCounts(this.status?.resourceCounts || {});
   }
 
+  /** The colour of its state: error, warning, info or success */
+  get dashboardColor() {
+    return FleetUtils.getDashboardStateId(this);
+  }
+
+  get needsAttention() {
+    return this.dashboardColor !== 'success';
+  }
+
+  /** The Fleet clusters it is deployed to, by id (`<workspace>/<name>`), read from its status rather than the clusters */
+  get targetClusterIds() {
+    return Object.keys(this.status?.perClusterResourceCounts || {});
+  }
+
+  /**
+   * The clusters it is not ready on. One that failed before deploying anything has no ready counts
+   * anywhere, so every cluster counts
+   */
+  get notReadyClusterIds() {
+    if (!this.needsAttention) {
+      return [];
+    }
+
+    return Object.entries(this.status?.perClusterResourceCounts || {})
+      .filter(([, counts]) => !counts?.desiredReady || (counts.ready || 0) < counts.desiredReady)
+      .map(([id]) => id);
+  }
+
+  get lastUpdateTime() {
+    const ready = (this.status?.conditions || []).find((c) => c.type === 'Ready');
+
+    return ready?.lastUpdateTime || ready?.lastTransitionTime || this.metadata?.creationTimestamp;
+  }
+
   statusResourceCountsForCluster(clusterId) {
     if (!(this.targetClusters || []).some((c) => c.id === clusterId)) {
       return {};
@@ -288,11 +322,16 @@ export default class FleetApplication extends SteveModel {
   }
 
   get resourcesStatuses() {
+    return this.resourcesStatusesFor(this.targetClusters || []);
+  }
+
+  /** Its resources on each of these clusters, for a page that read the clusters itself */
+  resourcesStatusesFor(targetClusters) {
     if (isEmpty(this.status?.resources)) {
       return [];
     }
 
-    const clusters = (this.targetClusters || []).reduce((res, c) => {
+    const clusters = targetClusters.reduce((res, c) => {
       res[c.id] = c;
 
       return res;
@@ -301,8 +340,8 @@ export default class FleetApplication extends SteveModel {
     const resources = this.status?.resources?.reduce((acc, resourceInfo) => {
       const { perClusterState, ...resource } = resourceInfo;
 
-      if (Object.entries(perClusterState).length === 0) {
-        (this.targetClusters || []).forEach((cluster) => {
+      if (Object.entries(perClusterState || {}).length === 0) {
+        targetClusters.forEach((cluster) => {
           acc.push(Object.assign({}, resource, { clusterId: cluster.id, state: resource.state }));
         });
       } else {

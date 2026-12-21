@@ -4,6 +4,7 @@ import BurgerMenuPo from '@/cypress/e2e/po/side-bars/burger-side-menu.po';
 import { gitRepoTargetAllClustersRequest } from '@/cypress/e2e/blueprints/fleet/gitrepos';
 import FleetApplicationDetailsPo from '@/cypress/e2e/po/detail/fleet/fleet.cattle.io.application.po';
 import { qase } from '@/cypress/support/qase';
+import { LONG_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
 
 describe('Fleet Dashboard', { tags: ['@fleet', '@adminUser', '@jenkins'] }, () => {
   const fleetDashboardPage = new FleetDashboardListPagePo('_');
@@ -15,9 +16,10 @@ describe('Fleet Dashboard', { tags: ['@fleet', '@adminUser', '@jenkins'] }, () =
   const branch = 'master';
   const paths = 'qa-test-apps/nginx-app';
   const localWorkspace = 'fleet-local';
-  // const defaultWorkspace = 'fleet-default';
   let removeGitRepo = false;
   const reposToDelete = [];
+
+  const appBundleId = () => `${ localWorkspace }/${ repoName }`;
 
   beforeEach(() => {
     cy.login();
@@ -30,7 +32,7 @@ describe('Fleet Dashboard', { tags: ['@fleet', '@adminUser', '@jenkins'] }, () =
     fleetDashboardPage.goTo();
     fleetDashboardPage.waitForPage();
 
-    fleetDashboardPage.fleetDashboardEmptyState().should('be.visible');
+    fleetDashboardPage.emptyState().should('be.visible');
 
     cy.getRancherVersion().then((version) => {
       const expectedTitle = version.RancherPrime === 'true' ? 'Rancher Prime - Continuous Delivery - Dashboard' : 'Rancher Community - Continuous Delivery - Dashboard';
@@ -39,12 +41,12 @@ describe('Fleet Dashboard', { tags: ['@fleet', '@adminUser', '@jenkins'] }, () =
     });
   }));
 
-  qase(6561, it('Get Started button takes you to the correct page', () => {
+  qase(6561, it('Create App Bundle in the empty dashboard takes you to the correct page', () => {
     fleetDashboardPage.goTo();
     fleetDashboardPage.waitForPage();
 
-    fleetDashboardPage.fleetDashboardEmptyState().should('be.visible');
-    fleetDashboardPage.getStartedButton().click();
+    fleetDashboardPage.emptyState().should('be.visible');
+    fleetDashboardPage.emptyStateCreateButton().click();
 
     appBundleCreatePage.waitForPage();
     appBundleCreatePage.createGitRepo();
@@ -55,139 +57,96 @@ describe('Fleet Dashboard', { tags: ['@fleet', '@adminUser', '@jenkins'] }, () =
     });
   }));
 
-  qase(9706, it('Should display workspace cards', () => {
-    // create gitrepo
+  qase(9706, it('Should show a workspace with the state of its app bundles', () => {
     cy.createRancherResource('v1', 'fleet.cattle.io.gitrepos', gitRepoTargetAllClustersRequest(localWorkspace, repoName, gitRepoUrl, branch, paths)).then(() => {
       removeGitRepo = true;
-      reposToDelete.push(`${ localWorkspace }/${ repoName }`);
+      reposToDelete.push(appBundleId());
     });
 
     fleetDashboardPage.goTo();
     fleetDashboardPage.waitForPage();
 
-    // check if burguer menu nav is highlighted correctly for Fleet
     BurgerMenuPo.checkIfMenuItemLinkIsHighlighted('Continuous Delivery');
 
-    fleetDashboardPage.viewModeButton().checkVisible();
+    fleetDashboardPage.viewMenuButton().should('be.visible');
 
-    const workspaceCard = fleetDashboardPage.workspaceCard(localWorkspace);
+    const workspace = fleetDashboardPage.workspace(localWorkspace);
 
-    workspaceCard.expandButton().should('be.visible');
-
-    const applicationsPanel = workspaceCard.resourcePanel('applications');
-
-    applicationsPanel.chart().should('exist');
-    applicationsPanel.stateBadge('success').should('exist');
-    applicationsPanel.description().should('contain', '1');
-
-    const clustersPanel = workspaceCard.resourcePanel('clusters');
-
-    clustersPanel.chart().should('exist');
-    clustersPanel.stateBadge('success').should('exist');
-    clustersPanel.description().should('contain', '1');
-
-    const clusterGroupsPanel = workspaceCard.resourcePanel('cluster-groups');
-
-    clusterGroupsPanel.self().should('exist');
-    clusterGroupsPanel.chart().should('not.exist');
-    clusterGroupsPanel.stateBadge('success').should('exist');
-    clusterGroupsPanel.description().should('contain', '1');
+    workspace.toggle().should('be.visible');
+    // Until Fleet has deployed it, it needs attention
+    workspace.badge('success', LONG_TIMEOUT_OPT).should('contain.text', '1');
+    workspace.counts().should('contain.text', '1 cluster');
   }));
 
-  qase(9707, it('Should show workspace cards panel when expanded', () => {
+  qase(9707, it('Should show the app bundles of a workspace when it is expanded', () => {
     fleetDashboardPage.goTo();
     fleetDashboardPage.waitForPage();
 
-    const workspaceCard = fleetDashboardPage.workspaceCard(localWorkspace);
+    const workspace = fleetDashboardPage.workspace(localWorkspace);
 
-    const expandButton = workspaceCard.expandButton();
+    // Everything in it is ready, so it starts collapsed
+    workspace.toggle().should('have.attr', 'aria-expanded', 'false');
+    workspace.toggle().click();
+    workspace.toggle().should('have.attr', 'aria-expanded', 'true');
 
-    expandButton.should('be.visible');
-    expandButton.click();
+    workspace.createButton().should('be.visible');
+    workspace.bucketToggle('ready').should('contain.text', 'Ready');
+    workspace.bucketToggle('ready').should('have.attr', 'aria-expanded', 'false');
+    workspace.bucketToggle('ready').click();
 
-    const expandedPanel = workspaceCard.expandedPanel();
-    const cardsPanel = expandedPanel.cardsPanel();
-
-    cardsPanel.self().should('be.visible');
-
-    expandedPanel.gitReposFilter().checkVisible();
-    expandedPanel.gitReposFilter().isChecked();
-
-    expandedPanel.helmOpsFilter().checkVisible();
-    expandedPanel.helmOpsFilter().isChecked();
-
-    const activeStatePanel = cardsPanel.statePanel('Active');
-
-    activeStatePanel.title().should('contain.text', 'Active');
-    activeStatePanel.title().should('contain.text', '1');
-    activeStatePanel.title().should('contain.text', '/1');
-    activeStatePanel.title().click();
-
-    activeStatePanel.card(repoName).should('be.visible');
+    workspace.card(appBundleId()).should('be.visible');
   }));
 
-  qase(9708, it('Should filter by GitRepo type', () => {
+  qase(9708, it('Should filter the app bundles', () => {
     fleetDashboardPage.goTo();
     fleetDashboardPage.waitForPage();
 
-    const workspaceCard = fleetDashboardPage.workspaceCard(localWorkspace);
-    const expandButton = workspaceCard.expandButton();
+    const workspace = fleetDashboardPage.workspace(localWorkspace);
 
-    expandButton.click();
+    // A state badge filters to that workspace and state, and shows them
+    workspace.badge('success').click();
+    fleetDashboardPage.query().should('contain.text', `workspace:${ localWorkspace }`);
+    workspace.card(appBundleId()).should('be.visible');
 
-    const expandedPanel = workspaceCard.expandedPanel();
-    const cardsPanel = expandedPanel.cardsPanel();
+    fleetDashboardPage.filter('type:HelmOp');
+    fleetDashboardPage.noMatches().should('be.visible');
 
-    expandedPanel.gitReposFilter().set();
-    const activeStatePanel = cardsPanel.statePanel('Active');
-
-    activeStatePanel.self().should('not.be.visible');
+    fleetDashboardPage.clearFilterButton().click();
+    workspace.self().should('be.visible');
   }));
 
-  qase(9709, it('Should change ViewMode', () => {
+  qase(9709, it('Should change the layout', () => {
     fleetDashboardPage.goTo();
     fleetDashboardPage.waitForPage();
 
-    const workspaceCard = fleetDashboardPage.workspaceCard(localWorkspace);
-    const expandButton = workspaceCard.expandButton();
+    const workspace = fleetDashboardPage.workspace(localWorkspace);
 
-    expandButton.click();
+    workspace.toggle().click();
+    workspace.bucketToggle('ready').click();
+    workspace.card(appBundleId()).should('be.visible');
 
-    const cardsPanel = workspaceCard.expandedPanel().cardsPanel();
+    fleetDashboardPage.setLayout('list');
 
-    cardsPanel.self().should('be.visible');
+    workspace.card(appBundleId()).should('not.exist');
+    workspace.list('ready').should('be.visible').and('contain.text', repoName);
 
-    // click 'table' mode (first button is table mode)
-    fleetDashboardPage.viewModeButton().self().find('[data-testid="button-group-child-0"]').click();
-
-    cardsPanel.checkNotExists();
-
-    const tablePanel = workspaceCard.expandedPanel().tablePanel();
-
-    tablePanel.checkVisible();
+    fleetDashboardPage.setLayout('cards');
+    workspace.card(appBundleId()).should('be.visible');
   }));
 
-  qase(9710, it('Should open slide-in panel', () => {
+  qase(9710, it('Should open the details of an app bundle', () => {
     fleetDashboardPage.goTo();
     fleetDashboardPage.waitForPage();
 
-    const workspaceCard = fleetDashboardPage.workspaceCard(localWorkspace);
-    const expandButton = workspaceCard.expandButton();
+    const workspace = fleetDashboardPage.workspace(localWorkspace);
 
-    expandButton.click();
+    workspace.toggle().click();
+    workspace.bucketToggle('ready').click();
+    workspace.cardTitle(appBundleId()).click();
 
-    const cardsPanel = workspaceCard.expandedPanel().cardsPanel();
-
-    const activeStatePanel = cardsPanel.statePanel('Active');
-
-    activeStatePanel.title().click();
-
-    activeStatePanel.card(repoName).click();
-
-    const details = fleetDashboardPage.slideInPanel();
-
-    details.should('be.visible');
-    details.should('contain.text', repoName);
+    fleetDashboardPage.details().should('be.visible');
+    fleetDashboardPage.detailsLink().should('contain.text', repoName);
+    fleetDashboardPage.detailsClusters().should('contain.text', 'local');
   }));
 
   qase(9711, it('Should navigate to App Bundles details page from Fleet Dashboard', () => {
@@ -196,29 +155,20 @@ describe('Fleet Dashboard', { tags: ['@fleet', '@adminUser', '@jenkins'] }, () =
     fleetDashboardPage.goTo();
     fleetDashboardPage.waitForPage();
 
-    const workspaceCard = fleetDashboardPage.workspaceCard(localWorkspace);
-    const expandButton = workspaceCard.expandButton();
+    const workspace = fleetDashboardPage.workspace(localWorkspace);
 
-    expandButton.click();
+    workspace.toggle().click();
+    workspace.bucketToggle('ready').click();
+    workspace.cardTitle(appBundleId()).click();
 
-    const cardsPanel = workspaceCard.expandedPanel().cardsPanel();
-
-    const activeStatePanel = cardsPanel.statePanel('Active');
-
-    activeStatePanel.title().click();
-    activeStatePanel.card(repoName).should('be.visible').click();
-
-    const details = fleetDashboardPage.slideInPanel();
-
-    details.should('be.visible');
-    details.find('.title').should('contain.text', repoName).click();
+    fleetDashboardPage.details().should('be.visible');
+    fleetDashboardPage.detailsLink().click();
 
     appDetails.waitForPage(null, 'bundles');
   }));
 
   after(() => {
     if (removeGitRepo) {
-      // delete gitrepo
       reposToDelete.forEach((r) => cy.deleteRancherResource('v1', 'fleet.cattle.io.gitrepo', r));
     }
   });

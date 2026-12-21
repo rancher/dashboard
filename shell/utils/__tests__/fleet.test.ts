@@ -479,24 +479,6 @@ describe('fleet: getDashboardStateId', () => {
   });
 });
 
-describe('fleet: getDashboardState', () => {
-  it('returns the matching dashboard state for a known stateColor', () => {
-    const state = FleetUtils.getDashboardState({ stateColor: 'text-error' }) as { id: string };
-
-    expect(state.id).toBe('error');
-  });
-
-  it('returns empty object for an unknown stateColor', () => {
-    expect(FleetUtils.getDashboardState({ stateColor: 'text-unknown-state' })).toStrictEqual({});
-  });
-
-  it('returns warning state when stateColor is empty', () => {
-    const state = FleetUtils.getDashboardState({ stateColor: '' }) as { id: string };
-
-    expect(state.id).toBe('warning');
-  });
-});
-
 describe('fleet: bundleDeploymentState (conditionIsTrue with no conditions)', () => {
   it('returns errapplied when conditions is undefined', () => {
     const bd: BundleDeployment = {

@@ -318,4 +318,134 @@ describe('class FleetApplication', () => {
       await expect(app.validateNameAndWorkspace(placeholderSpec)).resolves.toBeUndefined();
     });
   });
+
+  describe('the dashboard\'s reading of it', () => {
+    const app = (status: Record<string, unknown> = {}, stateName = 'active', metadata: Record<string, unknown> = {}) => new FleetApplication({
+      kind:     'GitRepo',
+      metadata: {
+        namespace: 'fleet-default', name: 'web', state: { name: stateName }, ...metadata
+      },
+      spec: {},
+      status,
+    });
+
+    it.each([
+      ['errapplied', 'error', true],
+      ['modified', 'warning', true],
+      ['waitapplied', 'info', true],
+      ['active', 'success', false],
+    ])('should colour %s as %s, needing attention unless it is a success', (stateName, color, needsAttention) => {
+      const instance = app({}, stateName);
+
+      expect(instance.dashboardColor).toBe(color);
+      expect(instance.needsAttention).toBe(needsAttention);
+    });
+
+    it('should name the clusters it is on from its status', () => {
+      const instance = app({ perClusterResourceCounts: { 'fleet-default/c-1': { desiredReady: 1, ready: 1 }, 'fleet-default/c-2': { desiredReady: 1 } } });
+
+      expect(instance.targetClusterIds).toStrictEqual(['fleet-default/c-1', 'fleet-default/c-2']);
+    });
+
+    it('should be on no cluster when its status names none', () => {
+      expect(app().targetClusterIds).toStrictEqual([]);
+    });
+
+    describe('notReadyClusterIds', () => {
+      const perClusterResourceCounts = {
+        'fleet-default/ready':      { desiredReady: 2, ready: 2 },
+        'fleet-default/behind':     { desiredReady: 2, ready: 1 },
+        'fleet-default/none-yet':   { desiredReady: 2 },
+        'fleet-default/undeployed': { desiredReady: 0, ready: 0 },
+      };
+
+      it('should name the clusters with fewer resources ready than it wants, or none wanted at all', () => {
+        expect(app({ perClusterResourceCounts }, 'modified').notReadyClusterIds).toStrictEqual(['fleet-default/behind', 'fleet-default/none-yet', 'fleet-default/undeployed']);
+      });
+
+      it('should name none when it is ready', () => {
+        expect(app({ perClusterResourceCounts }, 'active').notReadyClusterIds).toStrictEqual([]);
+      });
+
+      it('should name none when its status names no cluster', () => {
+        expect(app({}, 'errapplied').notReadyClusterIds).toStrictEqual([]);
+      });
+    });
+
+    describe('lastUpdateTime', () => {
+      const conditions = (ready: Record<string, string>) => [{ type: 'Accepted', lastUpdateTime: '2026-01-01T00:00:00Z' }, { type: 'Ready', ...ready }];
+      const created = { creationTimestamp: '2025-12-01T00:00:00Z' };
+
+      it.each([
+        ['when its Ready condition was last updated', conditions({ lastUpdateTime: '2026-03-01T00:00:00Z', lastTransitionTime: '2026-02-01T00:00:00Z' }), '2026-03-01T00:00:00Z'],
+        ['when its Ready condition last changed, when it has no update time', conditions({ lastTransitionTime: '2026-02-01T00:00:00Z' }), '2026-02-01T00:00:00Z'],
+        ['when it was created, with no Ready condition', [{ type: 'Accepted', lastUpdateTime: '2026-01-01T00:00:00Z' }], '2025-12-01T00:00:00Z'],
+        ['when it was created, with no conditions', undefined, '2025-12-01T00:00:00Z'],
+      ])('should be %s', (_, readyConditions, expected) => {
+        expect(app({ conditions: readyConditions }, 'active', created).lastUpdateTime).toBe(expected);
+      });
+    });
+
+    describe('resourcesStatusesFor', () => {
+      const clusterOf = (id: string, nameDisplay: string) => ({
+        id, nameDisplay, metadata: { labels: { 'management.cattle.io/cluster-name': `c-m-${ nameDisplay }` } }
+      });
+      const prod = clusterOf('fleet-default/c-1', 'prod');
+      const beta = clusterOf('fleet-default/c-2', 'beta');
+      const deployment = {
+        apiVersion: 'apps/v1', kind: 'Deployment', namespace: 'default', name: 'web', state: 'Ready'
+      };
+      const row = (cluster: typeof prod, state: string) => ({
+        key:            `${ cluster.id }-apps.deployment-default-web`,
+        id:             'default/web',
+        type:           'apps.deployment',
+        clusterId:      cluster.id,
+        state,
+        clusterName:    cluster.nameDisplay,
+        apiVersion:     'apps/v1',
+        kind:           'Deployment',
+        name:           'web',
+        namespace:      'default',
+        detailLocation: {
+          name:   'c-cluster-product-resource-namespace-id',
+          params: {
+            product: 'explorer', cluster: cluster.metadata.labels['management.cattle.io/cluster-name'], resource: 'apps.deployment', namespace: 'default', id: 'web'
+          },
+        },
+      });
+
+      it('should give a resource on each of the clusters given, in its state there', () => {
+        const instance = app({ resources: [{ ...deployment, perClusterState: { ready: ['fleet-default/c-1'], modified: ['fleet-default/c-2', 'fleet-default/c-9'] } }] });
+
+        expect(instance.resourcesStatusesFor([prod, beta])).toStrictEqual([row(prod, 'ready'), row(beta, 'modified')]);
+      });
+
+      it('should leave out the clusters not given', () => {
+        const instance = app({ resources: [{ ...deployment, perClusterState: { ready: ['fleet-default/c-1', 'fleet-default/c-2'] } }] });
+
+        expect(instance.resourcesStatusesFor([beta])).toStrictEqual([row(beta, 'ready')]);
+      });
+
+      it.each([
+        ['no states by cluster', {}],
+        ['none at all', undefined],
+      ])('should put a resource with %s on every cluster given, in its own state', (_, perClusterState) => {
+        const instance = app({ resources: [{ ...deployment, perClusterState }] });
+
+        expect(instance.resourcesStatusesFor([prod, beta])).toStrictEqual([row(prod, 'ready'), row(beta, 'ready')]);
+      });
+
+      it('should give none when it has no resources', () => {
+        expect(app().resourcesStatusesFor([prod])).toStrictEqual([]);
+      });
+
+      it('should read its target clusters for resourcesStatuses', () => {
+        const instance = app({ resources: [{ ...deployment, perClusterState: { ready: ['fleet-default/c-1'] } }] });
+
+        jest.spyOn(instance, 'targetClusters', 'get').mockReturnValue([prod]);
+
+        expect(instance.resourcesStatuses).toStrictEqual([row(prod, 'ready')]);
+      });
+    });
+  });
 });

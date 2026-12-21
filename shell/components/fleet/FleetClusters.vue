@@ -1,11 +1,14 @@
 <script>
 import ResourceTable from '@shell/components/ResourceTable';
 import Tag from '@shell/components/Tag.vue';
+import { BadgeState } from '@components/BadgeState';
 import { STATE, NAME, AGE, FLEET_SUMMARY } from '@shell/config/table-headers';
 import { FLEET, MANAGEMENT } from '@shell/config/types';
 
 export default {
-  components: { ResourceTable, Tag },
+  components: {
+    BadgeState, ResourceTable, Tag
+  },
 
   props: {
     rows: {
@@ -33,6 +36,15 @@ export default {
     ignoreFilter: {
       type:    Boolean,
       default: false,
+    },
+
+    /**
+     * One app bundle's state on each cluster, by cluster id: `{ stateDisplay, stateBackground, error, message }`.
+     * Adds a column for it, and its message under the row
+     */
+    appBundleStates: {
+      type:    Object,
+      default: null,
     }
   },
 
@@ -42,7 +54,16 @@ export default {
     },
 
     headers() {
+      const appBundleState = this.appBundleStates ? [{
+        name:     'appBundleState',
+        labelKey: 'fleet.dashboard.details.appBundleState',
+        value:    (row) => this.appBundleStates[row.id]?.stateDisplay,
+        sort:     false,
+        search:   false,
+      }] : [];
+
       const out = [
+        ...appBundleState,
         STATE,
         NAME,
         {
@@ -161,8 +182,39 @@ export default {
       >{{ row.bundleInfo.total }}</span>
     </template>
 
+    <template #cell:appBundleState="{row}">
+      <BadgeState
+        v-if="appBundleStates[row.id]"
+        :color="appBundleStates[row.id].stateBackground"
+        :label="appBundleStates[row.id].stateDisplay"
+      />
+      <span
+        v-else
+        class="text-muted"
+      >&mdash;</span>
+    </template>
+
     <template
-      v-if="!removeSubRows"
+      v-if="appBundleStates"
+      #sub-row="{fullColspan, row, onRowMouseEnter, onRowMouseLeave}"
+    >
+      <tr
+        class="sub-row state-description"
+        :data-testid="`fleet-clusters-app-bundle-message-${ row.id }`"
+        @mouseenter="onRowMouseEnter"
+        @mouseleave="onRowMouseLeave"
+      >
+        <td
+          v-if="appBundleStates[row.id]?.message"
+          :colspan="fullColspan"
+          :class="{ 'text-error': appBundleStates[row.id].error }"
+        >
+          {{ appBundleStates[row.id].message }}
+        </td>
+      </tr>
+    </template>
+    <template
+      v-else-if="!removeSubRows"
       #additional-sub-row="{fullColspan, row, onRowMouseEnter, onRowMouseLeave, showSubRow}"
     >
       <tr
