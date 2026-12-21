@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import {
+  computed, nextTick, ref, useId, watch
+} from 'vue';
 import { useStore } from 'vuex';
 import { RcButton } from '@components/RcButton';
-import { RcCombobox, type RcComboboxOption } from '@components/RcCombobox';
+import { RcIcon } from '@components/RcIcon';
 import { useI18n } from '@shell/composables/useI18n';
 import { apiPathOf, apiUrlOf } from '../utils/api-url';
 import ClusterSwitcher from './ClusterSwitcher.vue';
@@ -37,24 +39,97 @@ watch(() => props.url, (url) => {
   error.value = false;
 });
 
-/**
- * Each url the tab has shown once, newest first, by its latest place in the history (the option's id). Only when
- * there's somewhere else to go
- */
-const entries = computed<RcComboboxOption[]>(() => {
+const listId = `api-ui-url-history-${ useId() }`;
+const optionId = (i: number) => `${ listId }-${ i }`;
+
+// Each url the tab has shown once, newest first, at its latest place in the history
+const entries = computed(() => {
   const history = props.history || [];
   const seen = new Set<string>();
-  const out: RcComboboxOption[] = [];
+  const out: { url: string, index: number }[] = [];
 
   for (let i = history.length - 1; i >= 0; i--) {
     if (!seen.has(history[i])) {
       seen.add(history[i]);
-      out.push({ id: i, label: history[i] || t('internalApiUi.intro.title', {}, true) });
+      out.push({ url: history[i], index: i });
     }
   }
 
-  return out.length > 1 ? out : [];
+  return out;
 });
+
+const listOpen = ref(false);
+// What's been typed since the list opened, which narrows it. Opening it shows it all, whatever's in the field
+const query = ref('');
+const highlighted = ref(-1);
+
+const shown = computed(() => {
+  const text = query.value.trim().toLowerCase();
+
+  return text ? entries.value.filter(({ url }) => url.toLowerCase().includes(text)) : entries.value;
+});
+
+// Only when there's somewhere else to go
+const expanded = computed(() => listOpen.value && entries.value.length > 1 && shown.value.length > 0);
+
+function openList() {
+  if (!listOpen.value) {
+    listOpen.value = true;
+    query.value = '';
+    highlighted.value = -1;
+  }
+}
+
+function closeList() {
+  listOpen.value = false;
+  highlighted.value = -1;
+}
+
+function onInput() {
+  openList();
+  query.value = draft.value;
+  highlighted.value = -1;
+}
+
+function move(by: number) {
+  if (!expanded.value) {
+    openList();
+
+    return;
+  }
+
+  highlighted.value = Math.max(-1, Math.min(shown.value.length - 1, highlighted.value + by));
+  nextTick(() => document.getElementById(optionId(highlighted.value))?.scrollIntoView?.({ block: 'nearest' }));
+}
+
+function pick(index: number) {
+  closeList();
+
+  if (index === props.at) {
+    reset();
+  } else {
+    emit('goTo', index);
+  }
+}
+
+function onEnter() {
+  const entry = expanded.value ? shown.value[highlighted.value] : undefined;
+
+  if (entry) {
+    pick(entry.index);
+  } else {
+    closeList();
+    go();
+  }
+}
+
+function onEsc() {
+  if (expanded.value) {
+    closeList();
+  } else {
+    reset();
+  }
+}
 
 /**
  * The typed url, as an api url the page shows: a full url's host is dropped (it's requested through the dashboard). One
@@ -83,14 +158,6 @@ function reset() {
   draft.value = props.url;
   error.value = false;
 }
-
-function pick(option: RcComboboxOption) {
-  if (option.id === props.at) {
-    reset();
-  } else {
-    emit('goTo', Number(option.id));
-  }
-}
 </script>
 
 <template>
@@ -99,34 +166,71 @@ function pick(option: RcComboboxOption) {
     data-testid="api-ui-url-bar"
   >
     <div class="url-row">
-      <!-- The tab's history below it, Go inside it at its end -->
-      <RcCombobox
-        v-model="draft"
-        class="url-field"
-        :options="entries"
-        :current-id="at"
-        :invalid="error"
-        :list-label="t('internalApiUi.urlBar.history', {}, true)"
-        :current-label="t('internalApiUi.urlBar.current', {}, true)"
-        spellcheck="false"
-        :placeholder="t('internalApiUi.urlBar.placeholder', {}, true)"
-        :aria-label="t('internalApiUi.urlBar.label', {}, true)"
-        data-testid="api-ui-url"
-        @select="pick"
-        @enter="go"
-        @escape="reset"
-      >
-        <template #input-end>
-          <RcButton
-            variant="secondary"
-            size="small"
-            data-testid="api-ui-go"
-            @click="go"
+      <!-- Go sits inside the field, at its end, and the tab's history below it -->
+      <div class="url-field">
+        <input
+          v-model="draft"
+          type="text"
+          class="url"
+          :class="{ invalid: error }"
+          spellcheck="false"
+          role="combobox"
+          aria-autocomplete="list"
+          :aria-expanded="expanded"
+          :aria-controls="listId"
+          :aria-activedescendant="expanded && highlighted >= 0 ? optionId(highlighted) : undefined"
+          :placeholder="t('internalApiUi.urlBar.placeholder', {}, true)"
+          :aria-label="t('internalApiUi.urlBar.label', {}, true)"
+          :aria-invalid="error"
+          data-testid="api-ui-url"
+          @click="openList"
+          @input="onInput"
+          @blur="closeList"
+          @keydown.down.prevent="move(1)"
+          @keydown.up.prevent="move(-1)"
+          @keydown.enter.prevent="onEnter"
+          @keydown.esc.prevent="onEsc"
+        >
+        <RcButton
+          variant="secondary"
+          size="small"
+          class="go"
+          data-testid="api-ui-go"
+          @click="go"
+        >
+          {{ t('internalApiUi.urlBar.go', {}, true) }}
+        </RcButton>
+        <!-- A press keeps the focus in the field, so the list is still there for the click -->
+        <ul
+          v-show="expanded"
+          :id="listId"
+          role="listbox"
+          class="history"
+          :aria-label="t('internalApiUi.urlBar.history', {}, true)"
+          data-testid="api-ui-url-history"
+        >
+          <li
+            v-for="(entry, i) in shown"
+            :id="optionId(i)"
+            :key="entry.index"
+            role="option"
+            :aria-selected="i === highlighted"
+            :class="{ highlighted: i === highlighted, current: entry.index === at }"
+            data-testid="api-ui-url-history-entry"
+            @mousedown.prevent
+            @mouseenter="highlighted = i"
+            @click="pick(entry.index)"
           >
-            {{ t('internalApiUi.urlBar.go', {}, true) }}
-          </RcButton>
-        </template>
-      </RcCombobox>
+            <span class="entry-url">{{ entry.url || t('internalApiUi.intro.title', {}, true) }}</span>
+            <RcIcon
+              v-if="entry.index === at"
+              type="checkmark"
+              size="inherit"
+              :aria-label="t('internalApiUi.urlBar.current', {}, true)"
+            />
+          </li>
+        </ul>
+      </div>
       <ClusterSwitcher
         v-if="!hideClusterSwitcher"
         :url="url"
@@ -175,9 +279,74 @@ function pick(option: RcComboboxOption) {
     gap: var(--gap);
   }
 
+  // As tall as the cluster switcher beside it
   .url-field {
+    position: relative;
     flex: 1;
-    --rc-combobox-font-family: monospace;
+    align-self: stretch;
+    min-width: 0;
+  }
+
+  .url {
+    width: 100%;
+    height: 100%;
+    // Room for Go, so the url doesn't run under it
+    padding-right: 64px;
+    font-family: monospace;
+
+    &.invalid {
+      border-color: var(--error);
+    }
+  }
+
+  .go {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+  }
+
+  .history {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: z-index('hoverOverContent');
+    max-height: 300px;
+    overflow-y: auto;
+    margin: 4px 0 0;
+    padding: 4px 0;
+    list-style: none;
+    background: var(--dropdown-bg);
+    border: 1px solid var(--dropdown-border);
+    border-radius: 4px;
+    box-shadow: 0 5px 20px var(--shadow);
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: var(--gap);
+      padding: 6px 12px;
+      cursor: pointer;
+      color: var(--dropdown-text);
+
+      &.highlighted {
+        background: var(--dropdown-hover-bg);
+      }
+
+      &.current {
+        font-weight: bold;
+      }
+    }
+
+    .entry-url {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: monospace;
+    }
   }
 
   p {

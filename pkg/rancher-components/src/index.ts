@@ -31,7 +31,6 @@ export { RcSection } from './components/RcSection';
 export { RcSegmentationBar } from './components/RcSegmentationBar';
 export { RcSeparator } from './components/RcSeparator';
 export * from './components/RcTabStrip';
-export * from './components/RcCombobox';
 export { RcItemCard, RcItemCardAction } from './components/RcItemCard';
 export * from './components/RcCodeMirror';
 export { default as RcCounterBadge } from './components/Pill/RcCounterBadge';
