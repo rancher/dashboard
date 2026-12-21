@@ -105,6 +105,7 @@ describe('class Namespace', () => {
     it.each([
       ['c-abc', true],
       ['p-abc', true],
+      ['local-p-abc', true],
       ['user-abc', true],
       ['u-abc', true],
       ['m-abc', true],
@@ -173,6 +174,8 @@ describe('class Namespace', () => {
       ['test-c-ns', true, false, systemAnnotation('true'), {}],
       // Not in the comment's table
       ['local', true, true, systemAnnotation('true'), {}],
+      // A newer project's namespace in the local cluster, as Rancher creates it
+      ['local-p-test1', true, true, systemAnnotation('true'), {}],
       ['m-test1', true, true, systemAnnotation('true'), {}],
       ['test-label-true', true, false, {}, { [SYSTEM_PROJECT]: 'true' }],
       ['test-label-false', false, false, inProject(SYSTEM_PROJECT_ID), { [SYSTEM_PROJECT]: 'false' }],

@@ -31,6 +31,8 @@ const OBSCURE_NAMESPACE_PREFIX = [
   // backup. Therefore we hide these namespaces unless the developer setting
   // is turned on from the user preferences.
   'p-',
+  // Newer projects' namespaces in the local cluster are named `local-p-<project id>`
+  'local-p-',
 
   'user-', // user namespace
   'u-', // user namespace
