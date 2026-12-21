@@ -1,7 +1,7 @@
 import { reactive } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { _CLONE, _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
-import { SECRET } from '@shell/config/types';
+import { AUTH_TYPE, SECRET } from '@shell/config/types';
 import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import GitRepo from '@shell/models/fleet.cattle.io.gitrepo';
 import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
@@ -297,6 +297,33 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
 
       expect(wrapper.find('[data-testid="gitrepo-moving-workspace"]').exists()).toBe(false);
       expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(true);
+    });
+
+    // On load the Helm picker sends an empty secret name for a secret still to be created, which must not hide the regex
+    it('keeps the Helm repo URL regex of a secret created in the form when the sections come back', async() => {
+      const regex = 'https://charts.example.com/.*';
+      const store = createStore();
+      const { wrapper, value } = mountGitRepo({
+        spec:  { helmRepoURLRegex: regex },
+        store: { ...store, getters: { ...store.getters, 'management/schemaFor': () => undefined } },
+        stubs: {
+          GitRepoSourceSection: true, FleetTargetSection: true, RcSection: { template: '<div><slot /></div>' }
+        },
+      });
+
+      wrapper.vm.updateCachedAuthVal({
+        selected: AUTH_TYPE._BASIC, publicKey: 'user', privateKey: 'pass'
+      }, 'helmSecretName');
+      await move(wrapper, value, 'team-a');
+      await flushPromises();
+
+      const picker = wrapper.findAllComponents({ name: 'SelectOrCreateAuthSecret' }).find((c) => c.attributes('data-testid') === 'gitrepo-helm-auth')!;
+
+      await (picker.vm.$options as { fetch: () => Promise<void> }).fetch.call(picker.vm);
+      await flushPromises();
+
+      expect(value.spec.helmRepoURLRegex).toBe(regex);
+      expect(wrapper.find('[data-testid="gitrepo-helm-repo-url-regex"]').exists()).toBe(true);
     });
 
     it('keeps the Advanced section open when the sections come back', async() => {
