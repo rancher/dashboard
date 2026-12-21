@@ -5,6 +5,7 @@ import { base64Encode } from '@shell/utils/crypto';
 import GitRepo from '@shell/models/fleet.cattle.io.gitrepo';
 import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
 import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
+import SelectOrCreateAuthSecret from '@shell/components/form/SelectOrCreateAuthSecret.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
@@ -461,5 +462,44 @@ describe('view: fleet.cattle.io.gitrepo, the credential a policy defaults to - s
     await wrapper.vm.applyPolicyDefaults();
 
     expect(wrapper.vm.value.spec.clientSecretName).toBeFalsy();
+  });
+});
+
+describe('view: fleet.cattle.io.gitrepo, the Helm repository URL regex - should', () => {
+  const helmRepoURLRegex = '^https://charts\\.example\\.com/private(/|$)';
+  const perPathCredentials = { helmSecretNameForPaths: 'private-helm-charts' };
+  const helmSecret = { helmSecretName: 'helm-auth' };
+
+  // The Helm auth selector reports what is selected once it has loaded
+  const selectHelmAuth = (spec: object, selected: string) => {
+    const wrapper = mount(GitRepoComponent, initGitRepo({ mode: _EDIT }, { spec: { helmRepoURLRegex, ...spec } }));
+
+    wrapper.findComponent<typeof SelectOrCreateAuthSecret>('[data-testid="gitrepo-helm-auth"]').vm.$emit('inputauthval', { selected });
+
+    return wrapper.vm;
+  };
+
+  it.each([
+    ['keep', 'only per-path Helm credentials are set', perPathCredentials, AUTH_TYPE._NONE, helmRepoURLRegex],
+    ['keep', 'a Helm secret is selected', helmSecret, 'helm-auth', helmRepoURLRegex],
+    ['remove', 'no Helm credentials are set', {}, AUTH_TYPE._NONE, undefined],
+  ])('%p the regex when %p', (descr1, descr2, spec, selected, regex) => {
+    expect(selectHelmAuth(spec, selected).value.spec.helmRepoURLRegex).toStrictEqual(regex);
+  });
+
+  it.each([
+    ['show', 'only per-path Helm credentials are set', perPathCredentials, AUTH_TYPE._NONE, true],
+    ['show', 'a Helm secret is selected', helmSecret, 'helm-auth', true],
+    ['hide', 'no Helm credentials are set', {}, AUTH_TYPE._NONE, false],
+  ])('%p the regex field when %p', (descr1, descr2, spec, selected, visible) => {
+    expect(selectHelmAuth(spec, selected).displayHelmRepoUrlRegex).toBe(visible);
+  });
+
+  it('keep the regex when the branch changes and only per-path Helm credentials are set', () => {
+    const vm = selectHelmAuth(perPathCredentials, AUTH_TYPE._NONE);
+
+    vm.changeRef({ text: 'main', selected: 'branch' });
+
+    expect(vm.value.spec.helmRepoURLRegex).toStrictEqual(helmRepoURLRegex);
   });
 });
