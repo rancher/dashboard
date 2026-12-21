@@ -1093,12 +1093,21 @@ export default class Resource {
     return this.$rootGetters['type-map/optionsFor'](this.type).isCreatable;
   }
 
+  /**
+   * Whether `viewInApi()` can show this resource: it has a self link, the View in API preference is on, and an extension
+   * provides the action (`TABLE_ROW_ACTION_ID.VIEW_IN_API`)
+   */
   get canViewInApi() {
+    let enabled;
+
     try {
-      return this.hasLink('self') && this.$rootGetters['prefs/get'](VIEW_IN_API);
+      enabled = this.$rootGetters['prefs/get'](VIEW_IN_API);
     } catch {
-      return this.hasLink('self') && this.$rootGetters['prefs/get'](DEV);
+      enabled = this.$rootGetters['prefs/get'](DEV);
     }
+
+    // Only the action's id is read, not its `enabled`, which asks this
+    return !!enabled && this.hasLink('self') && this.extensionTableActions.some((a) => a.id === TABLE_ROW_ACTION_ID.VIEW_IN_API);
   }
 
   get canYaml() {
@@ -1723,8 +1732,7 @@ export default class Resource {
   }
 
   /**
-   * Runs the View in API action an extension provides (`TABLE_ROW_ACTION_ID.VIEW_IN_API`), if one does. `canViewInApi`
-   * doesn't ask whether one does
+   * Runs the View in API action an extension provides (`TABLE_ROW_ACTION_ID.VIEW_IN_API`), if one does
    */
   viewInApi() {
     const action = this.extensionTableActions.find((a) => a.id === TABLE_ROW_ACTION_ID.VIEW_IN_API);
