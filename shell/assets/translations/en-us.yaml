@@ -7589,6 +7589,7 @@ tableViews:
     discard: Discard Changes
     saveChanges: Save Changes
     saveAsNew: Save Changes to New View
+    layout: Layout
     groupBy: Group By
     columnsConfiguration: Columns Configuration
     columnsDefault: Default
