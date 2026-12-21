@@ -35,6 +35,7 @@
 - Pull Request descriptions should use the github template (`.github/pull_request_template.md`) and be concise
   - Fill in every section, or remove a heading the Summary already covers. Don't leave a heading empty.
   - Only tick a checklist item when it's true (e.g. don't tick "The PR template has been filled out" with empty sections)
+- Before opening a PR, validate the change against a real Rancher instance (`API=<Rancher_Backend_URL> yarn dev`) and check pages it changes, including edge cases (empty lists, errors, a user without permissions). Passing unit tests isn't enough
 - A Pull Request will only be merged once
   - The pull request checklist has been completed
   - ALL CI gates have passed

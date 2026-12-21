@@ -27,6 +27,8 @@ Be considerate of maintainer resources. Large AI generated PRs, commit messages,
 
 For AI generated changes be the first to verify and review them. Reviewers may ask questions about your AI-assisted code, and if you cannot explain why a change was made, the PR will be closed.
 
+Before opening a PR, run the UI with your change against a real Rancher instance and check the pages it touches. It shows you understand the product and the area you're changing, gives reviewers confidence that edge cases have been considered, and gets your PR reviewed and merged sooner. See Getting Started in the internal documentation above for how to run the dashboard against a Rancher instance.
+
 When responding to review comments we want to engage directly with you, not with generic AI responses. If you do not engage directly with reviewers, the PR will be closed.
 
 License
