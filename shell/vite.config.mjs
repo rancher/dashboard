@@ -318,10 +318,19 @@ export default async function(dir, appConfig = {}) {
       chunkSizeWarningLimit: 10000,
       rolldownOptions:       {
         ...nodeGlobals,
+        checks: { ineffectiveDynamicImport: false },
         output: {
           entryFileNames: 'js/[name].[hash].js',
           chunkFileNames: 'js/[name].[hash].js',
           assetFileNames,
+          codeSplitting:  {
+            groups: [
+              {
+                name: 'vendors', test: /[\\/]node_modules[\\/]/, tags: ['$initial'], priority: 1
+              },
+              { name: 'app', tags: ['$initial'] },
+            ],
+          },
         },
       },
     },
