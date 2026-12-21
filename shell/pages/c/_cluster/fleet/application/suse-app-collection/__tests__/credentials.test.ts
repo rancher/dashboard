@@ -31,23 +31,25 @@ const secret = (namespace: string, name: string) => ({
   metadata: { namespace, name }, _type: SECRET_TYPES.BASIC, decodedData: { username: `${ name }-user` }
 });
 
-const createStore = (secrets: unknown[]) => ({
+const WORKSPACE_OPTIONS = [{ label: 'fleet-default', value: 'fleet-default' }, { label: 'team-a', value: 'team-a' }, { label: 'team-b', value: 'team-b' }];
+
+const createStore = (secrets: unknown[], workspaceOptions = WORKSPACE_OPTIONS) => ({
   getters: {
     'management/all':       () => secrets,
     'management/schemaFor': () => ({ id: 'secret' }),
     'i18n/t':               (key: string) => key,
     'i18n/exists':          () => false,
     workspace:              'fleet-default',
-    fleetWorkspaceOptions:  [{ label: 'fleet-default', value: 'fleet-default' }, { label: 'team-a', value: 'team-a' }, { label: 'team-b', value: 'team-b' }],
+    fleetWorkspaceOptions:  workspaceOptions,
   },
   dispatch: jest.fn().mockResolvedValue(undefined),
 });
 
-const createWrapper = async(query: Record<string, string>, secrets: unknown[]) => {
+const createWrapper = async(query: Record<string, string>, secrets: unknown[], workspaceOptions?: typeof WORKSPACE_OPTIONS) => {
   mockRoute = reactive({
     name: 'c-cluster-fleet-application-appco-credentials', params: { cluster: '_' }, query
   });
-  mockStore = createStore(secrets);
+  mockStore = createStore(secrets, workspaceOptions);
 
   const wrapper = shallowMount(Credentials);
 
@@ -76,6 +78,17 @@ describe('page: fleet/application/suse-app-collection/credentials', () => {
 
     expect(select.props('value')).toBe('team-a');
     expect(values(select.props('options'))).toStrictEqual(['fleet-default', 'team-a', 'team-b']);
+  });
+
+  it.each([
+    ['the workspaces offered leave it out', WORKSPACE_OPTIONS, ['team-c', 'fleet-default', 'team-a', 'team-b']],
+    ['no workspaces are offered', [], ['team-c']],
+  ])('should still offer the workspace in the URL when %s', async(_, workspaceOptions, expected) => {
+    const wrapper = await createWrapper({ secret: 'fleet-appco-auth-c', workspace: 'team-c' }, [secret('team-c', 'fleet-appco-auth-c')], workspaceOptions);
+    const select = child(wrapper, WORKSPACE_SELECT);
+
+    expect(select.props('value')).toBe('team-c');
+    expect(values(select.props('options'))).toStrictEqual(expected);
   });
 
   it('should start on the workspace picked for new resources when the URL has none', async() => {
