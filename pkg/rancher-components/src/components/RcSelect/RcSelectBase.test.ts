@@ -38,7 +38,7 @@ const mountSelect = (props: Record<string, unknown> = {}) => {
 const combobox = () => wrapper.find('[role="combobox"]');
 
 // floating-vue attaches the list to the document only while it is shown, after a tick
-const press = async(key: string, init: KeyboardEventInit = {}) => {
+const press = async(key: string, init: ConstructorParameters<typeof KeyboardEvent>[1] = {}) => {
   await combobox().trigger('keydown', { key, ...init });
   await flushPromises();
 };
