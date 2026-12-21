@@ -1,6 +1,6 @@
 internalApiUi:
   headerMenu:
-    global: View API
+    global: Explore API
   resourceAction: View in API
   tabs:
     label: API views
