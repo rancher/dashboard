@@ -3,7 +3,6 @@ import { LAST_NAMESPACE } from '@shell/store/prefs';
 import { exceptionToErrorsArray, isDoNotLogError } from '@shell/utils/error';
 import ChildHook, { BEFORE_SAVE_HOOKS, AFTER_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import { clear } from '@shell/utils/array';
-import { DEFAULT_WORKSPACE } from '@shell/config/types';
 import { handleConflict } from '@shell/plugins/dashboard-store/normalize';
 
 export default {
@@ -150,8 +149,8 @@ export default {
         if ( this.isCreate ) {
           const ns = this.value?.metadata?.namespace;
 
-          // Don't remember fleet-default as a target since the user isn't usually picking it explicitly
-          if ( ns && ns !== DEFAULT_WORKSPACE ) {
+          // Remembered for the next new resource, fleet-default included: Continuous Delivery picks the workspace the way Explorer picks the namespace
+          if ( ns ) {
             this.value.$dispatch('prefs/set', { key: LAST_NAMESPACE, value: ns }, { root: true });
           }
         }

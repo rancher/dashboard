@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import CreateEditView from '@shell/mixins/create-edit-view';
 import impl from '@shell/mixins/create-edit-view/impl';
 import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
+import { LAST_NAMESPACE } from '@shell/store/prefs';
 
 describe('createEditView should', () => {
   it('add value', () => {
@@ -104,6 +105,28 @@ describe('createEditView should', () => {
 
       expect(vm.value.notifyGeneratedName).toHaveBeenCalledTimes(0);
       expect(buttonDone).toHaveBeenCalledWith(false);
+    });
+
+    it.each(['fleet-default', 'team-a'])('remembers %p as the last namespace used when creating', async(namespace) => {
+      const { vm } = createVm(true);
+
+      vm.value.metadata = { namespace };
+      vm.value.$dispatch = jest.fn();
+
+      await (impl.methods as any).save.call(vm, jest.fn());
+
+      expect(vm.value.$dispatch).toHaveBeenCalledWith('prefs/set', { key: LAST_NAMESPACE, value: namespace }, { root: true });
+    });
+
+    it('does not remember the namespace when editing', async() => {
+      const { vm } = createVm(false);
+
+      vm.value.metadata = { namespace: 'team-a' };
+      vm.value.$dispatch = jest.fn();
+
+      await (impl.methods as any).save.call(vm, jest.fn());
+
+      expect(vm.value.$dispatch).toHaveBeenCalledTimes(0);
     });
   });
 });
