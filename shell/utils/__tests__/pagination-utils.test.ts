@@ -356,6 +356,7 @@ describe('paginationUtils', () => {
 
     it.each([
       ['steve rejects the invalid value', () => Promise.reject(Object.defineProperty({}, '_status', { value: 400 })), true],
+      ['steve rejects the invalid value with no response body', () => Promise.reject(Object.assign(new Error('Bad Request'), { response: { status: 400 } })), true],
       ['steve ignores the param', () => Promise.resolve({}), false],
     ])('given %s, should return %p', async(_desc, request, expected) => {
       const dispatch = jest.fn(request);
@@ -390,6 +391,15 @@ describe('paginationUtils', () => {
 
       it('should return false and log the error', async() => {
         const dispatch = jest.fn(() => Promise.reject(error));
+
+        expect(await paginationUtils.isNamespaceClassificationSupported({ dispatch })).toStrictEqual(false);
+        expect(consoleError).toHaveBeenCalledWith(expect.any(String), error);
+      });
+
+      it('should return false and log the error when dispatch throws', async() => {
+        const dispatch = jest.fn(() => {
+          throw error;
+        });
 
         expect(await paginationUtils.isNamespaceClassificationSupported({ dispatch })).toStrictEqual(false);
         expect(consoleError).toHaveBeenCalledWith(expect.any(String), error);

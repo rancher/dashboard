@@ -119,10 +119,13 @@ class PaginationUtils {
    */
   isNamespaceClassificationSupported({ dispatch }: { dispatch: (action: string, payload: object) => Promise<unknown> }): Promise<boolean> {
     if (!this.namespaceClassificationCheck) {
-      this.namespaceClassificationCheck = dispatch('management/request', { url: `/v1/${ NAMESPACE }s?pagesize=1&obscurenamespaces=invalid` })
+      // Started from a promise so a dispatch that throws, or returns no promise, ends up in the catch
+      this.namespaceClassificationCheck = Promise.resolve()
+        .then(() => dispatch('management/request', { url: `/v1/${ NAMESPACE }s?pagesize=1&obscurenamespaces=invalid` }))
         .then(() => false)
         .catch((e) => {
-          if (e?._status === 400) {
+          // A response with no body isn't turned into an object with `_status`
+          if (e?._status === 400 || e?.response?.status === 400) {
             return true;
           }
 
