@@ -76,6 +76,7 @@
     "diff": "9.0.0",
     "diff2html": "3.4.24",
     "dompurify": "3.5.0",
+    "dotenv": "10.0.0",
     "entities": "4.5.0",
     "eslint": "10.15.0",
     "eslint-import-resolver-node": "0.3.9",
@@ -93,6 +94,7 @@
     "focus-trap": "7.6.5",
     "fs-extra": "10.1.0",
     "globals": "17.7.0",
+    "http-proxy-middleware": "2.0.12",
     "identicon.js": "2.3.3",
     "intl-messageformat": "11.2.14",
     "ipaddr.js": "2.4.0",
@@ -157,7 +159,21 @@
     "cookie": "0.7.2",
     "qs": "6.16.1",
     "postcss-selector-parser": "7.1.6",
-    "websocket-driver": "0.8.3"
+    "websocket-driver": "0.8.3",
+    "**/simple-update-notifier/semver": "7.8.5",
+    "**/nyc/glob": "14.0.6",
+    "**/nyc/test-exclude/glob": "14.0.6",
+    "**/nyc/rimraf/glob": "14.0.6",
+    "**/js-beautify/glob": "14.0.6",
+    "**/@jest/reporters/glob": "14.0.6",
+    "**/jest-config/glob": "14.0.6",
+    "**/jest-runtime/glob": "14.0.6",
+    "**/babel-jest/babel-plugin-istanbul/test-exclude/glob": "14.0.6",
+    "**/@jest/transform/babel-plugin-istanbul/test-exclude/glob": "14.0.6",
+    "**/nyc/test-exclude/minimatch": "11.0.10",
+    "**/editorconfig/minimatch": "11.0.10",
+    "**/babel-jest/babel-plugin-istanbul/test-exclude/minimatch": "11.0.10",
+    "**/@jest/transform/babel-plugin-istanbul/test-exclude/minimatch": "11.0.10"
   },
   "nyc": {
     "extension": [
