@@ -35,7 +35,7 @@ const DOCS_URL = getBundleDeploymentOptionsDocsUrl();
         <RcIcon
           type="external-link"
           size="small"
-          aria-hidden="true"
+          :aria-hidden="true"
         />
       </a>
     </p>
