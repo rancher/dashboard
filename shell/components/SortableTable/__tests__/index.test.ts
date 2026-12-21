@@ -120,6 +120,89 @@ describe('sortableTable methods', () => {
   });
 });
 
+describe('sortableTable externalPaginationPage', () => {
+  type TableVm = { page: number, setPage: (page: number) => void, paginationChanged: () => void };
+
+  const mountTable = (props: Record<string, unknown>) => {
+    const store = {
+      getters: {
+        'prefs/get':                                 () => 10,
+        'i18n/t':                                    (key: string) => key,
+        'i18n/exists':                               () => false,
+        'features/get':                              () => false,
+        'uiplugins/tableHeaders':                    () => [],
+        'uiplugins/listHooks':                       () => [],
+        'management/schemaFor':                      () => null,
+        'management/byId':                           () => ({ value: 'v2.17.0' }),
+        'cluster/schemaFor':                         () => null,
+        'resource-fetch/manualRefreshIsLoading':     () => false,
+        'resource-fetch/isTooManyItemsToAutoUpdate': () => false,
+        currentStore:                                () => 'cluster',
+      },
+      dispatch: jest.fn(),
+    };
+
+    return shallowMount(SortableTable, {
+      props: {
+        headers: [{
+          name: 'name', label: 'Name', value: 'name'
+        }],
+        rows:                     [{ id: 'one', name: 'one' }],
+        keyField:                 'id',
+        externalPaginationResult: { count: 100 },
+        ...props,
+      },
+      global: {
+        provide: { store },
+        mocks:   {
+          $store:  store,
+          $route:  { query: {}, params: {} },
+          $router: { replace: jest.fn(), push: jest.fn() },
+        },
+        directives: {
+          'clean-tooltip':   () => {},
+          'ui-context':      () => {},
+          'trim-whitespace': () => {},
+          shortkey:          () => {},
+        },
+      },
+    });
+  };
+
+  it('should move to the page the list moved to', async() => {
+    const wrapper = mountTable({ externalPaginationEnabled: true, externalPaginationPage: 4 });
+    const vm = wrapper.vm as unknown as TableVm;
+
+    vm.setPage(4);
+    vm.paginationChanged();
+    await wrapper.setProps({ externalPaginationPage: 1 });
+
+    expect(vm.page).toStrictEqual(1);
+  });
+
+  it('should keep its page when the list hands back the page the table last asked for', async() => {
+    const wrapper = mountTable({ externalPaginationEnabled: true, externalPaginationPage: 1 });
+    const vm = wrapper.vm as unknown as TableVm;
+
+    vm.setPage(2);
+    vm.paginationChanged();
+    vm.setPage(3);
+    await wrapper.setProps({ externalPaginationPage: 2 });
+
+    expect(vm.page).toStrictEqual(3);
+  });
+
+  it('should ignore the page without external pagination', async() => {
+    const wrapper = mountTable({ externalPaginationEnabled: false, externalPaginationPage: 1 });
+    const vm = wrapper.vm as unknown as TableVm;
+
+    vm.setPage(4);
+    await wrapper.setProps({ externalPaginationPage: 2 });
+
+    expect(vm.page).toStrictEqual(4);
+  });
+});
+
 describe('sortableTable row menu', () => {
   it('should pass the table to the actions asking for it', () => {
     const headers = [{

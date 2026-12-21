@@ -1,8 +1,10 @@
 import { ConfigMapListPagePo, ConfigMapCreateEditPagePo } from '@/cypress/e2e/po/pages/explorer/config-map.po';
 import SortableTablePo from '@/cypress/e2e/po/components/sortable-table.po';
 import ClusterDashboardPagePo from '@/cypress/e2e/po/pages/explorer/cluster-dashboard.po';
+import { NamespaceFilterPo } from '@/cypress/e2e/po/components/namespace-filter.po';
 
 const configMapListPage = new ConfigMapListPagePo('local');
+const namespacePicker = new NamespaceFilterPo();
 const localCluster = 'local';
 
 describe('ConfigMap', { testIsolation: false, tags: ['@explorer2', '@adminUser'] }, () => {
@@ -364,6 +366,40 @@ skipGeometric=true`;
         });
       configMapListPage.list().resourceTable().sortableTable().rowElementWithName(uniqueConfigMap)
         .should('be.visible');
+    });
+
+    // Changes the namespace filter, so runs last
+    it('goes back to the first page when the namespace filter changes on a later page', () => {
+      const listRequest = {
+        method: 'GET', pathname: '/v1/configmaps', query: { pagesize: '10' }
+      };
+      const pagination = () => configMapListPage.list().resourceTable().sortableTable().pagination();
+
+      configMapListPage.goTo();
+      configMapListPage.waitForPage();
+      configMapListPage.list().resourceTable().sortableTable().checkLoadingIndicatorNotVisible();
+
+      cy.intercept(listRequest).as('lastPage');
+      pagination().endButton().scrollIntoView().click();
+      cy.wait('@lastPage').its('request.url').should('not.contain', 'page=1&');
+
+      // Only the first namespace: fewer pages than the page we're on
+      cy.intercept(listRequest).as('afterFilter');
+      namespacePicker.toggle();
+      namespacePicker.clickOptionByLabelAndWaitForRequest(nsName2);
+      namespacePicker.closeDropdown();
+
+      cy.wait('@afterFilter').then(({ request, response }) => {
+        const count = response?.body.count;
+
+        expect(request.url).to.contain('page=1&');
+        pagination().paginationText().then((el) => {
+          expect(el.trim()).to.eq(`1 - 10 of ${ count } ConfigMaps`);
+        });
+      });
+      configMapListPage.list().resourceTable().sortableTable().checkRowCount(false, 10);
+      pagination().beginningButton().isDisabled();
+      pagination().leftButton().isDisabled();
     });
 
     after('clean up', () => {

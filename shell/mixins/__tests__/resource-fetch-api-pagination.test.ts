@@ -1,5 +1,7 @@
 import paginationMixin, { parseNameFilter, parseStateFilter } from '@shell/mixins/resource-fetch-api-pagination';
-import { PaginationFilterEquality, PaginationFilterField } from '@shell/types/store/pagination.types';
+import { PaginationFilterEquality, PaginationFilterField, PaginationParamObscureNamespaces, NAMESPACE_CLASSIFICATION_FILTER } from '@shell/types/store/pagination.types';
+import stevePaginationUtils from '@shell/plugins/steve/steve-pagination-utils';
+import paginationUtils from '@shell/utils/pagination-utils';
 
 describe('parseStateFilter', () => {
   it('should return null for null input', () => {
@@ -175,6 +177,156 @@ describe('paginationChanged', () => {
 
   it('should leave the linked name to the table views when they are on', () => {
     expect(nameFieldsFor(true, { nameFilter: 'nginx' })).toStrictEqual([]);
+  });
+});
+
+describe('paginationChanged with ns filters', () => {
+  const event = {
+    page: 1, perPage: 100, filter: { searchQuery: '', searchFields: [] }, sort: [], descending: false
+  };
+  const run = (requestFilters: Record<string, unknown>) => {
+    const ctx = {
+      debouncedSetPagination: jest.fn(),
+      paginationFromList:     undefined,
+      requestFilters:         {
+        filters: [], projectsOrNamespaces: [], ...requestFilters
+      },
+      $route: { query: {} },
+      $store: { getters: { 'features/get': () => false } },
+    };
+
+    paginationMixin.methods.paginationChanged.call(ctx, event);
+
+    return ctx;
+  };
+
+  it('should not ask for the list while the ns filters are pending', () => {
+    const ctx = run({ pending: true });
+
+    expect(ctx.debouncedSetPagination).not.toHaveBeenCalled();
+  });
+
+  it('should remember the list event while the ns filters are pending', () => {
+    const ctx = run({ pending: true });
+
+    expect(ctx.paginationFromList).toStrictEqual(event);
+  });
+
+  it('should ask for the list with the namespace classification params', () => {
+    const excludeObscure = new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE);
+    const ctx = run({ projectsOrNamespaces: [excludeObscure] });
+
+    expect(ctx.debouncedSetPagination.mock.calls[0][0].projectsOrNamespaces).toStrictEqual([excludeObscure]);
+  });
+});
+
+describe('watch: namespaceFilters', () => {
+  const handler = paginationMixin.watch.namespaceFilters.handler;
+  const params = { projectsOrNamespaces: [new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)], filters: [] };
+  const makeCtx = () => ({
+    canPaginate:                  true,
+    isNamespaced:                 true,
+    isResourceList:               false,
+    isAllNamespaces:              false,
+    currentProduct:               { showNamespaceFilter: true, inStore: 'cluster' },
+    showDynamicRancherNamespaces: false,
+    productHidesSystemNamespaces: false,
+    requestFilters:               {
+      filters: [], projectsOrNamespaces: [], pending: false
+    },
+    $store: {
+      dispatch: jest.fn(),
+      getters:  { 'cluster/all': () => [], currentCluster: { isLocal: false } }
+    },
+  });
+
+  let createParams: jest.SpyInstance;
+  let isSupported: jest.SpyInstance;
+
+  beforeEach(() => {
+    createParams = jest.spyOn(stevePaginationUtils, 'createParamsFromNsFilter').mockReturnValue(params);
+    isSupported = jest.spyOn(paginationUtils, 'isNamespaceClassificationSupported');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('should be pending until steve support is known', async() => {
+    let resolveSupport: (supported: boolean) => void = () => {};
+
+    isSupported.mockReturnValue(new Promise((resolve) => {
+      resolveSupport = resolve;
+    }));
+    const ctx = makeCtx();
+    const done = handler.call(ctx, ['ns://a'], undefined);
+
+    expect(ctx.requestFilters.pending).toStrictEqual(true);
+
+    resolveSupport(true);
+    await done;
+
+    expect(ctx.requestFilters.pending).toStrictEqual(false);
+  });
+
+  it.each([true, false])('given steve support is %p, should pass it on', async(supported) => {
+    isSupported.mockResolvedValue(supported);
+
+    await handler.call(makeCtx(), ['ns://a'], undefined);
+
+    expect(createParams).toHaveBeenCalledWith(expect.objectContaining({ supportsNamespaceClassification: supported }));
+  });
+
+  it('should keep the namespace classification params for the request', async() => {
+    isSupported.mockResolvedValue(true);
+    const ctx = makeCtx();
+
+    await handler.call(ctx, ['ns://a'], undefined);
+
+    expect(ctx.requestFilters.projectsOrNamespaces).toStrictEqual(params.projectsOrNamespaces);
+  });
+
+  it('should not stay pending when the filters fail', async() => {
+    const error = new Error('no namespaces');
+
+    isSupported.mockResolvedValue(true);
+    createParams.mockImplementation(() => {
+      throw error;
+    });
+    const ctx = makeCtx();
+
+    await expect(handler.call(ctx, ['ns://a'], undefined)).rejects.toThrow(error);
+    expect(ctx.requestFilters.pending).toStrictEqual(false);
+  });
+});
+
+describe.each(['requestFilters.filters', 'requestFilters.projectsOrNamespaces'])('watch: %s', (key) => {
+  const watcher = paginationMixin.watch[key as 'requestFilters.filters'];
+  const listEvent = {
+    page: 3, perPage: 50, filter: { searchQuery: 'abc', searchFields: ['metadata.name'] }, sort: ['metadata.name'], descending: true
+  };
+  const run = (paginationFromList: typeof listEvent | null) => {
+    const paginationChanged = jest.fn();
+
+    watcher.call({ paginationChanged, paginationFromList });
+
+    return paginationChanged;
+  };
+
+  it('should ask for the list again from page 1, keeping the other fields of the last event', () => {
+    expect(run(listEvent)).toHaveBeenCalledWith({ ...listEvent, page: 1 });
+  });
+
+  it('should not make a request when there is no last event', () => {
+    const debouncedSetPagination = jest.fn();
+
+    watcher.call({
+      paginationChanged:  paginationMixin.methods.paginationChanged,
+      paginationFromList: null,
+      debouncedSetPagination,
+    });
+
+    expect(debouncedSetPagination).not.toHaveBeenCalled();
   });
 });
 

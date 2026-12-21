@@ -879,6 +879,7 @@ export default {
     :force-update-live-and-delayed="forceUpdateLiveAndDelayed"
     :external-pagination-enabled="externalPaginationEnabled"
     :external-pagination-result="externalPaginationResult"
+    :external-pagination-page="externalPaginationArgs?.page || null"
     :view-filters="appliedViewFilters"
     :queried="showTableViews && viewTerms.length > 0"
     :view-query="showTableViews ? settledQuery : null"

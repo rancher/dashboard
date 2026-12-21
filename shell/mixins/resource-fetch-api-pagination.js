@@ -77,6 +77,10 @@ export default {
       requestFilters: {
         filters:              [],
         projectsOrNamespaces: [],
+        /**
+         * The filters are being worked out, so a request now would include resources they'll remove
+         */
+        pending:              false,
       },
 
       paginationFromList: null,
@@ -110,6 +114,13 @@ export default {
       }
 
       this.paginationFromList = event;
+
+      if (this.requestFilters.pending) {
+        // Made once the ns filters are ready. The event is kept in paginationFromList above, and the requestFilters watchers
+        // replay it, so the latest one is used
+        return;
+      }
+
       const {
         page, perPage, filter, sort, descending, viewFilters
       } = event;
@@ -333,29 +344,41 @@ export default {
           }
         }
 
-        const {
-          projectsOrNamespaces,
-          filters
-        } = stevePaginationUtils.createParamsFromNsFilter({
-          allNamespaces:                 this.$store.getters[`${ this.currentProduct?.inStore }/all`](NAMESPACE),
-          selection:                     neu,
-          isAllNamespaces:               this.isAllNamespaces,
-          isLocalCluster:                this.$store.getters['currentCluster']?.isLocal,
-          showReservedRancherNamespaces: this.showDynamicRancherNamespaces,
-          productHidesSystemNamespaces:  this.productHidesSystemNamespaces,
-        });
+        this.requestFilters.pending = true;
 
-        this.requestFilters.filters = filters;
-        this.requestFilters.projectsOrNamespaces = projectsOrNamespaces;
+        try {
+          const supportsNamespaceClassification = await paginationUtils.isNamespaceClassificationSupported({ dispatch: this.$store.dispatch });
+
+          const {
+            projectsOrNamespaces,
+            filters
+          } = stevePaginationUtils.createParamsFromNsFilter({
+            allNamespaces:                 this.$store.getters[`${ this.currentProduct?.inStore }/all`](NAMESPACE),
+            selection:                     neu,
+            isAllNamespaces:               this.isAllNamespaces,
+            isLocalCluster:                this.$store.getters['currentCluster']?.isLocal,
+            showReservedRancherNamespaces: this.showDynamicRancherNamespaces,
+            productHidesSystemNamespaces:  this.productHidesSystemNamespaces,
+            supportsNamespaceClassification,
+          });
+
+          this.requestFilters.filters = filters;
+          this.requestFilters.projectsOrNamespaces = projectsOrNamespaces;
+          // The requestFilters watchers make the request
+        } finally {
+          // Even if the filters failed, otherwise every later request from the table is held
+          this.requestFilters.pending = false;
+        }
       }
     },
 
+    // New ns filters start from the first page, the table resets its own page to match
     'requestFilters.filters'() {
-      this.paginationChanged(this.paginationFromList);
+      this.paginationChanged(this.paginationFromList && { ...this.paginationFromList, page: 1 });
     },
 
     'requestFilters.projectsOrNamespaces'() {
-      this.paginationChanged(this.paginationFromList);
+      this.paginationChanged(this.paginationFromList && { ...this.paginationFromList, page: 1 });
     },
 
     // Clear filter, or Back, changes the states or name without opening the list again

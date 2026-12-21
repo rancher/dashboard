@@ -14,9 +14,12 @@ export * from '@shell/apis/intf/resources-api/resource-constants';
 export * from '@shell/apis/intf/resources-api/resource-instance';
 
 export type { KubeLabelSelector, KubeLabelSelectorExpression } from '@shell/types/kube/kube-api';
-export type { PaginationSort } from '@shell/types/store/pagination.types';
+export type {
+  PaginationSort, NamespaceClassificationFilter, PaginationParamNamespaceScope
+} from '@shell/types/store/pagination.types';
 export {
-  PaginationParamFilter, PaginationParamProjectOrNamespace, PaginationFilterField
+  PaginationParamFilter, PaginationParamProjectOrNamespace, PaginationFilterField,
+  PaginationParamSystemNamespaces, PaginationParamObscureNamespaces, NAMESPACE_CLASSIFICATION_FILTER
 } from '@shell/types/store/pagination.types';
 
 /**
