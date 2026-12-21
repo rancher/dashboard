@@ -87,6 +87,30 @@ export const Default: Story = {
   },
 };
 
+const NAMESPACE_GROUPS = {
+  current: ['default', 'monitoring'],
+  other:   ['cattle-system', 'fleet-default', 'kube-system'],
+};
+
+export const Groups: Story = {
+  render: () => ({
+    components: { RcSelectMulti },
+    setup() {
+      return {
+        // One from each group, to show that the tokens don't show the group
+        value:   ref(['default', 'kube-system']),
+        options: [
+          { label: 'In current filter', options: NAMESPACE_GROUPS.current.map((value) => ({ label: value, value })) },
+          {
+            label: 'Other namespaces', meta: `${ NAMESPACE_GROUPS.other.length }`, options: NAMESPACE_GROUPS.other.map((value) => ({ label: value, value }))
+          },
+        ],
+      };
+    },
+    template: `<div style="${ column }"><RcSelectMulti v-model="value" :options="options" label="Namespaces" /></div>`,
+  }),
+};
+
 export const Sizes: Story = {
   render: () => ({
     components: { RcSelectMulti },

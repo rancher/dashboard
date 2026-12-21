@@ -15,7 +15,22 @@ import * as RcSelectMultiStories from './RcSelectMulti.stories';
 
 `v-model` is an array of option values in the order they were selected, so each new value appears at the end. A value with no matching option still shows as its raw value, so a previously saved value is not dropped when the options change. A selected option that is `disabled` has no remove button and cannot be unchecked.
 
-Options can be grouped under headings, and loaded a page at a time with `has-more`, `loading` and `load-more`, as in [RcSelect](?path=/docs/stories-components-rcselect--docs).
+Options can be loaded a page at a time with `has-more`, `loading` and `load-more`, as in [RcSelect](?path=/docs/stories-components-rcselect--docs).
+
+## Groups
+
+An entry with its own `options` is a group, shown in the list under its `label` as a heading, as in [RcSelect](?path=/docs/stories-components-rcselect--docs). The heading is not an option, so it cannot be checked to select the whole group.
+
+Groups appear only in the list. The field shows the selected values as tokens in the order they were selected, without their group. If the group matters once a value is selected, include it in the option's `label`.
+
+```ts
+const options: RcSelectItem[] = [
+  { label: 'In current filter', options: [{ label: 'default', value: 'default' }] },
+  { label: 'Other namespaces', meta: '3', options: [{ label: 'kube-system', value: 'kube-system' }] },
+];
+```
+
+<Canvas of={RcSelectMultiStories.Groups} />
 
 ## Layout
 
