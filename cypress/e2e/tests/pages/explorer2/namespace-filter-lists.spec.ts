@@ -20,6 +20,8 @@ interface FilterCase {
 }
 
 const ALL_KINDS: NamespaceKind[] = ['user', 'system', 'obscureC', 'obscureU', 'localPrefix', 'projectNs', 'projectBacking'];
+// The project's own namespace has its own tests, see BACKING_CASES
+const MAIN_KINDS = ALL_KINDS.filter((kind) => kind !== 'projectBacking');
 
 // The header filter states from https://github.com/rancher/rancher/issues/52858#issuecomment-7161814942 (How the header ns filter
 // maps to params). "Product hides system namespaces" is only set by extensions, so is covered by unit tests
@@ -65,24 +67,65 @@ const PREF_ON_CASES: FilterCase[] = [
   {
     name:           'All Namespaces',
     selection:      () => [],
-    shown:          ALL_KINDS,
+    shown:          MAIN_KINDS,
     serverParams:   [],
     fallbackFilter: null,
   },
   {
     name:           'Only System Namespaces',
     selection:      () => ['all://system'],
-    shown:          ['system', 'localPrefix', 'obscureC', 'obscureU', 'projectBacking'],
+    shown:          ['system', 'localPrefix', 'obscureC', 'obscureU'],
     serverParams:   ['systemnamespaces=only'],
     fallbackFilter: 'IN',
   },
 ];
 
+// A newer project's own namespace in the local cluster is named `local-p-<project id>`, and is obscure. Older projects' are `p-<project
+// id>`. Steve doesn't treat `local-p-` as obscure yet (https://github.com/rancher/rancher/issues/52858#issuecomment-7915179660), so
+// with dynamic namespaces hidden these fail against the backend's steve until it does
+const BACKING_CASES: Record<'hidden' | 'shown', FilterCase[]> = {
+  hidden: [
+    {
+      name:           'All Namespaces',
+      selection:      () => [],
+      shown:          [],
+      serverParams:   ['obscurenamespaces=exclude'],
+      fallbackFilter: 'NOTIN',
+    },
+    {
+      name:           'Only System Namespaces',
+      selection:      () => ['all://system'],
+      shown:          [],
+      serverParams:   ['systemnamespaces=only', 'obscurenamespaces=exclude'],
+      fallbackFilter: 'IN',
+    },
+  ],
+  shown: [
+    {
+      name:           'All Namespaces',
+      selection:      () => [],
+      shown:          ['projectBacking'],
+      serverParams:   [],
+      fallbackFilter: null,
+    },
+    {
+      name:           'Only System Namespaces',
+      selection:      () => ['all://system'],
+      shown:          ['projectBacking'],
+      serverParams:   ['systemnamespaces=only'],
+      fallbackFilter: 'IN',
+    },
+  ],
+};
+
 describe('Namespace filter: list rows', { tags: ['@explorer2', '@adminUser'] }, () => {
   let projectId: string;
   let root: string;
   const ns = {} as Record<NamespaceKind, string>;
-  const configMapName = (kind: NamespaceKind) => `${ root }-cm-${ kind.toLowerCase() }`;
+  // The project's own namespace's configmap has another prefix, so the main tests' search doesn't find it
+  const mainSearch = () => `${ root }-cm-`;
+  const backingSearch = () => `${ root }-backing-cm`;
+  const configMapName = (kind: NamespaceKind) => (kind === 'projectBacking' ? backingSearch() : `${ mainSearch() }${ kind.toLowerCase() }`);
 
   before('set up', () => {
     cy.login();
@@ -127,7 +170,8 @@ describe('Namespace filter: list rows', { tags: ['@explorer2', '@adminUser'] }, 
       ALL_KINDS.forEach((kind) => cy.createConfigMap(ns[kind], configMapName(kind)));
 
       // The list reads from steve's cache, so wait until every configmap is in it
-      cy.waitForRancherResources('v1', `configmaps?filter=metadata.name~${ root }-cm-`, ALL_KINDS.length);
+      cy.waitForRancherResources('v1', `configmaps?filter=metadata.name~${ mainSearch() }`, MAIN_KINDS.length);
+      cy.waitForRancherResources('v1', `configmaps?filter=metadata.name~${ backingSearch() }`, 1);
     });
   });
 
@@ -136,10 +180,10 @@ describe('Namespace filter: list rows', { tags: ['@explorer2', '@adminUser'] }, 
   });
 
   /**
-   * Load the configmap list with the header filter and pref set, search for this run's configmaps and check the rows and the
-   * request. `olderSteve` answers the support check the way a steve without the params does (it ignores an invalid value)
+   * Load the configmap list with the header filter and pref set, search for this run's configmaps of `kinds` and check the rows and
+   * the request. `olderSteve` answers the support check the way a steve without the params does (it ignores an invalid value)
    */
-  const checkCases = (cases: FilterCase[], showDynamicNamespaces: boolean, olderSteve: boolean) => {
+  const checkCases = (cases: FilterCase[], showDynamicNamespaces: boolean, olderSteve: boolean, kinds = MAIN_KINDS, search = mainSearch()) => {
     cases.forEach((filterCase) => {
       cy.setUserPreference({
         'ns-by-cluster':  JSON.stringify({ [localCluster]: filterCase.selection({ projectId, ns }) }),
@@ -158,8 +202,6 @@ describe('Namespace filter: list rows', { tags: ['@explorer2', '@adminUser'] }, 
 
       cy.wait('@supportCheck').then(({ response }) => {
         const serverSide = response?.statusCode === 400;
-
-        const search = `${ root }-cm-`;
 
         cy.intercept('GET', '/v1/configmaps?*').as('cmList');
         configMapListPage.list().resourceTable().sortableTable().filter(search);
@@ -186,8 +228,11 @@ describe('Namespace filter: list rows', { tags: ['@explorer2', '@adminUser'] }, 
       // A new page object per lookup: one that's been queried keeps its last subject
       const table = () => configMapListPage.list().resourceTable().sortableTable();
 
-      table().checkRowCount(false, filterCase.shown.length);
-      ALL_KINDS.forEach((kind) => {
+      // An empty list shows a "no rows" row, so there's no count to check
+      if (filterCase.shown.length) {
+        table().checkRowCount(false, filterCase.shown.length);
+      }
+      kinds.forEach((kind) => {
         table().rowElementWithName(configMapName(kind)).should(filterCase.shown.includes(kind) ? 'exist' : 'not.exist');
       });
     });
@@ -207,6 +252,22 @@ describe('Namespace filter: list rows', { tags: ['@explorer2', '@adminUser'] }, 
 
   it('shows the same namespaces on a steve without the namespace params, dynamic namespaces shown', () => {
     checkCases(PREF_ON_CASES, true, true);
+  });
+
+  it('hides a newer project\'s own namespace, dynamic namespaces hidden', () => {
+    checkCases(BACKING_CASES.hidden, false, false, ['projectBacking'], backingSearch());
+  });
+
+  it('shows a newer project\'s own namespace, dynamic namespaces shown', () => {
+    checkCases(BACKING_CASES.shown, true, false, ['projectBacking'], backingSearch());
+  });
+
+  it('hides a newer project\'s own namespace on a steve without the namespace params, dynamic namespaces hidden', () => {
+    checkCases(BACKING_CASES.hidden, false, true, ['projectBacking'], backingSearch());
+  });
+
+  it('shows a newer project\'s own namespace on a steve without the namespace params, dynamic namespaces shown', () => {
+    checkCases(BACKING_CASES.shown, true, true, ['projectBacking'], backingSearch());
   });
 
   after('clean up', () => {
