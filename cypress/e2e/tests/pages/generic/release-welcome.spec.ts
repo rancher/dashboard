@@ -46,7 +46,7 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
   });
 
   beforeEach(() => {
-    // The modal is marked as read for every other spec, see cypress/support/e2e.ts
+    // The modal is marked as read on login for every other spec, see cy.login in cypress/support/commands/rancher-api-commands.ts
     Cypress.expose('showReleaseWelcome', true);
     cy.login();
 

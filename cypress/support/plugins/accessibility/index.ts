@@ -1,10 +1,12 @@
 /* eslint-disable no-console */
+/* global CypressCommandLine */
 import * as fs from 'fs';
 import * as path from 'path';
 import * as sha from 'sha.js';
+import type { Result } from 'axe-core';
 import { createHtmlReport } from 'axe-html-reporter';
 
-const calcHash = function(str) {
+const calcHash = function(str: string) {
   return sha.default('sha256').update(str).digest('hex');
 };
 
@@ -38,45 +40,41 @@ function createPath(testPath: string[]) {
 export type TestViolation = {
   name: string;
   children: TestViolation[];
-  violations: any[];
-  incomplete: any[];
+  violations: Result[];
+  incomplete: Result[];
   leaf: boolean;
   screenshot?: string;
 };
 
 export type Options = {
-  violations: any[];
+  violations: Result[];
   titlePath: string[];
 };
 
 export type IncompleteOptions = {
-  incomplete: any[];
+  incomplete: Result[];
   titlePath: string[];
 };
+
+type Bucket = 'violations' | 'incomplete' | 'passes' | 'inapplicable';
 
 export type RuleSummaryEntry = {
   id: string;
   help: string;
   tags: string[];
-  // Node counts per axe result bucket, summed over every check in the run
-  violations: number;
-  incomplete: number;
-  passes: number;
-  inapplicable: number;
   // How many of the run's checks evaluated this rule at all
   checks: number;
-};
+} & Record<Bucket, number>; // Node counts per axe result bucket, summed over every check in the run
 
 export type ResultOptions = {
   titlePath: string[];
   availableRules: string[];
-  violations: any[];
-  incomplete: any[];
-  passes: any[];
-  inapplicable: any[];
-};
+} & Record<Bucket, Result[]>;
 
-const BUCKETS: (keyof RuleSummaryEntry)[] = ['violations', 'incomplete', 'passes', 'inapplicable'];
+const BUCKETS: Bucket[] = ['violations', 'incomplete', 'passes', 'inapplicable'];
+
+// One row of the per-test table printed to the terminal by the `table` task
+export type A11yTableRow = Pick<Result, 'id' | 'impact' | 'description'> & { nodes: number };
 
 /**
  * Rendering every `passes` node produces an HTML file no browser will open - a full suite run passes
@@ -90,7 +88,7 @@ const MAX_REPORT_NODES = Number(process.env.TEST_A11Y_MAX_REPORT_NODES) || 5000;
  * undefined, null or as something other than an array must not take the rest of the reporting down
  * with it - `after:run` is the only chance we get to write anything at all.
  */
-function toArray(value: any): any[] {
+function toArray<T>(value: T[] | null | undefined): T[] {
   return Array.isArray(value) ? value : [];
 }
 
@@ -109,14 +107,14 @@ const chain: TestViolation[] = [{
   leaf:       false,
 }];
 
-const allViolations = [] as any[];
-const allIncomplete = [] as any[];
-const allPasses = [] as any[];
-const allInapplicable = [] as any[];
-const screenshots = [] as Screenshot[];
+const allViolations: Result[] = [];
+const allIncomplete: Result[] = [];
+const allPasses: Result[] = [];
+const allInapplicable: Result[] = [];
+const screenshots: Screenshot[] = [];
 const ruleSummary: {[id: string]: RuleSummaryEntry} = {};
 const availableRules = new Set<string>();
-let folder;
+let folder = '';
 
 // Tidy up the chain
 function tidy(item: TestViolation) {
@@ -132,23 +130,23 @@ function tidy(item: TestViolation) {
   }
 }
 
-export function a11yScreenshot(options: any) {
+export function a11yScreenshot(options: { titlePath: string[]; props: { path: string } }) {
   const { titlePath, props } = options;
   const found = createPath(titlePath);
 
   found.screenshot = props.path;
 }
 
-function deDuplicate(violations: any[]) {
-  const result: any[] = [];
-  const seen: {[key: string]: any} = {};
+function deDuplicate(violations: Result[]) {
+  const result: Result[] = [];
+  const seen: {[key: string]: Result} = {};
 
   toArray(violations).forEach((item) => {
     if (!item || !item.id) {
       return;
     }
 
-    const copy = JSON.parse(JSON.stringify(item));
+    const copy: Partial<Result> = JSON.parse(JSON.stringify(item));
 
     delete copy.nodes;
 
@@ -242,7 +240,7 @@ function badge(count: number, variant: string) {
  * Spread the budget evenly across rules rather than first-come-first-served, so every rule still gets
  * a card instead of the tail rendering empty.
  */
-function capNodes(results: any[]) {
+function capNodes(results: Result[]) {
   const total = results.reduce((sum, rule) => sum + toArray(rule.nodes).length, 0);
 
   if (total <= MAX_REPORT_NODES || results.length === 0) {
@@ -283,7 +281,7 @@ function capNodes(results: any[]) {
  * `violations` slot to get the identical presentation, then correct the wording the template
  * hard-codes.
  */
-function createBucketReport(bucket: string, results: any[]) {
+function createBucketReport(bucket: string, results: Result[]) {
   const report = REPORTS[bucket];
   const deduped = deDuplicate(results);
   const { capped, total, shown } = capNodes(deduped);
@@ -332,7 +330,7 @@ function summariseRules() {
   return { rules, neverRun };
 }
 
-function registerHooks(on, config) {
+function registerHooks(on: Cypress.PluginEvents, config: Cypress.PluginConfigOptions) {
   // Get the folder to write the reports into
   folder = config.expose.a11yFolder;
 
@@ -393,7 +391,7 @@ function registerHooks(on, config) {
             };
           }
 
-          (ruleSummary[rule.id][bucket] as number) += toArray(rule.nodes).length;
+          ruleSummary[rule.id][bucket] += toArray(rule.nodes).length;
           ruleSummary[rule.id].checks++;
         });
       });
@@ -406,12 +404,12 @@ function registerHooks(on, config) {
   });
 
   on('task', {
-    log(message) {
+    log(message: string) {
       console.log(message);
 
       return null;
     },
-    table(message) {
+    table(message: A11yTableRow[]) {
       console.table(message);
 
       return null;
@@ -419,8 +417,8 @@ function registerHooks(on, config) {
   });
 
   on('before:spec', (spec) => {
-    const newSpec = {
-      name:       spec.baseName,
+    const newSpec: TestViolation = {
+      name:       spec.baseName ?? spec.name,
       children:   [],
       violations: [],
       incomplete: [],
@@ -453,13 +451,16 @@ function registerHooks(on, config) {
 
     tidy(root);
 
-    const stats = { ...results };
+    // Keep only the run totals: drop the per-spec runs, the resolved config and machine details
+    const stats: Partial<CypressCommandLine.CypressRunResult> | CypressCommandLine.CypressFailedRunResult = { ...results };
 
-    delete stats.runs;
-    delete stats.config;
-    delete stats.runUrl;
-    delete stats.osName;
-    delete stats.osVersion;
+    if (!('status' in stats)) {
+      delete stats.runs;
+      delete stats.config;
+      delete stats.runUrl;
+      delete stats.osName;
+      delete stats.osVersion;
+    }
 
     const { rules, neverRun } = summariseRules();
 
@@ -510,7 +511,7 @@ function registerHooks(on, config) {
     // One report per remaining bucket. Each is written independently: a bucket that arrives empty,
     // missing or malformed must not cost us the other reports, and none of it is worth failing the
     // run over - by this point the tests have already passed and the JSON is on disk.
-    const buckets: {[bucket: string]: any[]} = {
+    const buckets: {[bucket: string]: Result[]} = {
       incomplete:   allIncomplete,
       passes:       allPasses,
       inapplicable: allInapplicable,
@@ -531,8 +532,6 @@ function registerHooks(on, config) {
         console.error(`Failed to write ${ file }: ${ e }`);
       }
     });
-
-    return null;
   });
 
   return config;

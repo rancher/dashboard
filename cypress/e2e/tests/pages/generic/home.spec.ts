@@ -41,13 +41,23 @@ function assertHomeNotificationCount(nc: NotificationsCenterPo) {
   });
 }
 
+// Set read-whatsnew to the running minor (e.g. "2.16") rather than empty so the release-notes
+// notification (exact version check) still appears while the release welcome modal (minor check) stays hidden.
+function resetReleaseNotesUnread() {
+  cy.getRancherVersion().then(({ Version }) => {
+    const minor = Version?.match(/^"?v?(\d+\.\d+)/)?.[1];
+
+    cy.setUserPreference({ 'read-whatsnew': minor ? `"${ minor }"` : '' });
+  });
+}
+
 describe('Home Page', { testIsolation: false }, () => {
   before(() => {
     cy.login();
   });
 
   qase(9690, it('has notification for release notes', { tags: ['@generic', '@adminUser', '@standardUser'] }, () => {
-    cy.setUserPreference({ 'read-whatsnew': '' });
+    resetReleaseNotesUnread();
 
     goToHomePageAndSettle();
 
@@ -101,9 +111,15 @@ describe('Home Page', { testIsolation: false }, () => {
     item.primaryActionButton().should('exist');
 
     item.checkRead();
+    cy.intercept('PUT', 'v1/userpreferences/*').as('markReleaseNotesUnread');
     item.toggleRead();
     item.checkUnread();
     nc.checkHasUnread();
+
+    // Marking the notification unread clears read-whatsnew, which would open the release welcome modal
+    // on the next page load of the following tests (they share this session)
+    cy.wait('@markReleaseNotesUnread');
+    resetReleaseNotesUnread();
   }));
 
   qase(7009, it('Can toggle banner graphic', { tags: ['@generic', '@adminUser', '@standardUser'] }, () => {
@@ -152,7 +168,7 @@ describe('Home Page', { testIsolation: false }, () => {
   }));
 
   qase(2059, it('Can navigate to release notes page for latest Rancher version', { tags: ['@generic', '@adminUser', '@standardUser'] }, () => {
-    cy.setUserPreference({ 'read-whatsnew': '' });
+    resetReleaseNotesUnread();
     HomePagePo.navTo();
     homePage.waitForPage();
 

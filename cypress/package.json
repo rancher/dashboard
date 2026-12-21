@@ -1,6 +1,6 @@
 {
   "name": "@rancher/cypress",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Cypress E2E test, utilities, page objects, and blueprints for Rancher Dashboard",
   "bin": {
     "rancher-cypress": "./bin/cli.js"

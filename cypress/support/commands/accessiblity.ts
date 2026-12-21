@@ -1,8 +1,12 @@
+import type {
+  AxeResults as AxeCoreResults, ElementContext, ImpactValue, NodeResult, Result
+} from 'axe-core';
+import type { A11yTableRow } from '@/cypress/support/plugins/accessibility';
 import { LONG_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
 
 // Custom violation callback function that prints a list of violations
 // Used when logging to the Cypress log
-const severityIndicators = {
+const severityIndicators: Record<NonNullable<ImpactValue>, string> = {
   minor:    '⚪',
   moderate: '🟡',
   serious:  '🟠',
@@ -15,15 +19,23 @@ const screenshotIndexes: {[key: string]: number} = {};
 
 const MARKER_DIV_ID = 'a11y_violation_marker_cypress';
 
-type AxeResults = {
-  violations: any[];
-  incomplete: any[];
-  passes: any[];
-  inapplicable: any[];
+type AxeResults = Pick<AxeCoreResults, 'violations' | 'incomplete' | 'passes' | 'inapplicable'> & {
   // Every rule axe knows about, whether or not it produced a result. Lets us tell "the rule ran and
   // found nothing" apart from "the rule never ran".
   availableRules: string[];
 };
+
+// Path of the screenshot taken for the node, added for the a11y report
+type ViolationNode = NodeResult & { screenshot?: string };
+
+const summarize = ({
+  id, impact, description, nodes
+}: Result): A11yTableRow => ({
+  id,
+  impact,
+  description,
+  nodes: nodes.length
+});
 
 /**
  * Run axe directly instead of going through `cy.checkA11y`.
@@ -44,8 +56,8 @@ type AxeResults = {
  * (spinners), paused animations and scroll-driven animations (the nav's scroll shadows) would
  * never finish.
  */
-function runAxe(context?: any): Cypress.Chainable<AxeResults> {
-  return cy.window({ log: false }).then(LONG_TIMEOUT_OPT, (win: any) => {
+function runAxe(context?: ElementContext): Cypress.Chainable<AxeResults> {
+  return cy.window({ log: false }).then(LONG_TIMEOUT_OPT, (win) => {
     const finishing = win.document.getAnimations()
       .filter((animation: Animation) => animation.playState === 'running' &&
         animation.timeline === win.document.timeline &&
@@ -53,16 +65,16 @@ function runAxe(context?: any): Cypress.Chainable<AxeResults> {
       .map((animation: Animation) => animation.finished.catch(() => undefined));
 
     return Promise.all(finishing)
-      .then(() => win.axe.run(context || win.document, {}) as Promise<AxeResults>)
-      .then((results) => ({
+      .then(() => win.axe.run(context || win.document, {}))
+      .then((results): AxeResults => ({
         ...results,
-        availableRules: win.axe.getRules().map((rule: any) => rule.ruleId),
+        availableRules: win.axe.getRules().map((rule) => rule.ruleId),
       }));
   });
 }
 
 // Log violations to the terminal
-function terminalLog(violations) {
+function terminalLog(violations: Result[]) {
   const suiteTitle = Cypress.currentTest.titlePath.slice(0, -1).join(' > ');
   const testTitle = Cypress.currentTest.titlePath.slice(-1)[0];
 
@@ -71,18 +83,7 @@ function terminalLog(violations) {
   cy.task('log', `❌ ${ violations.length } accessibility violation(s) detected\n`);
 
   // pluck specific keys to keep the table readable
-  const violationData = violations.map(
-    ({
-      id, impact, description, nodes
-    }) => ({
-      id,
-      impact,
-      description,
-      nodes: nodes.length
-    })
-  );
-
-  cy.task('table', violationData);
+  cy.task('table', violations.map(summarize));
 }
 
 /**
@@ -93,7 +94,7 @@ function terminalLog(violations) {
  * 4. Save screenshot of the violations
  */
 function getAccessibilityViolationsCallback(description?: string) {
-  return function printAccessibilityViolations(violations) {
+  return function printAccessibilityViolations(violations: Result[]) {
     terminalLog(violations); // Log to the console
 
     const title = Cypress.currentTest.titlePath.join(', ');
@@ -108,13 +109,13 @@ function getAccessibilityViolationsCallback(description?: string) {
       const nodes = Cypress.$(violation.nodes.map((item) => item.target).join(','));
 
       Cypress.log({
-        name:         `${ severityIndicators[violation.impact] } A11y`,
+        name:         `${ violation.impact ? severityIndicators[violation.impact] : '' } A11y`,
         consoleProps: () => violation,
         $el:          nodes,
         message:      `[${ violation.help }][${ violation.helpUrl }]`
       });
 
-      violation.nodes.forEach((node) => {
+      violation.nodes.forEach((node: ViolationNode) => {
         const { target } = node;
 
         Cypress.log({
@@ -207,7 +208,7 @@ function getAccessibilityViolationsCallback(description?: string) {
  * are a triage queue rather than failures, so screenshotting every node would balloon both the run
  * time and the artifact size for little benefit.
  */
-function reportIncomplete(incomplete: any[], description?: string) {
+function reportIncomplete(incomplete: Result[], description?: string) {
   const suiteTitle = Cypress.currentTest.titlePath.slice(0, -1).join(' > ');
   const testTitle = Cypress.currentTest.titlePath.slice(-1)[0];
 
@@ -215,20 +216,13 @@ function reportIncomplete(incomplete: any[], description?: string) {
   cy.task('log', `📌 Test Case: ${ testTitle }`);
   cy.task('log', `🔍 ${ incomplete.length } accessibility check(s) need manual review\n`);
 
-  cy.task('table', incomplete.map(({
-    id, impact, description: ruleDescription, nodes
-  }) => ({
-    id,
-    impact,
-    description: ruleDescription,
-    nodes:       nodes.length
-  })));
+  cy.task('table', incomplete.map(summarize));
 
   incomplete.forEach((item) => {
     Cypress.log({
       name:         '🔍 A11y review',
       consoleProps: () => item,
-      $el:          Cypress.$(item.nodes.map((node: any) => node.target).join(',')),
+      $el:          Cypress.$(item.nodes.map((node) => node.target).join(',')),
       message:      `[${ item.help }][${ item.helpUrl }]`
     });
   });
@@ -278,10 +272,10 @@ Cypress.Commands.add('checkPageAccessibility', (description?: string) => {
 /**
  * Checks accessibility of a specific element
  */
-Cypress.Commands.add('checkElementAccessibility', (subject: any, description?: string) => {
-  cy.get(subject).then(($el) => {
-    cy.log(`✅ Found ${ $el.length } elements matching`);
-  });
+Cypress.Commands.add('checkElementAccessibility', (subject: Element | Cypress.JQueryWithSelector, description?: string) => {
+  const $el = Cypress.$(subject);
 
-  runAxe(subject).then((results) => reportResults(results, description));
+  cy.log(`✅ Found ${ $el.length } elements matching`);
+
+  runAxe($el.toArray()).then((results) => reportResults(results, description));
 });
