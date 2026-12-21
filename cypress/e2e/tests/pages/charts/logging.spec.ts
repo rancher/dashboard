@@ -77,8 +77,6 @@ describe('Logging Chart', { testIsolation: false, tags: ['@charts', '@adminUser'
     cy.setUserPreference({ 'show-pre-release': true }, true); // Show pre-release versions so charts with only -rc versions appear on Charts page
     cy.setUserPreference({ 'all-namespaces': true }, true);
 
-    HomePagePo.goTo();
-
     cy.createE2EResourceName('logging-flow').then((name) => {
       flowName = name;
     });
@@ -86,6 +84,10 @@ describe('Logging Chart', { testIsolation: false, tags: ['@charts', '@adminUser'
     cy.createE2EResourceName('logging-output').then((name) => {
       outputName = name;
     });
+  });
+
+  beforeEach(() => {
+    HomePagePo.goTo();
   });
 
   describe('Install', () => {

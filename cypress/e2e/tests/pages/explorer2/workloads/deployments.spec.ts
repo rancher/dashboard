@@ -226,6 +226,14 @@ describe('Deployments', { testIsolation: false, tags: ['@explorer2', '@adminUser
     }));
 
     qase(9133, it('should be able to add and remove container volume mounts', () => {
+      const waitForSavedDeployment = () => cy.wait('@editDeployment').then((interception) => {
+        if (interception.response?.statusCode === 409) {
+          return cy.wait('@editDeployment');
+        }
+
+        return cy.wrap(interception);
+      });
+
       cy.intercept('PUT', `/v1/apps.deployments/${ namespace }/${ volumeDeploymentId }`).as('editDeployment');
 
       deploymentsListPage.goTo();
@@ -239,7 +247,7 @@ describe('Deployments', { testIsolation: false, tags: ['@explorer2', '@adminUser
 
       deploymentEditConfigPage.resourceDetail().cruResource().saveOrCreate().click();
 
-      cy.wait('@editDeployment').then(({ request, response }) => {
+      waitForSavedDeployment().then(({ request, response }) => {
         expect(request.body.spec.template.spec.containers[0].volumeMounts).to.deep.eq([{ mountPath: 'test-123', name: 'test-vol1' }]);
         expect(response.body.spec.template.spec.containers[0].volumeMounts).to.deep.eq([{ mountPath: 'test-123', name: 'test-vol1' }]);
       });
@@ -253,7 +261,7 @@ describe('Deployments', { testIsolation: false, tags: ['@explorer2', '@adminUser
       deploymentEditConfigPage.containerStorage().removeVolume(0);
       deploymentEditConfigPage.resourceDetail().cruResource().saveOrCreate().click();
 
-      cy.wait('@editDeployment').then(({ request, response }) => {
+      waitForSavedDeployment().then(({ request, response }) => {
         expect(request.body.spec.template.spec.containers[0].volumeMounts).to.deep.eq([]);
         expect(response.body.spec.template.spec.containers[0].volumeMounts).to.eq(undefined);
       });
