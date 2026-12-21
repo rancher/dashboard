@@ -3,7 +3,7 @@
  * Check if an element is visible to the user on the screen.
  */
 Cypress.Commands.add('isVisible', { prevSubject: true }, (subject) => {
-  const bottom = Cypress.$(cy.state('window')).height();
+  const bottom = Cypress.$(cy.state('window')).height() as number;
   const rect = subject[0].getBoundingClientRect();
 
   expect(rect.top).not.to.be.greaterThan(bottom);
@@ -24,8 +24,8 @@ Cypress.Commands.add('isEnabled', { prevSubject: true }, (subject) => {
   cy.wrap(subject).should('be.enabled');
 });
 
-function setupWebSocketLocal(CATTLE_TEST_URL: string, NAMESPACE: string, POD_NAME: string, CONTAINER_NAME: string, commandSend: string, BEARER_TOKEN: string, folderName: string) {
-  return cy.task('setupWebSocket', {
+Cypress.Commands.add('setupWebSocket', (CATTLE_TEST_URL: string, NAMESPACE: string, POD_NAME: string, CONTAINER_NAME: string, commandSend: string, BEARER_TOKEN: string) => {
+  return cy.task<string[]>('setupWebSocket', {
     CATTLE_TEST_URL,
     NAMESPACE,
     POD_NAME,
@@ -33,6 +33,4 @@ function setupWebSocketLocal(CATTLE_TEST_URL: string, NAMESPACE: string, POD_NAM
     commandSend,
     BEARER_TOKEN,
   });
-}
-
-Cypress.Commands.add('setupWebSocket', setupWebSocketLocal);
+});

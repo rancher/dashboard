@@ -111,9 +111,15 @@ describe('Home Page', { testIsolation: false }, () => {
     item.primaryActionButton().should('exist');
 
     item.checkRead();
+    cy.intercept('PUT', 'v1/userpreferences/*').as('markReleaseNotesUnread');
     item.toggleRead();
     item.checkUnread();
     nc.checkHasUnread();
+
+    // Marking the notification unread clears read-whatsnew, which would open the release welcome modal
+    // on the next page load of the following tests (they share this session)
+    cy.wait('@markReleaseNotesUnread');
+    resetReleaseNotesUnread();
   }));
 
   qase(7009, it('Can toggle banner graphic', { tags: ['@generic', '@adminUser', '@standardUser'] }, () => {

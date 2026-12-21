@@ -102,7 +102,7 @@ declare global {
     }
 
     interface Chainable {
-      setupWebSocket: any;
+      setupWebSocket(url: string, namespace: string, podName: string, containerName: string, command: string, bearerToken: string): Chainable<string[]>;
       hideElementBySelector(...selectors: string[]): Chainable<void>;
       state(state: any): any;
 
@@ -275,7 +275,7 @@ declare global {
       /**
        * Run an accessibility check on the specified element
        */
-      checkElementAccessibility(selector: any, description?: string): void;
+      checkElementAccessibility(selector: Element | Cypress.JQueryWithSelector, description?: string): void;
 
       /**
        * Custom command to delete Cypress.config('downloadsFolder') folder
