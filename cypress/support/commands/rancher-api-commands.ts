@@ -11,6 +11,37 @@ import { base64Encode } from '@/cypress/support/utils/shell';
 let token: any;
 let rancherVersion: Cypress.RancherVersion | undefined;
 
+const minorOf = (version?: string): number[] | undefined => version?.match(/^"?v?(\d+)\.(\d+)/)?.slice(1, 3).map(Number);
+
+/**
+ * The welcome modal opens after login on a new minor version and would cover the page under test.
+ * Persist `read-whatsnew` to the running minor once per user session via the API (rather than
+ * intercepting GET /v1/userpreferences* with req.continue, which fails under Cypress 16 CDP Fetch
+ * whenever a navigation cancels an in-flight request), unless a spec opts in with
+ * `Cypress.expose('showReleaseWelcome', true)`.
+ */
+const markReleaseWelcomeRead = () => {
+  if (Cypress.expose('showReleaseWelcome')) {
+    return;
+  }
+
+  cy.getRancherVersion().then(({ Version }) => {
+    const running = minorOf(Version);
+
+    if (!running) {
+      return;
+    }
+
+    cy.getRancherResource('v1', 'userpreferences').then((resp: Cypress.Response<any>) => {
+      const read = minorOf(resp.body?.data?.[0]?.data?.['read-whatsnew']);
+
+      if (!read || read[0] < running[0] || (read[0] === running[0] && read[1] < running[1])) {
+        cy.setUserPreference({ 'read-whatsnew': `"${ running[0] }.${ running[1] }"` });
+      }
+    });
+  });
+};
+
 /**
  * Login local authentication, including first login and bootstrap if not cached
  */
@@ -77,18 +108,23 @@ Cypress.Commands.add('login', (
     loginPage.submitButton().expectToBeEnabled();
     loginPage.submit();
 
-    cy.wait(`@${ loginReqAlias }`).its('request.body')
-      .should(
-        'deep.equal',
-        {
-          username,
-          password,
-          configName:   'local',
-          description:  'UI session',
-          type:         'localProvider',
-          responseType: 'cookie'
-        }
-      );
+    cy.wait(`@${ loginReqAlias }`).then((interception) => {
+      expect(interception.request.body).to.deep.equal({
+        username,
+        password,
+        configName:   'local',
+        description:  'UI session',
+        type:         'localProvider',
+        responseType: 'cookie'
+      });
+
+      if (interception.response?.statusCode && interception.response.statusCode < 400) {
+        cy.getCookie('CSRF').then((c) => {
+          token = c;
+          markReleaseWelcomeRead();
+        });
+      }
+    });
   };
 
   if (cacheSession) {
