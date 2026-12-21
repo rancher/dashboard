@@ -16,7 +16,7 @@ const viewInInternalApi: TableRowAction = {
 };
 
 /**
- * Every resource's action menu entry: View in Internal API, the API page showing the resource
+ * Every resource's action menu entry: View in API, the API page showing the resource
  *
  * @param extension the extension to add it to
  */

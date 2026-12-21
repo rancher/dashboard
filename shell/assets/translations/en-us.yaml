@@ -6333,6 +6333,7 @@ prefs:
   advFeatures:
     title: Advanced Features
     viewInApi: Enable "View in API"
+    viewInApiDescription: This is helpful for Rancher and Extension developers to understand and debug internal Rancher APIs
     allNamespaces: Show dynamic Namespaces managed by Rancher (not intended for editing or deletion)
     themeShortcut: Enable Dark/Light Theme keyboard shortcut toggle (shift+T)
     pluginDeveloper: Enable Extension developer features

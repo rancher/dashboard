@@ -2,7 +2,7 @@ import { ActionLocation, HeaderMenuAction, IExtension } from '@shell/core/types'
 import { canViewInApi } from './utils/view-in-api';
 import { GLOBAL_PATH } from './routing';
 
-const viewInternalApi: HeaderMenuAction = {
+const viewApi: HeaderMenuAction = {
   labelKey: 'internalApiUi.headerMenu.global',
   icon:     'icon-code',
   weight:   -10,
@@ -13,10 +13,10 @@ const viewInternalApi: HeaderMenuAction = {
 };
 
 /**
- * The header three dot menu's entry: View Internal API, the API page with no context, on every page
+ * The header three dot menu's entry: View API, the API page with no context, on every page
  *
  * @param extension the extension to add it to
  */
 export function addHeaderMenu(extension: IExtension): void {
-  extension.addAction(ActionLocation.HEADER_MENU, {}, viewInternalApi);
+  extension.addAction(ActionLocation.HEADER_MENU, {}, viewApi);
 }
