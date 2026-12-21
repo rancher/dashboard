@@ -1,5 +1,5 @@
 import Namespace from '@shell/models/namespace';
-import { RESOURCE_QUOTA, SYSTEM_NAMESPACE, SYSTEM_PROJECT } from '@shell/config/labels-annotations';
+import { PROJECT, RESOURCE_QUOTA, SYSTEM_NAMESPACE, SYSTEM_PROJECT } from '@shell/config/labels-annotations';
 import SYSTEM_NAMESPACES from '@shell/config/system-namespaces';
 import { LOCAL_CLUSTER } from '@shell/config/types';
 import { NAME as MANAGER } from '@shell/config/product/manager';
@@ -132,6 +132,60 @@ describe('class Namespace', () => {
       const namespace = new Namespace({ metadata: { name: 'p-abc', labels: { [SYSTEM_PROJECT]: 'true' } } });
 
       expect(namespace.isObscure).toBe(true);
+    });
+  });
+
+  // The example namespaces in https://github.com/rancher/rancher/issues/52858#issuecomment-7161814942, which steve's classification
+  // is checked against. Rows that differ from the comment's table say why
+  describe('classification of the rancher/rancher#52858 example namespaces', () => {
+    const SYSTEM_PROJECT_ID = 'local:p-system';
+    const USER_PROJECT_ID = 'local:p-user';
+    const projects: Record<string, { isSystem: boolean }> = {
+      [SYSTEM_PROJECT_ID]: { isSystem: true },
+      [USER_PROJECT_ID]:   { isSystem: false },
+    };
+    const systemAnnotation = (value: string) => ({ [SYSTEM_NAMESPACE]: value });
+    const inProject = (projectId: string) => ({ [PROJECT]: projectId });
+
+    it.each([
+      ['kube-system', true, false, {}, {}],
+      ['kube-system-backup', false, false, {}, {}],
+      ['cattle-fleet-system', true, false, {}, {}],
+      ['cattle-test', false, false, {}, {}],
+      ['test-system', false, false, {}, {}],
+      ['test-sys-anno', true, false, systemAnnotation('true'), {}],
+      ['test-sys-anno-false', false, false, systemAnnotation('false'), {}],
+      ['test-sys-anno-caps', false, false, systemAnnotation('True'), {}],
+      ['test-sys-project', true, false, inProject(SYSTEM_PROJECT_ID), {}],
+      ['test-user-project', false, false, inProject(USER_PROJECT_ID), {}],
+      ['test-missing-project', false, false, inProject('local:p-doesnotexist'), {}],
+      ['c-test1', false, false, {}, {}],
+      ['c-test2', true, true, systemAnnotation('true'), {}],
+      ['p-test1', true, true, inProject(SYSTEM_PROJECT_ID), {}],
+      ['p-test2', false, false, inProject(USER_PROJECT_ID), {}],
+      ['user-test1', true, true, systemAnnotation('true'), {}],
+      // The comment's table has this as not obscure: `u-` wasn't an obscure prefix (rancher/dashboard#18695)
+      ['u-test1', true, true, systemAnnotation('true'), {}],
+      ['u-test2', false, false, {}, {}],
+      ['local-path-storage', false, false, {}, {}],
+      // The comment's table has this as obscure: only a namespace named exactly `local` is obscure now
+      ['localtest', true, false, inProject(SYSTEM_PROJECT_ID), {}],
+      ['test-c-ns', true, false, systemAnnotation('true'), {}],
+      // Not in the comment's table
+      ['local', true, true, systemAnnotation('true'), {}],
+      ['m-test1', true, true, systemAnnotation('true'), {}],
+      ['test-label-true', true, false, {}, { [SYSTEM_PROJECT]: 'true' }],
+      ['test-label-false', false, false, inProject(SYSTEM_PROJECT_ID), { [SYSTEM_PROJECT]: 'false' }],
+    ])('given %p, should be system %p and obscure %p', (name, isSystem, isObscure, annotations: Record<string, string>, labels) => {
+      const namespace = new Namespace({
+        metadata: {
+          name, annotations, labels
+        }
+      });
+
+      jest.spyOn(namespace, 'project', 'get').mockReturnValue(projects[annotations[PROJECT]]);
+
+      expect({ isSystem: namespace.isSystem, isObscure: namespace.isObscure }).toStrictEqual({ isSystem, isObscure });
     });
   });
 
