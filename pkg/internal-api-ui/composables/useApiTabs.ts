@@ -118,6 +118,14 @@ export function useApiTabs() {
     state.value = fresh();
   }
 
+  // The tabs in a new order, by id. Any the order leaves out keep their place at the end
+  function reorder(order: string[]) {
+    const byId = Object.fromEntries(state.value.tabs.map((tab) => [tab.id, tab]));
+    const ordered = order.map((id) => byId[id]).filter(Boolean);
+
+    state.value.tabs = [...ordered, ...state.value.tabs.filter((tab) => !order.includes(tab.id))];
+  }
+
   // The active tab goes somewhere new: anything it had gone forward to is dropped, the oldest past HISTORY_LIMIT too
   function navigate(url: string) {
     const tab = active.value;
@@ -162,6 +170,6 @@ export function useApiTabs() {
   const titleOf = (tab: ApiTab) => tab.titles?.[urlOf(tab)];
 
   return {
-    tabs, active, urlOf, titleOf, add, select, close, closeAll, navigate, replace, canGoBack, canGoForward, back, forward, setTitle
+    tabs, active, urlOf, titleOf, add, select, close, closeAll, reorder, navigate, replace, canGoBack, canGoForward, back, forward, setTitle
   };
 }

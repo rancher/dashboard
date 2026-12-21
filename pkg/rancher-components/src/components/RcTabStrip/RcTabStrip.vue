@@ -1,7 +1,8 @@
 <script setup lang="ts" generic="T extends RcTabStripTab">
 /**
  * A row of tabs that scrolls sideways, with an optional add button stuck to its end. Arrows move focus
- * and select, the down arrow asks for the tab's menu (`menu-key`), and tabs can be dragged into a new
+ * and select, the down arrow asks for the tab's menu (`menu-key`), Delete or Backspace for it to close
+ * (`close-key`), and tabs can be dragged into a new
  * order. Selection, menus, closing and naming are the consumer's: through events and per tab slots
  */
 import {
@@ -38,6 +39,7 @@ const emit = defineEmits<{
   'rename-commit': [id: string, value: string];
   'rename-cancel': [];
   'menu-key': [id: string];
+  'close-key': [id: string];
   scroll: [];
   'drag-start': [];
 }>();
@@ -406,6 +408,7 @@ defineExpose(api);
             @keydown.home.prevent="edgeTab('first')"
             @keydown.end.prevent="edgeTab('last')"
             @keydown.down.prevent="emit('menu-key', tab.id)"
+            @keydown.delete="emit('close-key', tab.id)"
           >
             <slot
               name="tab-before"
