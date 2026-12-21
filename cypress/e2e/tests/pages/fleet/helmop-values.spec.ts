@@ -20,22 +20,22 @@ describe('Fleet HelmOp values', { testIsolation: false, tags: ['@fleet', '@admin
   const helmOpPage = new FleetHelmOpCreateEditPo();
 
   const interceptClusterRepo = () => {
-    cy.intercept('GET', '/v1/catalog.cattle.io.clusterrepos?*', (req) => {
-      req.continue((res) => {
-        const base = (res.body.data[0]?.links?.self || '').replace(/\/v1\/.*$/, '');
-        const self = `${ base }/v1/catalog.cattle.io.clusterrepos/${ repoName }`;
+    cy.getRancherResource('v1', 'catalog.cattle.io.clusterrepos').then(({ body }) => {
+      const base = (body.data[0]?.links?.self || '').replace(/\/v1\/.*$/, '');
+      const self = `${ base }/v1/catalog.cattle.io.clusterrepos/${ repoName }`;
 
-        res.body.data.push({
-          id:       repoName,
-          type:     'catalog.cattle.io.clusterrepo',
-          metadata: { name: repoName },
-          spec:     { url: repoUrl },
-          links:    {
-            self, index: `${ self }?link=index`, info: `${ self }?link=info`
-          },
-        });
+      body.data.push({
+        id:       repoName,
+        type:     'catalog.cattle.io.clusterrepo',
+        metadata: { name: repoName },
+        spec:     { url: repoUrl },
+        links:    {
+          self, index: `${ self }?link=index`, info: `${ self }?link=info`
+        },
       });
-    }).as('clusterRepos');
+
+      cy.intercept('GET', '/v1/catalog.cattle.io.clusterrepos?*', body).as('clusterRepos');
+    });
 
     cy.intercept('GET', `/v1/catalog.cattle.io.clusterrepos/${ repoName }?link=index`, {
       apiVersion: 'v1',
