@@ -283,6 +283,54 @@ describe('component: NamespaceFilter', () => {
       expect(action).toHaveBeenCalledWith(actionName, value);
     });
 
+    it('should close with Escape after clicking a filter option', async() => {
+      const wrapper = mount(NamespaceFilter, {
+        attachTo: document.body,
+        computed: {
+          filtered: () => [],
+          options:  () => [],
+          value:    { get: () => [], set: jest.fn() },
+        },
+        global: {
+          mocks: {
+            $store:      { getters: { 'i18n/t': (key: string) => key } },
+            $fetchState: { pending: false },
+            t:           (key: string) => key,
+          },
+        },
+      });
+
+      try {
+        (wrapper.vm as any).cachedFiltered = [{
+          id:        'ns://default',
+          elementId: 'ns_default',
+          kind:      NAMESPACE_FILTER_KINDS.NAMESPACE,
+          label:     'default',
+          enabled:   true,
+        }];
+
+        await wrapper.get('[data-testid="namespaces-dropdown"]').trigger('click');
+        const input = wrapper.get('.ns-filter-input').element;
+
+        expect(document.activeElement).toBe(input);
+        await wrapper.get('[data-testid="namespaces-option-0"]').trigger('click');
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(true);
+        expect(document.activeElement).toBe(input);
+
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+          key:     'Escape',
+          keyCode: 27,
+          bubbles: true,
+        }));
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(false);
+        expect(document.activeElement).toBe(wrapper.get('[data-testid="namespaces-filter"]').element);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
     it.todo('should generate the options based on the Rancher resources');
 
     it('should offer namespace scoping options only', () => {
