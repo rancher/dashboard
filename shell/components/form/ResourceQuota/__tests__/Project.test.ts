@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
 import Project from '@shell/components/form/ResourceQuota/Project.vue';
+import ResourceQuotaEntry from '@shell/components/form/ResourceQuota/ResourceQuotaEntry.vue';
 import { TYPES } from '@shell/components/form/ResourceQuota/shared';
 
 describe('project', () => {
@@ -516,6 +517,65 @@ describe('project', () => {
       const emitted = wrapper.emitted('validationChanged');
 
       expect(emitted[emitted.length - 1]).toStrictEqual([false]);
+    });
+  });
+
+  describe('duplicate custom identifiers', () => {
+    const customQuota = (id: string, resourceIdentifier: string | null) => ({
+      id,
+      resourceType:          TYPES.EXTENDED,
+      resourceIdentifier,
+      projectLimit:          '10',
+      namespaceDefaultLimit: '5',
+    });
+    const standardQuota = {
+      ...customQuota('3', 'pods'),
+      resourceType: 'pods',
+    };
+
+    it.each([
+      ['create', 'identical identifiers', [customQuota('1', 'a'), customQuota('2', 'a')], false],
+      ['edit', 'identical identifiers', [customQuota('1', 'a'), customQuota('2', 'a')], false],
+      ['edit', 'identifiers differing only by surrounding whitespace', [customQuota('1', 'a'), customQuota('2', ' a ')], false],
+      ['edit', 'unique identifiers', [customQuota('1', 'a'), customQuota('2', 'b')], true],
+      ['edit', 'a custom and a standard type', [customQuota('1', 'a'), standardQuota], true],
+      ['view', 'identical identifiers', [customQuota('1', 'a'), customQuota('2', 'a')], true],
+    ])('in %s mode with %s, should emit validationChanged with the expected validity', async(mode, _, resourceQuotas, expected) => {
+      const wrapper: any = shallowMount(Project, { props: { ...defaultProps, mode } });
+
+      await wrapper.setData({ resourceQuotas });
+
+      expect(wrapper.emitted('validationChanged').pop()).toStrictEqual([expected]);
+    });
+
+    it('should flag only the rows sharing an identifier', async() => {
+      const wrapper: any = shallowMount(Project, { props: defaultProps });
+
+      await wrapper.setData({ resourceQuotas: [customQuota('1', 'a'), customQuota('2', 'b'), customQuota('4', 'a'), standardQuota] });
+
+      const flags = wrapper.findAllComponents(ResourceQuotaEntry).map((row: any) => row.props('duplicateIdentifier'));
+
+      expect(flags).toStrictEqual([true, false, true, false]);
+    });
+
+    it('should not flag empty identifiers as duplicates', async() => {
+      const wrapper: any = shallowMount(Project, { props: defaultProps });
+
+      await wrapper.setData({ resourceQuotas: [customQuota('1', ''), customQuota('2', ''), customQuota('4', null)] });
+
+      const flags = wrapper.findAllComponents(ResourceQuotaEntry).map((row: any) => row.props('duplicateIdentifier'));
+
+      expect(flags).toStrictEqual([false, false, false]);
+    });
+
+    it('should emit validationChanged with true once a duplicate is renamed', async() => {
+      const wrapper: any = shallowMount(Project, { props: defaultProps });
+
+      await wrapper.setData({ resourceQuotas: [customQuota('1', 'a'), customQuota('2', 'a')] });
+      wrapper.vm.resourceQuotas[1].resourceIdentifier = 'b';
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.emitted('validationChanged').pop()).toStrictEqual([true]);
     });
   });
 });

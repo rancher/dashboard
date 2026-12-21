@@ -16,6 +16,8 @@ const props = defineProps<{
   index: number,
   mode: string,
   types: any[],
+  /** Another row uses the same custom resource identifier */
+  duplicateIdentifier?: boolean,
 }>();
 
 const emit = defineEmits(['remove']);
@@ -54,7 +56,16 @@ const requiredRule = (key: string) => (value: string | number | null | undefined
   return isEmptyLimit(value) ? t(key) : undefined;
 };
 
-const customTypeRules = computed(() => (isCustom.value && !isView.value ? [requiredRule('resourceQuota.errors.customTypeRequired')] : []));
+const customTypeRules = computed(() => {
+  if (!isCustom.value || isView.value) {
+    return [];
+  }
+
+  return [
+    requiredRule('resourceQuota.errors.customTypeRequired'),
+    ...(props.duplicateIdentifier ? [() => t('resourceQuota.errors.customTypeDuplicate')] : []),
+  ];
+});
 const projectLimitRules = computed(() => (isView.value ? [] : [requiredRule('resourceQuota.errors.projectLimitRequired')]));
 const namespaceDefaultLimitRules = computed(() => (isView.value ? [] : [requiredRule('resourceQuota.errors.namespaceDefaultLimitRequired')]));
 

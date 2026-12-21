@@ -10034,6 +10034,7 @@ resourceQuota:
     label: Add Resource
   errors:
     customTypeRequired: Resource identifier is required
+    customTypeDuplicate: Resource identifier must be unique
     projectLimitRequired: Project limit is required
     namespaceDefaultLimitRequired: Namespace default limit is required
   tooltip:

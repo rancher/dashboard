@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import ResourceQuotaEntry from '@shell/components/form/ResourceQuota/ResourceQuotaEntry.vue';
 import { LabeledInput } from '@components/Form/LabeledInput';
@@ -155,6 +155,35 @@ describe('component: ResourceQuotaEntry', () => {
 
       it('should return an empty array in view mode even for custom type', () => {
         const wrapper = createWrapper({ resourceType: TYPES.EXTENDED, mode: 'view' });
+
+        expect((wrapper.vm as any).customTypeRules).toStrictEqual([]);
+      });
+    });
+
+    describe('duplicate identifier', () => {
+      const duplicateProps = {
+        resourceType: TYPES.EXTENDED, resourceIdentifier: 'my-resource', duplicateIdentifier: true
+      };
+
+      it('should show the duplicate error on the identifier input, and clear it once unique', async() => {
+        const wrapper = mount(ResourceQuotaEntry, {
+          props:  { ...defaultProps, ...duplicateProps },
+          global: { provide: { store }, stubs: { Select: true, UnitInput: true } },
+        });
+        const input = wrapper.findComponent(LabeledInput as any);
+
+        expect((input.vm as any).validationMessage).toBe('resourceQuota.errors.customTypeDuplicate');
+
+        await wrapper.setProps({ duplicateIdentifier: false });
+
+        expect((input.vm as any).validationMessage).toBeUndefined();
+      });
+
+      it.each([
+        ['view mode', { mode: 'view' }],
+        ['a standard type', { resourceType: 'configMaps' }],
+      ])('should have no rules for %s', (_, overrides) => {
+        const wrapper = createWrapper({ ...duplicateProps, ...overrides });
 
         expect((wrapper.vm as any).customTypeRules).toStrictEqual([]);
       });

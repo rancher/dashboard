@@ -71,6 +71,14 @@ export default {
     isView() {
       return this.mode === _VIEW;
     },
+
+    duplicateIdentifiers() {
+      const identifiers = this.resourceQuotas
+        .filter((quota) => quota.resourceType === TYPES.EXTENDED && !isEmptyLimit(quota.resourceIdentifier))
+        .map((quota) => quota.resourceIdentifier.trim());
+
+      return identifiers.filter((identifier, index) => identifiers.indexOf(identifier) !== index);
+    },
   },
 
   methods: {
@@ -81,9 +89,14 @@ export default {
 
       return !this.resourceQuotas.some(
         (quota) => (quota.resourceType === TYPES.EXTENDED && isEmptyLimit(quota.resourceIdentifier)) ||
+          this.isDuplicate(quota) ||
           isEmptyLimit(quota.projectLimit) ||
           isEmptyLimit(quota.namespaceDefaultLimit)
       );
+    },
+
+    isDuplicate({ resourceType, resourceIdentifier }) {
+      return resourceType === TYPES.EXTENDED && this.duplicateIdentifiers.includes(resourceIdentifier?.trim());
     },
 
     addResource() {
@@ -237,6 +250,7 @@ export default {
         :index="resourceQuotaIndex + 1"
         :types="remainingTypes(resourceQuota.resourceType)"
         :mode="mode"
+        :duplicate-identifier="isDuplicate(resourceQuota)"
         @remove="removeResource"
       />
     </template>
