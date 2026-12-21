@@ -36,6 +36,9 @@ const props = defineProps<{
   /** Whether the tab's history has a url before / after this one */
   canGoBack?: boolean,
   canGoForward?: boolean,
+  /** The tab's history, oldest first, and where in it the view is: the url input lists it */
+  history?: string[],
+  at?: number,
   /** In a slide-in panel: no heading or cluster switcher, and a write flow that succeeds is `done` */
   panel?: boolean,
 }>();
@@ -52,6 +55,8 @@ const emit = defineEmits<{
   /** Through the tab's history */
   back: [],
   forward: [],
+  /** To this entry of the tab's history */
+  goTo: [index: number],
   /** A write flow's request succeeded, on a `panel` */
   done: [],
 }>();
@@ -708,10 +713,13 @@ watch([apiUrl, enabled], async() => {
       :url="apiUrl"
       :can-go-back="canGoBack"
       :can-go-forward="canGoForward"
+      :history="history"
+      :at="at"
       :hide-cluster-switcher="panel"
       @go="go"
       @back="emit('back')"
       @forward="emit('forward')"
+      @go-to="(index) => emit('goTo', index)"
     />
 
     <GlobalIntro

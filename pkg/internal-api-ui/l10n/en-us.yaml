@@ -23,6 +23,8 @@ internalApiUi:
     back: Back
     forward: Forward
     go: Go
+    history: This tab's history
+    current: Shown now
     cluster: Cluster
     invalid: "Only Rancher's API urls can be shown: under /v3, /v1 or /k8s/clusters/<cluster>/v1, and not their subscribe sockets."
   disabled: View in API is disabled. Turn it on in <prefsLink>Preferences</prefsLink>, under Advanced Features.

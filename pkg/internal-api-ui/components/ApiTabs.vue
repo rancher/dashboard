@@ -21,7 +21,7 @@ const shell = useShell();
 const { t } = useI18n(useStore());
 
 const {
-  tabs, active, urlOf, titleOf, add, select, close, closeAll, reorder, navigate, replace, setTitle, canGoBack, canGoForward, back, forward,
+  tabs, active, urlOf, titleOf, add, select, close, closeAll, reorder, navigate, replace, setTitle, canGoBack, canGoForward, back, forward, goTo,
   sessions, session, saveSession, loadSession, deleteSession
 } = useApiTabs();
 
@@ -224,9 +224,12 @@ function nameSession(keepTabs: boolean) {
       :url="urlOf(active)"
       :can-go-back="canGoBack"
       :can-go-forward="canGoForward"
+      :history="active.history"
+      :at="active.at"
       @navigate="navigate"
       @back="back"
       @forward="forward"
+      @go-to="goTo"
       @replace="replace"
       @open="(url) => add(url, false)"
       @title="setTitle"

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import { RcButton } from '@components/RcButton';
+import { RcCombobox, type RcComboboxOption } from '@components/RcCombobox';
 import { useI18n } from '@shell/composables/useI18n';
 import { apiPathOf, apiUrlOf } from '../utils/api-url';
 import ClusterSwitcher from './ClusterSwitcher.vue';
@@ -11,6 +12,9 @@ const props = defineProps<{
   url: string,
   canGoBack?: boolean,
   canGoForward?: boolean,
+  /** The tab's history, oldest first, and where in it the view is */
+  history?: string[],
+  at?: number,
   hideClusterSwitcher?: boolean,
 }>();
 
@@ -19,6 +23,8 @@ const emit = defineEmits<{
   go: [url: string],
   back: [],
   forward: [],
+  /** To this entry of the tab's history */
+  goTo: [index: number],
 }>();
 
 const { t } = useI18n(useStore());
@@ -29,6 +35,25 @@ const error = ref(false);
 watch(() => props.url, (url) => {
   draft.value = url;
   error.value = false;
+});
+
+/**
+ * Each url the tab has shown once, newest first, by its latest place in the history (the option's id). Only when
+ * there's somewhere else to go
+ */
+const entries = computed<RcComboboxOption[]>(() => {
+  const history = props.history || [];
+  const seen = new Set<string>();
+  const out: RcComboboxOption[] = [];
+
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (!seen.has(history[i])) {
+      seen.add(history[i]);
+      out.push({ id: i, label: history[i] || t('internalApiUi.intro.title', {}, true) });
+    }
+  }
+
+  return out.length > 1 ? out : [];
 });
 
 /**
@@ -58,6 +83,14 @@ function reset() {
   draft.value = props.url;
   error.value = false;
 }
+
+function pick(option: RcComboboxOption) {
+  if (option.id === props.at) {
+    reset();
+  } else {
+    emit('goTo', Number(option.id));
+  }
+}
 </script>
 
 <template>
@@ -66,31 +99,34 @@ function reset() {
     data-testid="api-ui-url-bar"
   >
     <div class="url-row">
-      <!-- Go sits inside the field, at its end -->
-      <div class="url-field">
-        <input
-          v-model="draft"
-          type="text"
-          class="url"
-          :class="{ invalid: error }"
-          spellcheck="false"
-          :placeholder="t('internalApiUi.urlBar.placeholder', {}, true)"
-          :aria-label="t('internalApiUi.urlBar.label', {}, true)"
-          :aria-invalid="error"
-          data-testid="api-ui-url"
-          @keydown.enter.prevent="go"
-          @keydown.esc.prevent="reset"
-        >
-        <RcButton
-          variant="secondary"
-          size="small"
-          class="go"
-          data-testid="api-ui-go"
-          @click="go"
-        >
-          {{ t('internalApiUi.urlBar.go', {}, true) }}
-        </RcButton>
-      </div>
+      <!-- The tab's history below it, Go inside it at its end -->
+      <RcCombobox
+        v-model="draft"
+        class="url-field"
+        :options="entries"
+        :current-id="at"
+        :invalid="error"
+        :list-label="t('internalApiUi.urlBar.history', {}, true)"
+        :current-label="t('internalApiUi.urlBar.current', {}, true)"
+        spellcheck="false"
+        :placeholder="t('internalApiUi.urlBar.placeholder', {}, true)"
+        :aria-label="t('internalApiUi.urlBar.label', {}, true)"
+        data-testid="api-ui-url"
+        @select="pick"
+        @enter="go"
+        @escape="reset"
+      >
+        <template #input-end>
+          <RcButton
+            variant="secondary"
+            size="small"
+            data-testid="api-ui-go"
+            @click="go"
+          >
+            {{ t('internalApiUi.urlBar.go', {}, true) }}
+          </RcButton>
+        </template>
+      </RcCombobox>
       <ClusterSwitcher
         v-if="!hideClusterSwitcher"
         :url="url"
@@ -140,27 +176,8 @@ function reset() {
   }
 
   .url-field {
-    position: relative;
     flex: 1;
-    min-width: 0;
-  }
-
-  .url {
-    width: 100%;
-    // Room for Go, so the url doesn't run under it
-    padding-right: 64px;
-    font-family: monospace;
-
-    &.invalid {
-      border-color: var(--error);
-    }
-  }
-
-  .go {
-    position: absolute;
-    top: 50%;
-    right: 6px;
-    transform: translateY(-50%);
+    --rc-combobox-font-family: monospace;
   }
 
   p {

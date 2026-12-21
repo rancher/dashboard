@@ -268,6 +268,13 @@ export function useApiTabs() {
     }
   }
 
+  // Straight to an entry of the active tab's history, which stays as it is
+  function goTo(index: number) {
+    if (Number.isInteger(index) && index >= 0 && index < active.value.history.length) {
+      active.value.at = index;
+    }
+  }
+
   // A view with nothing to show yet (loading, an error) leaves the url's last title
   function setTitle(title?: string) {
     if (title) {
@@ -293,6 +300,7 @@ export function useApiTabs() {
     canGoForward,
     back,
     forward,
+    goTo,
     setTitle,
     sessions,
     session,

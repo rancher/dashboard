@@ -11,7 +11,7 @@ const RcButton = { template: '<button><slot /></button>' };
 
 const mountBar = (props: { url: string, canGoBack?: boolean, canGoForward?: boolean }) => shallowMount(UrlBar, {
   props,
-  global: { plugins: [store], stubs: { RcButton } },
+  global: { plugins: [store], stubs: { RcButton, RcCombobox: false } },
 });
 
 const input = (wrapper: ReturnType<typeof mountBar>) => wrapper.find('[data-testid="api-ui-url"]');
