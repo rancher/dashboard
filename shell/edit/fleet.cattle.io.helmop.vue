@@ -135,6 +135,7 @@ export default {
 
       chartDefaults:        null,
       chartDefaultsLoading: true,
+      savingAppCollection:  false,
 
       // What the workspace's Policy filled in, so moving workspace swaps it for the new one's
       policyDefaults:      {},
@@ -436,7 +437,9 @@ export default {
     },
 
     chartSource() {
-      this.queueFetchChartDefaults();
+      if (!this.savingAppCollection) {
+        this.queueFetchChartDefaults();
+      }
     },
 
     'value.metadata.namespace'(neu, old) {
@@ -587,6 +590,9 @@ export default {
       const origRepo = this.value.spec?.helm?.repo;
       const origChart = this.value.spec?.helm?.chart;
 
+      this.savingAppCollection = true;
+      this.queueFetchChartDefaults.cancel();
+
       if (this.sourceType === SOURCE_TYPE.OCI && origChart) {
         const repo = (origRepo || '').replace(/\/$/, '');
 
@@ -598,6 +604,10 @@ export default {
         if (!success && origChart) {
           set(this.value, 'spec.helm.repo', origRepo);
           set(this.value, 'spec.helm.chart', origChart);
+        }
+
+        if (!success) {
+          this.savingAppCollection = false;
         }
         btnCb(success);
       });

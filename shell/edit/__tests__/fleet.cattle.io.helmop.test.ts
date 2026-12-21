@@ -676,17 +676,24 @@ describe('view: fleet.cattle.io.helmop, the chart defaults - should', () => {
     jest.useRealTimers();
   });
 
-  const mountHelmOp = (spec: any = { helm: { ...helm } }, appCollection = false) => {
-    const mountOptions: any = initHelmOp({ mode: _EDIT, realMode: _EDIT }, { spec });
+  const appCoSpec = () => ({ helm: { ...helm }, helmSecretName: 'fleet-default/fleet-appco-auth-abc12' });
+
+  const mountHelmOp = (spec: any = { helm: { ...helm } }, appCollection = false, mode = _EDIT, query = {}) => {
+    const mountOptions: any = initHelmOp({ mode, realMode: mode }, { spec });
 
     mountOptions.computed = {
       ...mountOptions.computed,
       diffMode: () => 'unified',
-      steps:    () => [{
-        name: 'values', title: 'title', label: 'label', subtext: 'subtext', descriptionKey: 'description', ready: true, weight: 1
-      }],
+      steps:    () => (mode === _VIEW ? ['basics', 'chart', 'values'] : ['values']).map((name) => ({
+        name, title: 'title', label: 'label', subtext: 'subtext', descriptionKey: 'description', ready: true, weight: 1
+      })),
     };
-    mountOptions.global = { ...mountOptions.global, stubs: { HelmOpValuesTab: true } };
+    mountOptions.global = {
+      mocks: { ...mocks, $route: { ...mocks.$route, query: { ...mocks.$route.query, ...query } } },
+      stubs: {
+        HelmOpValuesTab: true, HelmOpChartTab: true, HelmOpAppCoConfigTab: true
+      }
+    };
 
     if (appCollection) {
       mountOptions.props.value.metadata = { namespace: 'fleet-default', annotations: { [CATALOG.SUSE_APP_COLLECTION]: 'true' } };
@@ -762,7 +769,7 @@ describe('view: fleet.cattle.io.helmop, the chart defaults - should', () => {
   });
 
   it('ask for the App Collection repository named after its credential', async() => {
-    mountHelmOp({ helm: { ...helm }, helmSecretName: 'fleet-default/fleet-appco-auth-abc12' }, true);
+    mountHelmOp(appCoSpec(), true);
 
     await jest.advanceTimersByTimeAsync(500);
 
@@ -770,7 +777,7 @@ describe('view: fleet.cattle.io.helmop, the chart defaults - should', () => {
   });
 
   it('pass them to the App Collection sections', async() => {
-    mountHelmOp({ helm: { ...helm }, helmSecretName: 'fleet-default/fleet-appco-auth-abc12' }, true);
+    mountHelmOp(appCoSpec(), true);
 
     await jest.advanceTimersByTimeAsync(500);
 
@@ -783,7 +790,7 @@ describe('view: fleet.cattle.io.helmop, the chart defaults - should', () => {
     mockFindCatalogChart.mockImplementationOnce(() => new Promise((resolve) => {
       resolveCharts = resolve;
     }));
-    mountHelmOp({ helm: { ...helm }, helmSecretName: 'fleet-default/fleet-appco-auth-abc12' }, true);
+    mountHelmOp(appCoSpec(), true);
 
     await jest.advanceTimersByTimeAsync(1000);
 
@@ -793,6 +800,130 @@ describe('view: fleet.cattle.io.helmop, the chart defaults - should', () => {
     await jest.advanceTimersByTimeAsync(0);
 
     expect(fetchesOf(wrapper).length).toBeGreaterThan(0);
+  });
+
+  it('wait for the App Collection chart list when creating a bundle', async() => {
+    let resolveCharts: (value: null) => void = () => {};
+
+    mockFindCatalogChart.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveCharts = resolve;
+    }));
+    mountHelmOp({ helm: {} }, true, _CREATE, { chart: 'nginx', secret: 'fleet-appco-auth-abc12' });
+
+    await jest.advanceTimersByTimeAsync(1000);
+
+    expect(mockFindCatalogChart).toHaveBeenLastCalledWith(mockStore, 'fleet-appco-repo-abc12', 'nginx');
+    expect(fetchesOf(wrapper)).toHaveLength(0);
+
+    resolveCharts(null);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(fetchesOf(wrapper).pop()?.[3]).toStrictEqual('fleet-appco-repo-abc12');
+  });
+
+  it('fetch them again when the credential of an App Collection bundle changes', async() => {
+    mountHelmOp(appCoSpec(), true);
+
+    await jest.advanceTimersByTimeAsync(500);
+
+    const fetches = fetchesOf(wrapper).length;
+
+    wrapper.vm.value.spec.helmSecretName = 'fleet-default/fleet-appco-auth-xyz89';
+    await jest.advanceTimersByTimeAsync(500);
+
+    expect(fetchesOf(wrapper)).toHaveLength(fetches + 1);
+    expect(fetchesOf(wrapper).pop()?.[3]).toStrictEqual('fleet-appco-repo-xyz89');
+  });
+
+  it('pass them to the values tab when viewing the config', async() => {
+    mountHelmOp(undefined, false, _VIEW);
+
+    const valuesTab = () => wrapper.findComponent('[data-testid="helmop-view-values-tab"]');
+
+    expect(valuesTab().props('chartDefaultsLoading')).toBe(true);
+
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(valuesTab().props('chartDefaults')).toStrictEqual(chartDefaults);
+    expect(valuesTab().props('chartDefaultsLoading')).toBe(false);
+  });
+
+  describe('while an App Collection bundle saves', () => {
+    let finishSave: (success: boolean) => void;
+
+    const startSave = () => {
+      wrapper.vm.save = jest.fn((done) => new Promise<void>((resolve) => {
+        finishSave = (success) => {
+          done(success);
+          resolve();
+        };
+      }));
+      wrapper.vm.handleSave(jest.fn());
+    };
+
+    it('keep them, though the chart moves into the repository URL', async() => {
+      mountHelmOp(appCoSpec(), true);
+      await jest.advanceTimersByTimeAsync(500);
+
+      const fetches = fetchesOf(wrapper).length;
+
+      mockFetchChartDefaults.mockResolvedValue(null);
+      startSave();
+      await jest.advanceTimersByTimeAsync(1000);
+
+      expect(wrapper.vm.value.spec.helm.repo).toStrictEqual(`${ helm.repo }/nginx`);
+      expect(fetchesOf(wrapper)).toHaveLength(fetches);
+      expect(wrapper.vm.chartDefaults).toStrictEqual(chartDefaults);
+    });
+
+    it('not run a fetch queued just before it', async() => {
+      mountHelmOp(appCoSpec(), true);
+      await jest.advanceTimersByTimeAsync(500);
+
+      const fetches = fetchesOf(wrapper).length;
+
+      wrapper.vm.value.spec.helm.version = '2.0.0';
+      await jest.advanceTimersByTimeAsync(100);
+      startSave();
+      await jest.advanceTimersByTimeAsync(1000);
+
+      expect(fetchesOf(wrapper)).toHaveLength(fetches);
+    });
+
+    it('fetch them for the restored chart once it fails, and on later changes', async() => {
+      mountHelmOp(appCoSpec(), true);
+      await jest.advanceTimersByTimeAsync(500);
+
+      const fetches = fetchesOf(wrapper).length;
+
+      wrapper.vm.value.spec.helm.version = '2.0.0';
+      await jest.advanceTimersByTimeAsync(100);
+      startSave();
+      await jest.advanceTimersByTimeAsync(1000);
+      finishSave(false);
+      await jest.advanceTimersByTimeAsync(500);
+
+      expect(wrapper.vm.value.spec.helm).toStrictEqual({ ...helm, version: '2.0.0' });
+      expect(fetchesOf(wrapper)).toHaveLength(fetches + 1);
+
+      wrapper.vm.value.spec.helm.version = '3.0.0';
+      await jest.advanceTimersByTimeAsync(500);
+
+      expect(fetchesOf(wrapper)).toHaveLength(fetches + 2);
+    });
+
+    it('not fetch them once it succeeds', async() => {
+      mountHelmOp(appCoSpec(), true);
+      await jest.advanceTimersByTimeAsync(500);
+
+      const fetches = fetchesOf(wrapper).length;
+
+      startSave();
+      finishSave(true);
+      await jest.advanceTimersByTimeAsync(1000);
+
+      expect(fetchesOf(wrapper)).toHaveLength(fetches);
+    });
   });
 
   it('drop the ones that arrive after the chart changed', async() => {
