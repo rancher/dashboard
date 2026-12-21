@@ -118,43 +118,66 @@ jobs:
       test_branch: 'master'
       tag: ${{ needs.retrieve-tags-master.outputs.CREATORS_TAG }}
 
+  # Between a release line being cut and master's version bump merging, the publish dry runs and
+  # the creators check cannot pass. Detected here so the Slack message can say so.
+  detect-mid-cut:
+    if: ${{ github.repository_owner == 'rancher' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      mid_cut: ${{ steps.detect.outputs.mid_cut }}
+      line: ${{ steps.detect.outputs.line }}
+      shell_version: ${{ steps.detect.outputs.shell_version }}
+      days: ${{ steps.detect.outputs.days }}
+      escalate: ${{ steps.detect.outputs.escalate }}
+      pr_url: ${{ steps.detect.outputs.pr_url }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Detect a branch cut waiting on master's version bump
+        id: detect
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/workflows/scripts/detect-mid-cut.sh
+
   slack-message:
     if: ${{ always() && github.repository_owner == 'rancher' }}
     runs-on: ubuntu-latest
-    needs: [creators-shipped-worflows-checks, test-extensions-creators-and-update-paths, retrieve-tags-master, test-build-extension-charts-master, test-build-extension-catalog-master, test-release-shell-pkg-master, test-release-creators-pkg-master]
-    steps: 
+    needs: [creators-shipped-worflows-checks, test-extensions-creators-and-update-paths, retrieve-tags-master, test-build-extension-charts-master, test-build-extension-catalog-master, test-release-shell-pkg-master, test-release-creators-pkg-master, detect-mid-cut]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: master
+
       - name: Slack message for workflow
         if: always()
         shell: bash
         env:
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL_EXT_WFS }}
+          MID_CUT: ${{ needs.detect-mid-cut.outputs.mid_cut }}
+          MID_CUT_EXPECTED: creators-shipped-worflows-checks,test-release-shell-pkg-master,test-release-creators-pkg-master
+          LINE: ${{ needs.detect-mid-cut.outputs.line }}
+          SHELL_VERSION: ${{ needs.detect-mid-cut.outputs.shell_version }}
+          DAYS: ${{ needs.detect-mid-cut.outputs.days }}
+          ESCALATE: ${{ needs.detect-mid-cut.outputs.escalate }}
+          PR_URL: ${{ needs.detect-mid-cut.outputs.pr_url }}
         run: |
-          OUTPUT_ARRAY=("${{ needs.creators-shipped-worflows-checks.result }}" "${{ needs.test-extensions-creators-and-update-paths.outputs.test-extensions-creators-and-update-paths-job-status }}" "${{ needs.retrieve-tags-master.outputs.tags-job-status }}" "${{ needs.test-build-extension-charts-master.outputs.build-job-status }}" "${{ needs.test-build-extension-catalog-master.outputs.build-extension-catalog-job-status }}" "${{ needs.test-release-shell-pkg-master.outputs.build-release-shell-creators-status }}" "${{ needs.test-release-creators-pkg-master.outputs.build-release-shell-creators-status }}")
-          JOB_NAME_ARRAY=("creators-shipped-worflows-checks" "test-extensions-creators-and-update-paths" "retrieve-tags-master" "test-build-extension-charts-master" "test-build-extension-catalog-master" "test-release-shell-pkg-master" "test-release-creators-pkg-master")
-
-          if [[ ${OUTPUT_ARRAY[@]} =~ "failure" ]]; then
-            MSG_PREFIX="\nWorkflows testing for extensions failed! ❌"
-          elif [[ ${OUTPUT_ARRAY[@]} =~ (^|[[:space:]])""($|[[:space:]]) ]]; then
-            MSG_PREFIX="\nSomething went wrong during the workflows testing! ⭕"
-          else
-            MSG_PREFIX="\nWorkflows testing for extensions succedded! ✅"
-          fi
-
-          echo "message prefix ::: $MSG_PREFIX"
-
-          MSG="$MSG_PREFIX"
-
-          for index in "${!OUTPUT_ARRAY[@]}"
-          do
-            if [[ ${OUTPUT_ARRAY[$index]} == "failure" ]]; then
-              EMOJI="❌"
-            elif [[ ${OUTPUT_ARRAY[$index]} == "" ]]; then
-              EMOJI="NO JOB STATUS! ⭕"
-            else
-              EMOJI="✅"
-            fi
-            MSG="$MSG \n::: Status for ${JOB_NAME_ARRAY[$index]} job => ${OUTPUT_ARRAY[$index]} $EMOJI"
-          done
+          MSG=$(.github/workflows/scripts/extension-workflows-slack-message.sh \
+            "creators-shipped-worflows-checks=${{ needs.creators-shipped-worflows-checks.result }}" \
+            "test-extensions-creators-and-update-paths=${{ needs.test-extensions-creators-and-update-paths.outputs.test-extensions-creators-and-update-paths-job-status }}" \
+            "retrieve-tags-master=${{ needs.retrieve-tags-master.outputs.tags-job-status }}" \
+            "test-build-extension-charts-master=${{ needs.test-build-extension-charts-master.outputs.build-job-status }}" \
+            "test-build-extension-catalog-master=${{ needs.test-build-extension-catalog-master.outputs.build-extension-catalog-job-status }}" \
+            "test-release-shell-pkg-master=${{ needs.test-release-shell-pkg-master.outputs.build-release-shell-creators-status }}" \
+            "test-release-creators-pkg-master=${{ needs.test-release-creators-pkg-master.outputs.build-release-shell-creators-status }}")
 
           echo "message sent: $MSG"
 
