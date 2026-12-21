@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { createStore } from 'vuex';
 import { stringFor } from '@shell/plugins/i18n';
 import RcSelectMulti from './RcSelectMulti.vue';
 import RcSelectListbox from './RcSelectListbox.vue';
@@ -713,7 +714,7 @@ describe('component: RcSelectMulti', () => {
   describe('labels with HTML characters', () => {
     const label = 'R&D "east"';
     const props = { options: [{ label, value: 'rd' }], modelValue: ['rd'] };
-    const store = { getters: { 'i18n/t': (key: string, args?: { label?: string }) => [key, args?.label].filter(Boolean).join(' ') } };
+    const store = createStore({ getters: { 'i18n/t': () => (key: string, args?: { label?: string }) => [key, args?.label].filter(Boolean).join(' ') } });
     // Dashboard's `t`, which escapes HTML unless asked for plain text
     const global = { mocks: { t: (key: string, args?: Record<string, unknown>, raw?: boolean) => stringFor(store, key, args, raw) } };
 
