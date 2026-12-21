@@ -17,6 +17,8 @@ const props = defineProps<{
   title?: string,
   /** The resource's list, offered after a successful delete */
   listUrl?: string,
+  /** A request that succeeded is done with: Close, rather than a follow-on */
+  closeWhenDone?: boolean,
 }>();
 
 const emit = defineEmits<{
@@ -26,6 +28,8 @@ const emit = defineEmits<{
   edit: [],
   reload: [],
   close: [],
+  /** The request succeeded and `closeWhenDone` is set */
+  done: [],
   /** Go to an api url */
   navigate: [url: string],
   /** Open an api url in a new tab */
@@ -157,7 +161,22 @@ function next() {
       </p>
     </template>
 
-    <div class="actions">
+    <div
+      v-if="closeWhenDone && !failed"
+      class="actions"
+    >
+      <RcButton
+        variant="primary"
+        data-testid="api-ui-response-done"
+        @click="emit('done')"
+      >
+        {{ t('generic.close') }}
+      </RcButton>
+    </div>
+    <div
+      v-else
+      class="actions"
+    >
       <!-- After a delete the page it was opened on is gone: the list is where to go -->
       <RcButton
         v-if="followOn.action !== FOLLOW_ON.LIST"

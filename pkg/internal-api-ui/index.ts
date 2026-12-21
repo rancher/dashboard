@@ -1,12 +1,12 @@
 import { importTypes } from '@rancher/auto-import';
-import { IExtension } from '@shell/core/types';
+import { IExtension, IInternal } from '@shell/core/types';
 import routes from './routing';
 import { addHeaderMenu } from './header-menu';
 import { addResourceAction } from './resource-action';
 import { PAGINATION_CONFIG } from './config/pagination';
 
 // Init the package
-export default function(extension: IExtension): void {
+export default function(extension: IExtension, internal: IInternal): void {
   // Auto-import model, detail, edit from the folders
   importTypes(extension);
 
@@ -16,5 +16,5 @@ export default function(extension: IExtension): void {
   extension.addRoutes(routes);
   extension.enableServerSidePagination(PAGINATION_CONFIG);
   addHeaderMenu(extension);
-  addResourceAction(extension);
+  addResourceAction(extension, internal.store);
 }

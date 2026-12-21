@@ -7,13 +7,11 @@ import { useI18n } from '@shell/composables/useI18n';
 import { OPERATION, OfferedOperation } from '../types/operations';
 
 const props = defineProps<{
-  loading: boolean,
-  /** What the user can do with this response, offered beside Refresh */
+  /** What the user can do with this response */
   operations: OfferedOperation[],
 }>();
 
 const emit = defineEmits<{
-  reload: [],
   operation: [operation: OfferedOperation],
 }>();
 
@@ -42,24 +40,6 @@ function select(id: string) {
     class="view-actions"
     data-testid="api-ui-view-actions"
   >
-    <RcButton
-      variant="secondary"
-      data-testid="api-ui-refresh"
-      :left-icon="loading ? undefined : 'refresh'"
-      :disabled="loading"
-      @click="emit('reload')"
-    >
-      <template
-        v-if="loading"
-        #before
-      >
-        <i
-          class="icon icon-spinner icon-spin"
-          aria-hidden="true"
-        />
-      </template>
-      {{ t('internalApiUi.header.refresh', {}, true) }}
-    </RcButton>
     <div
       v-if="first && items.length"
       class="actions"
@@ -87,12 +67,10 @@ function select(id: string) {
 </template>
 
 <style lang="scss" scoped>
-// Refresh on the left, the operations on the right
 .view-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--gap);
 
   // The split button's dropdown places its menu against its own wrapper, which is inline: in a flex box it's the

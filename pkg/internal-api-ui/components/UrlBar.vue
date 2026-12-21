@@ -11,6 +11,7 @@ const props = defineProps<{
   url: string,
   canGoBack?: boolean,
   canGoForward?: boolean,
+  hideClusterSwitcher?: boolean,
 }>();
 
 const emit = defineEmits<{
@@ -65,28 +66,33 @@ function reset() {
     data-testid="api-ui-url-bar"
   >
     <div class="url-row">
-      <input
-        v-model="draft"
-        type="text"
-        class="url"
-        :class="{ invalid: error }"
-        spellcheck="false"
-        :placeholder="t('internalApiUi.urlBar.placeholder', {}, true)"
-        :aria-label="t('internalApiUi.urlBar.label', {}, true)"
-        :aria-invalid="error"
-        data-testid="api-ui-url"
-        @keydown.enter.prevent="go"
-        @keydown.esc.prevent="reset"
-      >
-      <RcButton
-        variant="secondary"
-        size="large"
-        data-testid="api-ui-go"
-        @click="go"
-      >
-        {{ t('internalApiUi.urlBar.go', {}, true) }}
-      </RcButton>
+      <!-- Go sits inside the field, at its end -->
+      <div class="url-field">
+        <input
+          v-model="draft"
+          type="text"
+          class="url"
+          :class="{ invalid: error }"
+          spellcheck="false"
+          :placeholder="t('internalApiUi.urlBar.placeholder', {}, true)"
+          :aria-label="t('internalApiUi.urlBar.label', {}, true)"
+          :aria-invalid="error"
+          data-testid="api-ui-url"
+          @keydown.enter.prevent="go"
+          @keydown.esc.prevent="reset"
+        >
+        <RcButton
+          variant="secondary"
+          size="small"
+          class="go"
+          data-testid="api-ui-go"
+          @click="go"
+        >
+          {{ t('internalApiUi.urlBar.go', {}, true) }}
+        </RcButton>
+      </div>
       <ClusterSwitcher
+        v-if="!hideClusterSwitcher"
         :url="url"
         @go="(to) => emit('go', to)"
       />
@@ -133,14 +139,28 @@ function reset() {
     gap: var(--gap);
   }
 
-  .url {
+  .url-field {
+    position: relative;
     flex: 1;
     min-width: 0;
+  }
+
+  .url {
+    width: 100%;
+    // Room for Go, so the url doesn't run under it
+    padding-right: 64px;
     font-family: monospace;
 
     &.invalid {
       border-color: var(--error);
     }
+  }
+
+  .go {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
   }
 
   p {

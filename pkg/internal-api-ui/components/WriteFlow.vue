@@ -36,11 +36,15 @@ const props = defineProps<{
   namespace?: string,
   /** The collection url of each of the schema's `reference[x]` fields' types */
   references?: Record<string, string>,
+  /** A request that succeeded ends the flow with `done` */
+  closeWhenDone?: boolean,
 }>();
 
 const emit = defineEmits<{
   /** `changed`: a request reached the API, so what the page shows may be stale */
   close: [changed: boolean],
+  /** The request succeeded and `closeWhenDone` is set */
+  done: [],
   /** Go to an api url (a follow-on) */
   navigate: [url: string],
   /** Open an api url in a new tab */
@@ -477,10 +481,12 @@ async function send() {
       :current-url="currentUrl"
       :title="title"
       :list-url="schema?.links?.collection"
+      :close-when-done="closeWhenDone"
       @retry="send"
       @edit="stage = editable ? STAGE.EDIT : STAGE.PREVIEW"
       @reload="emit('close', true)"
       @close="emit('close', changed)"
+      @done="emit('done')"
       @navigate="(url) => emit('navigate', url)"
       @open="(url) => emit('open', url)"
     />

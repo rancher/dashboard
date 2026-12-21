@@ -2,11 +2,12 @@
 import { computed, shallowRef, watch } from 'vue';
 import { useStore } from 'vuex';
 import { ensureSyntaxTree, foldEffect, foldedRanges, unfoldAll } from '@codemirror/language';
-import { Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
+import {
+  EditorState, Prec, StateEffect, StateField, type Extension
+} from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { Decoration, EditorView, keymap, type DecorationSet } from '@codemirror/view';
-import { RcButton } from '@components/RcButton';
-import { RcCodeMirror } from '@components/RcCodeMirror';
+import { RcCodeMirror, type RcCodeMirrorFoldActions } from '@components/RcCodeMirror';
 import { useI18n } from '@shell/composables/useI18n';
 import { randomStr } from '@shell/utils/string';
 import { apiUrlOf } from '../utils/api-url';
@@ -24,8 +25,6 @@ const props = defineProps<{
   linkActions?: boolean,
   /** Start each response with its root's fields folded, but these. None given: start open */
   foldExcept?: string[],
-  /** The page shows Collapse all / Expand all itself, calling the exposed `collapseAll` / `expandAll` */
-  hideFoldActions?: boolean,
   /** Fill the height its parent gives it and scroll inside, rather than grow with the response */
   fill?: boolean,
 }>();
@@ -346,7 +345,13 @@ const linkTheme = EditorView.theme({
 // Filling a box of a set height, the editor scrolls itself rather than growing
 const fillTheme = EditorView.theme({ '.cm-scroller': { overflow: 'auto' } });
 
-const extensions = computed<Extension[]>(() => [linkField, activeLinkField, linkKeys, followLinks, linkTheme, ...(props.fill ? [fillTheme] : [])]);
+// The editor's own text that this view shows: its Collapse all / Expand all
+const phrases = EditorState.phrases.of({
+  'Collapse all': t('internalApiUi.json.collapseAll', {}, true),
+  'Expand all':   t('internalApiUi.json.expandAll', {}, true),
+});
+
+const extensions = computed<Extension[]>(() => [phrases, linkField, activeLinkField, linkKeys, followLinks, linkTheme, ...(props.fill ? [fillTheme] : [])]);
 
 /**
  * Folds the object or array value of each of the root's fields but `except`, leaving the root open. A field left open
@@ -384,11 +389,11 @@ function collapseAll(except: string[] = []) {
   view.dispatch({ effects: ranges.map((value) => foldEffect.of({ from: value.from + 1, to: value.to - 1 })) });
 }
 
-function expandAll() {
-  if (editorView.value) {
-    unfoldAll(editorView.value);
-  }
-}
+// The editor's Collapse all keeps the root open, rather than CodeMirror's folding the whole response into one line
+const foldActions: RcCodeMirrorFoldActions = {
+  collapseAll: () => collapseAll(),
+  expandAll:   (view) => unfoldAll(view),
+};
 
 // Each new response starts folded as asked, once the editor holds it
 watch([editorView, () => json.value.text], () => {
@@ -396,9 +401,6 @@ watch([editorView, () => json.value.text], () => {
     collapseAll(props.foldExcept);
   }
 }, { flush: 'post' });
-
-// For a page that shows Collapse all / Expand all itself
-defineExpose({ collapseAll: () => collapseAll(), expandAll });
 </script>
 
 <template>
@@ -407,33 +409,13 @@ defineExpose({ collapseAll: () => collapseAll(), expandAll });
     :class="{ fill }"
     data-testid="api-ui-json"
   >
-    <div
-      v-if="!hideFoldActions"
-      class="fold-actions"
-    >
-      <RcButton
-        variant="tertiary"
-        size="small"
-        data-testid="api-ui-json-collapse-all"
-        @click="collapseAll()"
-      >
-        {{ t('internalApiUi.json.collapseAll', {}, true) }}
-      </RcButton>
-      <RcButton
-        variant="tertiary"
-        size="small"
-        data-testid="api-ui-json-expand-all"
-        @click="expandAll"
-      >
-        {{ t('internalApiUi.json.expandAll', {}, true) }}
-      </RcButton>
-    </div>
     <div class="editor">
       <RcCodeMirror
         :model-value="json.text"
         language="json"
         read-only
         line-wrapping
+        :fold-actions="foldActions"
         :extensions="extensions"
         :aria-label="t('internalApiUi.json.label', {}, true)"
         @ready="(view) => editorView = view"
@@ -447,12 +429,6 @@ defineExpose({ collapseAll: () => collapseAll(), expandAll });
   display: flex;
   flex-direction: column;
   gap: 4px;
-
-  .fold-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--gap);
-  }
 
   .editor {
     border: 1px solid var(--border);

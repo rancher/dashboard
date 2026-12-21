@@ -36,6 +36,8 @@ const props = defineProps<{
   /** Whether the tab's history has a url before / after this one */
   canGoBack?: boolean,
   canGoForward?: boolean,
+  /** In a slide-in panel: no heading or cluster switcher, and a write flow that succeeds is `done` */
+  panel?: boolean,
 }>();
 
 const emit = defineEmits<{
@@ -50,6 +52,8 @@ const emit = defineEmits<{
   /** Through the tab's history */
   back: [],
   forward: [],
+  /** A write flow's request succeeded, on a `panel` */
+  done: [],
 }>();
 
 const store = useStore();
@@ -84,8 +88,6 @@ const schema = ref<ApiSchema>();
 const definedSchema = ref<ApiSchema>();
 const references = ref<Record<string, string>>({});
 const operation = ref<OfferedOperation>();
-// Its Collapse all / Expand all are in the heading
-const jsonView = ref<InstanceType<typeof JsonView>>();
 // The heading's place for a write flow's own controls
 const toolbar = ref<HTMLElement>();
 const side = ref<HTMLElement>();
@@ -598,6 +600,10 @@ const showCollectionControls = computed(() => {
   }
 });
 
+// The side column, when it has something to hold. Never during a write flow, which takes the whole width
+const hasSide = computed(() => !!(body.value || error.value || rawText.value) && !operation.value &&
+  (!!operations.value.length || excludable.value || (showCollectionControls.value && !!collectionMode.value)));
+
 // The url typed again is a refresh, the introduction's has nothing to refresh
 function go(url: string) {
   if (url === apiUrl.value) {
@@ -622,7 +628,8 @@ async function closeOperation(changed: boolean) {
 }
 
 // After the url watcher has cleared the old response: before it, a new url's title is made from the old response
-watch(title, (neu) => emit('title', neu), { immediate: true, flush: 'post' });
+// A panel's title is its heading, which it doesn't show itself
+watch(() => (props.panel ? heading.value : title.value), (neu) => emit('title', neu), { immediate: true, flush: 'post' });
 
 // The title's cluster name, as only a page of clusters may be in the store
 watch(urlCluster, (id) => {
@@ -701,6 +708,7 @@ watch([apiUrl, enabled], async() => {
       :url="apiUrl"
       :can-go-back="canGoBack"
       :can-go-forward="canGoForward"
+      :hide-cluster-switcher="panel"
       @go="go"
       @back="emit('back')"
       @forward="emit('forward')"
@@ -715,51 +723,49 @@ watch([apiUrl, enabled], async() => {
     <template v-else-if="enabled">
       <div
         class="view"
-        :class="{ writing: !!operation }"
+        :class="{ 'one-column': !hasSide }"
       >
         <div class="main">
+          <!-- No title of its own: the tab (or the panel's header) names what's shown -->
           <div class="heading">
-            <h1
-              v-if="title"
-              data-testid="api-ui-title"
-            >
-              {{ heading }}
-            </h1>
-            <!-- The views and the folding share the medium size: the views' button group has no smaller one to match -->
             <div
               class="heading-actions"
               :class="{ refreshing }"
               :inert="refreshing || undefined"
             >
-              <!-- A write flow's editor puts its Form / JSON switch here -->
-              <div
-                ref="toolbar"
-                class="toolbar"
-              />
               <ViewSwitcher
                 :views="operation ? [] : views"
                 :current-view="currentView?.view"
                 @view="navigate"
               />
-              <template v-if="body && !operation">
-                <RcButton
-                  variant="tertiary"
-                  size="medium"
-                  data-testid="api-ui-json-collapse-all"
-                  @click="jsonView?.collapseAll()"
+              <!-- Once the first response is in, so it doesn't show before what it refreshes -->
+              <RcButton
+                v-if="(body || error || rawText) && !operation"
+                v-clean-tooltip="t('internalApiUi.header.refresh', {}, true)"
+                variant="multiAction"
+                size="medium"
+                data-testid="api-ui-refresh"
+                :left-icon="loading ? undefined : 'refresh'"
+                :disabled="loading"
+                :aria-label="t('internalApiUi.header.refresh', {}, true)"
+                @click="load"
+              >
+                <template
+                  v-if="loading"
+                  #before
                 >
-                  {{ t('internalApiUi.json.collapseAll', {}, true) }}
-                </RcButton>
-                <RcButton
-                  variant="tertiary"
-                  size="medium"
-                  data-testid="api-ui-json-expand-all"
-                  @click="jsonView?.expandAll()"
-                >
-                  {{ t('internalApiUi.json.expandAll', {}, true) }}
-                </RcButton>
-              </template>
+                  <i
+                    class="icon icon-spinner icon-spin"
+                    aria-hidden="true"
+                  />
+                </template>
+              </RcButton>
             </div>
+            <!-- A write flow's editor puts its Form / JSON switch here -->
+            <div
+              ref="toolbar"
+              class="toolbar"
+            />
           </div>
 
           <div
@@ -796,7 +802,9 @@ watch([apiUrl, enabled], async() => {
             :api-root="apiRoot"
             :namespace="listNamespace"
             :references="references"
+            :close-when-done="panel"
             @close="closeOperation"
+            @done="emit('done')"
             @navigate="navigate"
             @open="(url) => emit('open', url)"
           />
@@ -807,8 +815,6 @@ watch([apiUrl, enabled], async() => {
           >
             <JsonView
               v-if="body"
-              ref="jsonView"
-              hide-fold-actions
               fill
               :data="body"
               :api-root="apiRoot"
@@ -834,9 +840,9 @@ watch([apiUrl, enabled], async() => {
           </div>
         </div>
 
-        <!-- What can be done with the view. Once the first response is in, so Refresh doesn't show before what goes with it -->
+        <!-- What can be done with the view, once the first response is in -->
         <aside
-          v-if="(body || error || rawText) && !operation"
+          v-if="hasSide"
           ref="side"
           class="side"
           :class="{ refreshing }"
@@ -844,9 +850,8 @@ watch([apiUrl, enabled], async() => {
           data-testid="api-ui-side"
         >
           <ViewActions
-            :loading="loading"
+            v-if="operations.length"
             :operations="operations"
-            @reload="load"
             @operation="chooseOperation"
           />
 
@@ -887,12 +892,8 @@ watch([apiUrl, enabled], async() => {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--gap-md);
-    // Its buttons' height, kept while there's no title or buttons yet, so the view doesn't move when they arrive
+    // Its buttons' height, kept while there are no buttons yet, so the view doesn't move when they arrive
     min-height: 32px;
-
-    h1 {
-      margin: 0;
-    }
   }
 
   // Disabled (inert) while the view reloads
@@ -904,7 +905,6 @@ watch([apiUrl, enabled], async() => {
     display: flex;
     align-items: center;
     gap: var(--gap);
-    margin-left: auto;
   }
 
   .view {
@@ -915,7 +915,7 @@ watch([apiUrl, enabled], async() => {
     grid-template-rows: minmax(0, 1fr);
     gap: var(--gap-md);
 
-    &.writing {
+    &.one-column {
       grid-template-columns: minmax(0, 1fr);
     }
   }
@@ -928,8 +928,17 @@ watch([apiUrl, enabled], async() => {
     min-height: 0;
   }
 
+  // As the Apps & Marketplace Charts page's filter panel (`FilterPanel.vue`)
   .side {
     align-self: start;
+    padding: 16px;
+    border-radius: 6px;
+    background: var(--sortable-table-header-bg);
+  }
+
+  // Left of the write flow's Form / JSON switch
+  .toolbar {
+    margin-left: auto;
   }
 
   // Too narrow for two columns: the controls go above the view, and the page grows with the response
