@@ -166,7 +166,8 @@ describe('component: RcDropdownSubmenu.vue', () => {
         menuTop: 100, rowBottom: 140, height: 400, windowHeight: 700
       });
 
-      expect(submenu.props('skidding') || 0).toBe(0);
+      // Level with its row, 10px below the menu's top
+      expect(submenu.props('skidding')).toBe(10);
 
       // The page scrolls the menu down to 500: it now runs 216px past the page's foot
       const menu = byId('command').closest('[dropdown-menu-collection]') as HTMLElement;
@@ -225,12 +226,13 @@ describe('component: RcDropdownSubmenu.vue', () => {
       expect(await resize(700)).toBe('668px');
     });
 
-    it('should stay at the menu\'s top when it fits, never lower', async() => {
+    it('should line up with its row when it fits', async() => {
       const submenu = await openAt({
-        menuTop: 100, rowBottom: 140, height: 200, windowHeight: 900
+        menuTop: 100, rowBottom: 240, height: 200, windowHeight: 900
       });
 
-      expect(submenu.props('skidding') || 0).toBe(0);
+      // The row's top is 210, 110px below the menu's
+      expect(submenu.props('skidding')).toBe(110);
     });
   });
 

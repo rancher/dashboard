@@ -158,7 +158,7 @@ const menuBox = () => dropdownTarget.value?.closest('.v-popper__popper') || drop
 
 // The submenus' popper is beside the menu's, not in it, which scrolls once cut to the screen, and
 // never flips over the menu, which would cover the items the pointer came from
-const { submenuLift, start: placeSubmenu, stop: stopPlacingSubmenu } = useSubmenuPlacement(menuBox, shownSubmenu, submenuTarget);
+const { submenuOffset, start: placeSubmenu, stop: stopPlacingSubmenu } = useSubmenuPlacement(menuBox, shownSubmenu, submenuTarget);
 
 const onSubmenuApplyShow = () => {
   placeSubmenu();
@@ -221,7 +221,7 @@ const applyShow = () => {
         :distance="-menuBorder"
         :flip="false"
         :shift="false"
-        :skidding="-submenuLift"
+        :skidding="submenuOffset"
         popper-class="rc-dropdown-submenu"
         :reference-node="menuBox"
         @apply-show="onSubmenuApplyShow"
