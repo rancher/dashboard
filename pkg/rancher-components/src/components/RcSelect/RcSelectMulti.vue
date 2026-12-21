@@ -631,7 +631,7 @@ defineExpose<RcSelectExpose>({
   border: 1px solid var(--dropdown-border);
   border-radius: 6px;
   background: var(--dropdown-bg);
-  box-shadow: 4px 4px 8px 0 rgba(0, 0, 0, 0.04);
+  box-shadow: var(--popover-shadow);
   list-style: none;
 
   .rc-select-multi-token {

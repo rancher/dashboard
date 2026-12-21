@@ -559,6 +559,8 @@ BODY, .theme-light {
   --popover-border             : var(--border);
   --popover-text               : var(--body-text);
   --popover-border-radius      : var(--border-radius);
+  // Figma Rancher-DS, Popover menu. Use for menus and popovers, in both themes
+  --popover-shadow             : 4px 4px 8px 0 rgba(0, 0, 0, 0.04);
   --tooltip-bg                 : #{$grey-60};
   --tooltip-border             : var(--tag-primary);
   --tooltip-text               : var(--body-bg);
