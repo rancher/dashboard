@@ -313,7 +313,7 @@ export abstract class PaginationParam {
   /**
    * should fields equal param.
    *
-   * For example projectsornamexspaces=x or projectsornamexspaces!=x
+   * For example projectsornamespaces=x or projectsornamespaces!=x
    */
   equals: boolean;
   /**
@@ -454,10 +454,14 @@ export class PaginationParamProjectOrNamespace extends PaginationParam {
 export const NAMESPACE_CLASSIFICATION_FILTER = {
   /**
    * Return only resources in that kind of namespace. For example only resources in system namespaces
+   *
+   * Example request: `/v1/configmaps?systemnamespaces=only`
    */
   ONLY:    'only',
   /**
    * Return resources not in that kind of namespace. For example every resource except those in system namespaces
+   *
+   * Example request: `/v1/configmaps?systemnamespaces=exclude`
    */
   EXCLUDE: 'exclude',
 } as const;
@@ -473,6 +477,8 @@ export type NamespaceClassificationFilter = typeof NAMESPACE_CLASSIFICATION_FILT
  *
  * Use {@link NAMESPACE_CLASSIFICATION_FILTER} for the value. For example `new PaginationParamSystemNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)`
  * returns only resources outside system namespaces, the same as the UI's "Only User Namespaces" option.
+ *
+ * Example request: `/v1/configmaps?systemnamespaces=exclude`
  *
  * Add it to {@link PaginationArgs} `projectsOrNamespaces`.
  *
@@ -498,6 +504,8 @@ export class PaginationParamSystemNamespaces extends PaginationParam {
  *
  * Use {@link NAMESPACE_CLASSIFICATION_FILTER} for the value. For example `new PaginationParamObscureNamespaces(NAMESPACE_CLASSIFICATION_FILTER.EXCLUDE)`
  * returns every resource except those in obscure namespaces, the same as the UI's "All Namespaces" option with the preference off.
+ *
+ * Example request: `/v1/configmaps?obscurenamespaces=exclude`
  *
  * Add it to {@link PaginationArgs} `projectsOrNamespaces`.
  *
