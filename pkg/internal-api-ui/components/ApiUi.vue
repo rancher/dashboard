@@ -721,53 +721,54 @@ watch([apiUrl, enabled], async() => {
     />
 
     <template v-else-if="enabled">
+      <!-- No title of its own: the tab (or the panel's header) names what's shown. Across both columns, so the side
+           starts level with the response -->
+      <div class="heading">
+        <div
+          class="heading-actions"
+          :class="{ refreshing }"
+          :inert="refreshing || undefined"
+        >
+          <ViewSwitcher
+            :views="operation ? [] : views"
+            :current-view="currentView?.view"
+            @view="navigate"
+          />
+          <!-- Once the first response is in, so it doesn't show before what it refreshes -->
+          <RcButton
+            v-if="(body || error || rawText) && !operation"
+            v-clean-tooltip="t('internalApiUi.header.refresh', {}, true)"
+            variant="multiAction"
+            size="medium"
+            data-testid="api-ui-refresh"
+            :left-icon="loading ? undefined : 'refresh'"
+            :disabled="loading"
+            :aria-label="t('internalApiUi.header.refresh', {}, true)"
+            @click="load"
+          >
+            <template
+              v-if="loading"
+              #before
+            >
+              <i
+                class="icon icon-spinner icon-spin"
+                aria-hidden="true"
+              />
+            </template>
+          </RcButton>
+        </div>
+        <!-- A write flow's editor puts its Form / JSON switch here -->
+        <div
+          ref="toolbar"
+          class="toolbar"
+        />
+      </div>
+
       <div
         class="view"
         :class="{ 'one-column': !hasSide }"
       >
         <div class="main">
-          <!-- No title of its own: the tab (or the panel's header) names what's shown -->
-          <div class="heading">
-            <div
-              class="heading-actions"
-              :class="{ refreshing }"
-              :inert="refreshing || undefined"
-            >
-              <ViewSwitcher
-                :views="operation ? [] : views"
-                :current-view="currentView?.view"
-                @view="navigate"
-              />
-              <!-- Once the first response is in, so it doesn't show before what it refreshes -->
-              <RcButton
-                v-if="(body || error || rawText) && !operation"
-                v-clean-tooltip="t('internalApiUi.header.refresh', {}, true)"
-                variant="multiAction"
-                size="medium"
-                data-testid="api-ui-refresh"
-                :left-icon="loading ? undefined : 'refresh'"
-                :disabled="loading"
-                :aria-label="t('internalApiUi.header.refresh', {}, true)"
-                @click="load"
-              >
-                <template
-                  v-if="loading"
-                  #before
-                >
-                  <i
-                    class="icon icon-spinner icon-spin"
-                    aria-hidden="true"
-                  />
-                </template>
-              </RcButton>
-            </div>
-            <!-- A write flow's editor puts its Form / JSON switch here -->
-            <div
-              ref="toolbar"
-              class="toolbar"
-            />
-          </div>
-
           <div
             v-if="loading && !body"
             class="loading"
