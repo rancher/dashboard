@@ -50,8 +50,22 @@ const props = withDefaults(defineProps<{
   rows?: TableViewRow[],
   /** Changes as the tabs put another view on the table, for the search box to start its undo afresh */
   historyKey?: number,
+  /** Off for a page with no table to pick columns for, eg cards */
+  showColumns?: boolean,
+  /** Ways the page can lay out its rows, eg cards or a list: offered under Layout when given */
+  layoutOptions?: { value: string, label: string }[],
+  layout?: string | null,
+  /** What the empty filter box says, when the page has better words than the generic ones */
+  queryPlaceholder?: string,
+  /** The page holds settings of its own in the menu, which Reset to Default puts back too */
+  pageModified?: boolean,
 }>(), {
   historyKey:        0,
+  showColumns:       true,
+  layoutOptions:     () => [],
+  layout:            null,
+  queryPlaceholder:  '',
+  pageModified:      false,
   coreColumns:       () => [],
   defaultColumns:    () => [],
   unsupportedFields: () => [],
@@ -68,6 +82,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   'update:view': [view: TableViewState],
+  reset: [],
+  'update:layout': [layout: string],
   'request-values': [fieldId: string],
   'refresh-values': [fieldId: string],
 }>();
@@ -165,7 +181,7 @@ const columnsAsTheyCome = computed(() => !props.view.columns && !props.view.labe
 
 const groupingAsItComes = computed(() => !props.view.groupBy);
 
-const viewAsItComes = computed(() => !isViewModified(props.view));
+const viewAsItComes = computed(() => !isViewModified(props.view) && !props.pageModified);
 
 const visibleColumnCount = computed(() => columnFields.value.filter((f) => isColumnVisible(f)).length + (props.view.labelColumns?.length || 0));
 
@@ -189,6 +205,8 @@ const groupOptions = computed(() => {
 
 /** The grouping in force: the view's, else the table's default */
 const appliedGroupBy = computed(() => (props.view.groupBy === NO_GROUPING ? null : props.view.groupBy || props.defaultGroupBy || null));
+
+const layoutLabel = computed(() => props.layoutOptions.find((o) => o.value === props.layout)?.label || '');
 
 const groupLabel = computed(() => groupOptions.value.find((o) => o.id === appliedGroupBy.value)?.label || t('tableViews.group.none'));
 
@@ -325,9 +343,12 @@ const moveColumn = async(field: TableViewField, step: number) => {
   (columnsPanel.value?.querySelector(`[data-col-id="${ field.id }"]`) as HTMLElement | null)?.focus();
 };
 
-const resetView = () => update({
-  query: '', columns: null, labelColumns: [], columnOrder: null, groupBy: null, sort: null, sortDescending: false
-});
+const resetView = () => {
+  update({
+    query: '', columns: null, labelColumns: [], columnOrder: null, groupBy: null, sort: null, sortDescending: false
+  });
+  emit('reset');
+};
 
 /**
  * Scroll the grouped field into view a frame after the list opens, by the list alone: `scrollIntoView`
@@ -382,6 +403,7 @@ watch(groupPanel, (panel) => {
           :pending-fields="pendingFields"
           :loading-values="loadingValues"
           :history-key="historyKey"
+          :placeholder="queryPlaceholder"
           @update:value="update({ query: $event })"
           @update:focused="queryFocused = $event"
           @request-values="$emit('request-values', $event)"
@@ -419,6 +441,34 @@ watch(groupPanel, (panel) => {
         <template #dropdownCollection>
           <!-- The lists open to the left: the button sits at the page's right edge -->
           <div class="view-menu">
+            <rc-dropdown-submenu
+              v-if="layoutOptions.length"
+              side="left"
+              data-testid="table-views-view-layout"
+            >
+              {{ t('tableViews.view.layout') }}
+              <template #after>
+                <span class="menu-nav-value">{{ layoutLabel }}</span>
+              </template>
+              <template #submenu>
+                <div class="menu-panel">
+                  <div
+                    role="group"
+                    :aria-label="t('tableViews.view.layout')"
+                  >
+                    <rc-dropdown-item-radio
+                      v-for="option in layoutOptions"
+                      :key="option.value"
+                      :checked="option.value === layout"
+                      :data-testid="`table-views-layout-${ option.value }`"
+                      @click="emit('update:layout', option.value)"
+                    >
+                      {{ option.label }}
+                    </rc-dropdown-item-radio>
+                  </div>
+                </div>
+              </template>
+            </rc-dropdown-submenu>
             <rc-dropdown-submenu
               side="left"
               data-testid="table-views-view-group"
@@ -462,6 +512,7 @@ watch(groupPanel, (panel) => {
             </rc-dropdown-submenu>
 
             <rc-dropdown-submenu
+              v-if="showColumns"
               side="left"
               data-testid="table-views-view-columns"
             >
