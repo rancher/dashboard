@@ -561,12 +561,14 @@ const views = computed<OfferedView[]>(() => {
   const collection = typeSchema?.links?.collection;
   // schemaDefinitions are steve only
   const steve = apiRoot.value !== '/v3';
+  // A schema's own schema (and definition) only describes schemas: not offered from a schema or the schema list
+  const describesSchemas = (view: ResourceView) => current.type === 'schema' && current.view !== view;
 
   const offered: [ResourceView, string | undefined][] = [
     [RESOURCE_VIEW.RESOURCE, current.view === RESOURCE_VIEW.RESOURCE ? apiUrl.value : undefined],
     [RESOURCE_VIEW.LIST, collection ? apiUrlOf(apiPathOf(collection)) : undefined],
-    [RESOURCE_VIEW.SCHEMA, `${ apiRoot.value }/schemas/${ current.type }`],
-    [RESOURCE_VIEW.SCHEMA_DEFINITION, steve ? `${ apiRoot.value }/schemaDefinitions/${ current.type }` : undefined],
+    [RESOURCE_VIEW.SCHEMA, describesSchemas(RESOURCE_VIEW.SCHEMA) ? undefined : `${ apiRoot.value }/schemas/${ current.type }`],
+    [RESOURCE_VIEW.SCHEMA_DEFINITION, steve && !describesSchemas(RESOURCE_VIEW.SCHEMA_DEFINITION) ? `${ apiRoot.value }/schemaDefinitions/${ current.type }` : undefined],
   ];
 
   return offered.filter((entry): entry is [ResourceView, string] => !!entry[1]).map(([view, url]) => ({ view, url }));
@@ -937,9 +939,10 @@ watch([apiUrl, enabled], async() => {
     min-height: 0;
   }
 
-  // As the Apps & Marketplace Charts page's filter panel (`FilterPanel.vue`)
+  // As the Apps & Marketplace Charts page's filter panel (`FilterPanel.vue`). Down to the bottom, as the response is,
+  // its controls scrolling inside it when they're taller
   .side {
-    align-self: start;
+    overflow-y: auto;
     padding: 16px;
     border-radius: 6px;
     background: var(--sortable-table-header-bg);

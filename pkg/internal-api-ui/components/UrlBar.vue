@@ -191,15 +191,34 @@ function reset() {
           @keydown.enter.prevent="onEnter"
           @keydown.esc.prevent="onEsc"
         >
-        <RcButton
-          variant="secondary"
-          size="small"
-          class="go"
-          data-testid="api-ui-go"
-          @click="go"
-        >
-          {{ t('internalApiUi.urlBar.go', {}, true) }}
-        </RcButton>
+        <div class="url-end">
+          <RcButton
+            variant="secondary"
+            size="small"
+            data-testid="api-ui-go"
+            @click="go"
+          >
+            {{ t('internalApiUi.urlBar.go', {}, true) }}
+          </RcButton>
+          <RcButton
+            variant="multiAction"
+            size="small"
+            left-icon="chevron-left"
+            :disabled="!canGoBack"
+            :aria-label="t('internalApiUi.urlBar.back', {}, true)"
+            data-testid="api-ui-back"
+            @click="emit('back')"
+          />
+          <RcButton
+            variant="multiAction"
+            size="small"
+            left-icon="chevron-right"
+            :disabled="!canGoForward"
+            :aria-label="t('internalApiUi.urlBar.forward', {}, true)"
+            data-testid="api-ui-forward"
+            @click="emit('forward')"
+          />
+        </div>
         <!-- A press keeps the focus in the field, so the list is still there for the click -->
         <ul
           v-show="expanded"
@@ -235,24 +254,6 @@ function reset() {
         v-if="!hideClusterSwitcher"
         :url="url"
         @go="(to) => emit('go', to)"
-      />
-      <RcButton
-        variant="multiAction"
-        size="large"
-        left-icon="chevron-left"
-        :disabled="!canGoBack"
-        :aria-label="t('internalApiUi.urlBar.back', {}, true)"
-        data-testid="api-ui-back"
-        @click="emit('back')"
-      />
-      <RcButton
-        variant="multiAction"
-        size="large"
-        left-icon="chevron-right"
-        :disabled="!canGoForward"
-        :aria-label="t('internalApiUi.urlBar.forward', {}, true)"
-        data-testid="api-ui-forward"
-        @click="emit('forward')"
       />
     </div>
     <p
@@ -290,8 +291,8 @@ function reset() {
   .url {
     width: 100%;
     height: 100%;
-    // Room for Go, so the url doesn't run under it
-    padding-right: 64px;
+    // Room for Go, Back and Forward, so the url doesn't run under them
+    padding-right: 116px;
     font-family: monospace;
 
     &.invalid {
@@ -299,11 +300,14 @@ function reset() {
     }
   }
 
-  .go {
+  .url-end {
     position: absolute;
     top: 50%;
     right: 6px;
     transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
   }
 
   .history {

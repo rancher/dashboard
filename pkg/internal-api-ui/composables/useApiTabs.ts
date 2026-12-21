@@ -159,6 +159,20 @@ export function useApiTabs() {
     }
   }
 
+  // A copy of the tab (where it is, its history and titles) after it, made active
+  function duplicate(id: string) {
+    const at = state.value.tabs.findIndex((tab) => tab.id === id);
+
+    if (at < 0) {
+      return;
+    }
+
+    const copy = { ...copyOf(state.value.tabs[at]), id: randomStr(8) };
+
+    state.value.tabs.splice(at + 1, 0, copy);
+    state.value.active = copy.id;
+  }
+
   function select(id: string) {
     if (state.value.tabs.some((tab) => tab.id === id)) {
       state.value.active = id;
@@ -290,6 +304,7 @@ export function useApiTabs() {
     urlOf,
     titleOf,
     add,
+    duplicate,
     select,
     close,
     closeAll,

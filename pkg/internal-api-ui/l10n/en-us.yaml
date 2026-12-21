@@ -5,8 +5,10 @@ internalApiUi:
   tabs:
     label: API views
     new: New tab
-    close: "Close {name}"
-    closeAll: Close all
+    menu: "{name} options"
+    duplicate: Duplicate tab
+    closeTab: Close tab
+    closeAll: Close all tabs
   sessions:
     menu: "Session: {name}"
     unsaved: Unsaved session

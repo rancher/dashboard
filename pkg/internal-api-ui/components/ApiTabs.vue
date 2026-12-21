@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, type ComponentPublicInstance } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
-import { RcButton } from '@components/RcButton';
 import {
   RcDropdown, RcDropdownItem, RcDropdownSeparator, RcDropdownSubmenu, RcDropdownTrigger
 } from '@components/RcDropdown';
@@ -21,7 +20,7 @@ const shell = useShell();
 const { t } = useI18n(useStore());
 
 const {
-  tabs, active, urlOf, titleOf, add, select, close, closeAll, reorder, navigate, replace, setTitle, canGoBack, canGoForward, back, forward, goTo,
+  tabs, active, urlOf, titleOf, add, duplicate, select, close, closeAll, reorder, navigate, replace, setTitle, canGoBack, canGoForward, back, forward, goTo,
   sessions, session, saveSession, loadSession, deleteSession
 } = useApiTabs();
 
@@ -72,10 +71,49 @@ function addTab() {
   strip.value?.focusTab(active.value.id);
 }
 
-// The close button goes with its tab, so focus moves to the tab that's active now rather than dropping to the page
+// The tab goes, so focus moves to the tab that's active now rather than dropping to the page
 function closeTab(id: string) {
   close(id);
   strip.value?.focusTab(active.value.id);
+}
+
+function duplicateTab(id: string) {
+  duplicate(id);
+  strip.value?.focusTab(active.value.id);
+}
+
+// Each tab's menu trigger, to open the menu from the keyboard
+const tabCarets = new Map<string, HTMLElement>();
+const keepCaret = (id: string, el: unknown) => {
+  const node = el instanceof Element ? el : (el as ComponentPublicInstance | null)?.$el;
+
+  if (node instanceof HTMLElement) {
+    tabCarets.set(id, node);
+  } else {
+    tabCarets.delete(id);
+  }
+};
+
+const openTabMenuId = ref<string | null>(null);
+
+/**
+ * The trigger is out of the tab sequence, so the down arrow on the tab opens the menu. Flagged as a key press first, so
+ * the menu focuses its first item
+ */
+function openTabMenu(id: string) {
+  const caret = tabCarets.get(id);
+
+  caret?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  caret?.click();
+}
+
+// The trigger answers no arrows, so focus goes back to the tab when the menu closes
+function onTabMenuToggle(id: string, open: boolean, returnFocus: () => void) {
+  openTabMenuId.value = open ? id : null;
+
+  if (!open) {
+    returnFocus();
+  }
 }
 
 /**
@@ -176,16 +214,15 @@ function nameSession(keepTabs: boolean) {
           >
             {{ t('internalApiUi.sessions.delete', { name: session.name }, true) }}
           </RcDropdownItem>
+          <RcDropdownSeparator />
+          <RcDropdownItem
+            data-testid="api-ui-tabs-close-all"
+            @click="closeAll"
+          >
+            {{ t('internalApiUi.tabs.closeAll', {}, true) }}
+          </RcDropdownItem>
         </template>
       </RcDropdown>
-      <RcButton
-        variant="tertiary"
-        size="small"
-        data-testid="api-ui-tabs-close-all"
-        @click="closeAll"
-      >
-        {{ t('internalApiUi.tabs.closeAll', {}, true) }}
-      </RcButton>
     </div>
 
     <RcTabStrip
@@ -200,22 +237,48 @@ function nameSession(keepTabs: boolean) {
       @add="addTab"
       @reorder="reorder"
       @close-key="closeTab"
+      @menu-key="openTabMenu"
+      @scroll="openTabMenuId = null"
+      @drag-start="openTabMenuId = null"
     >
-      <!-- Out of the tab sequence: Delete on the tab closes it -->
-      <template #tab-trailing="{ tab }">
-        <button
-          type="button"
-          class="view-tab-caret"
-          tabindex="-1"
-          :aria-label="t('internalApiUi.tabs.close', { name: tab.label }, true)"
-          data-testid="api-ui-tab-close"
-          @click="closeTab(tab.id)"
+      <template #tab-trailing="{ tab, returnFocus }">
+        <!-- Positioned against the whole tab, not the chevron -->
+        <RcDropdown
+          :open="openTabMenuId === tab.id"
+          placement="bottom-start"
+          :distance="9"
+          :reference-node="() => strip?.wrapEl(tab.id)"
+          @update:open="onTabMenuToggle(tab.id, $event, returnFocus)"
         >
-          <i
-            class="icon icon-close"
-            aria-hidden="true"
-          />
-        </button>
+          <!-- Out of the tab sequence: the down arrow on the tab opens this, Delete on it closes the tab -->
+          <RcDropdownTrigger
+            :ref="(el) => keepCaret(tab.id, el)"
+            variant="link"
+            class="view-tab-caret"
+            tabindex="-1"
+            :aria-label="t('internalApiUi.tabs.menu', { name: tab.label }, true)"
+            data-testid="api-ui-tab-menu"
+          >
+            <i
+              class="icon icon-chevron-down"
+              aria-hidden="true"
+            />
+          </RcDropdownTrigger>
+          <template #dropdownCollection>
+            <RcDropdownItem
+              data-testid="api-ui-tab-duplicate"
+              @click="duplicateTab(tab.id)"
+            >
+              {{ t('internalApiUi.tabs.duplicate', {}, true) }}
+            </RcDropdownItem>
+            <RcDropdownItem
+              data-testid="api-ui-tab-close"
+              @click="closeTab(tab.id)"
+            >
+              {{ t('internalApiUi.tabs.closeTab', {}, true) }}
+            </RcDropdownItem>
+          </template>
+        </RcDropdown>
       </template>
     </RcTabStrip>
 
@@ -240,7 +303,7 @@ function nameSession(keepTabs: boolean) {
 <style lang="scss" scoped>
 @import '@components/RcTabStrip/_rc-tab-strip.scss';
 
-// Each tab's close button
+// Each tab's menu trigger, as the table views' tabs have
 @include rc-tab-strip-action('.view-tab-caret');
 
 .api-tabs {
@@ -260,10 +323,8 @@ function nameSession(keepTabs: boolean) {
   }
 }
 
-// The session menu at the start, Close all at the end
 .api-tabs-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
 }
 </style>
