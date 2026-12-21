@@ -285,6 +285,19 @@ describe('watch: namespaceFilters', () => {
 
     expect(ctx.requestFilters.projectsOrNamespaces).toStrictEqual(params.projectsOrNamespaces);
   });
+
+  it('should not stay pending when the filters fail', async() => {
+    const error = new Error('no namespaces');
+
+    isSupported.mockResolvedValue(true);
+    createParams.mockImplementation(() => {
+      throw error;
+    });
+    const ctx = makeCtx();
+
+    await expect(handler.call(ctx, ['ns://a'], undefined)).rejects.toThrow(error);
+    expect(ctx.requestFilters.pending).toStrictEqual(false);
+  });
 });
 
 describe.each(['requestFilters.filters', 'requestFilters.projectsOrNamespaces'])('watch: %s', (key) => {

@@ -116,7 +116,8 @@ export default {
       this.paginationFromList = event;
 
       if (this.requestFilters.pending) {
-        // Made once the ns filters are ready
+        // Made once the ns filters are ready. The event is kept in paginationFromList above, and the requestFilters watchers
+        // replay it, so the latest one is used
         return;
       }
 
@@ -344,25 +345,30 @@ export default {
         }
 
         this.requestFilters.pending = true;
-        const supportsNamespaceClassification = await paginationUtils.isNamespaceClassificationSupported({ dispatch: this.$store.dispatch });
 
-        const {
-          projectsOrNamespaces,
-          filters
-        } = stevePaginationUtils.createParamsFromNsFilter({
-          allNamespaces:                 this.$store.getters[`${ this.currentProduct?.inStore }/all`](NAMESPACE),
-          selection:                     neu,
-          isAllNamespaces:               this.isAllNamespaces,
-          isLocalCluster:                this.$store.getters['currentCluster']?.isLocal,
-          showReservedRancherNamespaces: this.showDynamicRancherNamespaces,
-          productHidesSystemNamespaces:  this.productHidesSystemNamespaces,
-          supportsNamespaceClassification,
-        });
+        try {
+          const supportsNamespaceClassification = await paginationUtils.isNamespaceClassificationSupported({ dispatch: this.$store.dispatch });
 
-        this.requestFilters.filters = filters;
-        this.requestFilters.projectsOrNamespaces = projectsOrNamespaces;
-        // The requestFilters watchers make the request
-        this.requestFilters.pending = false;
+          const {
+            projectsOrNamespaces,
+            filters
+          } = stevePaginationUtils.createParamsFromNsFilter({
+            allNamespaces:                 this.$store.getters[`${ this.currentProduct?.inStore }/all`](NAMESPACE),
+            selection:                     neu,
+            isAllNamespaces:               this.isAllNamespaces,
+            isLocalCluster:                this.$store.getters['currentCluster']?.isLocal,
+            showReservedRancherNamespaces: this.showDynamicRancherNamespaces,
+            productHidesSystemNamespaces:  this.productHidesSystemNamespaces,
+            supportsNamespaceClassification,
+          });
+
+          this.requestFilters.filters = filters;
+          this.requestFilters.projectsOrNamespaces = projectsOrNamespaces;
+          // The requestFilters watchers make the request
+        } finally {
+          // Even if the filters failed, otherwise every later request from the table is held
+          this.requestFilters.pending = false;
+        }
       }
     },
 
