@@ -90,7 +90,7 @@ describe('fx: viteUpdates', () => {
     viteUpdates();
 
     expect(JSON.parse(read('pkg/thing/package.json'))).toStrictEqual({ name: 'thing' });
-    expect(read('pkg/thing/tsconfig.json')).toStrictEqual('{\n  // comments and trailing commas are allowed\n  "compilerOptions": {\n    "types": [\n      "node",\n      "shell",\n    ],\n  },\n}\n');
+    expect(read('pkg/thing/tsconfig.json')).toStrictEqual('{\n  "include": ["**/*", "../../node_modules/@rancher/shell/types/vite-env.d.ts"],\n  // comments and trailing commas are allowed\n  "compilerOptions": {\n    "types": [\n      "node",\n      "shell",\n    ],\n  },\n}\n');
     expect(fs.readdirSync('pkg/thing').sort()).toStrictEqual(['package.json', 'tsconfig.json']);
   });
 
@@ -132,6 +132,25 @@ describe('fx: viteUpdates', () => {
       compilerOptions: { types: ['@types/node'] },
       include:         ['../../node_modules/@rancher/shell/types/vite-env.d.ts'],
     });
+  });
+
+  it('should add the Vite client types when a package tsconfig.json has no include property', () => {
+    write({ 'pkg/thing/tsconfig.json': '{\n  "compilerOptions": {\n    "strict": true\n  }\n}\n' });
+
+    viteUpdates();
+
+    expect(JSON.parse(read('pkg/thing/tsconfig.json'))).toStrictEqual({
+      include:         ['**/*', '../../node_modules/@rancher/shell/types/vite-env.d.ts'],
+      compilerOptions: { strict: true },
+    });
+  });
+
+  it('should add the Vite client types to files when a package tsconfig.json uses files instead of include', () => {
+    write({ 'pkg/thing/tsconfig.json': '{\n  "files": [\n    "index.ts"\n  ]\n}\n' });
+
+    viteUpdates();
+
+    expect(JSON.parse(read('pkg/thing/tsconfig.json'))).toStrictEqual({ files: ['../../node_modules/@rancher/shell/types/vite-env.d.ts', 'index.ts'] });
   });
 
   it('should keep a customized package babel.config.js and say it is no longer used', () => {

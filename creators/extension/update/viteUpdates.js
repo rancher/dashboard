@@ -14,7 +14,27 @@ const PKG_VUE_CONFIG = /^module\.exports = require\('(\.\/\.shell|@rancher\/shel
 const PKG_BABEL_CONFIG = /^module\.exports = require\('(\.\/\.shell|@rancher\/shell)\/pkg\/babel\.config(\.js)?'\);?\s*$/;
 const WEBPACK_ENV_TYPES = /,\s*"(@types\/)?webpack-env"(?=\s*\])|\s*"(@types\/)?webpack-env",?/;
 const TSCONFIG_INCLUDE = /("include"\s*:\s*\[)(\s*)(\])?/;
+const TSCONFIG_FILES = /("files"\s*:\s*\[)(\s*)(\])?/;
+const TSCONFIG_ROOT = /(\{)(\s*)(\})?/;
 const VITE_ENV_TYPES = '../../node_modules/@rancher/shell/types/vite-env.d.ts';
+
+function addViteEnvTypes(content) {
+  if (content.includes(VITE_ENV_TYPES)) {
+    return content;
+  }
+
+  const insertInArray = (_, open, space, close) => `${ open }${ space }${ JSON.stringify(VITE_ENV_TYPES) }${ close ? `${ space }]` : `,${ space }` }`;
+
+  if (TSCONFIG_INCLUDE.test(content)) {
+    return content.replace(TSCONFIG_INCLUDE, insertInArray);
+  }
+
+  if (TSCONFIG_FILES.test(content)) {
+    return content.replace(TSCONFIG_FILES, insertInArray);
+  }
+
+  return content.replace(TSCONFIG_ROOT, (_, open, space, close) => `${ open }${ space }"include": ["**/*", ${ JSON.stringify(VITE_ENV_TYPES) }]${ close ? `${ space }}` : `,${ space }` }`);
+}
 
 const viteConfig = (excludes) => `import config from '@rancher/shell/vite.config.mjs';
 
@@ -105,7 +125,7 @@ const viteUpdates = () => {
     if (fs.existsSync(file('tsconfig.json'))) {
       const originalContent = fs.readFileSync(file('tsconfig.json'), 'utf8');
       const withoutWebpack = originalContent.replace(WEBPACK_ENV_TYPES, '');
-      const content = withoutWebpack.includes(VITE_ENV_TYPES) ? withoutWebpack : withoutWebpack.replace(TSCONFIG_INCLUDE, (_, open, space, close) => `${ open }${ space }${ JSON.stringify(VITE_ENV_TYPES) }${ close ? `${ space }]` : `,${ space }` }`);
+      const content = addViteEnvTypes(withoutWebpack);
 
       if (content !== originalContent) {
         writeFile(file('tsconfig.json'), content, [withoutWebpack !== originalContent && 'Removing webpack-env types', content !== withoutWebpack && 'Adding Vite client types'].filter(Boolean).join(', '));
