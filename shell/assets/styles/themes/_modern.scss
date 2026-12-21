@@ -1121,6 +1121,11 @@ BODY, .theme-dark {
 
   --error-text    : #FFAC99;
   --warning-text  : #{contrast-color($warning)};
+
+  // That pink is for error text on the page; on an error background it fails contrast
+  .bg-error {
+    color: #{contrast-color($error)};
+  }
   --text-warning  : var(--warning);
 
   --success-badge     : #{rgba($success, 10%)};
