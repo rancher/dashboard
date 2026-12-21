@@ -616,7 +616,7 @@ export default {
     clear() {
       this.value = [];
     },
-    selectOption(option) {
+    selectOption(option, { keepMenuFocus = false } = {}) {
       // Ignore click for a divider
       if (option.kind === NAMESPACE_FILTER_KINDS.DIVIDER) {
         return;
@@ -646,8 +646,10 @@ export default {
 
       this.value = current;
 
-      if (document.activeElement) {
-        document.activeElement.blur();
+      if (keepMenuFocus) {
+        this.focusFilter();
+      } else {
+        document.activeElement?.blur();
       }
     },
     handleValueMouseDown(ns, event) {
@@ -901,7 +903,7 @@ export default {
               'ns-single-match': cachedFiltered.length === 1 && !opt.selected,
             }"
             :data-testid="`namespaces-option-${i}`"
-            @click="opt.enabled && selectOption(opt)"
+            @click="opt.enabled && selectOption(opt, { keepMenuFocus: true })"
             @mouseover="opt.enabled && mouseOver($event)"
             @keydown="itemKeyHandler($event, opt)"
           >
