@@ -627,6 +627,20 @@ describe('fx: queryFor', () => {
   ])('should give a name term for %s', (_, states, name, expected) => {
     expect(queryFor(states, name)).toBe(expected);
   });
+
+  it.each([
+    ['one each', undefined, ['prod-1', 'prod-2'], 'name:prod-1 name:prod-2'],
+    ['after the states', 'error', ['prod-1', 'prod-2'], 'state:error name:prod-1 name:prod-2'],
+    ['quoted where needed', undefined, ['prod 1', 'edge'], 'name:"prod 1" name:edge'],
+    ['leaving out the empty ones and what isn\'t a name', undefined, ['prod-1', '', null, 3], 'name:prod-1'],
+    ['none for an empty list', 'error', [], 'state:error'],
+  ])('should give a list of names, as a repeated parameter gives them, %s', (_, states, names, expected) => {
+    expect(queryFor(states, names)).toBe(expected);
+  });
+
+  it.each([null, 3, { name: 'web' }])('should give no name term for %p', (name) => {
+    expect(queryFor('running', name)).toBe('state:running');
+  });
 });
 
 describe('fx: replaceToken', () => {
