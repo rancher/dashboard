@@ -1,6 +1,6 @@
 {
   "name": "internal-api-ui",
-  "description": "Browse and call the Rancher (Norman) and Steve APIs from the dashboard",
+  "description": "Browse and call Rancher's Norman (/v3) and Steve (/v1) APIs from the dashboard",
   "version": "0.1.0",
   "private": false,
   "rancher": {
