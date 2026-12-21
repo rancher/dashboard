@@ -120,33 +120,86 @@ describe('sortableTable methods', () => {
   });
 });
 
-describe('sortableTable namespaceFilters watcher', () => {
-  const watchers = SortableTable.watch as unknown as {
-    namespaceFilters: (this: { externalPaginationEnabled: boolean, setPage: jest.Mock }, neu: string[] | undefined, old: string[] | undefined) => void;
+describe('sortableTable externalPaginationPage', () => {
+  type TableVm = { page: number, setPage: (page: number) => void, paginationChanged: () => void };
+
+  const mountTable = (props: Record<string, unknown>) => {
+    const store = {
+      getters: {
+        'prefs/get':                                 () => 10,
+        'i18n/t':                                    (key: string) => key,
+        'i18n/exists':                               () => false,
+        'features/get':                              () => false,
+        'uiplugins/tableHeaders':                    () => [],
+        'uiplugins/listHooks':                       () => [],
+        'management/schemaFor':                      () => null,
+        'management/byId':                           () => ({ value: 'v2.17.0' }),
+        'cluster/schemaFor':                         () => null,
+        'resource-fetch/manualRefreshIsLoading':     () => false,
+        'resource-fetch/isTooManyItemsToAutoUpdate': () => false,
+        currentStore:                                () => 'cluster',
+      },
+      dispatch: jest.fn(),
+    };
+
+    return shallowMount(SortableTable, {
+      props: {
+        headers: [{
+          name: 'name', label: 'Name', value: 'name'
+        }],
+        rows:                     [{ id: 'one', name: 'one' }],
+        keyField:                 'id',
+        externalPaginationResult: { count: 100 },
+        ...props,
+      },
+      global: {
+        provide: { store },
+        mocks:   {
+          $store:  store,
+          $route:  { query: {}, params: {} },
+          $router: { replace: jest.fn(), push: jest.fn() },
+        },
+        directives: {
+          'clean-tooltip':   () => {},
+          'ui-context':      () => {},
+          'trim-whitespace': () => {},
+          shortkey:          () => {},
+        },
+      },
+    });
   };
 
-  it('should go back to the first page when the filters change with external pagination', () => {
-    const ctx = { externalPaginationEnabled: true, setPage: jest.fn() };
+  it('should move to the page the list moved to', async() => {
+    const wrapper = mountTable({ externalPaginationEnabled: true, externalPaginationPage: 4 });
+    const vm = wrapper.vm as unknown as TableVm;
 
-    watchers.namespaceFilters.call(ctx, ['ns://a'], ['ns://b']);
+    vm.setPage(4);
+    vm.paginationChanged();
+    await wrapper.setProps({ externalPaginationPage: 1 });
 
-    expect(ctx.setPage).toHaveBeenCalledWith(1);
+    expect(vm.page).toStrictEqual(1);
   });
 
-  it('should not change the page when the filters change without external pagination', () => {
-    const ctx = { externalPaginationEnabled: false, setPage: jest.fn() };
+  it('should keep its page when the list hands back the page the table last asked for', async() => {
+    const wrapper = mountTable({ externalPaginationEnabled: true, externalPaginationPage: 1 });
+    const vm = wrapper.vm as unknown as TableVm;
 
-    watchers.namespaceFilters.call(ctx, ['ns://a'], ['ns://b']);
+    vm.setPage(2);
+    vm.paginationChanged();
+    vm.setPage(3);
+    await wrapper.setProps({ externalPaginationPage: 2 });
 
-    expect(ctx.setPage).not.toHaveBeenCalled();
+    expect(vm.page).toStrictEqual(3);
   });
 
-  it('should not change the page when the filters are recomputed with the same values', () => {
-    const ctx = { externalPaginationEnabled: true, setPage: jest.fn() };
+  it('should ignore the page without external pagination', async() => {
+    const wrapper = mountTable({ externalPaginationEnabled: false, externalPaginationPage: 1 });
+    const vm = wrapper.vm as unknown as TableVm;
 
-    watchers.namespaceFilters.call(ctx, ['ns://a'], ['ns://a']);
+    vm.setPage(4);
+    await wrapper.setProps({ externalPaginationPage: 2 });
 
-    expect(ctx.setPage).not.toHaveBeenCalled();
+    expect(vm.page).toStrictEqual(4);
   });
 });
 

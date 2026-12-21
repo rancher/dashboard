@@ -441,6 +441,15 @@ export default {
       default: null
     },
 
+    /**
+     * If `externalPaginationEnabled` is true, the page the list last asked for. When the list changes it itself (for example
+     * back to page 1 when its filters change) the table moves to it, so its paging matches the rows
+     */
+    externalPaginationPage: {
+      type:    Number,
+      default: null
+    },
+
     manualRefreshButtonSize: {
       type:    String,
       default: ''
@@ -530,13 +539,13 @@ export default {
       this.debouncedPaginationChanged();
     },
 
-    /** Back to the first page: the old namespaces' page three may not exist in the new ones */
-    namespaceFilters(neu, old) {
-      if (!this.externalPaginationEnabled || JSON.stringify(neu || []) === JSON.stringify(old || [])) {
+    /** Follow the page the list moved to itself (e.g. back to page 1 for new filters), not an older copy of one the table asked for */
+    externalPaginationPage(neu) {
+      if (!this.externalPaginationEnabled || !neu || neu === this.lastEmittedPage) {
         return;
       }
 
-      this.setPage(1);
+      this.setPage(neu);
     },
 
     eventualSearchQuery: debounce(function(q) {
@@ -668,7 +677,6 @@ export default {
   computed: {
     ...mapGetters({ isTooManyItemsToAutoUpdate: 'resource-fetch/isTooManyItemsToAutoUpdate' }),
     ...mapGetters({ isManualRefreshLoading: 'resource-fetch/manualRefreshIsLoading' }),
-    ...mapGetters(['namespaceFilters']),
     namespaces() {
       return this.$store.getters['activeNamespaceCache'];
     },
@@ -1217,6 +1225,7 @@ export default {
         return;
       }
 
+      this.lastEmittedPage = this.page;
       this.$emit('pagination-changed', {
         page:    this.page,
         perPage: this.perPage,
