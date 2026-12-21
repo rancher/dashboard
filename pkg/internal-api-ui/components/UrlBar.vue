@@ -219,7 +219,9 @@ function reset() {
             @click="emit('forward')"
           />
         </div>
-        <!-- A press keeps the focus in the field, so the list is still there for the click -->
+        <!-- A press keeps the focus in the field, so the list is still there for the click. Only a pointer that moves
+             highlights an entry: one resting where the list opens would otherwise take Enter from Go -->
+
         <ul
           v-show="expanded"
           :id="listId"
@@ -237,7 +239,7 @@ function reset() {
             :class="{ highlighted: i === highlighted, current: entry.index === at }"
             data-testid="api-ui-url-history-entry"
             @mousedown.prevent
-            @mouseenter="highlighted = i"
+            @mousemove="highlighted = i"
             @click="pick(entry.index)"
           >
             <span class="entry-url">{{ entry.url || t('internalApiUi.intro.title', {}, true) }}</span>
