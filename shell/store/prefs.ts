@@ -98,6 +98,7 @@ export const LAST_NAMESPACE = create('last-namespace', '');
 export const NAMESPACE_FILTERS = create('ns-by-cluster', {}, { parseJSON });
 export const WORKSPACE = create('workspace', '');
 export const WORKSPACES = create('workspaces', null, { parseJSON });
+export const LAST_WORKSPACE = create('last-workspace', '');
 export const EXPANDED_GROUPS = create('open-groups', ['cluster', 'policy', 'rbac', 'serviceDiscovery', 'storage', 'workload'], { parseJSON });
 export const FAVORITE_TYPES = create('fav-type', [], { parseJSON });
 export const PINNED_CLUSTERS = create('pinned-clusters', [], { parseJSON });

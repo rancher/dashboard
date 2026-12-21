@@ -2,7 +2,7 @@ import { actions, getters, mutations, state as initialState } from '../index';
 import { FLEET, HELM } from '@shell/config/types';
 import { WORKSPACE_ANNOTATION } from '@shell/config/labels-annotations';
 import paginationUtils from '@shell/utils/pagination-utils';
-import { LAST_NAMESPACE } from '@shell/store/prefs';
+import { LAST_WORKSPACE } from '@shell/store/prefs';
 
 describe('mutations', () => {
   describe('updateNamespaces', () => {
@@ -292,7 +292,7 @@ describe('getters: workspaces', () => {
       ['the default workspace when no workspace is known', [], [], undefined, 'fleet-default'],
     ])('should be %s', (_, selected, all, lastUsed, expected) => {
       const state = workspaceState(selected, all) as any;
-      const prefsGet = (pref: string) => (pref === LAST_NAMESPACE ? lastUsed : undefined);
+      const prefsGet = (pref: string) => (pref === LAST_WORKSPACE ? lastUsed : undefined);
 
       expect(getters.workspace(state, workspaceGetters(state, { 'prefs/get': prefsGet }))).toBe(expected);
     });

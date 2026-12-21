@@ -19,7 +19,7 @@ import { BY_TYPE } from '@shell/plugins/dashboard-store/classify';
 import Steve from '@shell/plugins/steve';
 import { STEVE_MODEL_TYPES } from '@shell/plugins/steve/getters';
 import {
-  CLUSTER as CLUSTER_PREF, LAST_NAMESPACE, NAMESPACE_FILTERS, WORKSPACE, WORKSPACES
+  CLUSTER as CLUSTER_PREF, LAST_NAMESPACE, LAST_WORKSPACE, NAMESPACE_FILTERS, WORKSPACE, WORKSPACES
 } from '@shell/store/prefs';
 import { recordClusterNavigation } from '@shell/utils/cluster-pref-writer';
 import { filterBy, findBy } from '@shell/utils/array';
@@ -165,7 +165,7 @@ const knownWorkspaces = (getters) => getters['fleetWorkspaceOptions'].map((optio
 // Picked the way `defaultNamespace` picks a namespace, with fleet-default in the place of default
 const singleWorkspace = (state, getters) => {
   const inView = workspacesInView(state, getters);
-  const lastUsed = getters['prefs/get'](LAST_NAMESPACE);
+  const lastUsed = getters['prefs/get'](LAST_WORKSPACE);
 
   if ( inView.includes(lastUsed) ) {
     return lastUsed;
