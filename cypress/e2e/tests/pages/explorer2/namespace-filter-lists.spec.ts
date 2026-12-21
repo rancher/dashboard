@@ -21,7 +21,7 @@ interface FilterCase {
 
 const ALL_KINDS: NamespaceKind[] = ['user', 'system', 'obscureC', 'obscureU', 'localPrefix', 'projectNs', 'projectBacking'];
 // The project's own namespace has its own tests, see BACKING_CASES
-const MAIN_KINDS = ALL_KINDS.filter((kind) => kind !== 'projectBacking');
+const MAIN_KINDS: NamespaceKind[] = ALL_KINDS.filter((kind) => kind !== 'projectBacking');
 
 // The header filter states from https://github.com/rancher/rancher/issues/52858#issuecomment-7161814942 (How the header ns filter
 // maps to params). "Product hides system namespaces" is only set by extensions, so is covered by unit tests
