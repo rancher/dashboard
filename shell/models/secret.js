@@ -754,10 +754,15 @@ export default class Secret extends SteveModel {
   }
 
   /**
-   * After a delete from its page, the default would look for a list route named after Fleet's detail route, which doesn't exist
+   * In Fleet, back to the list from any page but the list itself, which keeps its query (the search) by staying put.
+   * The default would look for a list route named after Fleet's detail route, which doesn't exist
    */
   get doneOverride() {
-    return this.isFleetScoped ? this.listLocation : undefined;
+    if (!this.isFleetScoped || this.currentRoute()?.name === this.listLocation.name) {
+      return undefined;
+    }
+
+    return this.listLocation;
   }
 
   get groupByProject() {
