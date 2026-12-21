@@ -1,4 +1,5 @@
 import { mount, VueWrapper } from '@vue/test-utils';
+import { defineComponent } from 'vue';
 import Tabbed from '@shell/components/Tabbed/index.vue';
 import Tab from '@shell/components/Tabbed/Tab.vue';
 
@@ -137,7 +138,7 @@ describe('component: Tabbed, tab order', () => {
       { name: 'b', label: 'Same' },
       { name: 'a', label: 'Same' },
     ]);
-    const names = wrapper.findAll('[role="presentation"][data-testid]').map((item) => item.attributes('data-testid'));
+    const names = wrapper.findAll('li.tab[data-testid]').map((item) => item.attributes('data-testid'));
 
     expect(names).toStrictEqual(['a', 'b']);
   });
