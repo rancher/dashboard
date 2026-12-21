@@ -55,8 +55,10 @@ const fieldOptions = computed(() => Object.keys(props.collectionFilters || {}).s
 const meaning = (operator: string) => (norman.value ? undefined : t(`internalApiUi.collection.filter.operator.${ VAI_OPERATOR_NAMES[operator as keyof typeof VAI_OPERATOR_NAMES] }`, {}, true));
 
 const operatorOptions = (row: Row) => {
+  // Objects, not plain strings: LabeledSelect only closes on picking the chosen option again when the option has a
+  // `value`. Left open, the next click elsewhere just closes it and the focus goes back to the select
   if (norman.value) {
-    return props.collectionFilters?.[row.field]?.modifiers || ['eq'];
+    return (props.collectionFilters?.[row.field]?.modifiers || ['eq']).map((modifier) => ({ label: modifier, value: modifier }));
   }
 
   return VAI_OPERATORS.map((operator) => ({ label: `${ operator }  ${ meaning(operator) }`, value: operator }));
