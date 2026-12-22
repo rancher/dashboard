@@ -807,6 +807,22 @@ describe('component: RcCodeMirror', () => {
       expect([wrapper.find(COLLAPSE).attributes('aria-label'), wrapper.find(EXPAND).attributes('aria-label')]).toStrictEqual(['Alles einklappen', 'Alles ausklappen']);
     });
 
+    it('should name each button\'s keys in its tooltip', async() => {
+      // Records what the tooltip would show
+      const tooltip = { mounted: (el: HTMLElement, binding: { value: string }) => (el.dataset.tooltip = binding.value) };
+
+      wrapper = shallowMount(RcCodeMirror, {
+        props: {
+          language: 'yaml', modelValue: yamlDoc, foldActions: true
+        },
+        attachTo: document.body,
+        global:   { stubs: { RcButton: false }, directives: { 'clean-tooltip': tooltip } }
+      }) as Wrapper;
+      await wrapper.vm.$nextTick();
+
+      expect([wrapper.find(COLLAPSE).attributes('data-tooltip'), wrapper.find(EXPAND).attributes('data-tooltip')]).toStrictEqual(['Collapse all (Ctrl-Alt-[)', 'Expand all (Ctrl-Alt-])']);
+    });
+
     it('should fold everything with Collapse all and unfold it with Expand all when true', async() => {
       await mountWithActions({ foldActions: true });
       const view = getView(wrapper);

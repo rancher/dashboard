@@ -773,7 +773,7 @@ describe('TableViewTabs', () => {
             // The menus' content rendered in place, opened or not
             RcDropdown:          { template: '<div><slot /><slot name="dropdownCollection" /></div>' },
             RcDropdownTrigger:   { template: '<button><slot /></button>' },
-            RcDropdownItem:      { template: '<button type="button"><slot /></button>' },
+            RcDropdownItem:      { template: '<button type="button"><slot /><slot name="after" /></button>' },
             RcDropdownSeparator: { template: '<hr>' },
           },
         },
@@ -807,6 +807,12 @@ describe('TableViewTabs', () => {
       await item(wrapper, 'right', 'aaa').trigger('click');
 
       expect(storedIds()).toStrictEqual(['bbb', 'aaa']);
+    });
+
+    it('should show the keys on the tab that do the same as Move Left and Move Right', async() => {
+      const { wrapper } = await createWrapper();
+
+      expect([item(wrapper, 'left', 'aaa').find('.menu-shortcut').text(), item(wrapper, 'right', 'aaa').find('.menu-shortcut').text()]).toStrictEqual(['Alt-Shift-←', 'Alt-Shift-→']);
     });
   });
 

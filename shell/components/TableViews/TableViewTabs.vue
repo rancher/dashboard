@@ -146,6 +146,9 @@ const shortcuts = computed(() => {
     save:      shortcutLabel([modifier, 'S']),
     saveAsNew: shortcutLabel([modifier, 'Shift', 'S']),
     duplicate: shortcutLabel([modifier, 'D']),
+    // On the focused tab, not the page
+    moveLeft:  shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '←']),
+    moveRight: shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '→']),
   };
 });
 
@@ -1078,9 +1081,12 @@ onBeforeUnmount(() => {
                   @click="strip?.moveTab(key, -1)"
                 >
                   <template #before>
-                    <i class="menu-gutter" />
+                    <i class="icon icon-chevron-left" />
                   </template>
                   {{ t('tableViews.tab.moveLeft') }}
+                  <template #after>
+                    <span class="menu-shortcut">{{ shortcuts.moveLeft }}</span>
+                  </template>
                 </rc-dropdown-item>
                 <rc-dropdown-item
                   :disabled="!strip?.canMoveTab(key, 1)"
@@ -1088,9 +1094,12 @@ onBeforeUnmount(() => {
                   @click="strip?.moveTab(key, 1)"
                 >
                   <template #before>
-                    <i class="menu-gutter" />
+                    <i class="icon icon-chevron-right" />
                   </template>
                   {{ t('tableViews.tab.moveRight') }}
+                  <template #after>
+                    <span class="menu-shortcut">{{ shortcuts.moveRight }}</span>
+                  </template>
                 </rc-dropdown-item>
               </template>
               <rc-dropdown-item

@@ -62,6 +62,7 @@ import {
 import { closeBrackets, autocompletion } from '@codemirror/autocomplete';
 import { linter as cmLinter, lintGutter, type LintSource } from '@codemirror/lint';
 import RcButton from '@components/RcButton/RcButton.vue';
+import { isMac, shortcutLabel } from '@shell/utils/platform';
 import { getLanguageExtension } from './extensions/syntax';
 import { getKeymapExtension } from './extensions/keymaps';
 import { buildFoldExtension } from './extensions/fold';
@@ -149,6 +150,11 @@ function measureScrollbar(editor: EditorView): void {
 }
 const collapseAllLabel = computed(() => view.value?.state.phrase('Collapse all') ?? 'Collapse all');
 const expandAllLabel = computed(() => view.value?.state.phrase('Expand all') ?? 'Expand all');
+
+// The tooltips name the keys below, so they can be found. Control and Option on a Mac, as CodeMirror reads `Ctrl-Alt`
+const foldKeys = (bracket: string) => shortcutLabel(isMac ? ['⌃', '⌥', bracket] : ['Ctrl', 'Alt', bracket]);
+const collapseAllTooltip = computed(() => `${ collapseAllLabel.value } (${ foldKeys('[') })`);
+const expandAllTooltip = computed(() => `${ expandAllLabel.value } (${ foldKeys(']') })`);
 
 // Above the keymaps' own Ctrl-Alt-[ and Ctrl-Alt-], which run CodeMirror's fold all and unfold all
 function getFoldActionsExtension(actions?: RcCodeMirrorFoldActions): Extension {
@@ -553,7 +559,7 @@ defineExpose({ view });
       :style="{ right: `${ 7 + scrollbarWidth }px` }"
     >
       <RcButton
-        v-clean-tooltip="collapseAllLabel"
+        v-clean-tooltip="collapseAllTooltip"
         type="button"
         variant="ghost"
         class="rc-cm-fold-action"
@@ -567,7 +573,7 @@ defineExpose({ view });
         />
       </RcButton>
       <RcButton
-        v-clean-tooltip="expandAllLabel"
+        v-clean-tooltip="expandAllTooltip"
         type="button"
         variant="ghost"
         class="rc-cm-fold-action"

@@ -429,6 +429,13 @@ describe('component: ApiTabs', () => {
       expect([0, 1, 2].map((i) => moveItem(i, 'left').attributes('disabled') !== undefined)).toStrictEqual([true, false, false]);
       expect([0, 1, 2].map((i) => moveItem(i, 'right').attributes('disabled') !== undefined)).toStrictEqual([false, false, true]);
     });
+
+    it('should show the keys on the tab that do the same as Move left, Move right and Close tab', async() => {
+      await threeTabs();
+      const keys = ['move-left', 'move-right', 'close'].map((item) => wrapper.findAll(`[data-testid="api-ui-tab-${ item }"]`)[1].find('.menu-shortcut').text());
+
+      expect(keys).toStrictEqual(['Alt-Shift-←', 'Alt-Shift-→', 'Delete']);
+    });
   });
 
   describe('the strip', () => {
@@ -508,7 +515,7 @@ describe('component: ApiTabs', () => {
     it('should label Close tab', async() => {
       await mountTabs('/v1/a');
 
-      expect(closeButtons()[0].text()).toStrictEqual('%internalApiUi.tabs.closeTab%');
+      expect(closeButtons()[0].text()).toStrictEqual('%internalApiUi.tabs.closeTab% Delete');
     });
 
     it('should add an active root tab with New tab', async() => {
@@ -701,7 +708,7 @@ describe('component: ApiTabs', () => {
       const items = tabDropdowns()[0].findAll('[data-testid="api-ui-tab-duplicate"], [data-testid="api-ui-tab-close"]');
 
       expect(items.map((item) => item.attributes('data-testid'))).toStrictEqual(['api-ui-tab-duplicate', 'api-ui-tab-close']);
-      expect(items.map((item) => item.text())).toStrictEqual(['%internalApiUi.tabs.duplicate%', '%internalApiUi.tabs.closeTab%']);
+      expect(items.map((item) => item.text())).toStrictEqual(['%internalApiUi.tabs.duplicate%', '%internalApiUi.tabs.closeTab% Delete']);
     });
 
     it('should close when the dropdown asks to', async() => {

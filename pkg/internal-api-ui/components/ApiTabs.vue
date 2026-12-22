@@ -11,6 +11,7 @@ import { RcIcon } from '@components/RcIcon';
 import { RcTabStrip, type RcTabStripApi, type RcTabStripTab } from '@components/RcTabStrip';
 import { useShell } from '@shell/apis';
 import { useI18n } from '@shell/composables/useI18n';
+import { isMac, shortcutLabel } from '@shell/utils/platform';
 import { ApiTab, useApiTabs } from '../composables/useApiTabs';
 import { apiUrlOf } from '../utils/api-url';
 import ApiUi from './ApiUi.vue';
@@ -101,6 +102,13 @@ const keepCaret = (id: string, el: unknown) => {
 
 const openTabMenuId = ref<string | null>(null);
 
+// The keys on the focused tab that do what the menu's items do, so they can be found
+const shortcuts = {
+  moveLeft:  shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '←']),
+  moveRight: shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '→']),
+  close:     isMac ? '⌫' : 'Delete',
+};
+
 /**
  * The trigger is out of the tab sequence, so the down arrow on the tab opens the menu. Flagged as a key press first, so
  * the menu focuses its first item
@@ -178,12 +186,24 @@ function nameSession(keepTabs: boolean) {
             data-testid="api-ui-sessions-new"
             @click="nameSession(false)"
           >
+            <template #before>
+              <RcIcon
+                type="plus"
+                size="inherit"
+              />
+            </template>
             {{ t('internalApiUi.sessions.new', {}, true) }}…
           </RcDropdownItem>
           <RcDropdownItem
             data-testid="api-ui-sessions-save-as"
             @click="nameSession(true)"
           >
+            <template #before>
+              <RcIcon
+                type="download"
+                size="inherit"
+              />
+            </template>
             {{ t('internalApiUi.sessions.saveAs', {}, true) }}…
           </RcDropdownItem>
           <RcDropdownSeparator />
@@ -191,6 +211,12 @@ function nameSession(keepTabs: boolean) {
             :disabled="!sessions.length"
             data-testid="api-ui-sessions-open"
           >
+            <template #before>
+              <RcIcon
+                type="folder"
+                size="inherit"
+              />
+            </template>
             {{ t('internalApiUi.sessions.open', {}, true) }}
             <template #submenu>
               <RcDropdownItem
@@ -218,6 +244,12 @@ function nameSession(keepTabs: boolean) {
             data-testid="api-ui-sessions-delete"
             @click="deleteSession(session.id)"
           >
+            <template #before>
+              <RcIcon
+                type="trash"
+                size="inherit"
+              />
+            </template>
             {{ t('internalApiUi.sessions.delete', { name: session.name }, true) }}
           </RcDropdownItem>
           <RcDropdownSeparator />
@@ -225,6 +257,12 @@ function nameSession(keepTabs: boolean) {
             data-testid="api-ui-tabs-close-all"
             @click="closeAll"
           >
+            <template #before>
+              <RcIcon
+                type="close"
+                size="inherit"
+              />
+            </template>
             {{ t('internalApiUi.tabs.closeAll', {}, true) }}
           </RcDropdownItem>
         </template>
@@ -280,6 +318,12 @@ function nameSession(keepTabs: boolean) {
               data-testid="api-ui-tab-duplicate"
               @click="duplicateTab(tab.id)"
             >
+              <template #before>
+                <RcIcon
+                  type="copy"
+                  size="inherit"
+                />
+              </template>
               {{ t('internalApiUi.tabs.duplicate', {}, true) }}
             </RcDropdownItem>
             <RcDropdownItem
@@ -287,20 +331,47 @@ function nameSession(keepTabs: boolean) {
               data-testid="api-ui-tab-move-left"
               @click="strip?.moveTab(tab.id, -1)"
             >
+              <template #before>
+                <RcIcon
+                  type="chevron-left"
+                  size="inherit"
+                />
+              </template>
               {{ t('internalApiUi.tabs.moveLeft', {}, true) }}
+              <template #after>
+                <span class="menu-shortcut">{{ shortcuts.moveLeft }}</span>
+              </template>
             </RcDropdownItem>
             <RcDropdownItem
               :disabled="!strip?.canMoveTab(tab.id, 1)"
               data-testid="api-ui-tab-move-right"
               @click="strip?.moveTab(tab.id, 1)"
             >
+              <template #before>
+                <RcIcon
+                  type="chevron-right"
+                  size="inherit"
+                />
+              </template>
               {{ t('internalApiUi.tabs.moveRight', {}, true) }}
+              <template #after>
+                <span class="menu-shortcut">{{ shortcuts.moveRight }}</span>
+              </template>
             </RcDropdownItem>
             <RcDropdownItem
               data-testid="api-ui-tab-close"
               @click="closeTab(tab.id)"
             >
+              <template #before>
+                <RcIcon
+                  type="close"
+                  size="inherit"
+                />
+              </template>
               {{ t('internalApiUi.tabs.closeTab', {}, true) }}
+              <template #after>
+                <span class="menu-shortcut">{{ shortcuts.close }}</span>
+              </template>
             </RcDropdownItem>
           </template>
         </RcDropdown>
@@ -354,5 +425,14 @@ function nameSession(keepTabs: boolean) {
 .api-tabs-bar {
   display: flex;
   align-items: center;
+}
+
+// As the table views' tab menus show theirs
+.menu-shortcut {
+  margin-left: auto;
+  padding-left: 24px;
+  color: var(--dropdown-secondary-text);
+  font-size: 12px;
+  white-space: nowrap;
 }
 </style>
