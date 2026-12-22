@@ -229,7 +229,7 @@ function nameSession(keepTabs: boolean) {
       ref="strip"
       :tabs="stripTabs"
       :active-id="active.id"
-      :aria-label="t('internalApiUi.tabs.label', {}, true)"
+      :tablist-label="t('internalApiUi.tabs.label', {}, true)"
       reorderable
       :add-label="t('internalApiUi.tabs.new', {}, true)"
       add-testid="api-ui-tab-new"

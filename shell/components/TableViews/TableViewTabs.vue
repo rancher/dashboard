@@ -945,7 +945,7 @@ onBeforeUnmount(() => {
       v-model:rename-value="renameDraft"
       :tabs="stripTabs"
       :active-id="tabKey({ id: selectedViewId })"
-      :aria-label="t('tableViews.tabs.label')"
+      :tablist-label="t('tableViews.tabs.label')"
       reorderable
       :locked-count="LOCKED_TAB_COUNT"
       :add-label="t('tableViews.tabs.newView')"

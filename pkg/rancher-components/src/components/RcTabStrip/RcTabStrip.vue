@@ -349,7 +349,7 @@ defineExpose(api);
     <!-- Empty, owning the tabs: their trailing buttons are beside them, which a tablist can't hold -->
     <div
       role="tablist"
-      :aria-label="ariaLabel"
+      :aria-label="tablistLabel"
       :aria-owns="shownTabs.map(tabElementId).join(' ')"
     />
     <div

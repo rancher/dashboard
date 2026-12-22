@@ -21,8 +21,11 @@ export interface RcTabStripProps<T extends RcTabStripTab = RcTabStripTab> {
    */
   activeId?: string | null;
 
-  /** Names the tablist for assistive technology */
-  ariaLabel: string;
+  /**
+   * Names the tablist for assistive technology. Not `ariaLabel`: vue-tsc takes an `aria-label`
+   * attribute as the element's own rather than this prop, and then can't type the slots' tab as `T`
+   */
+  tablistLabel: string;
 
   /** Tabs can be dragged into a new order, emitted as `reorder` */
   reorderable?: boolean;
