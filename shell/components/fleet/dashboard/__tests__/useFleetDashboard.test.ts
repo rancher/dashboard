@@ -409,7 +409,7 @@ describe('composable: useFleetDashboard', () => {
       expect(dashboard.view.value.query).toBe('name:shop or name:test');
     });
 
-    it('should leave out a clause that finds nothing in its workspace, eg one naming another workspace', async() => {
+    it('should leave out a clause that picks another workspace', async() => {
       const { dashboard } = await run({
         appBundles: [
           appBundle('shop-a', { color: 'error' }),
@@ -453,6 +453,29 @@ describe('composable: useFleetDashboard', () => {
 
       await query(dashboard, badge()?.query || '');
       expect(dashboard.view.value.query).toBe('name:shop or name:zz');
+    });
+
+    it('should keep a clause that leaves out its own workspace, and give it back when picked again', async() => {
+      const { dashboard } = await run({
+        appBundles: [
+          appBundle('shop-a', { color: 'error' }),
+          appBundle('other', { color: 'error' }),
+          appBundle('local-app', { workspace: 'fleet-local', color: 'error' }),
+        ]
+      });
+      const badge = () => workspaceOf(dashboard).badges.find((b) => b.color === 'error');
+
+      await query(dashboard, '-workspace:fleet-default or name:shop');
+      expect(badge()).toStrictEqual({
+        color: 'error', count: 1, query: '-workspace:fleet-default workspace:fleet-default state:"Err Applied" or name:shop workspace:fleet-default state:"Err Applied"', pressed: false
+      });
+
+      await query(dashboard, badge()?.query || '');
+      expect(workspaceOf(dashboard).appBundles.map((b) => b.nameDisplay)).toStrictEqual(['shop-a']);
+      expect(badge()?.pressed).toBe(true);
+
+      await query(dashboard, badge()?.query || '');
+      expect(dashboard.view.value.query).toBe('-workspace:fleet-default or name:shop');
     });
 
     it.each(['name:shop or', 'or name:shop'])('should read `%s` as the filter does, with no clause either side of the `or`', async(text) => {
