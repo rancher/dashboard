@@ -1131,7 +1131,16 @@ export class RecordReplayServer {
       return;
     }
 
-    const isDashboardPath = url.pathname === '/dashboard' || url.pathname.startsWith('/dashboard/') || url.pathname.startsWith('/sockjs-node') || url.pathname === '/__webpack_hmr';
+    const isViteDevPath = !!this.options.devServerUrl && (
+      url.pathname.startsWith('/@vite/') ||
+      url.pathname.startsWith('/@fs/') ||
+      url.pathname.startsWith('/@id/') ||
+      url.pathname === '/__vite_ping' ||
+      url.pathname.startsWith('/shell/') ||
+      url.pathname.startsWith('/pkg/') ||
+      url.pathname.startsWith('/node_modules/')
+    );
+    const isDashboardPath = url.pathname === '/dashboard' || url.pathname.startsWith('/dashboard/') || isViteDevPath;
 
     if (isDashboardPath) {
       if (this.options.distDir && (url.pathname === '/dashboard' || url.pathname.startsWith('/dashboard/'))) {

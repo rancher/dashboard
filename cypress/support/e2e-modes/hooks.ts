@@ -3,9 +3,9 @@ import {
   E2E_MODE_CONTROL_PATH, E2EModeControl, E2EModeControlAction, E2EModeControlResult, E2EModeTestEndResult, NO_RECORDING
 } from './modes';
 
-if (['generate', 'integration'].includes(Cypress.env('e2eMode'))) {
-  const clock = new SpecClock(window, Cypress.env('e2eMode') === 'integration');
-  const url = (action: E2EModeControlAction) => `${ Cypress.env('api') }/${ E2E_MODE_CONTROL_PATH }/${ action }`;
+if (['generate', 'integration'].includes(Cypress.expose('e2eMode'))) {
+  const clock = new SpecClock(window, Cypress.expose('e2eMode') === 'integration');
+  const url = (action: E2EModeControlAction) => `${ Cypress.expose('api') }/${ E2E_MODE_CONTROL_PATH }/${ action }`;
   const titleOf = (test?: { titlePath(): string[] }) => (test ? test.titlePath().join(' > ') : '');
   const control = (action: E2EModeControlAction, body: Omit<E2EModeControl, 'spec'> = {}) => cy.request({
     method: 'POST',
@@ -35,7 +35,7 @@ if (['generate', 'integration'].includes(Cypress.env('e2eMode'))) {
 
   // A page can get further than the recorded one did before the test moved on, and read what the recording never
   // read. Failing that read is the replay's doing, not the app's, so it fails no test when nothing catches it
-  if (Cypress.env('e2eMode') === 'integration') {
+  if (Cypress.expose('e2eMode') === 'integration') {
     Cypress.on('uncaught:exception', (err) => {
       if (err.message.includes(`${ NO_RECORDING } GET `)) {
         return false;
