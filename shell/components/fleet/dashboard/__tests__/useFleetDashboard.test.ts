@@ -363,16 +363,51 @@ describe('composable: useFleetDashboard', () => {
       expect(dashboard.view.value.query).toBe('name:test');
     });
 
-    it.each([
-      ['a joining word before it', 'name:web or state:Active', 'name:web'],
-      ['a joining word after it', 'state:Active and name:web', 'name:web'],
-      ['a negated state, which it doesn\'t pick', 'not state:"Err Applied" name:web', 'not state:"Err Applied" name:web'],
-    ])('should leave no joining word dangling when it takes a state out, with %s', async(_, text, kept) => {
+    it('should leave no `and` dangling when it takes a state out', async() => {
       const { dashboard } = await run({ appBundles: [appBundle('web'), appBundle('failed', { color: 'error' })] });
 
-      await query(dashboard, text);
+      await query(dashboard, 'state:Active and name:web');
 
-      expect(workspaceOf(dashboard).badges[0].query.startsWith(kept)).toBe(true);
+      expect(workspaceOf(dashboard).badges.map((b) => b.query)).toStrictEqual(['name:web workspace:fleet-default state:Active']);
+    });
+
+    it('should put its workspace and states in every clause of an `or`, showing what it counts', async() => {
+      const { dashboard } = await run({
+        appBundles: [
+          appBundle('shop-a', { color: 'error' }),
+          appBundle('shop-b', { color: 'info' }),
+          appBundle('test-a', { color: 'warning' }),
+          appBundle('other', { color: 'error' }),
+        ]
+      });
+      const badge = (color: string) => workspaceOf(dashboard).badges.find((b) => b.color === color);
+
+      await query(dashboard, 'name:shop or name:test');
+      expect(badge('error')).toStrictEqual({
+        color: 'error', count: 1, query: 'name:shop workspace:fleet-default state:"Err Applied" or name:test workspace:fleet-default state:"Err Applied"', pressed: false
+      });
+
+      await query(dashboard, badge('error')?.query || '');
+      expect(workspaceOf(dashboard).appBundles.map((b) => b.nameDisplay)).toStrictEqual(['shop-a']);
+      expect(badge('error')?.pressed).toBe(true);
+
+      await query(dashboard, badge('error')?.query || '');
+      expect(dashboard.view.value.query).toBe('name:shop or name:test');
+    });
+
+    it('should count a negated state as a filter, so no badge shows what it leaves out', async() => {
+      const { dashboard } = await run({ appBundles: [appBundle('ok-1'), appBundle('ok-2'), appBundle('failed', { color: 'error' })] });
+
+      await query(dashboard, 'not state:Active');
+
+      const badges = workspaceOf(dashboard).badges;
+
+      expect(badges.map((b) => `${ b.color }:${ b.count }`)).toStrictEqual(['error:1']);
+
+      await query(dashboard, badges[0].query);
+      expect(dashboard.view.value.query).toBe('not state:Active workspace:fleet-default state:"Err Applied"');
+      expect(workspaceOf(dashboard).appBundles.map((b) => b.nameDisplay)).toStrictEqual(['failed']);
+      expect(workspaceOf(dashboard).badges[0].pressed).toBe(true);
     });
 
     it('should keep every badge and its counts when one is picked, marking that one pressed', async() => {
