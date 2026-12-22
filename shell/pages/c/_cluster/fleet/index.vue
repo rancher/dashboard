@@ -71,6 +71,10 @@ export default {
       fleetClusters: {
         inStoreType: 'management',
         type:        FLEET.CLUSTER,
+      },
+      bundleNamespaceMappings: {
+        inStoreType: 'management',
+        type:        FLEET.BUNDLE_NAMESPACE_MAPPING,
       }
     };
 

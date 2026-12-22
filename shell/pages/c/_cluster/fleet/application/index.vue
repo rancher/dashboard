@@ -50,6 +50,11 @@ export default {
           type:        FLEET.CLUSTER_GROUP
         },
 
+        bundleNamespaceMappings: {
+          inStoreType: 'management',
+          type:        FLEET.BUNDLE_NAMESPACE_MAPPING
+        },
+
         gitRepos: {
           inStoreType: 'management',
           type:        FLEET.GIT_REPO

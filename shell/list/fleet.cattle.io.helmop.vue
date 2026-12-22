@@ -52,6 +52,10 @@ export default {
           inStoreType: 'management',
           type:        FLEET.CLUSTER_GROUP
         },
+        bundleNamespaceMappings: {
+          inStoreType: 'management',
+          type:        FLEET.BUNDLE_NAMESPACE_MAPPING
+        },
 
         helmOps: {
           inStoreType: 'management',
