@@ -1,0 +1,663 @@
+<script setup lang="ts">
+/**
+ * Shared base for RcSelect and RcSelectMulti: a select with a label, helper
+ * text, and validation message, following the WAI-ARIA select-only combobox
+ * pattern. The field keeps focus, arrow keys move through the options, and
+ * typing jumps to an option by its label.
+ *
+ * Internal to Rancher Components and not exported. Use RcSelect or
+ * RcSelectMulti instead.
+ *
+ * With `multiple`, it adds multiple selection from the listbox pattern: the
+ * value is an array, Space or Enter checks or unchecks the active option, and
+ * the list stays open.
+ *
+ * The `value` slot renders the value in place of the label, as RcSelectMulti
+ * does with tokens. It sits outside the combobox so it can hold buttons; the
+ * combobox then covers the field and exposes the value to screen readers only.
+ * Slot content must pass clicks through to the combobox
+ * (`pointer-events: none`) or call `focus` and `toggle` itself.
+ *
+ * With `hasMore`, it loads options one page at a time: it emits `load-more`
+ * when the list reaches its end, and Down Arrow advances to the new options
+ * once they arrive.
+ *
+ * Attributes other than `class` and `style` go to the combobox element.
+ */
+import { computed, ref, useSlots, watch } from 'vue';
+import RcField from '@components/RcField/RcField.vue';
+import { FIELD_EMPTY_VALUE, useFieldControl } from '@components/RcField/useFieldControl';
+import RcIcon from '@components/RcIcon/RcIcon.vue';
+import RcFieldAction from '@components/RcField/RcFieldAction.vue';
+import RcSelectListbox from './RcSelectListbox.vue';
+import RcSelectPopper from './RcSelectPopper.vue';
+import { flattenOptions, PAGE_STEP, useListbox } from './useListbox';
+import type {
+  RcSelectBaseExpose, RcSelectBaseProps, RcSelectOptionValue, RcSelectValue, RcSelectValueSlotProps
+} from './types';
+
+// Above this many values the combobox reads a count instead of every label
+const SUMMARY_LIMIT = 5;
+
+defineOptions({ inheritAttrs: false });
+
+const props = withDefaults(defineProps<RcSelectBaseProps>(), {
+  mode:              undefined,
+  disabled:          undefined,
+  size:              'medium',
+  label:             undefined,
+  tooltip:           undefined,
+  helperText:        undefined,
+  validationMessage: undefined,
+  validationStatus:  'error',
+  id:                undefined,
+  name:              undefined,
+  placeholder:       undefined,
+  resetValue:        undefined,
+});
+
+const model = defineModel<RcSelectValue | RcSelectOptionValue[]>();
+
+const emit = defineEmits<{
+  clear: [];
+  reset: [];
+  loadMore: [];
+}>();
+
+defineSlots<{
+  value?:(props: RcSelectValueSlotProps) => unknown;
+}>();
+
+const slots = useSlots();
+
+const toValues = (value: RcSelectValue | RcSelectOptionValue[] | undefined) => {
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  return value === null || value === undefined ? [] : [value];
+};
+
+// In the order they were selected
+const values = computed(() => toValues(model.value));
+
+// Flattened across groups: the listbox numbers options in this order
+const options = computed(() => flattenOptions(props.options));
+
+const labelOf = (value: RcSelectOptionValue) => options.value.find((option) => option.value === value)?.label ?? String(value);
+
+// Selected option in single-choice mode, for its label and meta
+const selected = computed(() => (props.multiple ? undefined : options.value.find((option) => option.value === model.value)));
+
+// Display an unmatched single value (such as one on an unloaded page) as its
+// raw value instead of empty. An empty string counts only if an option has it.
+const unmatchedSingle = computed(() => !props.multiple && !selected.value && model.value !== null && model.value !== undefined && model.value !== '');
+
+const hasValue = computed(() => (props.multiple ? values.value.length > 0 : !!selected.value || unmatchedSingle.value));
+
+const hasValueSlot = computed(() => !!slots.value);
+
+// Value as text: displayed unless the `value` slot renders it, and read by the combobox
+const valueText = computed(() => (props.multiple || unmatchedSingle.value ? values.value.map(labelOf).join(', ') : selected.value?.label) || undefined);
+
+// With a `value` slot, only screen readers read the text, so a long list becomes a count
+const readsCount = computed(() => hasValueSlot.value && values.value.length > SUMMARY_LIMIT);
+
+const listbox = useListbox(options);
+
+const control = ref<HTMLButtonElement | null>(null);
+const open = ref(false);
+
+const field = useFieldControl({
+  props,
+  model,
+  clearValue:   () => (props.multiple ? [] : null),
+  focus:        () => control.value?.focus(),
+  // A multiple value matches in any order
+  matchesReset: (value, resetValue) => {
+    if (!props.multiple) {
+      return value === resetValue;
+    }
+
+    const reset = new Set(toValues(resetValue));
+    const current = toValues(value);
+
+    return current.length === reset.size && current.every((item) => reset.has(item));
+  },
+  toResetValue: (resetValue) => (Array.isArray(resetValue) ? [...resetValue] : resetValue),
+  onClear:      () => {
+    hide();
+    emit('clear');
+  },
+  onReset: () => emit('reset'),
+});
+
+// Name the list as the combobox is named: the caller's attributes, then the field's label
+const listboxLabel = computed(() => (field.attrs['aria-label'] as string | undefined) ?? props.label);
+const listboxLabelledby = computed(() => field.attrs['aria-labelledby'] as string | undefined);
+
+// The menu lines up with the field's border, not with the button inside it
+const fieldBox = () => control.value?.closest('.rc-field-box') ?? control.value;
+
+const firstSelected = () => options.value.findIndex((option) => !option.disabled && values.value.includes(option.value));
+
+const show = (index?: number) => {
+  const selectedIndex = firstSelected();
+
+  listbox.activate(index ?? (selectedIndex >= 0 ? selectedIndex : listbox.first()));
+  open.value = true;
+};
+
+const hide = () => {
+  open.value = false;
+  advanceOnLoad = false;
+  announcement.value = null;
+};
+
+/**
+ * Checks or unchecks an option in `multiple` mode and keeps the list open.
+ */
+const toggleOption = (index: number) => {
+  const option = options.value[index];
+
+  if (!option || option.disabled) {
+    return;
+  }
+
+  model.value = values.value.includes(option.value) ? values.value.filter((value) => value !== option.value) : [...values.value, option.value];
+  field.validation.touch();
+};
+
+/**
+ * Selects an option and closes the list, keeping or returning focus to the
+ * combobox unless the user is leaving it. With `multiple`, checks or unchecks
+ * the option instead.
+ */
+const choose = (index: number, { refocus = true } = {}) => {
+  if (props.multiple) {
+    toggleOption(index);
+
+    return;
+  }
+
+  const option = options.value[index];
+
+  if (option && !option.disabled && model.value !== option.value) {
+    model.value = option.value;
+    // Choosing is a commit: show the error now rather than on blur
+    field.validation.touch();
+  }
+
+  hide();
+
+  if (refocus) {
+    control.value?.focus();
+  }
+};
+
+/**
+ * Selects the active option when leaving a single select via Tab or an outside
+ * click. In a multiple select, toggles already update the value, so leaving
+ * only closes the list.
+ */
+const leave = () => {
+  if (props.multiple) {
+    hide();
+  } else {
+    choose(listbox.activeIndex.value, { refocus: false });
+  }
+};
+
+const moveAndToggle = (step: number) => {
+  const before = listbox.activeIndex.value;
+
+  listbox.move(step);
+
+  // At either end the active option doesn't move, so it isn't toggled again
+  if (listbox.activeIndex.value !== before) {
+    toggleOption(listbox.activeIndex.value);
+  }
+};
+
+const toggle = () => {
+  if (open.value) {
+    hide();
+  } else {
+    show();
+  }
+};
+
+/**
+ * Opens the list at the option matching a typed character, or where it would
+ * otherwise open when none matches.
+ */
+const showMatch = (char: string) => {
+  show();
+
+  const initial = listbox.activeIndex.value;
+
+  // Typeahead searches after the active option. With nothing selected, the
+  // first option is only a starting point, so it must be able to match too.
+  if (firstSelected() < 0) {
+    listbox.activate(-1);
+  }
+
+  if (listbox.typeahead(char) < 0) {
+    listbox.activate(initial);
+  }
+};
+
+const isTypeahead = (event: KeyboardEvent) => event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+
+const onClosedKeydown = (event: KeyboardEvent) => {
+  switch (event.key) {
+  case 'ArrowDown':
+  case 'Enter':
+  case ' ':
+    event.preventDefault();
+    show();
+    break;
+  case 'ArrowUp':
+  case 'Home':
+    event.preventDefault();
+    show(listbox.first());
+    break;
+  case 'End':
+    event.preventDefault();
+    show(listbox.last());
+    break;
+  default:
+    if (isTypeahead(event)) {
+      // Typing opens the list rather than changing the value, so the user hears where they are in it
+      event.preventDefault();
+      showMatch(event.key);
+    }
+  }
+};
+
+// Down Arrow on the last option asks for the next page, then moves on to it once it arrives
+let advanceOnLoad = false;
+
+const loadMore = () => {
+  if (props.hasMore && !props.loading) {
+    emit('loadMore');
+  }
+};
+
+/**
+ * Moves the active option forward, or requests more options at the end of the list.
+ */
+const moveDown = (step: number) => {
+  if (props.hasMore && listbox.activeIndex.value === listbox.last()) {
+    advanceOnLoad = true;
+    loadMore();
+
+    return;
+  }
+
+  listbox.move(step);
+};
+
+// Status read by a polite live region while open: loading, then the loaded option count
+const announcement = ref<'loading' | 'loaded' | 'allLoaded' | null>(null);
+
+watch(() => props.loading, (loading, wasLoading) => {
+  if (loading) {
+    announcement.value = 'loading';
+  } else if (wasLoading) {
+    announcement.value = props.hasMore ? 'loaded' : 'allLoaded';
+  }
+});
+
+watch(() => options.value.length, (length, before) => {
+  if (advanceOnLoad && open.value && length > before) {
+    listbox.move(1);
+  }
+  advanceOnLoad = false;
+});
+
+const onOpenKeydown = (event: KeyboardEvent) => {
+  switch (event.key) {
+  case 'ArrowDown':
+    event.preventDefault();
+    if (props.multiple && event.shiftKey) {
+      moveAndToggle(1);
+    } else {
+      moveDown(1);
+    }
+    break;
+  case 'ArrowUp':
+    event.preventDefault();
+    if (event.altKey) {
+      if (props.multiple) {
+        hide();
+      } else {
+        choose(listbox.activeIndex.value);
+      }
+    } else if (props.multiple && event.shiftKey) {
+      moveAndToggle(-1);
+    } else {
+      listbox.move(-1);
+    }
+    break;
+  case 'Home':
+    event.preventDefault();
+    listbox.activate(listbox.first());
+    break;
+  case 'End':
+    event.preventDefault();
+    listbox.activate(listbox.last());
+    break;
+  case 'PageDown':
+    event.preventDefault();
+    moveDown(PAGE_STEP);
+    break;
+  case 'PageUp':
+    event.preventDefault();
+    listbox.move(-PAGE_STEP);
+    break;
+  case 'Enter':
+  case ' ':
+    event.preventDefault();
+    choose(listbox.activeIndex.value);
+    break;
+  case 'Escape':
+    // Close only the select, not an enclosing drawer or modal
+    event.preventDefault();
+    event.stopPropagation();
+    hide();
+    break;
+  case 'Tab':
+    // Let focus move on
+    leave();
+    break;
+  default:
+    if (isTypeahead(event)) {
+      event.preventDefault();
+      listbox.typeahead(event.key);
+    }
+  }
+};
+
+const onKeydown = (event: KeyboardEvent) => {
+  if (open.value) {
+    onOpenKeydown(event);
+  } else {
+    onClosedKeydown(event);
+  }
+};
+
+// Escape and a click on the field close the list without choosing
+const onBlur = (event: FocusEvent) => {
+  if (open.value) {
+    leave();
+  }
+
+  field.validation.onBlur(event);
+};
+
+const onEndClick = (disabled: boolean) => {
+  if (!disabled) {
+    control.value?.focus();
+    toggle();
+  }
+};
+
+watch(options, () => {
+  if (open.value && listbox.activeIndex.value >= options.value.length) {
+    listbox.activate(listbox.first());
+  }
+});
+
+const focus = () => control.value?.focus();
+
+const slotProps = (isView: boolean, disabled: boolean): RcSelectValueSlotProps => ({
+  values: values.value,
+  isView,
+  disabled,
+  focus,
+  toggle,
+  close:  hide,
+});
+
+defineExpose<RcSelectBaseExpose>({
+  focus,
+  blur:  () => control.value?.blur(),
+  touch: field.validation.touch,
+});
+</script>
+
+<template>
+  <rc-field
+    v-bind="field.fieldProps.value"
+    :class="['rc-select', field.attrs.class]"
+    @reset="field.reset"
+  >
+    <template #default="{ id, describedby, invalid, required, disabled, isView }">
+      <template v-if="isView">
+        <slot
+          v-if="hasValueSlot"
+          name="value"
+          v-bind="slotProps(true, disabled)"
+        />
+        <span
+          v-else
+          class="rc-select-value"
+        >{{ valueText ?? FIELD_EMPTY_VALUE }}</span>
+        <span
+          v-if="selected?.meta"
+          class="rc-select-meta"
+        >{{ selected.meta }}</span>
+      </template>
+      <template v-else>
+        <button
+          :id="id"
+          ref="control"
+          v-bind="field.controlAttrs.value"
+          type="button"
+          role="combobox"
+          class="rc-select-control rc-field-control"
+          :class="{ 'rc-select-control-cover': hasValueSlot }"
+          :aria-expanded="open && !disabled"
+          :aria-controls="open ? listbox.listboxId : undefined"
+          :aria-activedescendant="open ? listbox.activeId.value : undefined"
+          :aria-describedby="field.describedby(describedby)"
+          :aria-invalid="invalid || undefined"
+          :aria-required="required || undefined"
+          :disabled="disabled"
+          @click="toggle"
+          @keydown="onKeydown"
+          @blur="onBlur"
+        >
+          <span
+            v-if="!hasValue"
+            class="rc-select-value rc-select-placeholder"
+          >{{ props.placeholder }}</span>
+          <span
+            v-else
+            class="rc-select-value"
+            :class="{ 'rc-sr-only': hasValueSlot }"
+          >{{ readsCount ? t('component.rcSelect.summary', { count: values.length }) : valueText }}</span>
+          <span
+            v-if="selected?.meta"
+            class="rc-sr-only"
+          >{{ ' ' + selected.meta }}</span>
+        </button>
+        <!-- Outside the combobox: an interactive element must not be nested in one -->
+        <slot
+          v-if="hasValueSlot"
+          name="value"
+          v-bind="slotProps(false, disabled)"
+        />
+        <!-- The whole area, gaps included, opens the list like the field, except Clear -->
+        <span
+          class="rc-select-end"
+          @mousedown.prevent
+          @click="onEndClick(disabled)"
+        >
+          <span
+            v-if="selected?.meta"
+            class="rc-select-meta"
+            aria-hidden="true"
+          >{{ selected.meta }}</span>
+          <rc-field-action
+            v-if="props.clearable && hasValue && !disabled"
+            icon="close"
+            :label="t('component.rcSelect.clear')"
+            :size="props.size"
+            @click.stop="field.clear"
+          />
+          <rc-icon
+            type="chevron-down"
+            size="inherit"
+            class="rc-select-chevron"
+            :class="{ 'rc-select-chevron-open': open && !disabled }"
+          />
+        </span>
+
+        <rc-select-popper
+          :shown="open && !disabled"
+          :reference-node="fieldBox"
+        >
+          <rc-select-listbox
+            :id="listbox.listboxId"
+            :option-id="listbox.optionId"
+            :options="props.options"
+            :loading="props.loading"
+            :selected="values"
+            :active-index="listbox.activeIndex.value"
+            :label="listboxLabel"
+            :labelledby="listboxLabelledby"
+            :multiselectable="props.multiple"
+            @choose="choose"
+            @end="loadMore"
+          />
+        </rc-select-popper>
+        <span
+          class="rc-sr-only"
+          aria-live="polite"
+        >{{ open && announcement ? t(`component.rcSelect.${ announcement }`, { count: options.length }) : '' }}</span>
+      </template>
+    </template>
+  </rc-field>
+</template>
+
+<style lang="scss" scoped>
+@import '../_mixins.scss';
+
+.rc-select {
+  --rc-select-end-gap: 12px;
+
+  &.rc-field-small {
+    --rc-select-end-gap: 8px;
+  }
+
+  &.rc-field-large {
+    --rc-select-end-gap: 16px;
+  }
+}
+
+// The global `button` rules set a min-height, padding, border and colors.
+// The extra classes outrank them; the field box draws the chrome instead.
+.rc-field-box .rc-select-control.rc-field-control {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  // The field pads its box; the button fills the padding so all of the field opens the list
+  margin: 0 0 0 calc(-1 * var(--rc-field-padding-x));
+  padding: 0 0 0 var(--rc-field-padding-x);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus, &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+
+  // Sits under the `value` slot so clicks outside its buttons open the list
+  &.rc-select-control-cover {
+    position: absolute;
+    // Over the field's border too, so a small field is a 24px target (WCAG 2.5.8)
+    inset: -1px;
+    margin: 0;
+    padding: 0 var(--rc-field-padding-x);
+    border-radius: inherit;
+  }
+}
+
+.rc-select-value {
+  flex: 1 1 0;
+  overflow: hidden;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  // In view mode the meta follows the value, as an input's suffix does
+  .rc-field-view & {
+    flex: 0 1 auto;
+  }
+}
+
+.rc-select-placeholder {
+  color: var(--input-placeholder);
+}
+
+.rc-select-end {
+  // Above a covering combobox
+  position: relative;
+  display: flex;
+  flex: none;
+  // Extends over the preceding field gap and trailing padding (matching how the
+  // combobox covers the leading padding) so clicking anywhere in the field opens the list
+  align-self: stretch;
+  align-items: center;
+  margin: 0 calc(-1 * var(--rc-field-padding-x)) 0 calc(-1 * var(--rc-field-gap));
+  padding: 0 var(--rc-field-padding-x) 0 var(--rc-select-end-padding-start, var(--rc-field-gap));
+  gap: var(--rc-select-end-gap);
+  cursor: pointer;
+
+  .rc-field-disabled & {
+    cursor: not-allowed;
+  }
+}
+
+.rc-select-meta {
+  color: var(--input-label);
+  font-size: var(--rc-field-meta-font-size);
+  white-space: nowrap;
+}
+
+.rc-select-chevron {
+  font-size: var(--rc-field-font-size);
+  transition: transform 150ms ease-in-out;
+
+  // Points up while the list is open, as LabeledSelect's does
+  &.rc-select-chevron-open {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.rc-sr-only {
+  @include rc-sr-only;
+}
+</style>
+

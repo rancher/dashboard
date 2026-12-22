@@ -290,4 +290,27 @@ describe('rcInput with vee-validate', () => {
     expect(wrapper.find('.rc-field-validation-message').text()).toStrictEqual('Name is already taken');
     wrapper.unmount();
   });
+
+  it.each([
+    ['Clear', '.rc-field-action', 'Name is required'],
+    ['Reset', '.rc-field-reset', 'Use another name'],
+  ])('shows a schema error as soon as %s sets the value', async(_, selector, expected) => {
+    const name = ref('my-cluster');
+    const Form = defineComponent({
+      setup() {
+        useForm({ validationSchema: toTypedSchema(z.object({ name: z.string().min(1, 'Name is required').refine((value) => value !== 'local', 'Use another name') })) });
+
+        return () => h(RcInput, {
+          name: 'name', clearable: true, resetValue: 'local', modelValue: name.value, 'onUpdate:modelValue': (v: RcInputValue) => (name.value = v as string)
+        });
+      },
+    });
+    const wrapper = mount(Form, { attachTo: document.body });
+
+    await wrapper.find(selector).trigger('click');
+    await settle();
+
+    expect(wrapper.find('.rc-field-validation-message').text()).toStrictEqual(expected);
+    wrapper.unmount();
+  });
 });

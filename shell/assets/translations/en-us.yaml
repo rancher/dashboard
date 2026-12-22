@@ -10264,6 +10264,30 @@ component:
   rcInput:
     clear: Clear
     showPassword: Show password
+  rcSelect:
+    clear: Clear selection
+    loading: Loading…
+    loaded: |-
+      {count, plural,
+        one {# option}
+        other {# options}
+      }
+    allLoaded: |-
+      {count, plural,
+        one {All # option loaded}
+        other {All # options loaded}
+      }
+    summary: |-
+      {count, plural,
+        one {# selected}
+        other {# selected}
+      }
+  rcSelectMulti:
+    remove: Remove {label}
+    removed: '{label} removed'
+    more: +{count} more
+    moreValues: Other selected values
+    selectedValues: Selected values
   resource:
     detail:
       copyToClipboard:

@@ -1,0 +1,10 @@
+// Hides content visually while keeping it available to screen readers. Rancher
+// Components doesn't rely on the dashboard's global `.sr-only` class.
+@mixin rc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

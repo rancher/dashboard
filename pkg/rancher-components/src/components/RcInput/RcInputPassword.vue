@@ -11,7 +11,7 @@
  */
 import { ref } from 'vue';
 import RcInput from './RcInput.vue';
-import RcInputAction from './RcInputAction.vue';
+import RcFieldAction from '@components/RcField/RcFieldAction.vue';
 import type { RcInputExpose, RcInputPasswordProps, RcInputValue } from './types';
 
 const props = withDefaults(defineProps<RcInputPasswordProps>(), {
@@ -49,7 +49,7 @@ defineExpose<RcInputExpose>({
     :type="revealed ? 'text' : 'password'"
   >
     <template #suffix="{ isView }">
-      <rc-input-action
+      <rc-field-action
         v-if="!isView || (model !== undefined && model !== null && model !== '')"
         :icon="revealed ? 'hide' : 'show'"
         :label="t('component.rcInput.showPassword')"

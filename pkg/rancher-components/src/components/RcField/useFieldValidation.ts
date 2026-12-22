@@ -12,7 +12,7 @@ export const VEE_SHOW_ALL_ERRORS_KEY = 'vee-show-all-errors';
  *
  * Example:
  *
- * const { message, status, onBlur } = useFieldValidation({
+ * const { message, status, onBlur, touch } = useFieldValidation({
  *   name:              () => props.name,
  *   value:             model,
  *   validationMessage: () => props.validationMessage,
@@ -34,6 +34,7 @@ export const useFieldValidation = (options: {
       message: computed(() => toValue(options.validationMessage)),
       status:  computed(() => toValue(options.validationStatus)),
       onBlur:  () => {},
+      touch:   () => {},
     };
   }
 
@@ -59,5 +60,8 @@ export const useFieldValidation = (options: {
     message: computed(() => (showsFieldError.value ? errorMessage.value : toValue(options.validationMessage))),
     status:  computed<RcFieldValidationStatus>(() => (showsFieldError.value ? 'error' : toValue(options.validationStatus))),
     onBlur:  (event: Event) => handleBlur(event, true),
+    // For a control whose change is already a commit, such as choosing an
+    // option: shows its error now, as leaving a text input does
+    touch:   () => handleBlur(undefined, true),
   };
 };

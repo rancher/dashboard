@@ -28,14 +28,13 @@
  *   </template>
  * </rc-input>
  */
-import { computed, ref, useAttrs } from 'vue';
+import { computed, ref } from 'vue';
 import RcField from '@components/RcField/RcField.vue';
-import { useFieldValidation } from '@components/RcField/useFieldValidation';
-import RcInputAction from './RcInputAction.vue';
+import RcFieldAction from '@components/RcField/RcFieldAction.vue';
+import { FIELD_EMPTY_VALUE, useFieldControl } from '@components/RcField/useFieldControl';
 import type { RcInputAffixSlotProps, RcInputExpose, RcInputProps, RcInputValue } from './types';
 
 const MASKED_VALUE = '••••••••';
-const EMPTY_VALUE = '—';
 
 defineOptions({ inheritAttrs: false });
 
@@ -67,55 +66,26 @@ defineSlots<{
   suffix?(props: RcInputAffixSlotProps): unknown;
 }>();
 
-const attrs = useAttrs();
+const input = ref<HTMLInputElement | null>(null);
 
-const inputAttrs = computed(() => {
-  const {
-    class: _class, style: _style, 'aria-describedby': _describedby, ...rest
-  } = attrs;
-
-  return rest;
+const field = useFieldControl({
+  props,
+  model,
+  clearValue: () => '',
+  focus:      () => input.value?.focus(),
+  onClear:    () => emit('clear'),
+  onReset:    () => emit('reset'),
 });
-
-const describedbyWith = (fieldDescribedby: string | undefined) => {
-  const ids = [fieldDescribedby, attrs['aria-describedby'] as string | undefined].filter(Boolean);
-
-  return ids.length ? ids.join(' ') : undefined;
-};
 
 const hasValue = computed(() => model.value !== undefined && model.value !== null && `${ model.value }` !== '');
 
-const resettable = computed(() => props.resetValue !== undefined && model.value !== props.resetValue);
-
 const viewValue = computed(() => {
   if (!hasValue.value) {
-    return EMPTY_VALUE;
+    return FIELD_EMPTY_VALUE;
   }
 
   return props.type === 'password' ? MASKED_VALUE : `${ model.value }`;
 });
-
-const validation = useFieldValidation({
-  name:              () => props.name,
-  value:             model,
-  validationMessage: () => props.validationMessage,
-  validationStatus:  () => props.validationStatus,
-});
-
-const input = ref<HTMLInputElement | null>(null);
-
-const clear = () => {
-  model.value = '';
-  emit('clear');
-  input.value?.focus();
-};
-
-const reset = () => {
-  model.value = props.resetValue;
-  emit('reset');
-  // The Reset link goes away once the value matches
-  input.value?.focus();
-};
 
 defineExpose<RcInputExpose>({
   focus:  () => input.value?.focus(),
@@ -126,20 +96,9 @@ defineExpose<RcInputExpose>({
 
 <template>
   <rc-field
-    :id="props.id"
-    :class="['rc-input', attrs.class]"
-    :style="attrs.style"
-    :mode="props.mode"
-    :disabled="props.disabled"
-    :size="props.size"
-    :label="props.label"
-    :required="props.required"
-    :tooltip="props.tooltip"
-    :helper-text="props.helperText"
-    :validation-message="validation.message.value"
-    :validation-status="validation.status.value"
-    :resettable="resettable"
-    @reset="reset"
+    v-bind="field.fieldProps.value"
+    :class="['rc-input', field.attrs.class]"
+    @reset="field.reset"
   >
     <template #default="{ id, describedby, invalid, required, disabled, isView }">
       <template v-if="isView">
@@ -165,7 +124,7 @@ defineExpose<RcInputExpose>({
           :id="id"
           ref="input"
           v-model="model"
-          v-bind="inputAttrs"
+          v-bind="field.controlAttrs.value"
           class="rc-input-control rc-field-control"
           :name="props.name"
           :type="props.type"
@@ -173,15 +132,15 @@ defineExpose<RcInputExpose>({
           :disabled="disabled"
           :required="required"
           :aria-invalid="invalid || undefined"
-          :aria-describedby="describedbyWith(describedby)"
-          @blur="validation.onBlur"
+          :aria-describedby="field.describedby(describedby)"
+          @blur="field.validation.onBlur"
         >
-        <rc-input-action
+        <rc-field-action
           v-if="props.clearable && hasValue && !disabled"
           icon="close"
           :label="t('component.rcInput.clear')"
           :size="props.size"
-          @click="clear"
+          @click="field.clear"
         />
         <slot
           name="suffix"

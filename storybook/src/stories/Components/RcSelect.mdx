@@ -1,0 +1,132 @@
+import { Meta, Canvas, Controls } from '@storybook/addon-docs/blocks';
+import * as RcSelectStories from './RcSelect.stories';
+
+<Meta of={RcSelectStories} />
+
+# RcSelect
+
+`RcSelect` selects a single value from a list of options. It includes a label, helper text, and a validation message, laid out like [RcInput](?path=/docs/stories-components-rcinput--docs). Use it for new forms in place of `LabeledSelect`; for multiple values, use `RcSelectMulti`.
+
+<Canvas of={RcSelectStories.Default} />
+
+<Controls of={RcSelectStories.Default} />
+
+## Options and values
+
+Each option has a `label` and a `value`. `disabled` marks an option that cannot be chosen. `meta` adds secondary text on the right, such as a unit of measurement, shown in the list and after the selected value.
+
+```ts
+const options: RcSelectOption[] = [
+  { label: '512', value: 512, meta: 'MiB' },
+  { label: '1024', value: 1024, meta: 'MiB' },
+];
+```
+
+A value with no matching option, such as one on a page that hasn't loaded yet, shows as the raw value rather than as empty. `null`, `undefined`, and an empty string with no matching option show the placeholder.
+
+Typing opens the list at an option matching the start of its label, so keep labels short and distinct at the start. Searching and creating options are not supported.
+
+`clearable` shows a Clear button while there is a value. Clear sets the value to `null`, emits `clear`, and moves focus to the combobox. The Reset link restores `reset-value`, emits `reset`, and moves focus to the combobox.
+
+## Sizes
+
+Match the size to the density of the form. The field scales; the list keeps one size.
+
+<Canvas of={RcSelectStories.Sizes} />
+
+## States
+
+Supports edit, disabled, and view modes. In view mode, the field chrome is removed and a rail marks the value; labels and values stay in the same place in every mode.
+
+Mode and disabled state usually come from an enclosing [RcFieldGroup](?path=/docs/stories-components-rcfieldgroup--docs) rather than from each select. A prop set on the select takes precedence.
+
+<Canvas of={RcSelectStories.AllStates} />
+
+<Canvas of={RcSelectStories.Focused} />
+
+## Validation
+
+`validation-message` appears under the select, above the helper text. A status of `error` sets `aria-invalid` on the select. Validation messages are hidden in view mode.
+
+<Canvas of={RcSelectStories.Validation} />
+
+## With vee-validate
+
+Pass `name` inside `useForm` to validate against the form's schema, as for `RcInput`. The error shows once the user commits a value: when the field loses focus, or when Clear, Reset or (for a select) choosing an option or removing a value sets it. `handleSubmit` shows every error.
+
+<Canvas of={RcSelectStories.WithVeeValidate} />
+
+## Long lists
+
+The list scrolls after about eight options. Long labels are truncated with an ellipsis.
+
+<Canvas of={RcSelectStories.LongList} />
+
+## Groups
+
+An entry with its own `options` is a group, shown under its `label` as a heading. The heading is not an option: arrow keys and typing move between the options of every group as one list. `meta` on a group adds text on the right of the heading, such as a count. Put every option in a group once one is grouped, as the design does not mix the two.
+
+```ts
+const options: RcSelectItem[] = [
+  { label: 'In current filter', options: [{ label: 'default', value: 'default' }] },
+  { label: 'Other namespaces', meta: '3', options: [{ label: 'kube-system', value: 'kube-system' }] },
+];
+```
+
+<Canvas of={RcSelectStories.Groups} />
+
+## Loading more options
+
+For options that come a page at a time, set `has-more` while there are more and listen for `load-more`. The select emits it when the list is scrolled to its end, when Down Arrow passes the last option, and while the options don't fill the list. Add the next page to the end of `options` and set `loading` while it loads. Once the page arrives, Down Arrow moves on to its first option.
+
+The select does not fetch, filter, or keep the options: the caller does, so it works with any source.
+
+<Canvas of={RcSelectStories.LoadingMore} />
+
+## Attributes and events
+
+Attributes other than `class` and `style` fall through to the combobox element, including `data-testid`, `aria-label`, and listeners such as `@blur`. `class` and `style` apply to the field.
+
+| Emitted | When |
+| --- | --- |
+| `update:modelValue` | An option is chosen, or the value is cleared (`null`) or reset. |
+| `clear` | The Clear button empties the selection. |
+| `reset` | The Reset link restores `reset-value`. |
+| `load-more` | With `has-more`, the list needs more options. Not emitted while `loading`. |
+
+A template ref exposes `focus()` and `blur()`.
+
+## Accessibility
+
+`RcSelect` follows the WAI-ARIA APG [select-only combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/). Focus stays on the combobox while the list is open.
+
+### Keyboard
+
+| Key | Closed | Open |
+| --- | --- | --- |
+| Down, Enter, Space | Opens the list at the selected option | Down moves to the next option. Enter and Space choose the active option and close |
+| Up | Opens the list at the first option | Moves to the previous option |
+| Home, End | Opens the list at the first or last option | Moves to the first or last option |
+| Page Up, Page Down | | Moves ten options |
+| A letter | Opens the list at the next option starting with it | Moves to the next option starting with it |
+| Alt + Up | | Chooses the active option and closes |
+| Escape | | Closes without choosing. An enclosing drawer or modal stays open |
+| Tab | Moves focus on | Chooses the active option, closes, and moves focus on |
+
+Moving through the list does not change the value. Enter, Space, Alt + Up, Tab, or moving focus away while the list is open chooses the active option. Escape closes the list without choosing.
+
+### Mouse and pointer
+
+Clicking the field opens the list; clicking it again closes the list without choosing. Clicking an option chooses it, closes the list, and keeps focus on the combobox. Hovering an option only highlights it and never changes which option is active, so a click outside the list never chooses an option the pointer passed over.
+
+### Screen readers
+
+While `loading`, the list is marked `aria-busy`, and a polite live region announces loading, then how many options there are, or that all have loaded. Groups are `role="group"`, labelled by their heading.
+
+The active option is tracked with `aria-activedescendant`. `aria-selected` follows the active option; a visual-only check mark marks the chosen value.
+
+### Labeling
+
+Give every select a label. Where context makes a visible label redundant, provide an `aria-label` instead:
+
+<Canvas of={RcSelectStories.WithoutVisibleLabel} />

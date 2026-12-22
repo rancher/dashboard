@@ -254,7 +254,9 @@ const tooltipSize = computed(() => (props.size === 'small' ? 'small' : 'medium')
   align-items: center;
   gap: var(--rc-field-gap);
   box-sizing: border-box;
-  height: var(--rc-field-height);
+  // Controls with wrapping content (such as multiple-select tokens) set this to `auto`
+  height: var(--rc-field-box-height, var(--rc-field-height));
+  min-height: var(--rc-field-height);
   padding: 0 var(--rc-field-padding-x);
   border: 1px solid var(--input-border);
   border-radius: var(--border-radius, 4px);
@@ -291,13 +293,15 @@ const tooltipSize = computed(() => (props.size === 'small' ? 'small' : 'medium')
     background: none;
     cursor: auto;
 
+    // Extend 2px beyond the value at top and bottom, regardless of height
+    // (single line of text, tags, or wrapped tags)
     &::before {
       content: '';
       position: absolute;
       top: calc(var(--rc-field-value-offset) - 2px);
+      bottom: calc(var(--rc-field-value-offset) - 2px);
       left: 0;
       width: 3px;
-      height: calc(var(--rc-field-line-height) + 4px);
       background-color: var(--input-border);
     }
   }
