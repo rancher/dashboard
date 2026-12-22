@@ -430,6 +430,29 @@ describe('component: RcSelectMulti', () => {
       expect(visibleTokens()).toStrictEqual(['Apple']);
     });
 
+    it('measures the first token at its natural width while it is shrunk to fit', async() => {
+      widths(100, 0, 60);
+      // Apple is 200px wide, or 40px once shrunk; Blueberry's 30px would then fit beside it
+      jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function(this: HTMLElement) {
+        if (this.classList.contains('rc-select-multi-more-ghost')) {
+          return 60;
+        }
+        if (this.textContent?.trim() !== 'Apple') {
+          return 30;
+        }
+
+        return this.classList.contains('rc-select-multi-token-shrink') && this.style.minWidth !== 'max-content' ? 40 : 200;
+      });
+      mountSelect({ modelValue: ['apple', 'blueberry'] });
+      await flushPromises();
+
+      // Measures again, now with the first token shrunk
+      await wrapper.setProps({ size: 'small' });
+      await flushPromises();
+
+      expect(visibleTokens()).toStrictEqual(['Apple']);
+    });
+
     it('shows every token when wrapping', async() => {
       widths(150, 50, 40);
       mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'], wrap: true });

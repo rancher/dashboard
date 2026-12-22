@@ -235,13 +235,23 @@ const setTokenEl = (index: number, el: unknown) => {
 // Set while wrapped tokens scroll, so keyboard users can reach the hidden ones
 const tokensOverflow = ref(false);
 
+// A lone token shrinks to fit the field. Measuring it shrunk would make room for
+// the next token, which stops it shrinking, and so on without end.
+const naturalWidth = (el: HTMLElement) => {
+  el.style.minWidth = 'max-content';
+  const width = el.offsetWidth;
+
+  el.style.minWidth = '';
+
+  return width;
+};
+
 const measure = () => {
   const list = tokenList.value;
 
   tokensOverflow.value = !!props.wrap && !!list && list.scrollHeight > list.clientHeight;
 
   const available = line.value?.clientWidth ?? 0;
-  const widths = tokenEls.value.slice(0, tokens.value.length).map((el) => Math.max(el.offsetWidth, el.scrollWidth));
 
   // Without layout (no width yet, or in jsdom), show every token
   if (props.wrap || !available) {
@@ -250,6 +260,7 @@ const measure = () => {
     return;
   }
 
+  const widths = tokenEls.value.slice(0, tokens.value.length).map(naturalWidth);
   const moreWidth = TOKEN_GAP + (moreGhost.value?.offsetWidth ?? 0);
   let used = 0;
   let count = 0;
