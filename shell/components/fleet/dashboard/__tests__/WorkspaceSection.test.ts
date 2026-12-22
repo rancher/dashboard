@@ -138,11 +138,11 @@ describe('component: WorkspaceSection', () => {
       expect(wrapper.emitted('filter')).toStrictEqual([['workspace:fleet-default state:Error']]);
     });
 
-    it('should mark the badge in use as pressed, and clear the filter when it is picked again', async() => {
+    it('should mark the badge in use as pressed, and give the query it hands back when picked again', async() => {
       const wrapper = mountWith({
         workspace: workspace({
           badges: [{
-            color: 'error', count: 1, query: 'workspace:fleet-default state:Error', pressed: true
+            color: 'error', count: 1, query: 'name:web', pressed: true
           }]
         })
       });
@@ -152,7 +152,7 @@ describe('component: WorkspaceSection', () => {
 
       expect(error.classes()).toContain('pressed');
       expect(error.attributes('aria-pressed')).toBe('true');
-      expect(wrapper.emitted('filter')).toStrictEqual([['']]);
+      expect(wrapper.emitted('filter')).toStrictEqual([['name:web']]);
     });
 
     it('should name the badge once, with no tooltip saying it again', () => {
@@ -171,7 +171,9 @@ describe('component: WorkspaceSection', () => {
 
       expect(wrapper.find('.badges').exists()).toBe(false);
       expect(wrapper.findComponent(RichTranslation).exists()).toBe(false);
-      expect(wrapper.find('.workspace-body').text()).toContain('fleet.dashboard.workspace.empty');
+      expect(wrapper.find('.counts').text()).toContain('fleet.dashboard.workspace.empty');
+      expect(wrapper.find('.counts').text()).not.toContain('fleet.dashboard.workspace.appBundles');
+      expect(wrapper.find('.workspace-body').text()).not.toContain('fleet.dashboard.workspace.empty');
     });
   });
 
@@ -208,7 +210,7 @@ describe('component: WorkspaceSection', () => {
       await clusters.trigger('click');
       await groups.trigger('click');
 
-      expect(wrapper.emitted('open-count')).toStrictEqual([[CLUSTERS_LIST], [GROUPS_LIST]]);
+      expect(wrapper.emitted('open-count')).toStrictEqual([[count(1, 3, CLUSTERS_LIST)], [count(1, 2, GROUPS_LIST)]]);
     });
 
     it('should not link a count of none', () => {

@@ -334,8 +334,45 @@ describe('composable: useFleetDashboard', () => {
       await query(dashboard, 'name:ok');
 
       expect(workspaceOf(dashboard).badges).toStrictEqual([{
-        color: 'success', count: 1, query: 'workspace:fleet-default state:Active', pressed: false
+        color: 'success', count: 1, query: 'name:ok workspace:fleet-default state:Active', pressed: false
       }]);
+    });
+
+    it('should keep the rest of the query when a badge is picked, and give it back when picked again', async() => {
+      const { dashboard } = await run({
+        appBundles: [
+          appBundle('test-a', { color: 'info' }),
+          appBundle('test-b', { color: 'info', state: 'waitingfordependency' }),
+          appBundle('other', { color: 'info' }),
+        ]
+      });
+      const info = () => workspaceOf(dashboard).badges.find((b) => b.color === 'info');
+
+      await query(dashboard, 'name:test');
+      expect(info()).toStrictEqual({
+        color: 'info', count: 2, query: 'name:test workspace:fleet-default state:"Wait Applied" state:"Waiting for Dependency"', pressed: false
+      });
+
+      await query(dashboard, info()?.query || '');
+      expect(workspaceOf(dashboard).appBundles.map((b) => b.nameDisplay).sort()).toStrictEqual(['test-a', 'test-b']);
+      expect(info()).toStrictEqual({
+        color: 'info', count: 2, query: 'name:test', pressed: true
+      });
+
+      await query(dashboard, info()?.query || '');
+      expect(dashboard.view.value.query).toBe('name:test');
+    });
+
+    it.each([
+      ['a joining word before it', 'name:web or state:Active', 'name:web'],
+      ['a joining word after it', 'state:Active and name:web', 'name:web'],
+      ['a negated state, which it doesn\'t pick', 'not state:"Err Applied" name:web', 'not state:"Err Applied" name:web'],
+    ])('should leave no joining word dangling when it takes a state out, with %s', async(_, text, kept) => {
+      const { dashboard } = await run({ appBundles: [appBundle('web'), appBundle('failed', { color: 'error' })] });
+
+      await query(dashboard, text);
+
+      expect(workspaceOf(dashboard).badges[0].query.startsWith(kept)).toBe(true);
     });
 
     it('should keep every badge and its counts when one is picked, marking that one pressed', async() => {
@@ -397,7 +434,7 @@ describe('composable: useFleetDashboard', () => {
       });
 
       expect(workspaceOf(dashboard).clusters).toStrictEqual({
-        count: 1, total: 3, to: list({ nameFilter: ['prod-1'] })
+        count: 1, total: 3, to: list({ nameFilter: ['prod-1'] }), clusterIds: ['fleet-default/c-1']
       });
     });
 
@@ -425,13 +462,27 @@ describe('composable: useFleetDashboard', () => {
       expect(workspaceOf(dashboard).clusters.to).toStrictEqual(list({ nameFilter: ['c-1'] }));
     });
 
-    it('should link to the workspace\'s whole list when all is ready, as the design asks', async() => {
+    it('should read no names while all is ready, linking to the workspace\'s list until they are known', async() => {
       const { dashboard, dispatch } = await run({ counts, appBundles: [appBundle('ok', { clusters: ['fleet-default/c-1', 'fleet-default/c-2'] })] });
 
       expect(nameReads(dispatch)).toStrictEqual([]);
       expect(workspaceOf(dashboard).clusters).toStrictEqual({
-        count: 2, total: 3, to: list()
+        count: 2, total: 3, to: list(), clusterIds: ['fleet-default/c-1', 'fleet-default/c-2']
       });
+    });
+
+    it('should open the clusters a count stands for, reading their display names first', async() => {
+      const { dashboard, dispatch } = await run({
+        counts,
+        clusters:   [cluster('c-1', { display: 'prod-1' }), cluster('c-2', { display: 'prod-2' })],
+        appBundles: [appBundle('ok', { clusters: ['fleet-default/c-1', 'fleet-default/c-2'] })],
+      });
+
+      await dashboard.openCount('fleet-default', workspaceOf(dashboard).clusters);
+
+      expect(nameReads(dispatch)).toStrictEqual(['fleet-default: c-1,c-2']);
+      expect(mockRouter.push).toHaveBeenCalledWith(list({ nameFilter: ['prod-1', 'prod-2'] }));
+      expect(workspaceOf(dashboard).clusters.to).toStrictEqual(list({ nameFilter: ['prod-1', 'prod-2'] }));
     });
 
     it('should link to the whole list when every cluster counts', async() => {
@@ -441,7 +492,7 @@ describe('composable: useFleetDashboard', () => {
       });
 
       expect(workspaceOf(dashboard).clusters).toStrictEqual({
-        count: 2, total: 2, to: list()
+        count: 2, total: 2, to: list(), clusterIds: ['fleet-default/c-1', 'fleet-default/c-2']
       });
     });
 
@@ -449,7 +500,7 @@ describe('composable: useFleetDashboard', () => {
       const { dashboard } = await run({ appBundles: [appBundle('a', { clusters: ['fleet-default/c-1', 'other/c-9'] })] });
 
       expect(workspaceOf(dashboard).clusters).toStrictEqual({
-        count: 1, total: 1, to: list()
+        count: 1, total: 1, to: list(), clusterIds: ['fleet-default/c-1']
       });
     });
 
@@ -457,7 +508,7 @@ describe('composable: useFleetDashboard', () => {
       const { dashboard } = await run({ counts, appBundles: [appBundle('a')] });
 
       expect(workspaceOf(dashboard).clusters).toStrictEqual({
-        count: 0, total: 3, to: null
+        count: 0, total: 3, to: null, clusterIds: []
       });
     });
   });
@@ -852,9 +903,11 @@ describe('composable: useFleetDashboard', () => {
   describe('links out', () => {
     it('should open a count\'s list in its workspace', async() => {
       const { dashboard, commit } = await run();
-      const to = { name: 'c-cluster-product-resource', params: { resource: FLEET.CLUSTER } };
+      const to = { name: 'c-cluster-product-resource', params: { resource: FLEET.CLUSTER_GROUP } };
 
-      dashboard.openCount('fleet-local', to);
+      await dashboard.openCount('fleet-local', {
+        count: 1, total: 2, to
+      });
 
       expect(commit).toHaveBeenCalledWith('updateWorkspace', { value: 'fleet-local', getters: expect.any(Object) });
       expect(mockRouter.push).toHaveBeenCalledWith(to);

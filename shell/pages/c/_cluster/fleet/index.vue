@@ -187,7 +187,7 @@ onBeforeUnmount(() => {
         @toggle-bucket="(bucketId, open) => toggleBucket(ws, bucketId, open)"
         @filter="filter"
         @open="openDetails"
-        @open-count="(to) => openCount(ws.id, to)"
+        @open-count="(count) => openCount(ws.id, count)"
         @create="createAppBundle(ws.id)"
         @dismiss="dismissNotice"
       />

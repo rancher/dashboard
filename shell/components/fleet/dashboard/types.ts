@@ -75,9 +75,9 @@ export interface FleetDashboardBucket {
 export interface FleetDashboardBadge {
   color: FleetDashboardColor;
   count: number;
-  /** The page's query that shows them: this workspace and their states */
+  /** The query picking it gives the page: the rest of the query with this workspace and these states, or, when pressed, without them */
   query: string;
-  /** That query is the page's */
+  /** The query already picks this workspace and these states */
   pressed: boolean;
 }
 
@@ -85,6 +85,8 @@ export interface FleetDashboardCount {
   count: number;
   total: number;
   to: RouteLocationRaw | null;
+  /** The clusters it counts, by id */
+  clusterIds?: string[];
 }
 
 /** A cluster that has stopped reporting while app bundles wait on it */
@@ -99,7 +101,7 @@ export interface FleetDashboardWorkspace {
   id: string;
   label: string;
   total: number;
-  /** The ones the query lets through */
+  /** Its app bundles that the query lets through; `total` counts them all */
   appBundles: FleetDashboardAppBundle[];
   needsAttention: boolean;
   badges: FleetDashboardBadge[];
