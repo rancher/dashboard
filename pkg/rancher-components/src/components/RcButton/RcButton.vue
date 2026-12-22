@@ -25,19 +25,30 @@ import {
   ButtonSizeNewProps,
   ButtonSize,
   ButtonInheritVariant,
+  ButtonVariant,
+  ButtonColorProps,
+  DeprecatedButtonVariant,
   IconProps,
   NavigationProps,
 } from './types';
 import RcIcon from '@components/RcIcon/RcIcon.vue';
+import { warnOnce, DEPRECATED_API_WARNING } from './deprecation';
 
-const buttonVariants: { variant: keyof ButtonVariantProps, className: string }[] = [
-  { variant: 'primary', className: 'variant-primary' },
-  { variant: 'secondary', className: 'variant-secondary' },
-  { variant: 'tertiary', className: 'variant-tertiary' },
+const buttonVariants: { variant: ButtonVariant, className: string }[] = [
+  { variant: 'solid', className: 'variant-primary' },
+  { variant: 'outline', className: 'variant-secondary' },
   { variant: 'link', className: 'variant-link' },
-  { variant: 'multiAction', className: 'variant-multi-action' },
   { variant: 'ghost', className: 'variant-ghost' },
 ];
+
+const deprecatedVariants: Record<DeprecatedButtonVariant, { className: string }> = {
+  primary:     { className: 'variant-primary' },
+  secondary:   { className: 'variant-secondary' },
+  tertiary:    { className: 'variant-tertiary' },
+  multiAction: { className: 'variant-multi-action' },
+};
+
+const deprecatedVariantProps: (keyof ButtonVariantProps)[] = ['primary', 'secondary', 'tertiary', 'link', 'multiAction', 'ghost'];
 
 const buttonSizes: { size: keyof ButtonSizeProps, className: string }[] = [
   { size: 'small', className: 'btn-sm' },
@@ -58,18 +69,21 @@ const props = withDefaults(
         ButtonSizeProps &
         ButtonVariantNewProps &
         ButtonSizeNewProps &
+        ButtonColorProps &
         IconProps &
         NavigationProps
     >(),
   {
-    size: 'medium',
-    to:   undefined,
-    href: undefined,
+    size:    'medium',
+    variant: 'solid',
+    color:   'primary',
+    to:      undefined,
+    href:    undefined,
   }
 );
 
 const canInherit = computed(() => {
-  const variant = buttonVariants.find(({ variant }) => props[variant])?.variant || props.variant;
+  const variant = deprecatedVariantProps.find((prop) => props[prop]) || props.variant;
 
   return inheritVariants.includes(variant as ButtonInheritVariant);
 });
@@ -115,37 +129,55 @@ const linkProps = computed(() => {
   return { type: 'button' };
 });
 
-const activeVariantClassName = computed(() => {
-  if (props.variant === 'multiAction' || props.multiAction) {
-    console.warn('[RcButton] The "multiAction" variant is deprecated and will be removed in a future version.'); // eslint-disable-line no-console
+const activeDeprecatedProp = computed<keyof ButtonVariantProps | undefined>(() => {
+  if (props.multiAction) {
+    return 'multiAction';
   }
 
-  const activeVariant = buttonVariants.find(({ variant }) => props[variant]);
-
-  if (activeVariant) {
-    console.warn( // eslint-disable-line no-console
-      `[RcButton] The "${ activeVariant.variant }" prop is deprecated and will be removed in a future version. ` +
-      `Please use variant="${ activeVariant.variant }" instead.`
-    );
-
-    return activeVariant.className;
-  } else {
-    const variantConfig = buttonVariants.find(({ variant }) => variant === props.variant);
-
-    return variantConfig?.className || 'variant-primary';
-  }
+  return deprecatedVariantProps.find((variant) => props[variant]);
 });
+
+const activeVariantClassName = computed(() => {
+  const activeProp = activeDeprecatedProp.value;
+
+  if (activeProp) {
+    warnOnce(DEPRECATED_API_WARNING);
+
+    const deprecatedProp = deprecatedVariants[activeProp as DeprecatedButtonVariant];
+
+    return deprecatedProp?.className ?? buttonVariants.find(({ variant }) => variant === activeProp)?.className ?? 'variant-primary';
+  }
+
+  const deprecated = deprecatedVariants[props.variant as DeprecatedButtonVariant];
+
+  if (deprecated) {
+    warnOnce(DEPRECATED_API_WARNING);
+
+    return deprecated.className;
+  }
+
+  return buttonVariants.find(({ variant }) => variant === props.variant)?.className || 'variant-primary';
+});
+
+// Only the solid and outline shapes carry color rules, so a color on any other
+// shape would be dropped without trace.
+const colorableClassNames = ['variant-primary', 'variant-secondary'];
+
+if (process.env.NODE_ENV !== 'production') {
+  watchEffect(() => {
+    if (props.color && props.color !== 'primary' && !colorableClassNames.includes(activeVariantClassName.value)) {
+      const target = activeDeprecatedProp.value ? `the "${ activeDeprecatedProp.value }" prop` : `variant="${ props.variant }"`;
+
+      warnOnce(`[RcButton] color="${ props.color }" has no effect on ${ target }. Color applies to the solid and outline variants.`);
+    }
+  });
+}
 
 const activeSizeClassName = computed(() => {
   const activeSize = buttonSizes.find(({ size }) => props[size]);
 
   if (activeSize) {
-    /* eslint-disable no-console */
-    console.warn(
-      `[RcButton] The "${ activeSize.size }" prop is deprecated and will be removed in a future version. ` +
-      `Please use size="${ activeSize.size }" instead.`
-    );
-    /* eslint-enable no-console */
+    warnOnce(DEPRECATED_API_WARNING);
 
     return activeSize.className;
   } else {
@@ -161,6 +193,7 @@ const buttonClass = computed(() => {
     btn:                            true,
     [activeVariantClassName.value]: true,
     [activeSizeClassName.value]:    !!activeSizeClassName.value,
+    [`color-${ props.color }`]:     !!props.color,
   };
 });
 
@@ -254,7 +287,7 @@ defineExpose({ focus });
       color: var(--primary-text);
     }
 
-    &:focus, &.focused {
+    &:focus-visible, &.focused {
       background-color: var(--primary-hover-bg);
       color: var(--primary-text);
     }
@@ -284,7 +317,7 @@ defineExpose({ focus });
       color: var(--on-secondary, var(--lightest));
     }
 
-    &:focus, &.focused {
+    &:focus-visible, &.focused {
       background-color: var(--secondary-hover, var(--primary-hover-bg));
       color: var(--on-secondary, var(--primary-text));
     }
@@ -314,7 +347,7 @@ defineExpose({ focus });
       color: var(--on-tertiary-hover, var(--lightest));
     }
 
-    &:focus, &.focused {
+    &:focus-visible, &.focused {
       background-color: var(--tertiary-hover, var(--primary-hover-bg));
       color: var(--on-tertiary, var(--primary-text));
     }
@@ -364,6 +397,67 @@ defineExpose({ focus });
     &:focus-visible {
       @include focus-outline;
       outline-offset: 0;
+    }
+  }
+
+  &.variant-primary.color-destructive {
+    background: var(--buttons-destructive);
+    color: var(--buttons-on-destructive);
+
+    &:hover, &._hover {
+      background-color: var(--buttons-destructive-hover);
+      color: var(--buttons-on-destructive);
+    }
+
+    &:focus-visible, &.focused {
+      background-color: var(--buttons-destructive-hover);
+      color: var(--buttons-on-destructive);
+    }
+
+    &:focus-visible {
+      @include focus-outline;
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      &, &:hover, &:focus {
+        color: var(--disabled-text);
+        background: var(--disabled-bg);
+        border-color: var(--disabled-bg);
+        cursor: not-allowed;
+      }
+    }
+  }
+
+  &.variant-secondary.color-destructive {
+    background: transparent;
+    color: var(--buttons-destructive-quiet);
+    border-color: var(--buttons-destructive-quiet);
+
+    &:hover, &._hover {
+      background: var(--buttons-destructive);
+      color: var(--buttons-on-destructive);
+      border-color: var(--buttons-destructive);
+    }
+
+    &:focus-visible, &.focused {
+      background: var(--buttons-destructive);
+      color: var(--buttons-on-destructive);
+      border-color: var(--buttons-destructive);
+    }
+
+    &:focus-visible {
+      @include focus-outline;
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      &, &:hover, &:focus {
+        color: var(--disabled-text);
+        background: var(--disabled-bg);
+        border-color: var(--disabled-bg);
+        cursor: not-allowed;
+      }
     }
   }
 
