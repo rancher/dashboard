@@ -1,6 +1,7 @@
 <script>
 import { clone, set } from '@shell/utils/object';
 import semver from 'semver';
+import debounce from 'lodash/debounce';
 import jsyaml from 'js-yaml';
 import { saferDump } from '@shell/utils/create-yaml';
 import { mapGetters } from 'vuex';
@@ -27,6 +28,7 @@ import {
   existsInNamespace, fleetWorkspaceOptions, retargetToWorkspaceFromStore, sameReference, showFleetWorkspace
 } from '@shell/utils/fleet-workspace';
 import FleetUtils from '@shell/utils/fleet';
+import { fetchHelmOpChartDefaults, findCatalogChart } from '@shell/utils/fleet-chart-defaults';
 import { HARVESTER_CONTAINER } from '@shell/store/features';
 import { EDITOR_MODES } from '@shell/components/YamlEditor';
 import Tab from '@shell/components/Tabbed/Tab.vue';
@@ -131,6 +133,10 @@ export default {
       // True while fetching the chart index from the ClusterRepo
       appCoChartsLoading:   false,
 
+      chartDefaults:        null,
+      chartDefaultsLoading: true,
+      savingAppCollection:  false,
+
       // What the workspace's Policy filled in, so moving workspace swaps it for the new one's
       policyDefaults:      {},
       workspaceNotice:     '',
@@ -151,6 +157,12 @@ export default {
     if (this.isCreate) {
       this.registerAfterHook(() => showFleetWorkspace(this.$store, this.value.metadata.namespace), 'showSavedWorkspace');
     }
+
+    this.queueFetchChartDefaults = debounce(this.fetchChartDefaults, 500);
+  },
+
+  beforeUnmount() {
+    this.queueFetchChartDefaults.cancel();
   },
 
   mounted() {
@@ -188,17 +200,19 @@ export default {
           this.updateAuth(`${ ns }/${ querySecret }`, 'helmSecretName');
           this.addAppCoImagePullSecretToSpec(`${ querySecret }${ IMAGE_PULL_SECRET_SUFFIX }`);
 
-          this.fetchAppCoCharts(deriveRepoName(querySecret));
+          this.appCoChartsRequest = this.fetchAppCoCharts(deriveRepoName(querySecret));
         }
       } else {
         const rawSecret = this.value.spec?.helmSecretName || '';
         const secretName = rawSecret.includes('/') ? rawSecret.split('/')[1] : rawSecret;
 
         if (secretName) {
-          this.fetchAppCoCharts(deriveRepoName(secretName));
+          this.appCoChartsRequest = this.fetchAppCoCharts(deriveRepoName(secretName));
         }
       }
     }
+
+    this.fetchChartDefaults();
   },
 
   computed: {
@@ -346,6 +360,8 @@ export default {
         appCoChartsLoading:       this.appCoChartsLoading,
         chartValues:              this.chartValues,
         chartValuesInit:          this.chartValuesInit,
+        chartDefaults:            this.chartDefaults,
+        chartDefaultsLoading:     this.chartDefaultsLoading,
         yamlForm:                 this.yamlForm,
         yamlFormOptions:          this.yamlFormOptions,
         yamlDiffModeOptions:      this.yamlDiffModeOptions,
@@ -382,6 +398,13 @@ export default {
       };
     },
 
+    chartSource() {
+      const { repo, chart, version } = this.value.spec.helm;
+      const appCoSecret = this.isSuseAppCollection ? this.value.spec.helmSecretName : '';
+
+      return [this.sourceType, repo, chart, version, appCoSecret].join('|');
+    },
+
     appCoViewTabs() {
       return [
         {
@@ -410,6 +433,12 @@ export default {
       // Follow the header only until the user picks a workspace in the form
       if (this.isCreate && (namespace === old || !this.workspaceOptions.includes(namespace))) {
         set(this.value, 'metadata.namespace', neu);
+      }
+    },
+
+    chartSource() {
+      if (!this.savingAppCollection) {
+        this.queueFetchChartDefaults();
       }
     },
 
@@ -561,6 +590,9 @@ export default {
       const origRepo = this.value.spec?.helm?.repo;
       const origChart = this.value.spec?.helm?.chart;
 
+      this.savingAppCollection = true;
+      this.queueFetchChartDefaults.cancel();
+
       if (this.sourceType === SOURCE_TYPE.OCI && origChart) {
         const repo = (origRepo || '').replace(/\/$/, '');
 
@@ -572,6 +604,10 @@ export default {
         if (!success && origChart) {
           set(this.value, 'spec.helm.repo', origRepo);
           set(this.value, 'spec.helm.chart', origChart);
+        }
+
+        if (!success) {
+          this.savingAppCollection = false;
         }
         btnCb(success);
       });
@@ -880,6 +916,21 @@ export default {
       }
     },
 
+    async fetchChartDefaults() {
+      const source = this.chartSource;
+      const helmSecret = this.value.spec.helmSecretName || '';
+      const appCoRepoName = this.isSuseAppCollection ? deriveRepoName(helmSecret.split('/').pop()) : '';
+
+      await this.appCoChartsRequest;
+
+      const defaults = await fetchHelmOpChartDefaults(this.$store, this.sourceType, this.value.spec.helm, appCoRepoName);
+
+      if (source === this.chartSource) {
+        this.chartDefaults = defaults;
+        this.chartDefaultsLoading = false;
+      }
+    },
+
     async fetchAppCoCharts(repoName) {
       if (!repoName) {
         return;
@@ -888,18 +939,8 @@ export default {
       this.appCoChartsLoading = true;
 
       try {
-        await this.$store.dispatch('catalog/loadRepo', { repoName });
-
         const chartName = this.value.spec.helm.chart;
-        // The `catalog/chart` getter filters on an exact `deprecated` match, defaulting to non-deprecated charts.
-        // The App Collection catalog also lists deprecated charts, so fall back to including them to avoid missing one.
-        const chartQuery = {
-          repoType:      'cluster',
-          repoName,
-          chartName,
-          includeHidden: true,
-        };
-        const catalogChart = chartName ? (this.$store.getters['catalog/chart'](chartQuery) || this.$store.getters['catalog/chart']({ ...chartQuery, showDeprecated: true })) : null;
+        const catalogChart = chartName ? await findCatalogChart(this.$store, repoName, chartName) : null;
 
         if (catalogChart?.versions?.length) {
           this.appCoChartEntries = { [chartName]: catalogChart.versions };
@@ -1011,6 +1052,8 @@ export default {
         :real-mode="realMode"
         :chart-values="chartValues"
         :chart-values-init="chartValuesInit"
+        :chart-defaults="chartDefaults"
+        :chart-defaults-loading="chartDefaultsLoading"
         :yaml-form="yamlForm"
         :yaml-form-options="yamlFormOptions"
         :yaml-diff-mode-options="yamlDiffModeOptions"
@@ -1122,6 +1165,8 @@ export default {
               :is-view="isView"
               :chart-values="chartValues"
               :chart-values-init="chartValuesInit"
+              :chart-defaults="chartDefaults"
+              :chart-defaults-loading="chartDefaultsLoading"
               :yaml-form="yamlForm"
               :yaml-form-options="yamlFormOptions"
               :yaml-diff-mode-options="yamlDiffModeOptions"
