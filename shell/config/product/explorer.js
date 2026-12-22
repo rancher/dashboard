@@ -42,6 +42,7 @@ import { COLUMN_BREAKPOINTS } from '@shell/types/store/type-map';
 import { configureConditionalDepaginate } from '@shell/store/type-map.utils';
 import { CATTLE_PUBLIC_ENDPOINTS, NODE_ROLES, STORAGE } from '@shell/config/labels-annotations';
 import { POD_LAST_RESTART_FIELD as POD_RESTARTS_LAST_FIELD, POD_RESTART_FIELD as POD_RESTARTS_COUNT_FIELD } from '@shell/types/resources/pod';
+import { PaginationFilterField, PaginationParamFilter } from '@shell/types/store/pagination.types';
 
 export const NAME = 'explorer';
 
@@ -462,6 +463,13 @@ export function init(store) {
     ]
   );
 
+  // A role's label counts whatever its value, as in the sort
+  const roleLabel = (role, exists = true) => new PaginationFilterField({
+    field: `metadata.labels[${ role }]`, exists, notExists: !exists
+  });
+  const anyOf = (...fields) => new PaginationParamFilter({ fields });
+  const roleFilter = (byValue) => ({ values: ['true', 'false'], filters: (value) => byValue[value] });
+
   headers(NODE,
     [
       STATE,
@@ -494,12 +502,20 @@ export function init(store) {
       // label, so those labels sort the other way to put such nodes next to the labelled workers
       {
         ...NODE_CONTROL_PLANE,
-        sort:   [`metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]`, `metadata.labels[${ NODE_ROLES.MASTER }]`],
-        search: false
+        sort:             [`metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]`, `metadata.labels[${ NODE_ROLES.MASTER }]`],
+        search:           false,
+        tableViewsFilter: roleFilter({
+          true:  [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE), roleLabel(NODE_ROLES.MASTER))],
+          false: [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE, false)), anyOf(roleLabel(NODE_ROLES.MASTER, false))],
+        }),
       }, {
         ...NODE_ETCD,
-        sort:   [`metadata.labels[${ NODE_ROLES.ETCD }]`],
-        search: false
+        sort:             [`metadata.labels[${ NODE_ROLES.ETCD }]`],
+        search:           false,
+        tableViewsFilter: roleFilter({
+          true:  [anyOf(roleLabel(NODE_ROLES.ETCD))],
+          false: [anyOf(roleLabel(NODE_ROLES.ETCD, false))],
+        }),
       }, {
         ...NODE_WORKER,
         sort: [
@@ -508,7 +524,19 @@ export function init(store) {
           `metadata.labels[${ NODE_ROLES.MASTER }]:desc`,
           `metadata.labels[${ NODE_ROLES.ETCD }]:desc`,
         ],
-        search: false
+        search:           false,
+        // The worker label, or none of the others
+        tableViewsFilter: roleFilter({
+          true: [
+            anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.CONTROL_PLANE, false)),
+            anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.MASTER, false)),
+            anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.ETCD, false)),
+          ],
+          false: [
+            anyOf(roleLabel(NODE_ROLES.WORKER, false)),
+            anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE), roleLabel(NODE_ROLES.MASTER), roleLabel(NODE_ROLES.ETCD)),
+          ],
+        }),
       },
       {
         ...VERSION,

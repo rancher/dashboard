@@ -4,6 +4,7 @@ import { PaginationSettingsStores } from '@shell/types/resources/settings';
 import { IExtensionProducts } from '@shell/core/plugin-products-external';
 import { RouteRecordRawWithParams } from '@shell/core/plugin-types';
 import { TypeMapProduct } from '@shell/types/store/type-map';
+import type { PaginationParamFilter } from '@shell/types/store/pagination.types';
 
 // Cluster Provisioning types
 export * from './types-provisioning';
@@ -243,6 +244,22 @@ export type ExtensionEnvironment = {
 };
 
 /**
+ * See {@link HeaderOptions.tableViewsFilter}
+ */
+export interface TableViewsFilter {
+  /**
+   * Every value the column can have, e.g. `true` and `false`, each row having one of them. These are offered and counted
+   * as the column's values, and the rows without a value are those with any of the others
+   */
+  values: string[];
+
+  /**
+   * The api filters that match the rows with this value, AND'd
+   */
+  filters: (value: string) => PaginationParamFilter[];
+}
+
+/**
  * Configuration required to show a header in a ResourceTable
  */
 export interface HeaderOptions {
@@ -261,6 +278,12 @@ export interface HeaderOptions {
    * By, the query and exports
    */
   tableViews?: boolean;
+
+  /**
+   * Server side paginated lists only. How a table views query filters by this column, when the api can't match its value on
+   * one path, e.g. a node's roles, which come from several labels
+   */
+  tableViewsFilter?: TableViewsFilter;
 
   /**
    * A string that will show in the table column as a header

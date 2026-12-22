@@ -617,6 +617,10 @@ class StevePaginationUtils extends NamespaceProjectFilters {
                 return field.field;
               }
 
+              if (field.notExists) {
+                return `!${ field.field }`;
+              }
+
               // If field was created by PaginationFilterField ctor equality will be set. If field created by json (legacy) it might not
               const equality = field.equality || PaginationFilterField.safeEquality(field);
 
