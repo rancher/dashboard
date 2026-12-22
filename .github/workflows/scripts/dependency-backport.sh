@@ -9,8 +9,9 @@ set -eo pipefail
 # Run from a checkout of master with full history (fetch-depth 0). The commit is
 # cherry-picked onto each target branch in a separate worktree, so the master checkout and
 # its branches-metadata.json stay as they are. A branch in code freeze is skipped. A branch that
-# already has the change, or already has a backport branch for this PR, is skipped too, so
-# the script can be re-run safely.
+# already has the change, or already has an open backport PR for this PR, is skipped too, so
+# the script can be re-run safely. A failed push or PR creation is reported and the remaining
+# branches are still tried.
 #
 # Environment:
 #   GH_TOKEN               - token that can push branches and open PRs (required, used by gh)
@@ -28,19 +29,21 @@ if [ -z "$PR_NUMBER" ] || [ -z "$FIRST_BACKPORT_BRANCH" ]; then
   exit 1
 fi
 
+# Parsed with node rather than jq: node is already needed for the targets, and jq isn't
+# installed everywhere the tests run
 PR_JSON=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title,state,baseRefName,mergeCommit,labels,url)
-STATE=$(echo "$PR_JSON" | jq -r .state)
-BASE=$(echo "$PR_JSON" | jq -r .baseRefName)
-TITLE=$(echo "$PR_JSON" | jq -r .title)
-MERGE_SHA=$(echo "$PR_JSON" | jq -r '.mergeCommit.oid // ""')
-LABELS=$(echo "$PR_JSON" | jq -r '[.labels[].name] | join(",")')
+STATE=$(node -p 'JSON.parse(process.argv[1]).state' "$PR_JSON")
+BASE=$(node -p 'JSON.parse(process.argv[1]).baseRefName' "$PR_JSON")
+TITLE=$(node -p 'JSON.parse(process.argv[1]).title' "$PR_JSON")
+MERGE_SHA=$(node -p 'JSON.parse(process.argv[1]).mergeCommit?.oid ?? ""' "$PR_JSON")
+LABELS=$(node -p 'JSON.parse(process.argv[1]).labels.map(({ name }) => name).join(",")' "$PR_JSON")
 
 if [ "$STATE" != "MERGED" ] || [ "$BASE" != "master" ] || [ -z "$MERGE_SHA" ]; then
   echo "PR #${PR_NUMBER} is not merged into master (state '${STATE}', base '${BASE}'), nothing to backport"
   exit 0
 fi
 
-if ! echo "$PR_JSON" | jq -e --arg label "$DEPENDENCIES_LABEL" '.labels[] | select(.name == $label)' > /dev/null; then
+if ! node -e 'process.exit(JSON.parse(process.argv[1]).labels.some(({ name }) => name === process.argv[2]) ? 0 : 1)' "$PR_JSON" "$DEPENDENCIES_LABEL"; then
   echo "PR #${PR_NUMBER} does not have the '${DEPENDENCIES_LABEL}' label, nothing to backport"
   exit 0
 fi
@@ -56,6 +59,7 @@ git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 git config user.name "github-actions[bot]"
 
 PICK_LOG=$(mktemp)
+GH_LOG=$(mktemp)
 WORKTREE=$(mktemp -d)
 git worktree add -q --detach "$WORKTREE" "$MERGE_SHA"
 trap 'git worktree remove --force "$WORKTREE"' EXIT
@@ -77,8 +81,14 @@ while IFS=$'\t' read -r TARGET MILESTONE CODE_FREEZE; do
 
   BRANCH="gha-depport-${PR_NUMBER}-${TARGET}"
 
-  if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
-    SKIPPED+=("\`${TARGET}\`: branch \`${BRANCH}\` already exists")
+  # A branch left by an earlier run without an open PR (e.g. PR creation failed) is rebuilt
+  if ! OPEN_PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json url --jq '.[0].url // empty'); then
+    FAILED+=("\`${TARGET}\`: could not check for an open backport PR, see the workflow log")
+    continue
+  fi
+
+  if [ -n "$OPEN_PR" ]; then
+    SKIPPED+=("\`${TARGET}\`: backport PR already open, ${OPEN_PR}")
     continue
   fi
 
@@ -98,7 +108,10 @@ while IFS=$'\t' read -r TARGET MILESTONE CODE_FREEZE; do
     continue
   fi
 
-  git -C "$WORKTREE" push -q origin "$BRANCH"
+  if ! git -C "$WORKTREE" push -q --force origin "$BRANCH"; then
+    FAILED+=("\`${TARGET}\`: could not push \`${BRANCH}\`, see the workflow log")
+    continue
+  fi
 
   BODY=$(mktemp)
   cat > "$BODY" << EOF
@@ -107,9 +120,13 @@ Automated backport of #${PR_NUMBER} to \`${TARGET}\`, so the branch keeps the sa
 Created by the [Dependency Backport workflow](${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
 EOF
 
-  NEW_PR=$(gh pr create --repo "$GITHUB_REPOSITORY" --base "$TARGET" --head "$BRANCH" \
+  if ! NEW_PR=$(gh pr create --repo "$GITHUB_REPOSITORY" --base "$TARGET" --head "$BRANCH" \
     --title "[backport ${MILESTONE}] ${TITLE}" --body-file "$BODY" \
-    --milestone "$MILESTONE" --label "$LABELS")
+    --milestone "$MILESTONE" --label "$LABELS" 2> "$GH_LOG"); then
+    cat "$GH_LOG" >&2
+    FAILED+=("\`${TARGET}\`: could not open the PR: $(tail -n 1 "$GH_LOG")")
+    continue
+  fi
   CREATED+=("\`${TARGET}\`: ${NEW_PR}")
 done <<< "$TARGETS"
 
@@ -127,7 +144,7 @@ SUMMARY=$(mktemp)
   for LINE in "${FAILED[@]}"; do echo "- ❌ ${LINE}"; done
   if [ ${#FAILED[@]} -gt 0 ]; then
     echo
-    echo "Branches marked ❌ need a manual backport: open a PR against that branch with the same bump."
+    echo "Branches marked ❌ with conflicts need a manual backport: open a PR against that branch with the same bump. For the others, fix the cause and re-run this workflow."
   fi
 } > "$SUMMARY"
 
