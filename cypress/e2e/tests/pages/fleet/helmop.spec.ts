@@ -313,6 +313,74 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
     });
   });
 
+  describe('Create HelmOp from an OCI registry without a version', () => {
+    const ociChartUrl = 'oci://ghcr.io/stefanprodan/charts/podinfo';
+    const ociHelmOpsToDelete: string[] = [];
+    let ociHelmOpName: string;
+
+    before(() => {
+      cy.login();
+      cy.createE2EResourceName('helmop-oci').then((name) => {
+        ociHelmOpName = name;
+      });
+    });
+
+    it('Can create a HelmOp from an OCI registry with no version, and Fleet deploys the latest version (https://github.com/rancher/dashboard/issues/18309)', () => {
+      cy.intercept('POST', '/v1/fleet.cattle.io.helmops').as('createOciHelmOp');
+
+      appBundleCreatePage.goTo();
+      appBundleCreatePage.waitForPage();
+      appBundleCreatePage.createHelmOp();
+
+      const helmOpCreatePage = new FleetHelmOpCreateEditPo();
+
+      helmOpCreatePage.waitForPage();
+
+      helmOpCreatePage.resourceDetail().createEditView().nameNsDescription()
+        .name()
+        .set(ociHelmOpName);
+      helmOpCreatePage.resourceDetail().createEditView().nextPage();
+
+      helmOpCreatePage.sourceType().toggle();
+      helmOpCreatePage.sourceType().clickOptionWithLabel('OCI Registry');
+      helmOpCreatePage.setOciRegistryUrl(ociChartUrl);
+      helmOpCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
+      helmOpCreatePage.resourceDetail().createEditView().nextPage();
+      helmOpCreatePage.resourceDetail().createEditView().nextPage();
+
+      helmOpCreatePage.setTargetNamespace('default');
+      helmOpCreatePage.targetClusterOptions().set(1);
+      helmOpCreatePage.resourceDetail().createEditView().nextPage();
+
+      helmOpCreatePage.resourceDetail().createEditView().create()
+        .then(() => {
+          ociHelmOpsToDelete.push(`${ workspace }/${ ociHelmOpName }`);
+        });
+
+      cy.wait('@createOciHelmOp').then(({ request, response }) => {
+        expect(response?.statusCode).to.eq(201);
+        expect(request.body.spec.helm.repo).to.eq(ociChartUrl);
+        expect(request.body.spec.helm).to.not.have.property('version');
+      });
+
+      cy.waitForRancherResource('v1', 'fleet.cattle.io.helmops', `${ workspace }/${ ociHelmOpName }`, (resp) => !!resp.body?.status?.version, 40, { returnResource: true })
+        .then((resp: any) => {
+          expect(resp, 'HelmOp with a resolved status.version').to.have.nested.property('body.status.version').that.matches(/^\d+\.\d+\.\d+/);
+          expect(resp.body.metadata.state.error, `HelmOp state: ${ resp.body.metadata.state.message }`).to.eq(false);
+
+          appBundleListPage.goTo();
+          appBundleListPage.waitForPage();
+          headerPo.selectWorkspace(workspace);
+          appBundleListPage.list().rowWithName(ociHelmOpName).self()
+            .should('contain', `stefanprodan/charts/podinfo : ${ resp.body.status.version }`);
+        });
+    });
+
+    after(() => {
+      ociHelmOpsToDelete.forEach((helmOp) => cy.deleteRancherResource('v1', 'fleet.cattle.io.helmops', helmOp, false));
+    });
+  });
+
   after(() => {
     // Clean up created HelmOp
     cy.deleteRancherResource('v1', 'fleet.cattle.io.helmops', `${ helmOpList[0] }`, false);

@@ -27,6 +27,14 @@ export class FleetHelmOpCreateEditPo extends BaseDetailPagePo {
     return LabeledInputPo.byLabel(this.self(), 'Repository').set(repo);
   }
 
+  sourceType(): LabeledSelectPo {
+    return LabeledSelectPo.byLabel(this.self().find('[data-testid="helmop-chart-tab"]'), 'Type');
+  }
+
+  setOciRegistryUrl(url: string) {
+    return LabeledInputPo.byLabel(this.self(), 'OCI Registry URL').set(url);
+  }
+
   setVersion(version: string) {
     return LabeledInputPo.byLabel(this.self(), 'Version').set(version);
   }
