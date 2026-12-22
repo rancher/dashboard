@@ -171,7 +171,8 @@
     "**/nyc/test-exclude/minimatch": "11.0.10",
     "**/editorconfig/minimatch": "11.0.10",
     "**/babel-jest/babel-plugin-istanbul/test-exclude/minimatch": "11.0.10",
-    "**/@jest/transform/babel-plugin-istanbul/test-exclude/minimatch": "11.0.10"
+    "**/@jest/transform/babel-plugin-istanbul/test-exclude/minimatch": "11.0.10",
+    "parse5": "8.1.1"
   },
   "nyc": {
     "extension": [

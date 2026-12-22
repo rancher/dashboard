@@ -262,6 +262,7 @@
     "**/babel-jest/babel-plugin-istanbul/test-exclude/glob": "14.0.6",
     "**/babel-jest/babel-plugin-istanbul/test-exclude/minimatch": "11.0.10",
     "**/@jest/transform/babel-plugin-istanbul/test-exclude/glob": "14.0.6",
-    "**/@jest/transform/babel-plugin-istanbul/test-exclude/minimatch": "11.0.10"
+    "**/@jest/transform/babel-plugin-istanbul/test-exclude/minimatch": "11.0.10",
+    "parse5": "8.1.1"
   }
 }
