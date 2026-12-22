@@ -32,7 +32,7 @@ import {
   NavigationProps,
 } from './types';
 import RcIcon from '@components/RcIcon/RcIcon.vue';
-import { warnOnce, DEPRECATED_API } from './deprecation';
+import { warnOnce, DEPRECATED_API_WARNING } from './deprecation';
 
 const buttonVariants: { variant: ButtonVariant, className: string }[] = [
   { variant: 'solid', className: 'variant-primary' },
@@ -41,9 +41,9 @@ const buttonVariants: { variant: ButtonVariant, className: string }[] = [
   { variant: 'ghost', className: 'variant-ghost' },
 ];
 
-const deprecatedVariants: Record<DeprecatedButtonVariant, { className: string, replacement?: ButtonVariant }> = {
-  primary:     { className: 'variant-primary', replacement: 'solid' },
-  secondary:   { className: 'variant-secondary', replacement: 'outline' },
+const deprecatedVariants: Record<DeprecatedButtonVariant, { className: string }> = {
+  primary:     { className: 'variant-primary' },
+  secondary:   { className: 'variant-secondary' },
   tertiary:    { className: 'variant-tertiary' },
   multiAction: { className: 'variant-multi-action' },
 };
@@ -129,34 +129,29 @@ const linkProps = computed(() => {
   return { type: 'button' };
 });
 
-const activeVariantClassName = computed(() => {
+const activeDeprecatedProp = computed<keyof ButtonVariantProps | undefined>(() => {
   if (props.multiAction) {
-    warnOnce('[RcButton] The "multiAction" prop is deprecated and will be removed in a future version.', DEPRECATED_API);
-
-    return deprecatedVariants.multiAction.className;
+    return 'multiAction';
   }
 
-  const activeProp = deprecatedVariantProps.find((variant) => props[variant]);
+  return deprecatedVariantProps.find((variant) => props[variant]);
+});
+
+const activeVariantClassName = computed(() => {
+  const activeProp = activeDeprecatedProp.value;
 
   if (activeProp) {
+    warnOnce(DEPRECATED_API_WARNING);
+
     const deprecatedProp = deprecatedVariants[activeProp as DeprecatedButtonVariant];
-    const replacement = deprecatedProp?.replacement ?? activeProp;
 
-    warnOnce(
-      `[RcButton] The "${ activeProp }" prop is deprecated and will be removed in a future version. ` +
-      `Please use variant="${ replacement }" instead.`,
-      DEPRECATED_API
-    );
-
-    return deprecatedProp?.className ?? buttonVariants.find(({ variant }) => variant === replacement)?.className ?? 'variant-primary';
+    return deprecatedProp?.className ?? buttonVariants.find(({ variant }) => variant === activeProp)?.className ?? 'variant-primary';
   }
 
   const deprecated = deprecatedVariants[props.variant as DeprecatedButtonVariant];
 
   if (deprecated) {
-    const advice = deprecated.replacement ? ` Please use variant="${ deprecated.replacement }" with color="primary" instead.` : '';
-
-    warnOnce(`[RcButton] variant="${ props.variant }" is deprecated and will be removed in a future version.${ advice }`, DEPRECATED_API);
+    warnOnce(DEPRECATED_API_WARNING);
 
     return deprecated.className;
   }
@@ -171,7 +166,9 @@ const colorableClassNames = ['variant-primary', 'variant-secondary'];
 if (process.env.NODE_ENV !== 'production') {
   watchEffect(() => {
     if (props.color && props.color !== 'primary' && !colorableClassNames.includes(activeVariantClassName.value)) {
-      warnOnce(`[RcButton] color="${ props.color }" has no effect on variant="${ props.variant }". Color applies to the solid and outline variants.`);
+      const target = activeDeprecatedProp.value ? `the "${ activeDeprecatedProp.value }" prop` : `variant="${ props.variant }"`;
+
+      warnOnce(`[RcButton] color="${ props.color }" has no effect on ${ target }. Color applies to the solid and outline variants.`);
     }
   });
 }
@@ -180,11 +177,7 @@ const activeSizeClassName = computed(() => {
   const activeSize = buttonSizes.find(({ size }) => props[size]);
 
   if (activeSize) {
-    warnOnce(
-      `[RcButton] The "${ activeSize.size }" prop is deprecated and will be removed in a future version. ` +
-      `Please use size="${ activeSize.size }" instead.`,
-      DEPRECATED_API
-    );
+    warnOnce(DEPRECATED_API_WARNING);
 
     return activeSize.className;
   } else {

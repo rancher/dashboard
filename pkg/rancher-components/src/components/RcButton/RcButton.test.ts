@@ -151,6 +151,15 @@ describe('rcButton.vue', () => {
       warn.mockRestore();
     });
 
+    it('names the active deprecated prop when color has no effect on it', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      mount(RcButton, { props: { link: true, color: 'destructive' } });
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('has no effect on the "link" prop'));
+      warn.mockRestore();
+    });
+
     it('does not warn when the variant supports color', () => {
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 

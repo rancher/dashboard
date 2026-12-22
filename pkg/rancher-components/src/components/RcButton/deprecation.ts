@@ -1,22 +1,22 @@
 const reported = new Set<string>();
 
 /**
- * Reports a message once per key. Lives outside the component because
+ * Reports a message once. Lives outside the component because
  * `<script setup>` runs its body per instance, so state declared there would
  * reset for every button.
  */
-export const warnOnce = (message: string, key = message) => {
-  if (reported.has(key)) {
+export const warnOnce = (message: string) => {
+  if (reported.has(message)) {
     return;
   }
 
-  reported.add(key);
+  reported.add(message);
   console.warn(message); // eslint-disable-line no-console
 };
 
 /**
- * Shared key for the deprecated props and variant values, so the console gets
- * one line for all of them rather than one per deprecated name. The call sites
- * are tracked in https://github.com/rancher/dashboard/issues/19913.
+ * Shared warning for the deprecated props and variant values, so the console
+ * gets one line covering the migration rather than one per deprecated name.
  */
-export const DEPRECATED_API = 'rc-button-deprecated-api';
+export const DEPRECATED_API_WARNING =
+  '[RcButton] Deprecated props or variants are in use. Use variant="solid" or variant="outline" with color="primary" in place of primary and secondary. See https://github.com/rancher/dashboard/issues/19913.';

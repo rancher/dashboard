@@ -182,7 +182,7 @@ export const DeprecatedVariants: Story = {
     },
     template: `<div style="max-width: 820px;">
       <div style="border-left: 3px solid #D42B3A; background: #FDF3F3; padding: 12px 16px; margin-bottom: 20px; font-size: 13px; line-height: 1.5;">
-        <strong>These values still work, but each one logs a console warning.</strong>
+        <strong>These values still work, and using any of them logs a console warning once.</strong>
         Describe a button with <code>variant</code> for its shape and <code>color</code> for its palette.
       </div>
       <div v-for="item in deprecated" :key="item.variant" style="display: flex; align-items: flex-start; gap: 20px; padding: 14px 0; border-bottom: 1px solid #DCDEE7;">
@@ -201,7 +201,7 @@ export const DeprecatedVariants: Story = {
   parameters: {
     controls: { disabled: true },
     docs:     {
-      description: { story: 'Variant values kept for compatibility. They render exactly as before and warn in the console, naming a replacement where one exists.' },
+      description: { story: 'Variant values kept for compatibility. They render as before and log a single console deprecation warning pointing to the replacement API.' },
       source:      {
         code: `<!-- deprecated            replacement -->
 <RcButton variant="primary">     <RcButton variant="solid" color="primary">

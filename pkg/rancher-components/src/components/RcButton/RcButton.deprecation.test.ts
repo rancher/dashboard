@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import RcButton from './RcButton.vue';
+import { DEPRECATED_API_WARNING } from './deprecation';
 
 // Its own file so the module that remembers what has been reported starts
 // empty, and ordered because that module is shared by every test in it.
@@ -12,19 +13,20 @@ describe('rcButton.vue deprecation warnings', () => {
 
   afterEach(() => warn.mockRestore());
 
-  const deprecations = () => warn.mock.calls.filter(([message]) => typeof message === 'string' && message.includes('is deprecated'));
+  const deprecations = () => warn.mock.calls.filter(([message]) => message === DEPRECATED_API_WARNING);
 
-  it('names the deprecated value and its replacement', () => {
-    mount(RcButton, { props: { variant: 'primary' } });
+  it('logs one summary warning covering the replacement api', () => {
+    mount(RcButton, { props: { tertiary: true } });
 
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('variant="primary" is deprecated'));
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('variant="solid"'));
+    expect(warn).toHaveBeenCalledWith(DEPRECATED_API_WARNING);
   });
 
-  it('says nothing more for any other deprecated value', () => {
+  it('says nothing more for any other deprecated prop or variant', () => {
+    mount(RcButton, { props: { variant: 'primary' } });
     mount(RcButton, { props: { variant: 'secondary' } });
     mount(RcButton, { props: { variant: 'tertiary' } });
     mount(RcButton, { props: { variant: 'multiAction' } });
+    mount(RcButton, { props: { multiAction: true } });
     mount(RcButton, { props: { small: true } });
 
     expect(deprecations()).toHaveLength(0);
