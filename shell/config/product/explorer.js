@@ -469,6 +469,11 @@ export function init(store) {
   });
   const anyOf = (...fields) => new PaginationParamFilter({ fields });
   const roleFilter = (byValue) => ({ values: ['true', 'false'], filters: (value) => byValue[value] });
+  const workerSort = [
+    `metadata.labels[${ NODE_ROLES.WORKER }]`,
+    `metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]:desc`,
+    `metadata.labels[${ NODE_ROLES.ETCD }]:desc`,
+  ];
 
   headers(NODE,
     [
@@ -516,11 +521,9 @@ export function init(store) {
         }),
       }, {
         ...NODE_WORKER,
-        sort: [
-          `metadata.labels[${ NODE_ROLES.WORKER }]`,
-          `metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]:desc`,
-          `metadata.labels[${ NODE_ROLES.ETCD }]:desc`,
-        ],
+        sort:             workerSort,
+        // Every path decides whether a node is a worker, so all of them order the groups
+        groupSortFields:  workerSort,
         // The worker label, or none of the others
         tableViewsFilter: roleFilter({
           true: [

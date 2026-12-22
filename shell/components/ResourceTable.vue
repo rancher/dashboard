@@ -589,6 +589,18 @@ export default {
           };
         }
 
+        // The cells show a tick or a dash, so the groups are Yes and No rather than true and false
+        if (field.header?.formatter === 'Checked') {
+          const yes = this.t('generic.yes');
+          const no = this.t('generic.no');
+
+          return (row) => {
+            const value = fieldValue(row, field);
+
+            return value === true || value === 'true' ? yes : no;
+          };
+        }
+
         return (row) => stringifyValue(fieldValue(row, field)) || empty;
       }
 
@@ -855,6 +867,7 @@ export default {
     :group-by="computedGroupBy"
     :group-ref="computedGroupRef"
     :group-sort="viewGroupSort"
+    :group-sort-fields="viewGroupSortFields"
     :group="group"
     :group-options="_groupOptions"
     :search="showTableViews ? false : search"

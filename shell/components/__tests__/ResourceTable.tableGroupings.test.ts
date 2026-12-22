@@ -475,3 +475,31 @@ describe('grouping a date by month', () => {
     });
   });
 });
+
+describe('grouping by a ticked column', () => {
+  const { computedGroupBy } = ResourceTable.computed as unknown as Record<string, (this: object) => (row: object) => string>;
+  const worker: TableViewField = {
+    id:      'worker',
+    label:   'Worker',
+    isLabel: false,
+    header:  {
+      name: 'worker', value: 'isWorker', sort: ['isWorker:desc'], formatter: 'Checked'
+    }
+  };
+  const key = computedGroupBy.call({ viewGroupField: worker, t: (k: string) => k });
+
+  it.each([
+    [true, 'generic.yes'],
+    ['true', 'generic.yes'],
+    [false, 'generic.no'],
+    [undefined, 'generic.no'],
+  ])('given %p should group the row under %p, as its cell shows a tick or a dash', (isWorker, expected) => {
+    expect(key({ isWorker })).toBe(expected);
+  });
+
+  it('should group by the value of a column without a tick', () => {
+    const name = computedGroupBy.call({ viewGroupField: column('name'), t: (k: string) => k });
+
+    expect(name({ name: 'true' })).toBe('true');
+  });
+});

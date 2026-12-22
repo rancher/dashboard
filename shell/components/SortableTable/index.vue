@@ -155,6 +155,13 @@ export default {
       type:    String,
       default: null
     },
+    /**
+     * Fields to order groups by, in place of groupSort, when one field isn't enough
+     */
+    groupSortFields: {
+      type:    Array,
+      default: null
+    },
 
     defaultSortBy: {
       // Default field to sort by if none is specified

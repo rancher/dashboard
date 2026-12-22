@@ -842,6 +842,11 @@ export default {
       return (this.viewGroupField && this.groupSortFor(this.viewGroupField)) || this.groupSort;
     },
 
+    /** The paths the grouped column orders its groups by, when it gives more than one - see HeaderOptions.groupSortFields */
+    viewGroupSortFields() {
+      return this.viewGroupField?.header?.groupSortFields || null;
+    },
+
 
     viewHeaders() {
       return this.headersForView(this.view);
@@ -1425,7 +1430,8 @@ export default {
       const column = sortName ? headers.find((header) => header?.name?.toLowerCase() === sortName.toLowerCase()) : null;
       const fromColumn = typeof column?.sort === 'string' || Array.isArray(column?.sort) ? [].concat(column.sort) : [];
       const groupBy = this.groupByOf(view);
-      const group = groupBy ? this.groupSortFor(this.groupFieldFor(groupBy)) : null;
+      const groupField = groupBy ? this.groupFieldFor(groupBy) : null;
+      const group = groupField ? (groupField.header?.groupSortFields || this.groupSortFor(groupField)) : null;
       const fields = uniq([].concat(group || [], fromColumn).concat(this._mandatorySort || DEFAULT_MANDATORY_SORT));
 
       return { fields, descending };

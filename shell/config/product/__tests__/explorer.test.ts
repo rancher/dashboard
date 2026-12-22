@@ -1,7 +1,5 @@
 import { init } from '@shell/config/product/explorer';
-import {
-  NODE as NODE_COL, NODE_CONTROL_PLANE, NODE_ETCD, NODE_WORKER
-} from '@shell/config/table-headers';
+import { NODE as NODE_COL, NODE_CONTROL_PLANE, NODE_ETCD, NODE_WORKER } from '@shell/config/table-headers';
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import Link from '@shell/components/formatter/Link.vue';
 import {
@@ -60,6 +58,13 @@ describe('product: explorer', () => {
     const commit = initExplorer();
 
     expect(nodeRoleColumns(commit, mutation).map((header: any) => header.search)).toStrictEqual([false, false, false]);
+  });
+
+  it('should group the paginated nodes list\'s worker column on all its sort paths, which together say a node is a worker', () => {
+    const commit = initExplorer();
+    const worker = nodeRoleColumns(commit, 'paginationHeaders').find((header: any) => header.name === NODE_WORKER.name);
+
+    expect(worker.groupSortFields).toStrictEqual(worker.sort);
   });
 
   it.each([

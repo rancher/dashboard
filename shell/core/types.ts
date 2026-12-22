@@ -308,6 +308,13 @@ export interface HeaderOptions {
   sort?: string | string[] | boolean;
 
   /**
+   * The paths that order the rows into this column's groups when the table is grouped by it, in place of the first `sort`
+   * path. For a column whose value comes from several paths, e.g. a node's worker role. Later `sort` entries are tie
+   * breakers, so they aren't used for grouping
+   */
+  groupSortFields?: string[];
+
+  /**
    * A string which represents the path to access the value from the row object which we'll use to search i.e. `row.meta.value`.
    * A column can name more than one path, as `sort` can. It can be false to disable searching on this field
    */
