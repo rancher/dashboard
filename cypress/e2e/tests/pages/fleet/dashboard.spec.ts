@@ -73,7 +73,7 @@ describe('Fleet Dashboard', { tags: ['@fleet', '@adminUser', '@jenkins'] }, () =
     const workspace = fleetDashboardPage.workspace(localWorkspace);
 
     workspace.toggle().should('be.visible');
-    // Until Fleet has deployed it, it needs attention
+    // Fleet takes a while to deploy it, and it is ready only then
     workspace.badge('success', LONG_TIMEOUT_OPT).should('contain.text', '1');
     workspace.counts().should('contain.text', '1 cluster');
   }));
