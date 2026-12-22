@@ -1,11 +1,12 @@
 <script lang="ts">
 import { defineComponent, PropType } from 'vue';
 import RcSeparator from '@components/RcSeparator/RcSeparator.vue';
+import { RcButton } from '@components/RcButton';
 
 export default defineComponent({
 
   name:       'Card',
-  components: { RcSeparator },
+  components: { RcSeparator, RcButton },
   props:      {
     /**
      * The card's title.
@@ -89,12 +90,13 @@ export default defineComponent({
         data-testid="card-actions-slot"
       >
         <slot name="actions">
-          <button
-            class="btn role-primary"
+          <RcButton
+            variant="solid"
+            size="large"
             @click="buttonAction"
           >
             {{ buttonText }}
-          </button>
+          </RcButton>
         </slot>
       </div>
     </div>

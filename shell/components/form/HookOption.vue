@@ -6,6 +6,7 @@ import LabeledSelect from '@shell/components/form/LabeledSelect';
 import ShellInput from '@shell/components/form/ShellInput';
 import { _VIEW } from '@shell/config/query-params';
 import { isEmpty } from '@shell/utils/object';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['update:value'],
@@ -28,7 +29,7 @@ export default {
   },
 
   components: {
-    RadioGroup, LabeledInput, LabeledSelect, ShellInput
+    RadioGroup, LabeledInput, LabeledSelect, ShellInput, RcButton
   },
 
   data() {
@@ -208,29 +209,29 @@ export default {
           @update:value="update"
         />
         <div class="remove">
-          <button
+          <RcButton
             v-if="!isView"
-            type="button"
-            class="btn role-link ml0"
+            variant="link"
+            class="ml0"
             :disabled="mode==='view'"
             @click.stop="removeHeader(index)"
           >
             <t k="generic.remove" />
-          </button>
+          </RcButton>
         </div>
       </div>
 
       <div>
-        <button
+        <RcButton
           v-if="!isView"
-          type="button"
-          class="btn role-link mb-20"
+          variant="link"
+          class="mb-20"
           :disabled="mode === 'view'"
           data-testid="hookoption-add-header-button"
           @click.stop="addHeader"
         >
           Add Header
-        </button>
+        </RcButton>
       </div>
     </template>
   </div>
@@ -252,6 +253,7 @@ export default {
     min-height: $input-height;
   }
   .remove BUTTON {
+    --rc-button-padding: 0px;
     padding: 0px;
   }
 }

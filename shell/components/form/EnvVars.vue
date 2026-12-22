@@ -3,9 +3,10 @@ import ValueFromResource from '@shell/components/form/ValueFromResource';
 import debounce from 'lodash/debounce';
 import { randomStr } from '@shell/utils/string';
 import { _VIEW } from '@shell/config/query-params';
+import { RcButton } from '@components/RcButton';
 
 export default {
-  components: { ValueFromResource },
+  components: { ValueFromResource, RcButton },
 
   props: {
     /**
@@ -127,14 +128,16 @@ export default {
         @update:value="updateRow"
       />
     </div>
-    <button
+    <RcButton
       v-if="!isView"
-      v-t="'workload.container.command.addEnvVar'"
-      type="button"
-      class="btn role-tertiary add"
+      variant="outline"
+      size="large"
+      class="add"
       data-testid="add-env-var"
       @click="addFromReference"
-    />
+    >
+      {{ t('workload.container.command.addEnvVar') }}
+    </RcButton>
   </div>
 </template>
 

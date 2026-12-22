@@ -3,11 +3,14 @@ import { defineComponent, PropType } from 'vue';
 import { _VIEW } from '@shell/config/query-params';
 import AsyncButton, { AsyncButtonCallback } from '@shell/components/AsyncButton.vue';
 import Banner from '@components/Banner/Banner.vue';
+import { RcButton } from '@components/RcButton';
 
 export default defineComponent({
   emits: ['save', 'done', 'closeError'],
 
-  components: { AsyncButton, Banner },
+  components: {
+    AsyncButton, Banner, RcButton
+  },
 
   props: {
     /**
@@ -73,13 +76,14 @@ export default defineComponent({
       </div>
       <div class="right">
         <slot name="cancel">
-          <button
-            type="button"
-            class="btn role-secondary"
+          <RcButton
+            variant="outline"
+            size="large"
+            data-testid="footer-cancel"
             @click="done"
           >
             <t k="generic.cancel" />
-          </button>
+          </RcButton>
         </slot>
         <slot name="middle" />
         <slot name="save">

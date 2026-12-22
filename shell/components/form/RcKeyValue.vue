@@ -903,12 +903,10 @@ export default {
                 :row="row"
                 :i="i"
               >
-                <button
-                  type="button"
-                  role="button"
+                <RcButton
+                  variant="link"
                   :disabled="isView || disabled"
                   :aria-label="t('generic.ariaLabel.keyValueRemove', {index: i+1})"
-                  class="btn role-link"
                   @click="remove(i)"
                 >
                   {{ removeLabel || t('generic.remove') }}
@@ -916,7 +914,7 @@ export default {
                     v-if="removeIcon"
                     :class="[removeIcon]"
                   />
-                </button>
+                </RcButton>
               </slot>
             </div>
           </div>
@@ -932,10 +930,10 @@ export default {
         :add="add"
       >
         <RcButton
-          v-if="addAllowed && useRcButton"
-          size="small"
-          variant="secondary"
-          :class="[addClass]"
+          v-if="addAllowed"
+          :size="useRcButton ? 'small' : 'medium'"
+          variant="outline"
+          :class="[addClass, { add: !useRcButton }]"
           data-testid="add_row_item_button"
           :disabled="loading || disabled || (keyOptions && filteredKeyOptions.length === 0)"
           :aria-label="_addBtnAriaLabel"
@@ -946,27 +944,11 @@ export default {
             :class="loading ? ['icon-lg', 'icon-spinner','icon-spin']: [addIcon]"
           /> {{ _addLabel }}
         </RcButton>
-        <button
-          v-else-if="addAllowed"
-          type="button"
-          role="button"
-          class="btn role-tertiary add"
-          :class="[addClass]"
-          data-testid="add_row_item_button"
-          :disabled="loading || disabled || (keyOptions && filteredKeyOptions.length === 0)"
-          :aria-label="_addBtnAriaLabel"
-          @click="add()"
-        >
-          <i
-            class="mr-5 icon"
-            :class="loading ? ['icon-lg', 'icon-spinner','icon-spin']: [addIcon]"
-          /> {{ _addLabel }}
-        </button>
         <FileSelector
           v-if="readAllowed"
           :aria-label="t('generic.ariaLabel.readKeyValue')"
           :disabled="isView"
-          variant="tertiary"
+          variant="outline"
           :label="t('generic.readFromFile')"
           :include-file-name="true"
           :accept="readAccept"
@@ -1040,6 +1022,7 @@ export default {
   .remove {
     text-align: center;
     BUTTON {
+      --rc-button-padding: 0px;
       padding: 0px;
     }
   }

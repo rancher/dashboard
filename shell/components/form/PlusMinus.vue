@@ -1,6 +1,10 @@
 <script>
+import { RcButton } from '@components/RcButton';
+
 export default {
   emits: ['minus', 'plus'],
+
+  components: { RcButton },
 
   props: {
     value: {
@@ -51,39 +55,37 @@ export default {
       v-if="label"
       class="label"
     >{{ label }} </span>
-    <button
+    <RcButton
       v-clean-tooltip="minusTooltip"
+      variant="outline"
+      size="small"
       :disabled="disabled || !canMinus"
       :aria-disabled="disabled || !canMinus"
-      type="button"
-      role="button"
       :aria-label="t('workload.minus')"
-      class="btn btn-sm role-secondary"
       @click="$emit('minus')"
     >
       <i
         class="icon icon-sm icon-minus"
         :alt="t('workload.minus')"
       />
-    </button>
+    </RcButton>
     <div class="value">
       {{ value }}
     </div>
-    <button
+    <RcButton
       v-clean-tooltip="plusTooltip"
+      variant="outline"
+      size="small"
       :disabled="disabled || !canPlus"
       :aria-disabled="disabled || !canPlus"
-      type="button"
-      role="button"
       :aria-label="t('workload.plus')"
-      class="btn btn-sm role-secondary"
       @click="$emit('plus')"
     >
       <i
         class="icon icon-sm icon-plus"
         :alt="t('workload.plus')"
       />
-    </button>
+    </RcButton>
   </div>
 </template>
 

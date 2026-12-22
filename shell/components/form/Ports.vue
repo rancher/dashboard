@@ -4,11 +4,12 @@ import { _EDIT, _VIEW } from '@shell/config/query-params';
 import { removeAt } from '@shell/utils/array';
 import { clone } from '@shell/utils/object';
 import { Checkbox } from '@components/Form/Checkbox';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['update:value'],
 
-  components: { Checkbox },
+  components: { Checkbox, RcButton },
   props:      {
     value: {
       type:    Array,
@@ -227,13 +228,12 @@ export default {
             v-if="showRemove"
             class="remove"
           >
-            <button
-              type="button"
-              class="btn role-link"
+            <RcButton
+              variant="link"
               @click="remove(idx)"
             >
               Remove
-            </button>
+            </RcButton>
           </td>
         </tr>
       </tbody>
@@ -242,13 +242,14 @@ export default {
       v-if="showAdd"
       class="footer"
     >
-      <button
-        type="button"
-        class="btn role-tertiary add"
+      <RcButton
+        variant="outline"
+        size="large"
+        class="add"
         @click="add()"
       >
         Add Port
-      </button>
+      </RcButton>
     </div>
   </div>
 </template>

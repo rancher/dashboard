@@ -5,12 +5,15 @@ import { removeAt } from '@shell/utils/array';
 import { clone } from '@shell/utils/object';
 import Select from '@shell/components/form/Select';
 import Error from '@shell/components/form/Error';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['update:value'],
 
-  components: { Select, Error },
-  props:      {
+  components: {
+    Select, Error, RcButton
+  },
+  props: {
     value: {
       type:    Array,
       default: null,
@@ -244,13 +247,12 @@ export default {
           v-if="showRemove"
           class="remove"
         >
-          <button
-            type="button"
-            class="btn role-link"
+          <RcButton
+            variant="link"
             @click="remove(idx)"
           >
             <t k="generic.remove" />
-          </button>
+          </RcButton>
         </div>
         <Error
           :value="{...row, idx}"
@@ -262,13 +264,14 @@ export default {
       v-if="showAdd"
       class="footer"
     >
-      <button
-        type="button"
-        class="btn role-tertiary add"
+      <RcButton
+        variant="outline"
+        size="large"
+        class="add"
         @click="add()"
       >
         <t k="generic.add" />
-      </button>
+      </RcButton>
     </div>
   </div>
 </template>

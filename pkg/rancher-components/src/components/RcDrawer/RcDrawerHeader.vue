@@ -6,6 +6,7 @@
  */
 import { inject, watchEffect } from 'vue';
 import { RcHeading } from '@components/RcHeading';
+import { RcButton } from '@components/RcButton';
 import { defaultContext } from './types';
 import type { DrawerContext, RcDrawerHeaderProps } from './types';
 
@@ -34,15 +35,16 @@ watchEffect(() => {
     </RcHeading>
     <!-- @slot Icon buttons that act on the drawer's content, such as Dock to shell or Expand all, beside the close button. Size them like it, and give each an `aria-label` and a tooltip. -->
     <slot name="actions" />
-    <button
-      type="button"
-      class="btn role-link close"
+    <RcButton
+      variant="link"
+      size="small"
+      class="close"
       :aria-label="closeAriaLabel"
       data-testid="rc-drawer-close"
       @click="close"
     >
       <i class="icon icon-close" />
-    </button>
+    </RcButton>
   </div>
 </template>
 
@@ -61,6 +63,7 @@ watchEffect(() => {
 }
 
 .close {
+  --rc-button-padding: 0;
   display: inline-flex;
   flex-shrink: 0;
   justify-content: center;
