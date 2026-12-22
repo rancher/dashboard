@@ -91,6 +91,13 @@ export class FleetDashboardListPagePo extends BaseListPagePo {
     return cy.get('[data-testid="fleet-dashboard-details"]');
   }
 
+  /** Closes the details. Opening the dashboard again doesn't, as the route stays the same */
+  closeDetails() {
+    cy.get('[data-testid="rc-drawer-close"]').click();
+
+    return this.details().should('not.exist');
+  }
+
   detailsLink() {
     return cy.get('[data-testid="fleet-dashboard-details-link"]');
   }

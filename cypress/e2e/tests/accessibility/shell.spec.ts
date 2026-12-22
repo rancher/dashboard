@@ -191,6 +191,8 @@ describe('Shell a11y testing', { tags: ['@adminUser', '@accessibility'], viewpor
         cy.injectAxe();
 
         cy.checkPageAccessibility();
+
+        fleetDashboardPage.closeDetails();
       });
 
       it('Fleet Dashboard page in the List layout', () => {
