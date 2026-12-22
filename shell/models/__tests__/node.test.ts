@@ -89,7 +89,7 @@ describe('class Node', () => {
       ['a control plane node without a taint, e.g. a k3s server', { [CONTROL_PLANE]: 'true', [ETCD]: 'true' }, [], false, true],
       ['a control plane node tainted NoSchedule', { [CONTROL_PLANE]: 'true' }, [{ key: CONTROL_PLANE, effect: 'NoSchedule' }], false, false],
       ['an etcd node tainted NoExecute', { [ETCD]: 'true' }, [{ key: ETCD, effect: 'NoExecute' }], false, false],
-      ['a master node tainted NoSchedule', { [MASTER]: 'true' }, [{ key: MASTER, effect: 'NoSchedule' }], false, false],
+      ['a node with only the master label, a worker like in the Nodes list', { [MASTER]: 'true' }, [{ key: MASTER, effect: 'NoSchedule' }], false, true],
       ['a node with only RKE1\'s controlplane label, a worker like in the Nodes list', { [CONTROL_PLANE_OLD]: 'true' }, [{ key: CONTROL_PLANE_OLD, effect: 'NoSchedule' }], false, true],
       ['a tainted control plane node that is also a worker', { [CONTROL_PLANE]: 'true', [WORKER]: 'true' }, [{ key: CONTROL_PLANE, effect: 'NoSchedule' }], false, true],
       ['a control plane node tainted PreferNoSchedule', { [CONTROL_PLANE]: 'true' }, [{ key: CONTROL_PLANE, effect: 'PreferNoSchedule' }], false, true],
@@ -441,8 +441,8 @@ describe('class Node', () => {
     describe('isControlPlane', () => {
       it.each([
         ['the control-plane label', true, { [CONTROL_PLANE]: 'true' }],
-        ['the master label', true, { [MASTER]: 'true' }],
         ['no control plane label', false, { [ETCD]: 'true', [WORKER]: 'true' }],
+        ['only the master label, which current distros no longer set', false, { [MASTER]: 'true' }],
         ['only RKE1\'s controlplane label', false, { [CONTROL_PLANE_OLD]: 'true' }],
       ])('given %s should be %p', (_, expected, labels) => {
         expect(nodeWith(labels).isControlPlane).toStrictEqual(expected);
@@ -463,7 +463,7 @@ describe('class Node', () => {
         ['the worker label', true, { [WORKER]: 'true' }],
         ['no role labels, e.g. in an imported cluster', true, {}],
         ['only the control-plane label', false, { [CONTROL_PLANE]: 'true' }],
-        ['only the master label', false, { [MASTER]: 'true' }],
+        ['only the master label', true, { [MASTER]: 'true' }],
         ['only the etcd label', false, { [ETCD]: 'true' }],
         ['the worker label alongside other roles', true, {
           [CONTROL_PLANE]: 'true', [ETCD]: 'true', [WORKER]: 'true'

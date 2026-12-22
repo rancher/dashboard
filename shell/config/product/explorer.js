@@ -502,11 +502,11 @@ export function init(store) {
       // label, so those labels sort the other way to put such nodes next to the labelled workers
       {
         ...NODE_CONTROL_PLANE,
-        sort:             [`metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]`, `metadata.labels[${ NODE_ROLES.MASTER }]`],
+        sort:             [`metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]`],
         search:           false,
         tableViewsFilter: roleFilter({
-          true:  [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE), roleLabel(NODE_ROLES.MASTER))],
-          false: [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE, false)), anyOf(roleLabel(NODE_ROLES.MASTER, false))],
+          true:  [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE))],
+          false: [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE, false))],
         }),
       }, {
         ...NODE_ETCD,
@@ -521,7 +521,6 @@ export function init(store) {
         sort: [
           `metadata.labels[${ NODE_ROLES.WORKER }]`,
           `metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]:desc`,
-          `metadata.labels[${ NODE_ROLES.MASTER }]:desc`,
           `metadata.labels[${ NODE_ROLES.ETCD }]:desc`,
         ],
         search:           false,
@@ -529,12 +528,11 @@ export function init(store) {
         tableViewsFilter: roleFilter({
           true: [
             anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.CONTROL_PLANE, false)),
-            anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.MASTER, false)),
             anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.ETCD, false)),
           ],
           false: [
             anyOf(roleLabel(NODE_ROLES.WORKER, false)),
-            anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE), roleLabel(NODE_ROLES.MASTER), roleLabel(NODE_ROLES.ETCD)),
+            anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE), roleLabel(NODE_ROLES.ETCD)),
           ],
         }),
       },

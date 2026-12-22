@@ -150,7 +150,7 @@ export default class ClusterNode extends SteveModel {
    * See NODE_CONTROL_PLANE, NODE_ETCD and NODE_WORKER in shell/config/product/explorer.js
    */
   get isControlPlane() {
-    return NODE_ROLES.CONTROL_PLANE in this.labels || NODE_ROLES.MASTER in this.labels;
+    return NODE_ROLES.CONTROL_PLANE in this.labels;
   }
 
   get isEtcd() {
@@ -315,7 +315,7 @@ export default class ClusterNode extends SteveModel {
       return true;
     }
 
-    const serverRoles = [NODE_ROLES.ETCD, NODE_ROLES.CONTROL_PLANE, NODE_ROLES.MASTER];
+    const serverRoles = [NODE_ROLES.ETCD, NODE_ROLES.CONTROL_PLANE];
 
     return !(this.spec.taints || []).some((taint) => serverRoles.includes(taint.key) && ['NoSchedule', 'NoExecute'].includes(taint.effect));
   }
