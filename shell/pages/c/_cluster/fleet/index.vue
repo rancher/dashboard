@@ -67,10 +67,12 @@ function toggleBucket(ws: FleetDashboardWorkspace, bucketId: string, open: boole
   openBuckets.value = { ...openBuckets.value, [ws.id]: { ...(openBuckets.value[ws.id] || {}), [bucketId]: open } };
 }
 
-/** A section's badge: its results show even when the section, or a bucket in it, was closed by hand */
+/** A section's badge: its results show even when the section, or a bucket in it, was closed by hand. Those opened stay open */
 function filter(ws: FleetDashboardWorkspace, query: string) {
+  const opened = Object.entries(openBuckets.value[ws.id] || {}).filter(([, open]) => open);
+
   expanded.value = { ...expanded.value, [ws.id]: true };
-  openBuckets.value = { ...openBuckets.value, [ws.id]: {} };
+  openBuckets.value = { ...openBuckets.value, [ws.id]: Object.fromEntries(opened) };
   setQuery(query);
 }
 

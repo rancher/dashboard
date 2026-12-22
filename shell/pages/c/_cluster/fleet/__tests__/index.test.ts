@@ -279,19 +279,20 @@ describe('page: Continuous Delivery dashboard', () => {
       expect(sections(wrapper).map((s) => s.props('openBuckets'))).toStrictEqual([{}, { ready: true }]);
     });
 
-    it('should open a section, and every group in it, when its badge filters, even after the user closed them', async() => {
+    it('should open a section and the groups in it when its badge filters, even after the user closed them, keeping those opened', async() => {
       const { wrapper } = mountPage();
 
       sections(wrapper)[0].vm.$emit('toggle');
       sections(wrapper)[0].vm.$emit('toggle-bucket', 'ready', false);
+      sections(wrapper)[0].vm.$emit('toggle-bucket', 'state-Active', true);
       await wrapper.vm.$nextTick();
 
-      expect(sections(wrapper)[0].props()).toStrictEqual(expect.objectContaining({ expanded: false, openBuckets: { ready: false } }));
+      expect(sections(wrapper)[0].props()).toStrictEqual(expect.objectContaining({ expanded: false, openBuckets: { ready: false, 'state-Active': true } }));
 
       sections(wrapper)[0].vm.$emit('filter', 'workspace:fleet-default state:Ready');
       await wrapper.vm.$nextTick();
 
-      expect(sections(wrapper)[0].props()).toStrictEqual(expect.objectContaining({ expanded: true, openBuckets: {} }));
+      expect(sections(wrapper)[0].props()).toStrictEqual(expect.objectContaining({ expanded: true, openBuckets: { 'state-Active': true } }));
       expect(state.setQuery).toHaveBeenCalledWith('workspace:fleet-default state:Ready');
     });
 
