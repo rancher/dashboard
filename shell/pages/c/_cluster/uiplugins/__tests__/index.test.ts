@@ -372,6 +372,20 @@ describe('page: UI plugins/Extensions', () => {
       expect(updatePluginInstallStatusMock).not.toHaveBeenCalledWith('repo/plugin2', 'upgrade');
     });
 
+    it('should restore the downgrade status for an upgrade op after the status was cleared', async() => {
+      wrapper.vm.installing['repo/plugin4'] = false;
+      wrapper.vm.downgradeRequested = { 'repo/plugin4': true };
+
+      wrapper.vm.helmOps = [{
+        namespace: UI_PLUGIN_NAMESPACE,
+        status:    { releaseName: 'plugin4', action: 'upgrade' },
+        metadata:  { creationTimestamp: '1', state: { transitioning: true } }
+      }];
+      await wrapper.vm.$nextTick();
+
+      expect(updatePluginInstallStatusMock).toHaveBeenCalledWith('repo/plugin4', 'downgrade');
+    });
+
     it('should clear status for a completed uninstall operation', async() => {
       const helmOps = [{
         namespace: UI_PLUGIN_NAMESPACE,
@@ -411,6 +425,21 @@ describe('page: UI plugins/Extensions', () => {
 
       // plugin4 has no op, so its status should be cleared
       expect(updatePluginInstallStatusMock).toHaveBeenCalledWith('repo/plugin4', false);
+    });
+  });
+
+  describe('method: updatePluginInstallStatus', () => {
+    it.each([
+      ['a downgrade is started', ['downgrade'], true],
+      ['an upgrade follows a downgrade', ['downgrade', 'upgrade'], false],
+      ['an install follows a downgrade', ['downgrade', 'install'], false],
+      ['the status is cleared after a downgrade', ['downgrade', false], true],
+    ])('should record whether a downgrade was asked for when %s', (_case, statuses, expected) => {
+      const wrapper: VueWrapper<any> = mountComponent();
+
+      statuses.forEach((status) => wrapper.vm.updatePluginInstallStatus('repo/plugin1', status));
+
+      expect(wrapper.vm.downgradeRequested['repo/plugin1']).toBe(expected);
     });
   });
 

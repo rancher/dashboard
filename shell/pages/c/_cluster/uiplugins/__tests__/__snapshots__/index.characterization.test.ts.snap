@@ -3339,26 +3339,6 @@ exports[`page: UI plugins/Extensions [characterization] rendered DOM should rend
 </div>
 `;
 
-exports[`page: UI plugins/Extensions [characterization] watchers should settle the same way when a downgrade and a Helm upgrade race 1`] = `
-{
-  "builtin-ext-1.0.0": false,
-  "dev-loaded-0.0.1": false,
-  "official/appversion-skew": false,
-  "official/conflicting-bundle": false,
-  "official/deprecated-ext": false,
-  "official/experimental-ext": false,
-  "official/incompatible-latest": false,
-  "official/installed-standalone": "upgrade",
-  "official/multi-repo-ext": false,
-  "official/noversion-app-ext": false,
-  "official/prime-only-ext": false,
-  "official/security-bundle": false,
-  "official/simple-available": false,
-  "orphan-ext-5.0.0": false,
-  "partners/multi-repo-ext": false,
-}
-`;
-
 exports[`page: UI plugins/Extensions [characterization] watchers should settle to the same install state when a bundle is being installed 1`] = `
 {
   "errors": {

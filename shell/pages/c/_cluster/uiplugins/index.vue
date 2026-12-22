@@ -76,6 +76,12 @@ export default {
     };
   },
 
+  created() {
+    // Card id -> whether the operation last started on it is a downgrade. Kept apart from
+    // `installing`, which the `plugins` watcher clears before Helm reports the operation done
+    this.downgradeRequested = {};
+  },
+
   async fetch() {
     const hash = {};
 
@@ -385,8 +391,9 @@ export default {
             // Can use the status directly, apart from upgrade, which maps to update
               const status = op.status.action;
 
-              if (status === 'upgrade' && this.installing[plugin.id] === 'downgrade') {
-                // Helm op is an upgrade, but we initiated a downgrade, so keep the 'downgrade' status
+              if (status === 'upgrade' && (this.installing[plugin.id] === 'downgrade' || this.downgradeRequested[plugin.id])) {
+                // Helm runs a downgrade as an upgrade. The status may already have been cleared, so set it again
+                this.updatePluginInstallStatus(plugin.id, 'downgrade');
               } else {
                 this.updatePluginInstallStatus(plugin.id, status);
               }
@@ -656,6 +663,10 @@ export default {
 
     updatePluginInstallStatus(id, status) {
       this.installing[id] = status;
+
+      if (status) {
+        this.downgradeRequested[id] = status === 'downgrade';
+      }
     },
 
     reload() {

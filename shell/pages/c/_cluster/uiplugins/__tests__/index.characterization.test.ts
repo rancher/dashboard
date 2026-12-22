@@ -545,28 +545,29 @@ describe('page: UI plugins/Extensions [characterization]', () => {
     });
 
     /**
-     * Records what actually happens today, which is NOT that the downgrade label survives.
-     *
-     * The `plugins` watcher runs first and clears the marker, because the CR's version
-     * matches no loaded extension while the downgrade is in flight - that is the whole
-     * point of a downgrade. By the time the `helmOps` watcher looks, `installing` no
-     * longer says 'downgrade', so its guard does not fire and the card is relabelled as
-     * upgrading. The guard only holds when nothing touches the CR list, which is what the
-     * isolated test in `index.test.ts` sets up.
-     *
-     * Pinned rather than fixed: this is pre-existing behaviour and changing it is not a
-     * refactor. See the note in the review write-up.
+     * Helm runs a downgrade as an upgrade. The `plugins` watcher clears the card's status as
+     * soon as the downgraded CR is ready, which can happen while Helm still reports the
+     * operation as running, so the next operation update must not relabel it as upgrading.
      */
-    it('should settle the same way when a downgrade and a Helm upgrade race', async() => {
+    it('should keep a downgrade labelled as a downgrade after the plugins watcher clears it', async() => {
       const w = mountPage({ activeTab: 'installed' });
       const target = w.vm.available.find((p: any) => p.name === 'installed-standalone');
+      const op = helmOp('installed-standalone', 'upgrade', { transitioning: true });
 
-      w.vm.installing = { [target.id]: 'downgrade' };
-      w.vm.helmOps = [helmOp('installed-standalone', 'upgrade', { transitioning: true })];
-
+      // Started the way the install dialog starts it
+      w.vm.updatePluginInstallStatus(target.id, 'downgrade');
+      w.vm.helmOps = [op];
       await settle(w);
 
-      expect(w.vm.installing).toMatchSnapshot();
+      // The CR's version matches no loaded extension, as it does once the downgrade is applied
+      w.vm.plugins = plugins();
+      await settle(w);
+      expect(w.vm.installing[target.id]).toBe(false);
+
+      w.vm.helmOps = [{ ...op }];
+      await settle(w);
+
+      expect(w.vm.installing[target.id]).toBe('downgrade');
     });
 
     it('should ask for a reload once an extension has been removed', async() => {
