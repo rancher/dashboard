@@ -35,14 +35,13 @@ import {
 import { DSL, IF_HAVE } from '@shell/store/type-map';
 import {
   STEVE_AGE_COL, STEVE_EVENT_FIRST_SEEN, STEVE_EVENT_LAST_SEEN, STEVE_EVENT_OBJECT, STEVE_EVENT_TYPE, STEVE_LIST_GROUPS, STEVE_NAMESPACE_COL, STEVE_NAME_COL, STEVE_STATE_COL,
-  STEVE_WORKLOAD_HEALTH_SCALE
+  STEVE_WORKLOAD_HEALTH_SCALE, STEVE_NODE_CONTROL_PLANE, STEVE_NODE_ETCD, STEVE_NODE_WORKER
 } from '@shell/config/pagination-table-headers';
 
 import { COLUMN_BREAKPOINTS } from '@shell/types/store/type-map';
 import { configureConditionalDepaginate } from '@shell/store/type-map.utils';
-import { CATTLE_PUBLIC_ENDPOINTS, NODE_ROLES, STORAGE } from '@shell/config/labels-annotations';
+import { CATTLE_PUBLIC_ENDPOINTS, STORAGE } from '@shell/config/labels-annotations';
 import { POD_LAST_RESTART_FIELD as POD_RESTARTS_LAST_FIELD, POD_RESTART_FIELD as POD_RESTARTS_COUNT_FIELD } from '@shell/types/resources/pod';
-import { PaginationFilterField, PaginationParamFilter } from '@shell/types/store/pagination.types';
 
 export const NAME = 'explorer';
 
@@ -463,18 +462,6 @@ export function init(store) {
     ]
   );
 
-  // A role's label counts whatever its value, as in the sort
-  const roleLabel = (role, exists = true) => new PaginationFilterField({
-    field: `metadata.labels[${ role }]`, exists, notExists: !exists
-  });
-  const anyOf = (...fields) => new PaginationParamFilter({ fields });
-  const roleFilter = (byValue) => ({ values: ['true', 'false'], filters: (value) => byValue[value] });
-  const workerSort = [
-    `metadata.labels[${ NODE_ROLES.WORKER }]`,
-    `metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]:desc`,
-    `metadata.labels[${ NODE_ROLES.ETCD }]:desc`,
-  ];
-
   headers(NODE,
     [
       STATE,
@@ -503,39 +490,9 @@ export function init(store) {
     [
       STEVE_STATE_COL,
       STEVE_NAME_COL,
-      // Steve sorts a missing label last ascending and first descending. Worker also covers nodes without a control plane or etcd
-      // label, so those labels sort the other way to put such nodes next to the labelled workers
-      {
-        ...NODE_CONTROL_PLANE,
-        sort:             [`metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]`],
-        tableViewsFilter: roleFilter({
-          true:  [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE))],
-          false: [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE, false))],
-        }),
-      }, {
-        ...NODE_ETCD,
-        sort:             [`metadata.labels[${ NODE_ROLES.ETCD }]`],
-        tableViewsFilter: roleFilter({
-          true:  [anyOf(roleLabel(NODE_ROLES.ETCD))],
-          false: [anyOf(roleLabel(NODE_ROLES.ETCD, false))],
-        }),
-      }, {
-        ...NODE_WORKER,
-        sort:             workerSort,
-        // Every path decides whether a node is a worker, so all of them order the groups
-        groupSortFields:  workerSort,
-        // The worker label, or none of the others
-        tableViewsFilter: roleFilter({
-          true: [
-            anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.CONTROL_PLANE, false)),
-            anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.ETCD, false)),
-          ],
-          false: [
-            anyOf(roleLabel(NODE_ROLES.WORKER, false)),
-            anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE), roleLabel(NODE_ROLES.ETCD)),
-          ],
-        }),
-      },
+      STEVE_NODE_CONTROL_PLANE,
+      STEVE_NODE_ETCD,
+      STEVE_NODE_WORKER,
       {
         ...VERSION,
         value:    'status.nodeInfo.kubeletVersion',
