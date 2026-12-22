@@ -1094,7 +1094,7 @@ BODY, .theme-dark {
 
   // That pink is for error text on the page; on an error background it fails contrast
   .bg-error {
-    color: #{contrast-color($error)};
+    color: var(--error-active-text);
   }
   --text-warning  : var(--warning);
 
