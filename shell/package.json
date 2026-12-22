@@ -112,7 +112,7 @@
     "neostandard": "0.13.0",
     "nodemon": "2.0.22",
     "nyc": "18.0.0",
-    "papaparse": "5.3.0",
+    "papaparse": "5.7.1",
     "portal-vue": "3.0.0",
     "rollup-plugin-visualizer": "7.1.1",
     "sass": "1.97.3",
