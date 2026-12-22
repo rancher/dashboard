@@ -6,6 +6,7 @@ internalApiUi:
     label: API views
     new: New tab
     menu: "{name} options"
+    menuHint: Tab options (or the down arrow on the tab)
     duplicate: Duplicate tab
     closeTab: Close tab
     closeAll: Close all tabs

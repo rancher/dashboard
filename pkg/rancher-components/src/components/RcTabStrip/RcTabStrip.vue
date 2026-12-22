@@ -30,6 +30,10 @@ const props = withDefaults(defineProps<RcTabStripProps<T>>(), {
   renamingId:      null,
   renameAriaLabel: undefined,
   renameTestid:    undefined,
+  tabMenu:         false,
+  openMenuId:      null,
+  closeKey:        false,
+  panelId:         undefined,
 });
 
 const emit = defineEmits<{
@@ -81,7 +85,35 @@ const keepRenameInput = (el: unknown) => {
 
 const uid = useId();
 
-const tabElementId = (tab: T) => `${ uid }-${ tab.id }`;
+const elementIdOf = (id: string) => `${ uid }-${ id }`;
+
+const tabElementId = (tab: T) => elementIdOf(tab.id);
+
+/** The keys a tab answers beyond moving between tabs, for assistive technology */
+const tabKeyShortcuts = computed(() => [props.tabMenu && 'ArrowDown', props.closeKey && 'Delete Backspace'].filter(Boolean).join(' ') || undefined);
+
+const addButton = ref<HTMLElement | null>(null);
+
+/**
+ * The sticky add button's width, kept clear at the strip's end, so a tab scrolled into view (by `focusTab` or the
+ * focus itself) isn't left under the button
+ */
+const addButtonWidth = ref(0);
+
+let addButtonObserver: ResizeObserver | undefined;
+
+watch(addButton, (el) => {
+  addButtonObserver?.disconnect();
+  addButtonObserver = undefined;
+  addButtonWidth.value = 0;
+
+  if (el && typeof ResizeObserver !== 'undefined') {
+    addButtonObserver = new ResizeObserver(() => {
+      addButtonWidth.value = el.getBoundingClientRect().width;
+    });
+    addButtonObserver.observe(el);
+  }
+}, { immediate: true });
 
 const tabBounds = ref<number[] | null>(null);
 
@@ -329,12 +361,14 @@ watch(() => props.renamingId, (id) => {
 onBeforeUnmount(() => {
   clearTimeout(flashTimer);
   cancelAnimationFrame(flashFrame);
+  addButtonObserver?.disconnect();
 });
 
 const api: RcTabStripApi = {
   focusTab,
   flash,
-  wrapEl: (id) => wraps.get(id),
+  wrapEl:       (id) => wraps.get(id),
+  tabElementId: elementIdOf,
 };
 
 defineExpose(api);
@@ -355,6 +389,7 @@ defineExpose(api);
     <div
       ref="scroller"
       class="view-tabs"
+      :style="addButtonWidth ? { '--rc-tab-strip-add-width': `${ addButtonWidth }px` } : undefined"
       @scroll="emit('scroll')"
     >
       <!-- One tab stop for the strip: arrows walk it, Tab leaves for the add button -->
@@ -399,6 +434,10 @@ defineExpose(api);
             role="tab"
             class="view-tab"
             :aria-selected="activeId === tab.id"
+            :aria-controls="panelId"
+            :aria-haspopup="tabMenu ? 'menu' : undefined"
+            :aria-expanded="tabMenu ? openMenuId === tab.id : undefined"
+            :aria-keyshortcuts="tabKeyShortcuts"
             :tabindex="tab.id === focusableId ? 0 : -1"
             :title="tab.title"
             :data-testid="tab.testid"
@@ -435,6 +474,7 @@ defineExpose(api);
 
       <button
         v-if="addLabel"
+        ref="addButton"
         type="button"
         class="view-tab new-view-tab"
         :aria-label="addAriaLabel"
@@ -498,6 +538,8 @@ $drag-displace-curve: cubic-bezier(0.2, 0, 0, 1);
     // Naming one axis sets the other to `auto`
     overflow-x: auto;
     overflow-y: hidden;
+    // A tab scrolled into view stops short of the sticky add button rather than under it
+    scroll-padding-inline-end: var(--rc-tab-strip-add-width, 0);
     // Room for focus rings, which a scroll box clips. None on the right, where it would show a ring
     // passing behind the add button
     padding: 3px 0 3px 3px;

@@ -953,6 +953,8 @@ onBeforeUnmount(() => {
       :renaming-id="renamingId"
       :rename-aria-label="t('tableViews.tab.rename')"
       :rename-testid="`table-views-rename-input-${ renamingId }`"
+      tab-menu
+      :open-menu-id="openTabMenuId"
       @select="selectTab"
       @add="addView"
       @reorder="persistOrder"
@@ -992,6 +994,7 @@ onBeforeUnmount(() => {
           <!-- Out of the tab sequence: the down arrow on the tab opens this -->
           <rc-dropdown-trigger
             :ref="(el) => keepRef(tabCarets, key, el)"
+            v-clean-tooltip="t('tableViews.tab.menuHint')"
             variant="link"
             class="view-tab-caret"
             tabindex="-1"

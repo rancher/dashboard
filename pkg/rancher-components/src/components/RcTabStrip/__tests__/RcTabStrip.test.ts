@@ -451,6 +451,12 @@ describe('component: RcTabStrip', () => {
       expect(api(wrapper).wrapEl('b')).toBe(wrapper.findAll('.view-tab-wrap')[1].element);
     });
 
+    it('should give a tab\'s element id with tabElementId', () => {
+      const wrapper = mountStrip();
+
+      expect(api(wrapper).tabElementId('b')).toStrictEqual(tab(wrapper, 'b').attributes('id'));
+    });
+
     describe('flash', () => {
       beforeEach(() => jest.useFakeTimers());
       afterEach(() => jest.useRealTimers());
@@ -473,6 +479,82 @@ describe('component: RcTabStrip', () => {
 
         expect(wrapper.findAll('.view-tab-wrap.flash')).toHaveLength(0);
       });
+    });
+  });
+
+  describe('for assistive tech', () => {
+    const tabs = (wrapper: Wrapper) => ['a', 'b', 'c'].map((id) => tab(wrapper, id));
+
+    it('should say nothing about a menu, keys or a panel by default', () => {
+      const attributes = tab(mountStrip(), 'a').attributes();
+
+      expect([attributes['aria-haspopup'], attributes['aria-expanded'], attributes['aria-keyshortcuts'], attributes['aria-controls']]).toStrictEqual([undefined, undefined, undefined, undefined]);
+    });
+
+    it('should say each tab has a menu, and which one is open, with tabMenu', () => {
+      const wrapper = mountStrip({ props: { tabMenu: true, openMenuId: 'c' } });
+
+      expect(tabs(wrapper).map((t) => t.attributes('aria-haspopup'))).toStrictEqual(['menu', 'menu', 'menu']);
+      expect(tabs(wrapper).map((t) => t.attributes('aria-expanded'))).toStrictEqual(['false', 'false', 'true']);
+    });
+
+    it.each([
+      [{ tabMenu: true }, 'ArrowDown'],
+      [{ closeKey: true }, 'Delete Backspace'],
+      [{ tabMenu: true, closeKey: true }, 'ArrowDown Delete Backspace'],
+    ])('should name the keys a tab answers with %j: %s', (props, expected) => {
+      expect(tab(mountStrip({ props }), 'a').attributes('aria-keyshortcuts')).toStrictEqual(expected);
+    });
+
+    it('should have every tab control the panel with panelId', () => {
+      const wrapper = mountStrip({ props: { panelId: 'the-panel' } });
+
+      expect(tabs(wrapper).map((t) => t.attributes('aria-controls'))).toStrictEqual(['the-panel', 'the-panel', 'the-panel']);
+    });
+  });
+
+  describe('keeping a focused tab clear of the add button', () => {
+    let observed: (() => void) | undefined;
+    const original = window.ResizeObserver;
+
+    // jsdom has none: this one hands the test its callback, to run as a resize would
+    class FakeResizeObserver {
+      observe = jest.fn();
+
+      unobserve = jest.fn();
+
+      disconnect = jest.fn();
+
+      constructor(callback: ResizeObserverCallback) {
+        observed = () => callback([], this);
+      }
+    }
+
+    beforeEach(() => {
+      window.ResizeObserver = FakeResizeObserver;
+    });
+
+    afterEach(() => {
+      window.ResizeObserver = original;
+      observed = undefined;
+    });
+
+    it('should pad the strip\'s end by the add button\'s width, so a tab scrolled into view isn\'t under it', async() => {
+      const wrapper = mountStrip({ props: { addLabel: 'New tab', addTestid: 'add' } });
+
+      // The button's ref is set on mount, its observer once the watcher has run
+      await nextTick();
+      jest.spyOn(wrapper.find('[data-testid="add"]').element, 'getBoundingClientRect').mockReturnValue({ width: 96 } as DOMRect);
+      observed?.();
+      await nextTick();
+
+      expect((wrapper.find('.view-tabs').element as HTMLElement).style.getPropertyValue('--rc-tab-strip-add-width')).toStrictEqual('96px');
+    });
+
+    it('should not pad the strip without an add button', () => {
+      const wrapper = mountStrip();
+
+      expect((wrapper.find('.view-tabs').element as HTMLElement).style.getPropertyValue('--rc-tab-strip-add-width')).toStrictEqual('');
     });
   });
 });

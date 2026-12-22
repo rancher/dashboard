@@ -378,6 +378,31 @@ describe('component: ApiTabs', () => {
     });
   });
 
+  describe('for assistive tech', () => {
+    it('should make the view a tabpanel, labelled by the active tab', async() => {
+      await mountTabs('/v1/b', [tab('a', '/v1/a'), tab('b', '/v1/b')]);
+      const active = tabButtons().find((button) => button.attributes('aria-selected') === 'true');
+
+      expect(apiUi().attributes('role')).toStrictEqual('tabpanel');
+      expect(apiUi().attributes('aria-labelledby')).toStrictEqual(active?.attributes('id'));
+    });
+
+    it('should have every tab control the view', async() => {
+      await mountTabs('/v1/a', [tab('a', '/v1/a'), tab('b', '/v1/b')]);
+      const panelId = apiUi().attributes('id');
+
+      expect(panelId).toBeTruthy();
+      expect(tabButtons().map((button) => button.attributes('aria-controls'))).toStrictEqual([panelId, panelId]);
+    });
+
+    it('should say each tab has a menu, opened by the down arrow, and closes with Delete', async() => {
+      await mountTabs('/v1/a');
+
+      expect(tabButtons()[0].attributes('aria-haspopup')).toStrictEqual('menu');
+      expect(tabButtons()[0].attributes('aria-keyshortcuts')).toStrictEqual('ArrowDown Delete Backspace');
+    });
+  });
+
   describe('the strip', () => {
     const threeStored = () => mountTabs('/v1/a', [tab('a', '/v1/a'), tab('b', '/v1/b'), tab('c', '/v1/c')]);
 

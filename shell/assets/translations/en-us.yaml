@@ -7597,6 +7597,7 @@ tableViews:
     reset: Reset to Default
   tab:
     menu: View options
+    menuHint: View options (or the down arrow on the tab)
     rename: Rename View
     duplicate: Duplicate View
     shareView: Share View

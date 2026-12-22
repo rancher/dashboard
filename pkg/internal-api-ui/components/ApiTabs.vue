@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch, type ComponentPublicInstance } from 'vue';
+import {
+  computed, ref, useId, watch, type ComponentPublicInstance
+} from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import {
@@ -25,6 +27,9 @@ const {
 } = useApiTabs();
 
 const strip = ref<RcTabStripApi>();
+
+// The active tab's view, which every tab controls
+const panelId = useId();
 
 const sessionName = computed(() => session.value?.name || t('internalApiUi.sessions.unsaved', {}, true));
 
@@ -234,6 +239,10 @@ function nameSession(keepTabs: boolean) {
       reorderable
       :add-label="t('internalApiUi.tabs.new', {}, true)"
       add-testid="api-ui-tab-new"
+      tab-menu
+      :open-menu-id="openTabMenuId"
+      close-key
+      :panel-id="panelId"
       @select="select"
       @add="addTab"
       @reorder="reorder"
@@ -254,6 +263,7 @@ function nameSession(keepTabs: boolean) {
           <!-- Out of the tab sequence: the down arrow on the tab opens this, Delete on it closes the tab -->
           <RcDropdownTrigger
             :ref="(el) => keepCaret(tab.id, el)"
+            v-clean-tooltip="t('internalApiUi.tabs.menuHint', {}, true)"
             variant="link"
             class="view-tab-caret"
             tabindex="-1"
@@ -284,7 +294,10 @@ function nameSession(keepTabs: boolean) {
     </RcTabStrip>
 
     <ApiUi
+      :id="panelId"
       :key="active.id"
+      role="tabpanel"
+      :aria-labelledby="strip?.tabElementId(active.id)"
       :url="urlOf(active)"
       :can-go-back="canGoBack"
       :can-go-forward="canGoForward"

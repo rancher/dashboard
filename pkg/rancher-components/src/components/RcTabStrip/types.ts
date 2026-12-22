@@ -46,6 +46,18 @@ export interface RcTabStripProps<T extends RcTabStripTab = RcTabStripTab> {
   renameAriaLabel?: string;
 
   renameTestid?: string;
+
+  /** Each tab has a menu, which the down arrow asks for (`menu-key`). Tells assistive technology so */
+  tabMenu?: boolean;
+
+  /** The tab whose menu is open, with `tabMenu` */
+  openMenuId?: string | null;
+
+  /** Delete or Backspace on a tab asks for it to close (`close-key`). Tells assistive technology so */
+  closeKey?: boolean;
+
+  /** The element that shows the active tab's content, which the tabs control */
+  panelId?: string;
 }
 
 export interface RcTabStripFocusOptions {
@@ -66,4 +78,7 @@ export interface RcTabStripApi {
 
   /** A tab's wrapper: its button (or name field) and trailing content */
   wrapEl: (id: string) => HTMLElement | undefined;
+
+  /** A tab's element id, e.g. to label the content it shows */
+  tabElementId: (id: string) => string;
 }
