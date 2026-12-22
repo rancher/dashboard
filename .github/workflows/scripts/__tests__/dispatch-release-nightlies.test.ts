@@ -21,7 +21,10 @@ interface Run {
   code: number;
   output: string;
   values: Record<string, string>;
+  /** the `gh workflow run` calls */
   ghCalls: string[];
+  /** the `gh api` calls that read a branch's Shell version */
+  apiCalls: string[];
 }
 
 const dirs: string[] = [];
@@ -60,13 +63,27 @@ const makeRepo = (metadata: string): string => {
   return repo;
 };
 
-const run = (metadata: string, env: Record<string, string> = {}, failRefs: string[] = []): Run => {
+/**
+ * Runs the script against the metadata.
+ *
+ * @param failRefs branches whose dispatch fails
+ * @param versions the Shell version `gh api` answers per branch, `null` for a failed read.
+ *                 Any other branch is on 217.0.0
+ */
+const run = (metadata: string, env: Record<string, string> = {}, failRefs: string[] = [], versions: Record<string, string | null> = {}): Run => {
   const repo = makeRepo(metadata);
   const shimDir = tempDir('gh-shim-');
   const ghLog = path.join(shimDir, 'calls.log');
+  const apiLog = path.join(shimDir, 'api.log');
 
   fs.writeFileSync(path.join(shimDir, 'gh'), [
     '#!/usr/bin/env bash',
+    'if [ "$1" == "api" ]; then',
+    `  echo "$*" >> "${ apiLog }"`,
+    ...Object.entries(versions).map(([ref, version]) => `  case "$*" in *"ref=${ ref } "*) ${ version === null ? 'exit 1' : `echo "${ version }"; exit 0` };; esac`),
+    '  echo "217.0.0"',
+    '  exit 0',
+    'fi',
     `echo "$*" >> "${ ghLog }"`,
     ...failRefs.map((ref) => `case "$*" in *"--ref ${ ref }") exit 1;; esac`),
     'exit 0',
@@ -110,7 +127,8 @@ const run = (metadata: string, env: Record<string, string> = {}, failRefs: strin
     code,
     output,
     values,
-    ghCalls: fs.existsSync(ghLog) ? fs.readFileSync(ghLog, 'utf8').trim().split('\n') : [],
+    ghCalls:  fs.existsSync(ghLog) ? fs.readFileSync(ghLog, 'utf8').trim().split('\n') : [],
+    apiCalls: fs.existsSync(apiLog) ? fs.readFileSync(apiLog, 'utf8').trim().split('\n') : [],
   };
 };
 
@@ -131,9 +149,9 @@ afterAll(() => dirs.forEach((dir) => fs.rmSync(dir, { recursive: true, force: tr
 describe('dispatch-release-nightlies.sh', () => {
   describe('with the metadata as it is today', () => {
     it('does not call gh', () => {
-      const { ghCalls } = run(metadataFor(TODAY));
+      const { ghCalls, apiCalls } = run(metadataFor(TODAY));
 
-      expect(ghCalls).toStrictEqual([]);
+      expect([...ghCalls, ...apiCalls]).toStrictEqual([]);
     });
 
     it('succeeds and reports nothing dispatched', () => {
@@ -250,9 +268,85 @@ describe('dispatch-release-nightlies.sh', () => {
     });
 
     it('does not call gh', () => {
-      const { ghCalls } = run('not json');
+      const { ghCalls, apiCalls } = run('not json');
 
-      expect(ghCalls).toStrictEqual([]);
+      expect([...ghCalls, ...apiCalls]).toStrictEqual([]);
+    });
+  });
+
+  describe('a branch waiting on its branch cut pull request', () => {
+    const metadata = metadataFor({
+      ...TODAY,
+      'release-2.17': { eol: false },
+      'release-2.18': { eol: false }
+    });
+    const waiting = { 'release-2.17': '217.0.0-rc.3' };
+
+    it('is not started, while the other branch is', () => {
+      const { ghCalls } = run(metadata, {}, [], waiting);
+
+      expect(ghCalls).toStrictEqual([dispatch('release-2.18')]);
+    });
+
+    it('says why it was not started', () => {
+      const { output } = run(metadata, {}, [], waiting);
+
+      expect(output).toContain('release-2.17 is still on Shell 217.0.0-rc.3, waiting on its branch cut pull request, so it is not started');
+    });
+
+    it('succeeds and lists only the started branch', () => {
+      const { code, values } = run(metadata, {}, [], waiting);
+
+      expect(code).toStrictEqual(0);
+      expect(values.dispatched).toStrictEqual('release-2.18');
+    });
+
+    it('does not say the nightly runs on master only', () => {
+      const { output } = run(metadataFor({ ...TODAY, 'release-2.17': { eol: false } }), {}, [], waiting);
+
+      expect(output).not.toContain('the nightly runs on master only');
+    });
+
+    it.each(['217.0.0', '217.1.0-rc.1', '217.0.1-rc.2', '217.10.0'])('is started once it is on %s', (version) => {
+      const { ghCalls } = run(metadata, {}, [], { 'release-2.17': version });
+
+      expect(ghCalls).toStrictEqual([dispatch('release-2.17'), dispatch('release-2.18')]);
+    });
+
+    it('is read from the branch\'s shell/package.json in the repository', () => {
+      const { apiCalls } = run(metadataFor({ ...TODAY, 'release-2.17': { eol: false } }), { GITHUB_REPOSITORY: 'someone/fork' });
+
+      expect(apiCalls).toStrictEqual(['api -H Accept: application/vnd.github.raw+json repos/someone/fork/contents/shell/package.json?ref=release-2.17 --jq .version']);
+    });
+  });
+
+  describe.each([
+    ['cannot be read', null],
+    ['is empty', ''],
+  ])('when a branch\'s Shell version %s', (_, version) => {
+    const metadata = metadataFor({
+      ...TODAY,
+      'release-2.17': { eol: false },
+      'release-2.18': { eol: false }
+    });
+    const versions = { 'release-2.17': version };
+
+    it('names the branch in an error', () => {
+      const { output } = run(metadata, {}, [], versions);
+
+      expect(output).toContain('::error::Could not read the Shell version on release-2.17');
+    });
+
+    it('does not start it, but still starts the other branch', () => {
+      const { ghCalls } = run(metadata, {}, [], versions);
+
+      expect(ghCalls).toStrictEqual([dispatch('release-2.18')]);
+    });
+
+    it('exits 1', () => {
+      const { code } = run(metadata, {}, [], versions);
+
+      expect(code).toStrictEqual(1);
     });
   });
 

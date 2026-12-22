@@ -13,6 +13,14 @@ const REPO_ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPT = path.join(REPO_ROOT, '.github/workflows/scripts/extension-workflows-slack-message.sh');
 const WORKFLOW = path.join(REPO_ROOT, '.github/workflows/test-extension-workflows.yml');
 
+/** The parts of a GitHub Actions job these tests read */
+interface WorkflowJob {
+  if?: string;
+  uses?: string;
+  needs?: string | string[];
+  steps?: { run?: string }[];
+}
+
 const EXPECTED = ['creators-shipped-worflows-checks', 'test-release-shell-pkg', 'test-release-creators-pkg'];
 const JOBS = [
   'creators-shipped-worflows-checks',
@@ -172,6 +180,7 @@ describe('extension-workflows-slack-message.sh', () => {
 
   describe('the nightly workflow that calls it', () => {
     const workflow = jsyaml.load(fs.readFileSync(WORKFLOW, 'utf8'));
+    const jobs: Record<string, WorkflowJob> = workflow.jobs;
     const step = workflow.jobs['slack-message'].steps.find((s: { run?: string }) => s.run?.includes('extension-workflows-slack-message.sh'));
     const passed = [...step.run.matchAll(/"([a-z0-9-]+)=\$\{/g)].map((match) => match[1]);
 
@@ -188,6 +197,22 @@ describe('extension-workflows-slack-message.sh', () => {
     it('sends the branch the run was started on, not a fixed one', () => {
       expect(step.env.BRANCH).toMatch(/^\$\{\{ github\.ref_name \}\}$/);
       expect(step.run).toMatch(/\{\\"branch\\": \\"\$\{BRANCH\}\\"/);
+    });
+
+    it('never expands the ref name inside a script, where a branch name could run as shell', () => {
+      const scripts = Object.values(jobs).flatMap((job) => (job.steps || []).map((s) => s.run || ''));
+
+      expect(scripts.filter((run) => run.includes('github.ref_name'))).toStrictEqual([]);
+    });
+
+    it('only retrieves the tags on a branch, as the charts release is not a dry run on a tag', () => {
+      expect(jobs['retrieve-tags'].if).toContain('github.ref_type == \'branch\'');
+    });
+
+    it('starts no publish path without the tags job', () => {
+      const withoutTags = Object.entries(jobs).filter(([, job]) => job.uses && ![job.needs].flat().includes('retrieve-tags'));
+
+      expect(withoutTags.map(([id]) => id)).toStrictEqual([]);
     });
   });
 });
