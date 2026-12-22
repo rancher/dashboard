@@ -64,6 +64,7 @@ export default class HomePagePo extends PagePo {
     cy.intercept('PUT', 'v1/userpreferences/*').as('toggleBanner');
     pageActionsPo.bannerLink().click();
     cy.wait('@toggleBanner');
+    PageActions.checkClosed();
   }
 
   list(): HomeClusterListPo {

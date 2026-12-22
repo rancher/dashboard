@@ -115,6 +115,8 @@ const baseConfig = defineConfig({
   defaultCommandTimeout: process.env.TEST_TIMEOUT ? +process.env.TEST_TIMEOUT : 10000,
   trashAssetsBeforeRuns: true,
   chromeWebSecurity:     false,
+  modifyObstructiveCode: false,
+  forceHttp1:            true,
   // Don't retain per-test DOM snapshots across the run. Otherwise these accumulate
   // over a 24-spec run until the runner is memory-starved and Chrome can't relaunch
   // between specs, crashing with "Missing browserCriClient in connectToNewSpec".
@@ -205,6 +207,11 @@ const baseConfig = defineConfig({
           launchOptions.args.push('--disable-dev-shm-usage');
           launchOptions.args.push('--disable-gpu');
           launchOptions.args.push('--no-sandbox');
+
+          const prefs = launchOptions.preferences.default;
+
+          prefs.credentials_enable_service = false;
+          prefs.profile = { ...prefs.profile, password_manager_leak_detection: false };
         }
 
         return launchOptions;
