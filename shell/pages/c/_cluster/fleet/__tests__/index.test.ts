@@ -64,6 +64,7 @@ function dashboardState() {
     fields:             ref([{
       id: 'name', label: 'Name', isLabel: false
     }]),
+    fieldValues: ref({ state: [{ value: 'Ready', count: 1 }] }),
     groupFields: ref([{
       id: 'attention', label: 'Attention', isLabel: false
     }]),
@@ -210,6 +211,7 @@ describe('page: Continuous Delivery dashboard', () => {
       expect(controls.props()).toStrictEqual(expect.objectContaining({
         view:           VIEW,
         fields:         state.fields.value,
+        fieldValues:    state.fieldValues.value,
         groupFields:    state.groupFields.value,
         defaultGroupBy: 'attention',
         coreColumns:    ['state', 'name'],
@@ -275,6 +277,22 @@ describe('page: Continuous Delivery dashboard', () => {
       await wrapper.vm.$nextTick();
 
       expect(sections(wrapper).map((s) => s.props('openBuckets'))).toStrictEqual([{}, { ready: true }]);
+    });
+
+    it('should open a section, and every group in it, when its badge filters, even after the user closed them', async() => {
+      const { wrapper } = mountPage();
+
+      sections(wrapper)[0].vm.$emit('toggle');
+      sections(wrapper)[0].vm.$emit('toggle-bucket', 'ready', false);
+      await wrapper.vm.$nextTick();
+
+      expect(sections(wrapper)[0].props()).toStrictEqual(expect.objectContaining({ expanded: false, openBuckets: { ready: false } }));
+
+      sections(wrapper)[0].vm.$emit('filter', 'workspace:fleet-default state:Ready');
+      await wrapper.vm.$nextTick();
+
+      expect(sections(wrapper)[0].props()).toStrictEqual(expect.objectContaining({ expanded: true, openBuckets: {} }));
+      expect(state.setQuery).toHaveBeenCalledWith('workspace:fleet-default state:Ready');
     });
 
     it('should hand a section\'s requests to the dashboard, in its workspace', () => {

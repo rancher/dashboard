@@ -783,6 +783,63 @@ describe('composable: useFleetDashboard', () => {
     });
   });
 
+  describe('the Ready state', () => {
+    // The word as the tests' i18n gives it: the key
+    const READY = 'fleet.dashboard.buckets.ready';
+    const notReady = { ...appBundle('stuck', { color: 'warning', state: 'notready' }), stateDisplay: `Not ${ READY }` };
+    const appBundles = [
+      appBundle('web'),
+      // States Fleet names after the word itself, ready and not
+      { ...appBundle('shop', { state: 'ready' }), stateDisplay: READY },
+      notReady,
+      appBundle('edited', { color: 'warning' }),
+    ];
+    const shown = (dashboard: Dashboard) => dashboard.workspaceSummaries.value.flatMap((ws) => ws.appBundles.map((b) => b.nameDisplay)).sort();
+
+    it('should offer Ready first in the filter box, counting the ready app bundles, then each other state by its count', async() => {
+      const { dashboard } = await run({ appBundles });
+
+      expect(dashboard.fieldValues.value).toStrictEqual({
+        state: [
+          { value: READY, count: 2 },
+          { value: 'Active', count: 1 },
+          { value: 'Modified', count: 1 },
+          { value: `Not ${ READY }`, count: 1 },
+        ]
+      });
+    });
+
+    it.each([
+      ['the ready ones, whatever Fleet calls their state, and not the one Not Ready', `state:${ READY }`, ['shop', 'web']],
+      ['any of them with another state', `state:${ READY } state:Modified`, ['edited', 'shop', 'web']],
+      ['the rest when left out', `-state:${ READY }`, ['edited', 'stuck']],
+      ['what it lets through of another field', `state:${ READY } name:s`, ['shop']],
+      ['a state that is not the whole word as part of a name, as before', 'state:buckets', ['shop', 'stuck']],
+    ])('should show %s', async(_, text, expected) => {
+      const { dashboard } = await run({ appBundles });
+
+      await query(dashboard, text);
+
+      expect(shown(dashboard)).toStrictEqual(expected);
+    });
+
+    it('should show nothing when nothing is ready', async() => {
+      const { dashboard } = await run({ appBundles: [notReady, appBundle('edited', { color: 'warning' })] });
+
+      await query(dashboard, `state:${ READY }`);
+
+      expect(shown(dashboard)).toStrictEqual([]);
+    });
+
+    it('should count no ready badge when Ready is left out', async() => {
+      const { dashboard } = await run({ appBundles });
+
+      await query(dashboard, `-state:${ READY }`);
+
+      expect(workspaceOf(dashboard).badges.map((b) => [b.color, b.count])).toStrictEqual([['warning', 2]]);
+    });
+  });
+
   describe('grouped by state', () => {
     it('should give each state a group, worst first, open when it needs attention', async() => {
       const { dashboard } = await run({
@@ -911,6 +968,23 @@ describe('composable: useFleetDashboard', () => {
       expect(workspaceOf(dashboard).notices).toStrictEqual([{
         clusterId: 'fleet-default/c-1', clusterName: 'prod-1', to: silent.detailLocation, appBundles: 1, lastSeen: '2026-12-22T10:00:00Z'
       }]);
+    });
+
+    it('should tell of the cluster that stopped reporting last first, and one never seen last', async() => {
+      const clusters = ['c-1', 'c-2', 'c-3', 'c-4'].map((id) => `fleet-default/${ id }`);
+      const { dashboard } = await run({
+        unhealthy: [
+          cluster('c-1', { notReporting: true, lastSeen: '2026-12-01T10:00:00Z' }),
+          cluster('c-2', { notReporting: true }),
+          cluster('c-3', { notReporting: true, lastSeen: '2026-12-22T10:00:00Z' }),
+          cluster('c-4', { notReporting: true, lastSeen: '2026-12-10T10:00:00Z' }),
+        ],
+        appBundles: [appBundle('waiting', {
+          color: 'info', clusters, notReady: clusters
+        })],
+      });
+
+      expect(workspaceOf(dashboard).notices.map((n) => n.clusterName)).toStrictEqual(['c-3', 'c-4', 'c-1', 'c-2']);
     });
 
     it.each([
