@@ -71,13 +71,16 @@ function appBundle(name: string, {
   };
 }
 
-function cluster(name: string, { workspace = 'fleet-default', display = name, notReporting = false } = {}): FleetDashboardCluster {
+function cluster(name: string, {
+  workspace = 'fleet-default', display = name, notReporting = false, lastSeen = ''
+} = {}): FleetDashboardCluster {
   return {
     id:             `${ workspace }/${ name }`,
     nameDisplay:    display,
     metadata:       { name, namespace: workspace },
     isNotReporting: notReporting,
     detailLocation: { name: 'c-cluster-fleet-cluster', params: { id: name } },
+    ...(lastSeen ? { status: { agent: { lastSeen } } } : {}),
   };
 }
 
@@ -892,7 +895,9 @@ describe('composable: useFleetDashboard', () => {
   });
 
   describe('notices', () => {
-    const silent = cluster('c-1', { display: 'prod-1', notReporting: true });
+    const silent = cluster('c-1', {
+      display: 'prod-1', notReporting: true, lastSeen: '2026-12-22T10:00:00Z'
+    });
     const waiting = appBundle('waiting', {
       color: 'info', clusters: ['fleet-default/c-1'], notReady: ['fleet-default/c-1']
     });
@@ -904,7 +909,7 @@ describe('composable: useFleetDashboard', () => {
       });
 
       expect(workspaceOf(dashboard).notices).toStrictEqual([{
-        clusterId: 'fleet-default/c-1', clusterName: 'prod-1', to: silent.detailLocation, appBundles: 1
+        clusterId: 'fleet-default/c-1', clusterName: 'prod-1', to: silent.detailLocation, appBundles: 1, lastSeen: '2026-12-22T10:00:00Z'
       }]);
     });
 
@@ -923,7 +928,7 @@ describe('composable: useFleetDashboard', () => {
     it('should stop telling once dismissed', async() => {
       const { dashboard } = await run({ unhealthy: [silent], appBundles: [waiting] });
 
-      dashboard.dismissNotice('fleet-default/c-1');
+      dashboard.dismissNotice(['fleet-default/c-1']);
       await nextTick();
 
       expect(workspaceOf(dashboard).notices).toStrictEqual([]);

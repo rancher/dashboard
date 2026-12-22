@@ -7,6 +7,7 @@ import LiveDate from '@shell/components/formatter/LiveDate.vue';
 import AppBundleResourceBar from '@shell/components/fleet/dashboard/AppBundleResourceBar.vue';
 import AppBundleSourceLink from '@shell/components/fleet/dashboard/AppBundleSourceLink.vue';
 import { useI18n } from '@shell/composables/useI18n';
+import { FLEET_DASHBOARD_COLORS } from '@shell/components/fleet/dashboard/types';
 import type { FleetDashboardAppBundle } from '@shell/components/fleet/dashboard/types';
 
 const props = defineProps<{
@@ -23,6 +24,13 @@ const { t } = useI18n(store);
 const resourceCounts = computed(() => props.appBundle.status?.resourceCounts || {});
 
 const clusters = computed(() => props.appBundle.status?.desiredReadyClusters ?? props.appBundle.targetClusterIds.length);
+
+/** With no resources to show, the bar takes the state's colour, unless it can't tell: Active on no clusters has deployed nothing */
+const barColor = computed(() => {
+  const color = props.appBundle.dashboardColor;
+
+  return FLEET_DASHBOARD_COLORS.includes(color) && (color !== 'success' || clusters.value > 0) ? color : undefined;
+});
 
 const summary = computed(() => [
   props.appBundle.stateDisplay,
@@ -81,7 +89,10 @@ const summary = computed(() => [
     </template>
     <template #item-card-content>
       <div class="card-content">
-        <AppBundleResourceBar :counts="resourceCounts" />
+        <AppBundleResourceBar
+          :counts="resourceCounts"
+          :color="barColor"
+        />
         <p
           v-if="appBundle.stateDescription"
           v-clean-tooltip="appBundle.stateDescription"

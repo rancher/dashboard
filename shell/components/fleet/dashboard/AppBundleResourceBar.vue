@@ -11,6 +11,8 @@ import type { FleetDashboardColor } from '@shell/components/fleet/dashboard/type
 const props = defineProps<{
   /** An app bundle's `status.resourceCounts` */
   counts: Record<string, number>;
+  /** The bar's colour while no resources are counted. Without one, as when the state can't tell, it is just its grey track */
+  color?: FleetDashboardColor;
 }>();
 
 const store = useStore();
@@ -27,6 +29,8 @@ const parts = computed(() => Object.entries(props.counts)
     };
   })
   .sort((a, b) => FLEET_DASHBOARD_COLORS.indexOf(a.color) - FLEET_DASHBOARD_COLORS.indexOf(b.color) || a.label.localeCompare(b.label)));
+
+const solid = computed(() => (props.color ? [{ value: 1, bg: `bg-${ props.color }` }] : []));
 </script>
 
 <template>
@@ -51,6 +55,18 @@ const parts = computed(() => Object.entries(props.counts)
         <span class="count">{{ part.value }}</span>
       </li>
     </ul>
+  </div>
+  <div
+    v-else
+    class="resource-bar"
+    data-testid="fleet-dashboard-resource-bar-empty"
+  >
+    <ProgressBarMulti
+      class="bar"
+      :values="solid"
+      color-key="bg"
+      aria-hidden="true"
+    />
   </div>
 </template>
 
