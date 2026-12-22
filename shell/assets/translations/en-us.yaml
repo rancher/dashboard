@@ -7598,6 +7598,8 @@ tableViews:
   tab:
     menu: View options
     menuHint: View options (or the down arrow on the tab)
+    moveLeft: Move Left
+    moveRight: Move Right
     rename: Rename View
     duplicate: Duplicate View
     shareView: Share View

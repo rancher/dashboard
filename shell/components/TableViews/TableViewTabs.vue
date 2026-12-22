@@ -1070,6 +1070,29 @@ onBeforeUnmount(() => {
                   <span class="menu-shortcut">{{ shortcuts.duplicate }}</span>
                 </template>
               </rc-dropdown-item>
+              <!-- Dragging's alternative, so a tab can be moved without a pointer. Not on the locked first tab -->
+              <template v-if="strip?.canMoveTab(key, -1) || strip?.canMoveTab(key, 1)">
+                <rc-dropdown-item
+                  :disabled="!strip?.canMoveTab(key, -1)"
+                  :data-testid="`table-views-move-left-${ tab.id }`"
+                  @click="strip?.moveTab(key, -1)"
+                >
+                  <template #before>
+                    <i class="menu-gutter" />
+                  </template>
+                  {{ t('tableViews.tab.moveLeft') }}
+                </rc-dropdown-item>
+                <rc-dropdown-item
+                  :disabled="!strip?.canMoveTab(key, 1)"
+                  :data-testid="`table-views-move-right-${ tab.id }`"
+                  @click="strip?.moveTab(key, 1)"
+                >
+                  <template #before>
+                    <i class="menu-gutter" />
+                  </template>
+                  {{ t('tableViews.tab.moveRight') }}
+                </rc-dropdown-item>
+              </template>
               <rc-dropdown-item
                 v-if="!tab.isDefaultTab"
                 :disabled="!isViewModified(tabState(tab))"

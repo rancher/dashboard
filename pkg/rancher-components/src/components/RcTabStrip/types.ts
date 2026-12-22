@@ -81,4 +81,13 @@ export interface RcTabStripApi {
 
   /** A tab's element id, e.g. to label the content it shows */
   tabElementId: (id: string) => string;
+
+  /** Whether a tab can move one place left (-1) or right (1): not with a locked tab, nor off an end */
+  canMoveTab: (id: string, step: -1 | 1) => boolean;
+
+  /**
+   * Moves a tab one place left (-1) or right (1), emitted as `reorder`, and focuses it. Alt+Shift+Left / Right on a tab
+   * do the same. The way to reorder without dragging, e.g. from a tab's menu
+   */
+  moveTab: (id: string, step: -1 | 1) => void;
 }

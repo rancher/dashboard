@@ -283,6 +283,20 @@ function nameSession(keepTabs: boolean) {
               {{ t('internalApiUi.tabs.duplicate', {}, true) }}
             </RcDropdownItem>
             <RcDropdownItem
+              :disabled="!strip?.canMoveTab(tab.id, -1)"
+              data-testid="api-ui-tab-move-left"
+              @click="strip?.moveTab(tab.id, -1)"
+            >
+              {{ t('internalApiUi.tabs.moveLeft', {}, true) }}
+            </RcDropdownItem>
+            <RcDropdownItem
+              :disabled="!strip?.canMoveTab(tab.id, 1)"
+              data-testid="api-ui-tab-move-right"
+              @click="strip?.moveTab(tab.id, 1)"
+            >
+              {{ t('internalApiUi.tabs.moveRight', {}, true) }}
+            </RcDropdownItem>
+            <RcDropdownItem
               data-testid="api-ui-tab-close"
               @click="closeTab(tab.id)"
             >

@@ -90,7 +90,11 @@ const elementIdOf = (id: string) => `${ uid }-${ id }`;
 const tabElementId = (tab: T) => elementIdOf(tab.id);
 
 /** The keys a tab answers beyond moving between tabs, for assistive technology */
-const tabKeyShortcuts = computed(() => [props.tabMenu && 'ArrowDown', props.closeKey && 'Delete Backspace'].filter(Boolean).join(' ') || undefined);
+const tabKeyShortcuts = computed(() => [
+  props.tabMenu && 'ArrowDown',
+  props.closeKey && 'Delete Backspace',
+  props.reorderable && 'Alt+Shift+ArrowLeft Alt+Shift+ArrowRight',
+].filter(Boolean).join(' ') || undefined);
 
 const addButton = ref<HTMLElement | null>(null);
 
@@ -300,6 +304,37 @@ const edgeTab = (which: 'first' | 'last') => {
   }
 };
 
+/** Whether a tab can move one place: the strip is reorderable, and neither the tab nor where it goes is locked or off an end */
+const canMoveTab = (id: string, step: -1 | 1) => {
+  const at = props.tabs.findIndex((tab) => tab.id === id);
+  const to = at + step;
+
+  return props.reorderable && at >= props.lockedCount && to >= props.lockedCount && to < props.tabs.length;
+};
+
+/** Moves a tab one place and keeps the focus on it: the way to reorder without dragging */
+const moveTab = (id: string, step: -1 | 1) => {
+  if (!canMoveTab(id, step)) {
+    return;
+  }
+
+  const order = props.tabs.map((tab) => tab.id);
+  const at = order.indexOf(id);
+
+  [order[at], order[at + step]] = [order[at + step], order[at]];
+  emit('reorder', order);
+  focusTab(id);
+};
+
+/** An arrow steps to the next tab, or with Alt and Shift moves this one */
+const onArrow = (tab: T, step: -1 | 1, event: KeyboardEvent) => {
+  if (event.altKey && event.shiftKey) {
+    moveTab(tab.id, step);
+  } else {
+    stepTab(step);
+  }
+};
+
 /** Trailing content (a menu's trigger) can take focus back on close, but answers no arrows */
 const returnFocus = (id: string) => {
   nextTick(() => {
@@ -369,6 +404,8 @@ const api: RcTabStripApi = {
   flash,
   wrapEl:       (id) => wraps.get(id),
   tabElementId: elementIdOf,
+  canMoveTab,
+  moveTab,
 };
 
 defineExpose(api);
@@ -442,8 +479,8 @@ defineExpose(api);
             :title="tab.title"
             :data-testid="tab.testid"
             @click="emit('select', tab.id)"
-            @keydown.left.prevent="stepTab(-1)"
-            @keydown.right.prevent="stepTab(1)"
+            @keydown.left.prevent="onArrow(tab, -1, $event)"
+            @keydown.right.prevent="onArrow(tab, 1, $event)"
             @keydown.home.prevent="edgeTab('first')"
             @keydown.end.prevent="edgeTab('last')"
             @keydown.down.prevent="emit('menu-key', tab.id)"

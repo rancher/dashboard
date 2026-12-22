@@ -742,6 +742,74 @@ describe('TableViewTabs', () => {
     });
   });
 
+  describe('moving a tab from its menu', () => {
+    const first = makeView('aaa', 'Need attention');
+    const second = makeView('bbb', 'test');
+
+    beforeAll(() => {
+      Element.prototype.scrollIntoView = jest.fn();
+    });
+
+    // The table's own tab leads, locked, then the two views. The move items need the strip's ref, set once mounted
+    async function createWrapper() {
+      const store = createStore({
+        state: {
+          stored: {
+            test: {
+              views: [first, second], defaultViewId: null, allIndex: 0
+            }
+          } as Record<string, unknown>
+        },
+        getters:   { 'prefs/get': (state) => (key: string) => (key === TABLE_VIEWS ? state.stored : undefined) },
+        mutations: { write: (state, value) => (state.stored = value) },
+        actions:   { 'prefs/set': ({ commit }, { value }) => commit('write', value) },
+      });
+      const wrapper = mount(TableViewTabs, {
+        props:  { view: { ...EMPTY }, resourceType: 'test' },
+        global: {
+          plugins: [store],
+          stubs:   {
+            RcTabStrip:          false,
+            // The menus' content rendered in place, opened or not
+            RcDropdown:          { template: '<div><slot /><slot name="dropdownCollection" /></div>' },
+            RcDropdownTrigger:   { template: '<button><slot /></button>' },
+            RcDropdownItem:      { template: '<button type="button"><slot /></button>' },
+            RcDropdownSeparator: { template: '<hr>' },
+          },
+        },
+        shallow: true,
+      });
+      const storedIds = () => savedViewsByType<{ views: TableViewSaved[] }>(store.state.stored).test.views.map((view) => view.id);
+
+      await wrapper.vm.$nextTick();
+
+      return { wrapper, storedIds };
+    }
+
+    const item = (wrapper: Awaited<ReturnType<typeof createWrapper>>['wrapper'], direction: 'left' | 'right', id: string) => wrapper.find(`[data-testid="table-views-move-${ direction }-${ id }"]`);
+
+    it('should offer no move on the table\'s own tab, which is locked in front', async() => {
+      const { wrapper } = await createWrapper();
+
+      expect(wrapper.findAll('[data-testid^="table-views-move-left-"]').map((el) => el.attributes('data-testid'))).toStrictEqual(['table-views-move-left-aaa', 'table-views-move-left-bbb']);
+    });
+
+    it('should disable a move onto the locked tab or off the end', async() => {
+      const { wrapper } = await createWrapper();
+      const disabled = (direction: 'left' | 'right', id: string) => item(wrapper, direction, id).attributes('disabled') !== undefined;
+
+      expect([disabled('left', 'aaa'), disabled('right', 'aaa'), disabled('left', 'bbb'), disabled('right', 'bbb')]).toStrictEqual([true, false, false, true]);
+    });
+
+    it('should save the new order with Move Right', async() => {
+      const { wrapper, storedIds } = await createWrapper();
+
+      await item(wrapper, 'right', 'aaa').trigger('click');
+
+      expect(storedIds()).toStrictEqual(['bbb', 'aaa']);
+    });
+  });
+
   describe('views shared with everyone', () => {
     const mine = makeView('own', 'Mine', { query: 'name:mine' });
     const pageView = makeView('pv', 'Page view', { query: 'state:Running' });

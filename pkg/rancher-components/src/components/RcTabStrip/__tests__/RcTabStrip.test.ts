@@ -513,6 +513,71 @@ describe('component: RcTabStrip', () => {
     });
   });
 
+  describe('moving a tab without dragging', () => {
+    it.each([
+      ['not reorderable', { reorderable: false }, 'b', 1, false],
+      ['the middle tab right', { reorderable: true }, 'b', 1, true],
+      ['the middle tab left', { reorderable: true }, 'b', -1, true],
+      ['the first tab left', { reorderable: true }, 'a', -1, false],
+      ['the last tab right', { reorderable: true }, 'c', 1, false],
+      ['a locked tab', { reorderable: true, lockedCount: 1 }, 'a', 1, false],
+      ['onto a locked tab', { reorderable: true, lockedCount: 1 }, 'b', -1, false],
+      ['past the locked tabs', { reorderable: true, lockedCount: 1 }, 'b', 1, true],
+    ] as const)('canMoveTab is %s: %j %s by %i gives %s', (_name, props, id, step, expected) => {
+      expect(api(mountStrip({ props })).canMoveTab(id, step)).toStrictEqual(expected);
+    });
+
+    it('should emit the order with the tab moved, and focus it, with moveTab', async() => {
+      const wrapper = mountStrip({ props: { reorderable: true }, attach: true });
+
+      api(wrapper).moveTab('a', 1);
+      await nextTick();
+      const focused = focusedTestid();
+      const emitted = wrapper.emitted('reorder');
+
+      wrapper.unmount();
+
+      expect(emitted).toStrictEqual([[['b', 'a', 'c']]]);
+      expect(focused).toStrictEqual('tab-a');
+    });
+
+    it('should emit nothing for a move it can\'t make', () => {
+      const wrapper = mountStrip({ props: { reorderable: true } });
+
+      api(wrapper).moveTab('a', -1);
+
+      expect(wrapper.emitted('reorder')).toBeUndefined();
+    });
+
+    it.each([
+      ['ArrowRight', 'b', ['a', 'c', 'b']],
+      ['ArrowLeft', 'b', ['b', 'a', 'c']],
+    ])('should move the focused tab with Alt+Shift+%s', async(key, id, expected) => {
+      const wrapper = mountStrip({ props: { reorderable: true } });
+
+      await tab(wrapper, id).trigger('keydown', {
+        key, altKey: true, shiftKey: true
+      });
+
+      expect(wrapper.emitted('reorder')).toStrictEqual([[expected]]);
+      expect(wrapper.emitted('select')).toBeUndefined();
+    });
+
+    it('should still step to the next tab on an arrow without Alt and Shift', async() => {
+      const wrapper = mountStrip({ props: { reorderable: true } });
+
+      await tab(wrapper, 'b').trigger('keydown', { key: 'ArrowRight' });
+
+      expect(wrapper.emitted('reorder')).toBeUndefined();
+      expect(wrapper.emitted('select')).toStrictEqual([['c']]);
+    });
+
+    it('should name the move keys only when reorderable', () => {
+      expect(tab(mountStrip({ props: { reorderable: true } }), 'a').attributes('aria-keyshortcuts')).toStrictEqual('Alt+Shift+ArrowLeft Alt+Shift+ArrowRight');
+      expect(tab(mountStrip(), 'a').attributes('aria-keyshortcuts')).toBeUndefined();
+    });
+  });
+
   describe('keeping a focused tab clear of the add button', () => {
     let observed: (() => void) | undefined;
     const original = window.ResizeObserver;

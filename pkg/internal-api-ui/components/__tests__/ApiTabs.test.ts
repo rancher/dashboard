@@ -395,11 +395,39 @@ describe('component: ApiTabs', () => {
       expect(tabButtons().map((button) => button.attributes('aria-controls'))).toStrictEqual([panelId, panelId]);
     });
 
-    it('should say each tab has a menu, opened by the down arrow, and closes with Delete', async() => {
+    it('should say each tab has a menu, opened by the down arrow, closes with Delete and moves with Alt+Shift and the arrows', async() => {
       await mountTabs('/v1/a');
 
       expect(tabButtons()[0].attributes('aria-haspopup')).toStrictEqual('menu');
-      expect(tabButtons()[0].attributes('aria-keyshortcuts')).toStrictEqual('ArrowDown Delete Backspace');
+      expect(tabButtons()[0].attributes('aria-keyshortcuts')).toStrictEqual('ArrowDown Delete Backspace Alt+Shift+ArrowLeft Alt+Shift+ArrowRight');
+    });
+  });
+
+  describe('moving a tab from its menu', () => {
+    const moveItem = (index: number, direction: 'left' | 'right') => wrapper.findAll(`[data-testid="api-ui-tab-move-${ direction }"]`)[index];
+    const threeTabs = () => mountTabs('/v1/a', [tab('a', '/v1/a'), tab('b', '/v1/b'), tab('c', '/v1/c')]);
+
+    it('should move a tab right with Move right', async() => {
+      await threeTabs();
+
+      await moveItem(0, 'right').trigger('click');
+
+      expect(storedTabs().tabs.map((stored: { id: string }) => stored.id)).toStrictEqual(['b', 'a', 'c']);
+    });
+
+    it('should move a tab left with Move left', async() => {
+      await threeTabs();
+
+      await moveItem(2, 'left').trigger('click');
+
+      expect(storedTabs().tabs.map((stored: { id: string }) => stored.id)).toStrictEqual(['a', 'c', 'b']);
+    });
+
+    it('should disable Move left on the first tab and Move right on the last', async() => {
+      await threeTabs();
+
+      expect([0, 1, 2].map((i) => moveItem(i, 'left').attributes('disabled') !== undefined)).toStrictEqual([true, false, false]);
+      expect([0, 1, 2].map((i) => moveItem(i, 'right').attributes('disabled') !== undefined)).toStrictEqual([false, false, true]);
     });
   });
 

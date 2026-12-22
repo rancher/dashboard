@@ -8,6 +8,8 @@ internalApiUi:
     menu: "{name} options"
     menuHint: Tab options (or the down arrow on the tab)
     duplicate: Duplicate tab
+    moveLeft: Move left
+    moveRight: Move right
     closeTab: Close tab
     closeAll: Close all tabs
   sessions:
