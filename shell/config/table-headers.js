@@ -211,30 +211,33 @@ export const ROLES = {
 };
 
 export const NODE_CONTROL_PLANE = {
-  name:      'controlPlane',
-  labelKey:  'tableHeaders.controlPlane',
-  value:     'isControlPlane',
-  sort:      ['isControlPlane:desc', 'nameSort'],
-  formatter: 'Checked',
-  align:     'center',
+  name:       'controlPlane',
+  labelKey:   'tableHeaders.controlPlane',
+  value:      'isControlPlane',
+  sort:       ['isControlPlane:desc', 'nameSort'],
+  formatter:  'Checked',
+  align:      'center',
+  breakpoint: COLUMN_BREAKPOINTS.DESKTOP,
 };
 
 export const NODE_ETCD = {
-  name:      'etcd',
-  labelKey:  'tableHeaders.etcd',
-  value:     'isEtcd',
-  sort:      ['isEtcd:desc', 'nameSort'],
-  formatter: 'Checked',
-  align:     'center',
+  name:       'etcd',
+  labelKey:   'tableHeaders.etcd',
+  value:      'isEtcd',
+  sort:       ['isEtcd:desc', 'nameSort'],
+  formatter:  'Checked',
+  align:      'center',
+  breakpoint: COLUMN_BREAKPOINTS.DESKTOP,
 };
 
 export const NODE_WORKER = {
-  name:      'worker',
-  labelKey:  'tableHeaders.worker',
-  value:     'isWorker',
-  sort:      ['isWorker:desc', 'nameSort'],
-  formatter: 'Checked',
-  align:     'center',
+  name:       'worker',
+  labelKey:   'tableHeaders.worker',
+  value:      'isWorker',
+  sort:       ['isWorker:desc', 'nameSort'],
+  formatter:  'Checked',
+  align:      'center',
+  breakpoint: COLUMN_BREAKPOINTS.DESKTOP,
 };
 
 export const VERSION = {
