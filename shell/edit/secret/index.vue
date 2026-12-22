@@ -30,7 +30,7 @@ import GenericData from '@shell/edit/secret/generic';
 import RegistryData from '@shell/edit/secret/registry';
 import SshData from '@shell/edit/secret/ssh';
 import TlsData from '@shell/edit/secret/tls';
-import { fleetWorkspaceOptions } from '@shell/utils/fleet-workspace';
+import { fleetWorkspaceOptions, showFleetWorkspace } from '@shell/utils/fleet-workspace';
 
 const dataComponents = {
   basic:    BasicData,
@@ -388,6 +388,13 @@ export default {
 
       return this.value.listLocation;
     },
+  },
+
+  created() {
+    if (this.isFleetScoped && this.isCreate) {
+      // As the App Bundle forms do: the list shown after saving is the new secret's workspace
+      this.registerAfterHook(() => showFleetWorkspace(this.$store, this.value.metadata.namespace), 'showSavedWorkspace');
+    }
   },
 
   methods: {

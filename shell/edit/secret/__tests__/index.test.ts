@@ -11,6 +11,7 @@ import { _CREATE, _EDIT } from '@shell/config/query-params';
 import { FLEET as FLEET_LABELS } from '@shell/config/labels-annotations';
 import { VIRTUAL_TYPES } from '@shell/config/types';
 import { SECRET_TYPES as TYPES } from '@shell/config/secret';
+import { AFTER_SAVE_HOOKS } from '@shell/mixins/child-hook';
 
 const createWrapper = (value: any, mode = _EDIT): VueWrapper<any> => {
   const store = createStore({ getters: { 'i18n/t': () => (key: string) => key } });
@@ -120,7 +121,23 @@ describe('component: CruSecret', () => {
   });
 
   describe('in Fleet > Secrets', () => {
-    const createFleetWrapper = (value: any, mode = _CREATE): VueWrapper<any> => {
+    const createFleetStore = () => ({
+      getters: {
+        'i18n/t':                (key: string) => key,
+        'prefs/get':             () => true,
+        currentCluster:          { id: 'local' },
+        currentStore:            () => 'management',
+        workspace:               'fleet-default',
+        'type-map/optionsFor':   () => ({}),
+        'i18n/withFallback':     (key: string, args: any, fallback: string) => fallback,
+        'type-map/importDetail': () => undefined,
+      },
+      state:    { allWorkspaces: [{ id: 'fleet-default' }, { id: 'fleet-local' }], allNamespaces: [{ id: 'default' }] },
+      dispatch: jest.fn(),
+      commit:   jest.fn(),
+    });
+
+    const createFleetWrapper = (value: any, mode = _CREATE, $store = createFleetStore()): VueWrapper<any> => {
       const store = createStore({ getters: { 'i18n/t': () => (key: string) => key } });
 
       return shallowMount(CruSecret, {
@@ -136,20 +153,7 @@ describe('component: CruSecret', () => {
         global: {
           plugins: [store],
           mocks:   {
-            $store: {
-              getters: {
-                'i18n/t':                (key: string) => key,
-                'prefs/get':             () => true,
-                currentCluster:          { id: 'local' },
-                currentStore:            () => 'management',
-                workspace:               'fleet-default',
-                'type-map/optionsFor':   () => ({}),
-                'i18n/withFallback':     (key: string, args: any, fallback: string) => fallback,
-                'type-map/importDetail': () => undefined,
-              },
-              state:    { allWorkspaces: [{ id: 'fleet-default' }, { id: 'fleet-local' }], allNamespaces: [{ id: 'default' }] },
-              dispatch: jest.fn(),
-            },
+            $store,
             $route: {
               name: 'test-route', params: { resource: VIRTUAL_TYPES.FLEET_SECRETS }, query: {}
             },
@@ -172,6 +176,16 @@ describe('component: CruSecret', () => {
 
       expect(wrapper.vm.value.metadata.namespace).toBe('fleet-default');
       expect(wrapper.vm.value.metadata.labels).toStrictEqual({ [FLEET_LABELS.MANAGED]: 'true' });
+    });
+
+    it('should move the header to the workspace the new secret was saved in', async() => {
+      const $store = createFleetStore();
+      const wrapper = createFleetWrapper({ _type: TYPES.OPAQUE }, _CREATE, $store);
+
+      wrapper.vm.value.metadata.namespace = 'fleet-local';
+      await wrapper.vm.applyHooks(AFTER_SAVE_HOOKS);
+
+      expect($store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'fleet-local', getters: $store.getters });
     });
 
     it('should keep the namespace and labels of a secret being edited', () => {
