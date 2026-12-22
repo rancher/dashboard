@@ -18,15 +18,4 @@ export default class GenericDialog extends ComponentPo {
   clickActionButton(text: string) {
     return this.dialog().getActionButton().contains(text).click();
   }
-
-  cancelIfOpen() {
-    cy.get('body').then(($body) => {
-      const found = $body.find(this.selector);
-
-      if (found.length) {
-        this.clickActionButton('Cancel');
-        this.checkNotVisible();
-      }
-    });
-  }
 }
