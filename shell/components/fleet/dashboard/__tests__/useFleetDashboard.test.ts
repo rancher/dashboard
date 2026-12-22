@@ -306,6 +306,27 @@ describe('composable: useFleetDashboard', () => {
     });
   });
 
+  describe('a filter that leaves only ready ones, in the other groupings', () => {
+    it.each([
+      ['state', 'state-Active'],
+      ['cluster', 'cluster-fleet-default/c-2'],
+    ])('should open the ready ones, grouped by %s, when a filter leaves nothing else', async(grouping, id) => {
+      const { dashboard } = await run({
+        appBundles: [appBundle('failed', {
+          color: 'error', clusters: ['fleet-default/c-1'], notReady: ['fleet-default/c-1']
+        }), appBundle('web', { clusters: ['fleet-default/c-2'] })]
+      });
+
+      await groupBy(dashboard, grouping);
+
+      expect(bucketsOf(dashboard).find((b) => b.id === id)?.openByDefault).toBe(false);
+
+      await query(dashboard, 'name:web');
+
+      expect(bucketsOf(dashboard).map((b) => [b.id, b.openByDefault])).toStrictEqual([[id, true]]);
+    });
+  });
+
   describe('badges', () => {
     it('should count the app bundles of each colour, worst first, each with the query that shows them', async() => {
       const { dashboard } = await run({
@@ -821,6 +842,19 @@ describe('composable: useFleetDashboard', () => {
       await query(dashboard, text);
 
       expect(shown(dashboard)).toStrictEqual(expected);
+    });
+
+    it('should tell a GitRepo and a HelmOp of the same name apart', async() => {
+      const { dashboard } = await run({
+        appBundles:  [appBundle('shop'), appBundle('shop', { color: 'error', type: FLEET.HELM_OP })],
+        permissions: {
+          workspaces: true, gitRepos: true, helmOps: true
+        },
+      });
+
+      await query(dashboard, `state:${ READY }`);
+
+      expect(workspaceOf(dashboard).appBundles.map((b) => b.type)).toStrictEqual([FLEET.GIT_REPO]);
     });
 
     it('should show nothing when nothing is ready', async() => {

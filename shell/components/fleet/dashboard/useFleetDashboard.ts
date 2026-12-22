@@ -83,14 +83,17 @@ const LIST_HEADERS: TableViewColumn[] = [
   },
 ];
 
-/** App bundles matched whole by id, which `state:Ready` turns into. Only the filter reads it, so the box never offers it */
+/** A GitRepo and a HelmOp can share a name, and so an id */
+const appBundleKey = (b: FleetDashboardAppBundle) => `${ b.type }/${ b.id }`;
+
+/** App bundles matched whole, which `state:Ready` turns into. Only the filter reads it, so the box never offers it */
 const APP_BUNDLE_ID: TableViewField = {
   id:        'appbundleid',
   label:     'ID',
   isLabel:   false,
   queryOnly: true,
   exact:     true,
-  header:    { name: 'appbundleid', value: 'id' },
+  header:    { name: 'appbundleid', value: (row) => appBundleKey(row as FleetDashboardAppBundle) },
 };
 
 const byName = (a: FleetDashboardAppBundle, b: FleetDashboardAppBundle) => a.nameDisplay.localeCompare(b.nameDisplay);
@@ -230,7 +233,7 @@ export function useFleetDashboard() {
     }
 
     const ids = (term: TableViewTerm) => (isReady(term) ? appBundles.value.filter((b) => !b.needsAttention) : applyQueryExpression(appBundles.value, { clauses: [{ groups: [[{ ...term, negated: false }]] }] }, fields.value))
-      .map((b) => b.id);
+      .map(appBundleKey);
     const asked = terms.filter((term) => !term.negated);
     const picked = Array.from(new Set(asked.flatMap(ids)));
     const kept = asked.length ? (picked.length ? picked : [NO_MATCH]).map((value) => ({
@@ -432,7 +435,14 @@ export function useFleetDashboard() {
     };
   }
 
+  /** A workspace's groups. A filter that leaves nothing needing attention opens them all: they are all there is to show */
   function buckets(workspace: string, bundles: FleetDashboardAppBundle[]): FleetDashboardBucket[] {
+    const groups = groupsOf(workspace, bundles);
+
+    return view.value.query.trim() && !bundles.some((b) => b.needsAttention) ? groups.map((g) => ({ ...g, openByDefault: true })) : groups;
+  }
+
+  function groupsOf(workspace: string, bundles: FleetDashboardAppBundle[]): FleetDashboardBucket[] {
     switch (groupBy.value) {
     case FLEET_DASHBOARD_GROUP.ATTENTION: {
       const attention = bundles.filter((b) => b.needsAttention).sort(bySeverity);
@@ -443,8 +453,7 @@ export function useFleetDashboard() {
           id: 'attention', label: t('fleet.dashboard.buckets.attention'), appBundles: attention, openByDefault: true
         },
         {
-          // Closed, unless a filter leaves nothing else to show
-          id: 'ready', label: t('fleet.dashboard.buckets.ready'), color: 'success' as FleetDashboardColor, appBundles: ready, openByDefault: !attention.length && !!view.value.query.trim()
+          id: 'ready', label: t('fleet.dashboard.buckets.ready'), color: 'success' as FleetDashboardColor, appBundles: ready, openByDefault: false
         },
       ].filter((b) => b.appBundles.length);
     }
