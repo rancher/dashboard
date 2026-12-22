@@ -29,6 +29,26 @@
           "version": "v1.35.2+k3s1"
         }
       },
+      "extension-compat": {
+        "rancher-image": {
+          "tag": "head"
+        },
+        "helm": {
+          "repo-url": "https://charts.optimus.rancher.io/server-charts/release-2.17"
+        },
+        "kube": {
+          "version": "v1.36.1+k3s1"
+        },
+        "skip": {
+          "shell-api-tests": false,
+          "tab-resource-detail-page": false,
+          "table-hook": false,
+          "about-top": false,
+          "cluster-create-rke2": false,
+          "resource-detail-legacy": true,
+          "row-name-assert": false
+        }
+      },
       "rancher-rancher-repo": {
         "branch": "main",
         "ui-dashboard-index": "https://releases.rancher.com/dashboard/latest/index.html",

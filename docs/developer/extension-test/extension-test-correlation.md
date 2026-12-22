@@ -9,7 +9,7 @@ and records which Rancher versions each case runs on.
 
 - **Workflow:** [`.github/workflows/extension-compatibility-test.yml`](../workflows/extension-compatibility-test.yml)
 - **Test extension:** `rancher/elemental-ui` @ `compatibility-tests-version` (developer-loaded)
-- **Versions under test:** 2.10, 2.11, 2.12, 2.13, 2.14, `latest` (head = 2.15)
+- **Versions under test:** 2.10 to 2.16 (hand-written rows), and every live release line from 2.17 on (from `branches-metadata.json`)
 
 Every PDF case maps 1:1 to a spec test. The spec groups tests by extension-point family
 (`Test Group 1`–`8`).
@@ -90,10 +90,16 @@ spec — the test logic itself is shared across all versions.
 |---|---|---|
 | `skip_tab_resource_detail_page` → `skipTabDetailPage` | 2.1–2.4 | 2.10, 2.11, 2.12 |
 | `skip_cluster_create_rke2` → `skipClusterRke2` | 2.5 | 2.10, 2.11, 2.12 |
-| `skip_resource_detail_legacy` → `skipResourceDetailLegacy` | 2.6 | 2.15 |
+| `skip_resource_detail_legacy` → `skipResourceDetailLegacy` | 2.6 | 2.15, 2.16, 2.17 |
 | `skip_about_top` → `skipAboutTop` | 4.4 | 2.10, 2.11, 2.12 |
 | `skip_table_hook` → `skipTableHook` | 6.1 | 2.10–2.13 |
 | `skip_shell_api_tests` → `skipShellApi` | 7.1–7.4 | 2.10–2.13 |
+| `skip_row_name_assert` → `noRowNameAssert` | none: 6.1 and 6.2 check the filtered row count instead of the row's name | 2.15 |
+
+From 2.17 the rows aren't written in the workflow: each line's flags are its `extension-compat.skip`
+block in `branches-metadata.json`, named without the `skip_` prefix and with hyphens (e.g.
+`resource-detail-legacy`). See the overview's
+[Release-line rows](./extension-test-overview.md#release-line-rows-217-and-later).
 
 Boolean-ish `CYPRESS_*` env values are read with an `isSkip()` helper because Cypress coerces
 `"true"`/`"false"` to real booleans.
