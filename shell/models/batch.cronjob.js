@@ -64,8 +64,10 @@ export default class CronJob extends Workload {
 
     job.metadata = job.metadata || {};
     job.metadata.namespace = this.metadata.namespace;
-    // Can't use `generatedName` and no `name`... as this fails schema validation
-    job.metadata.name = `${ this.metadata.name }-${ Date.now() }`;
+    // Can't use `generateName` and no `name`, as `customValidationRules` in the workload model requires a name
+    // Kubernetes also uses the name as a label, so it can't be longer than 63 characters. The name of a CronJob can have 52,
+    // which leaves 11 for the suffix. The time in milliseconds has 13 digits, but only 8 characters in base 36
+    job.metadata.name = `${ this.metadata.name }-${ Date.now().toString(36) }`;
     job.metadata.ownerReferences = [ownerRef];
 
     await job.save();
