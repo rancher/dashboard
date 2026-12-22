@@ -260,8 +260,8 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
         gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
           .name()
           .set(name);
-        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
+        // Source section
         LabeledInputPo.byLabel(cy.get('body'), 'Repository URL', LONG_TIMEOUT_OPT).checkVisible();
         gitRepoCreatePage.setBranchName(repoInfo.branch);
         gitRepoCreatePage.setGitRepoUrl('git@gitlab.local:/fleet/fleet-local.git');
@@ -273,11 +273,11 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
 
         gitRepoCreatePage.setGitRepoUrl(sshSchemeRepo);
         gitRepoCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
-        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
+        // Deploy To section
         gitRepoCreatePage.targetClusterOptions().set(noClustersTargetOption);
-        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
+        // Source section - the SSH secret for the git authentication
         cy.wait('@getSecretsInitialLoad').its('response.statusCode').should('eq', 200);
         gitRepoCreatePage.gitAuthSelectOrCreate().createSSHAuth('private-key', 'public-key', knownHosts);
 

@@ -330,18 +330,19 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
       helmOpCreatePage.resourceDetail().createEditView().nameNsDescription()
         .name()
         .set(ociHelmOpName);
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
+      // Source section, with no version
       helmOpCreatePage.sourceType().toggle();
       helmOpCreatePage.sourceType().clickOptionWithLabel('OCI Registry');
       helmOpCreatePage.setOciRegistryUrl(ociChartUrl);
       helmOpCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
-      helmOpCreatePage.setTargetNamespace('default');
+      // Deploy To section
       helmOpCreatePage.targetClusterOptions().set(1);
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
+
+      // Advanced section, collapsed until opened: the target namespace is in its cluster deployment settings
+      helmOpCreatePage.advancedSection().expand();
+      helmOpCreatePage.setTargetNamespace('default');
 
       helmOpCreatePage.resourceDetail().createEditView().create()
         .then(() => {
