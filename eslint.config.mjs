@@ -230,4 +230,22 @@ export default [
       ],
     },
   },
+
+  // `shell/` is published to NPM as `@rancher/shell`, so every package its runtime code
+  // imports has to be declared in `shell/package.json` — an extension's install has no
+  // other way to learn it is needed, and relying on a transitive copy being hoisted into
+  // the consumer's tree breaks on a dedupe upstream or a stricter resolver.
+  // Tests are not part of that published surface, so they are excluded.
+  {
+    files:   ['shell/**/*.{js,ts,vue}'],
+    ignores: testFiles,
+    rules:   {
+      'import/no-extraneous-dependencies': ['error', {
+        devDependencies:      false,
+        optionalDependencies: false,
+        peerDependencies:     false,
+        bundledDependencies:  false,
+      }],
+    },
+  },
 ];

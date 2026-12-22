@@ -321,5 +321,11 @@ clone_repo_test_extension_build "harvester" "harvester-ui-extension" "harvester"
 clone_repo_test_extension_build "rancher" "ali-ui" "ali"
 clone_repo_test_extension_build "rancher" "virtual-clusters-ui" "virtual-clusters"
 clone_repo_test_extension_build "rancher" "rancher-ai-ui" "rancher-ai-ui"
+clone_repo_test_extension_build "rancher" "supportability-review-app" "supportability-review-app"
+clone_repo_test_extension_build "rancher" "prov-capi-ui-extensions" "capa"
+clone_repo_test_extension_build "rancher" "ui-locales" "locales"
+# Re-enable once #20176 is done. Its package customises pkg/configurable-views/vue.config.js,
+# which build-pkg refuses rather than silently ignore now that packages are built with Vite
+# clone_repo_test_extension_build "rancher" "ui-configurable-views" "configurable-views"
 
 echo "All done"
