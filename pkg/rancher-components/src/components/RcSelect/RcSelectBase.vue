@@ -135,10 +135,12 @@ const field = useFieldControl({
 // The menu lines up with the field's border, not with the button inside it
 const fieldBox = () => control.value?.closest('.rc-field-box') ?? control.value;
 
-const show = (index?: number) => {
-  const firstSelected = options.value.findIndex((option) => !option.disabled && values.value.includes(option.value));
+const firstSelected = () => options.value.findIndex((option) => !option.disabled && values.value.includes(option.value));
 
-  listbox.activate(index ?? (firstSelected >= 0 ? firstSelected : listbox.first()));
+const show = (index?: number) => {
+  const selectedIndex = firstSelected();
+
+  listbox.activate(index ?? (selectedIndex >= 0 ? selectedIndex : listbox.first()));
   open.value = true;
 };
 
@@ -221,6 +223,26 @@ const toggle = () => {
   }
 };
 
+/**
+ * Opens the list at the option matching a typed character, or where it would
+ * otherwise open when none matches.
+ */
+const showMatch = (char: string) => {
+  show();
+
+  const initial = listbox.activeIndex.value;
+
+  // Typeahead searches after the active option. With nothing selected, the
+  // first option is only a starting point, so it must be able to match too.
+  if (firstSelected() < 0) {
+    listbox.activate(-1);
+  }
+
+  if (listbox.typeahead(char) < 0) {
+    listbox.activate(initial);
+  }
+};
+
 const isTypeahead = (event: KeyboardEvent) => event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 const onClosedKeydown = (event: KeyboardEvent) => {
@@ -244,8 +266,7 @@ const onClosedKeydown = (event: KeyboardEvent) => {
     if (isTypeahead(event)) {
       // Typing opens the list rather than changing the value, so the user hears where they are in it
       event.preventDefault();
-      show();
-      listbox.typeahead(event.key);
+      showMatch(event.key);
     }
   }
 };

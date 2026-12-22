@@ -354,6 +354,26 @@ describe('component: RcSelect', () => {
       expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     });
 
+    it.each([
+      ['nothing is selected', undefined],
+      ['the value has no option', 'kale'],
+      ['the selected option is disabled', 'banana'],
+    ])('opens at the first option when it matches and %s', async(_, modelValue) => {
+      mountSelect({ modelValue, options: [...OPTIONS, { label: 'Apricot', value: 'apricot' }] });
+
+      await press('a');
+
+      expect(activeOption()).toStrictEqual('Apple');
+    });
+
+    it('opens at the first option when nothing is selected or matches', async() => {
+      mountSelect();
+
+      await press('z');
+
+      expect(activeOption()).toStrictEqual('Apple');
+    });
+
     it('opens at the selected option when nothing matches', async() => {
       mountSelect({ modelValue: 'blueberry' });
 
