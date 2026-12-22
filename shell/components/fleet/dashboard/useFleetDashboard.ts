@@ -18,7 +18,7 @@ import { FLEET_DASHBOARD_VIEW } from '@shell/store/prefs';
 import { checkPermissions, checkSchemasForFindAllHash } from '@shell/utils/auth';
 import { fleetWorkspaceOptions, showFleetWorkspace } from '@shell/utils/fleet-workspace';
 import {
-  applyQueryExpression, fieldsFor, parseQueryExpression, quoteIfNeeded, scanQuery
+  applyQueryExpression, fieldsFor, isNegator, parseQueryExpression, quoteIfNeeded, scanQuery
 } from '@shell/utils/table-views';
 import { NO_GROUPING } from '@shell/utils/table-views/views';
 import { FilterArgs, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
@@ -236,51 +236,98 @@ export function useFleetDashboard() {
 
   const filteredAppBundles = computed(() => applyQueryExpression(appBundles.value, parsedQuery.value, fields.value));
 
+  const isPick = (field: string) => (t: TableViewQueryTerm) => !t.negated && t.field?.id === field;
+
+  /**
+   * The query's terms in the clauses and groups `parseQueryExpression` reads them into, so each clause lines up with
+   * one of `parsedQuery`
+   */
+  const queryClauses = computed(() => {
+    const clauses: TableViewQueryTerm[][][] = [];
+    let groups: TableViewQueryTerm[][] = [];
+    let group: TableViewQueryTerm[] = [];
+
+    const endGroup = () => {
+      if (group.length) {
+        groups.push(group);
+        group = [];
+      }
+    };
+
+    const endClause = () => {
+      endGroup();
+
+      if (groups.length) {
+        clauses.push(groups);
+        groups = [];
+      }
+    };
+
+    scanQuery(view.value.query, fields.value).forEach((t) => {
+      if (t.kind === 'term') {
+        if (t.value) {
+          group.push(t);
+        }
+      } else if (t.text.toLowerCase() === 'or') {
+        endClause();
+      } else if (!isNegator(t.text)) {
+        endGroup();
+      }
+    });
+
+    endClause();
+
+    return clauses;
+  });
+
   /**
    * The query without the states it picks: a workspace's badges and counts go by it, so picking a badge keeps the
    * rest. A negated state is a filter like any other and stays
    */
-  const facetQuery = computed<TableViewQuery>(() => ({ clauses: parsedQuery.value.clauses.map((clause) => ({ groups: clause.groups.map((group) => group.filter((term) => term.field !== 'state' || term.negated)) })) }));
-
-  const queryTerms = computed(() => scanQuery(view.value.query, fields.value));
-
-  const isPick = (field: string) => (t: { kind: string, negated: boolean, field: TableViewField | null }) => t.kind === 'term' && !t.negated && t.field?.id === field;
-
-  const isWord = (t: TableViewQueryTerm, word: string) => t.kind === 'connective' && t.text.toLowerCase() === word;
-
-  /** The query's clauses, split at `or`, each as its terms */
-  const queryClauses = computed(() => {
-    const out: TableViewQueryTerm[][] = [[]];
-
-    queryTerms.value.forEach((t) => (isWord(t, 'or') ? out.push([]) : out[out.length - 1].push(t)));
-
-    return out;
-  });
-
-  /** What a badge leaves of each clause: everything but the workspaces and states it picks, with no `and` left dangling */
-  const keptClauses = computed(() => queryClauses.value.map((clause) => {
-    const kept = clause.filter((t) => !isPick('workspace')(t) && !isPick('state')(t));
-
-    return kept.filter((t, i) => !isWord(t, 'and') || (i > 0 && i < kept.length - 1 && !isWord(kept[i + 1], 'and') && !isWord(kept[i - 1], 'and'))).map((t) => t.text).join(' ');
+  const facetQuery = computed<TableViewQuery>(() => ({
+    clauses: queryClauses.value.map((groups) => ({
+      groups: groups.map((group) => group
+        .filter((t) => !isPick('state')(t))
+        .map((t) => ({
+          field: t.field?.id || null, value: t.value, negated: t.negated
+        })))
+    }))
   }));
+
+  /** What a badge leaves of each clause: everything but the workspaces and states it picks */
+  const keptClauses = computed(() => queryClauses.value.map((groups) => groups
+    .map((group) => group
+      .filter((t) => !isPick('workspace')(t) && !isPick('state')(t))
+      .map((t) => (t.negated && !t.negate ? `not ${ t.text }` : t.text))
+      .join(' '))
+    .filter(Boolean)
+    .join(' and ')));
+
+  /** The clauses to join by `or`: none when one is empty, as that one lets everything through */
+  const orClauses = (clauses: string[]) => (clauses.some((c) => !c) ? [] : Array.from(new Set(clauses)));
 
   /** Whether every clause picks just this workspace and these states */
   const picks = (workspace: string, states: string[]) => {
     const wanted = states.map((s) => s.toLowerCase()).sort().join(',');
 
-    return queryClauses.value.every((clause) => {
-      const workspaces = clause.filter(isPick('workspace')).map((t) => t.value);
-      const picked = clause.filter(isPick('state')).map((t) => t.value.toLowerCase()).sort().join(',');
+    return !!queryClauses.value.length && queryClauses.value.every((groups) => {
+      const terms = groups.flat();
+      const workspaces = terms.filter(isPick('workspace')).map((t) => t.value);
+      const picked = terms.filter(isPick('state')).map((t) => t.value.toLowerCase()).sort().join(',');
 
       return workspaces.length === 1 && workspaces[0] === workspace && picked === wanted;
     });
   };
 
-  /** A badge's query: its workspace and states in every clause of the rest of the query */
-  const badgeQuery = (workspace: string, states: string[]) => {
-    const own = [`workspace:${ quoteIfNeeded(workspace) }`, ...states.map((s) => `state:${ quoteIfNeeded(s) }`)];
+  /**
+   * A badge's query: its workspace and states in each clause that finds something in that workspace. One that finds
+   * nothing there, eg it names another workspace, is left out, as it adds nothing to the count
+   */
+  const badgeQuery = (workspace: string, states: string[], finds: boolean[]) => {
+    const own = [`workspace:${ quoteIfNeeded(workspace) }`, ...states.map((s) => `state:${ quoteIfNeeded(s) }`)].join(' ');
+    const rest = orClauses(keptClauses.value.filter((_, i) => finds[i]));
 
-    return Array.from(new Set(keptClauses.value.map((clause) => [clause, ...own].filter(Boolean).join(' ')))).join(' or ');
+    return rest.length ? rest.map((clause) => `${ clause } ${ own }`).join(' or ') : own;
   };
 
   const clusterTerms = computed(() => parsedQuery.value.clauses
@@ -421,6 +468,8 @@ export function useFleetDashboard() {
         const own = appBundles.value.filter((b) => b.metadata.namespace === id);
         const shown = filtering ? filteredAppBundles.value.filter((b) => b.metadata.namespace === id) : own;
         const facet = filtering ? applyQueryExpression(own, facetQuery.value, fields.value) : own;
+        // Which clauses find something here
+        const finds = facetQuery.value.clauses.map((clause) => applyQueryExpression(own, { clauses: [clause] }, fields.value).length > 0);
         const attention = facet.filter((b) => b.needsAttention);
         const inWorkspace = (clusterId: string) => clusterId.startsWith(`${ id }/`);
 
@@ -433,7 +482,7 @@ export function useFleetDashboard() {
               color,
               count: facet.filter((b) => b.dashboardColor === color).length,
               // Picked again, it gives back what it took away
-              query: pressed ? keptClauses.value.filter(Boolean).join(' or ') : badgeQuery(id, states),
+              query: pressed ? orClauses(keptClauses.value).join(' or ') : badgeQuery(id, states, finds),
               pressed,
             };
           })
