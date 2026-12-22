@@ -97,7 +97,6 @@
     "axios": "1.20.0",
     "axios-retry": "3.1.9",
     "buffer": "5.7.1",
-    "chart.js": "4.5.1",
     "clipboard-polyfill": "4.0.1",
     "codemirror": "5.65.21",
     "codemirror-editor-vue3": "2.8.0",
