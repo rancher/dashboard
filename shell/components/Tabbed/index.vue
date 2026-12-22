@@ -147,13 +147,19 @@ export default {
   },
 
   data() {
-    const location = this.getInitialTabLocation();
-    let extensionTabs = this.showExtensionTabs ? getApplicableExtensionEnhancements(this, ExtensionPoint.TAB, location, this.$route, this, this.extensionParams) || [] : [];
-    const legacyExtensionTabs = this.showExtensionTabs ? getApplicableExtensionEnhancements(this, ExtensionPoint.TAB, TabLocation.RESOURCE_DETAIL, this.$route, this, this.extensionParams) || [] : [];
+    let extensionTabs = [];
 
-    if (!extensionTabs.length) {
-      // Support legacy tabs for RESOURCE_DETAIL location
-      extensionTabs = legacyExtensionTabs;
+    if (this.showExtensionTabs) {
+      const location = this.getInitialTabLocation();
+      const locationTabs = getApplicableExtensionEnhancements(this, ExtensionPoint.TAB, location, this.$route, this, this.extensionParams) || [];
+      // The Show Configuration drawer shares the detail page route, so skip legacy RESOURCE_DETAIL tabs there.
+      const legacyExtensionTabs = location !== TabLocation.RESOURCE_SHOW_CONFIGURATION ? getApplicableExtensionEnhancements(this, ExtensionPoint.TAB, TabLocation.RESOURCE_DETAIL, this.$route, this, this.extensionParams) || [] : [];
+      const locationTabNames = new Set(locationTabs.map((t) => t.name).filter(Boolean));
+
+      extensionTabs = [
+        ...locationTabs,
+        ...legacyExtensionTabs.filter((t) => !locationTabNames.has(t.name)),
+      ];
     }
 
     const parsedExtTabs = extensionTabs.map((item) => {
