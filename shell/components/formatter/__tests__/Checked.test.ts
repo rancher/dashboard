@@ -33,4 +33,10 @@ describe('component: Checked', () => {
 
     expect(wrapper.find('[aria-hidden="true"]').exists()).toStrictEqual(true);
   });
+
+  it('should not mute the dash, which then lacks contrast on selected and hovered rows', () => {
+    const wrapper = mount(Checked, { props: { value: false } });
+
+    expect(wrapper.find('.text-muted').exists()).toStrictEqual(false);
+  });
 });

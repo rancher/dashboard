@@ -26,10 +26,7 @@ export default {
     />
     <span class="sr-only">{{ t('generic.yes') }}</span>
   </span>
-  <span
-    v-else
-    class="text-muted"
-  >
+  <span v-else>
     <span aria-hidden="true">&mdash;</span>
     <span class="sr-only">{{ t('generic.no') }}</span>
   </span>
