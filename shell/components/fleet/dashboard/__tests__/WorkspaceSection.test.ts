@@ -1,6 +1,8 @@
 import { RouterLinkStub, shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { Banner } from '@components/Banner';
+import { RcButton } from '@components/RcButton';
+import LiveDate from '@shell/components/formatter/LiveDate.vue';
 import RichTranslation from '@shell/components/RichTranslation.vue';
 import AppBundleCard from '@shell/components/fleet/dashboard/AppBundleCard.vue';
 import AppBundleTable from '@shell/components/fleet/dashboard/AppBundleTable.vue';
@@ -79,7 +81,7 @@ describe('component: WorkspaceSection', () => {
   /** Say the sentences as their translations would, with the links they hold */
   const sentences: Record<string, string> = {
     'fleet.dashboard.workspace.': '<clusters>clusters</clusters> in <groups>groups</groups>',
-    'fleet.dashboard.notice.':    '<cluster/> stopped reporting',
+    'fleet.dashboard.notice.':    '<cluster/> stopped reporting <since/>',
   };
   const store = createStore({ getters: { 'i18n/t': () => (key: string) => Object.entries(sentences).find(([prefix]) => key.startsWith(prefix))?.[1] || key } });
 
@@ -231,6 +233,10 @@ describe('component: WorkspaceSection', () => {
       expect(wrapper.emitted('create')).toStrictEqual([[]]);
     });
 
+    it('should offer it as a tertiary button', () => {
+      expect(mountWith().findComponent(RcButton).props('variant')).toBe('tertiary');
+    });
+
     it.each([
       ['closed', { expanded: false }],
       ['not allowed', { canCreate: false }],
@@ -311,22 +317,27 @@ describe('component: WorkspaceSection', () => {
 
   describe('notices', () => {
     const notice = {
-      clusterId: 'fleet-default/c-1', clusterName: 'prod-1', to: { name: 'cluster-detail' }, appBundles: 2
+      clusterId: 'fleet-default/c-1', clusterName: 'prod-1', to: { name: 'cluster-detail' }, appBundles: 2, lastSeen: '2026-12-22T10:00:00Z'
+    };
+    const other = {
+      ...notice, clusterId: 'fleet-default/c-2', clusterName: 'edge-2'
     };
 
-    it('should warn of a cluster that stopped reporting, and dismiss it', () => {
-      const wrapper = mountWith({ workspace: workspace({ notices: [notice] }) });
-      const banner = wrapper.findComponent(Banner);
+    it('should warn of every cluster that stopped reporting in one box, a line each, and dismiss them together', () => {
+      // The banner's slot holds the lines, which the stub of a shallow mount would leave out
+      const wrapper = mountWith({ workspace: workspace({ notices: [notice, other] }) }, false, true);
+      const banners = wrapper.findAllComponents(Banner);
 
-      banner.vm.$emit('close');
+      banners[0].vm.$emit('close');
 
-      expect(banner.props()).toStrictEqual(expect.objectContaining({ color: 'warning', closable: true }));
-      expect(banner.attributes('data-testid')).toBe('fleet-dashboard-notice-fleet-default/c-1');
-      expect(wrapper.emitted('dismiss')).toStrictEqual([['fleet-default/c-1']]);
+      expect(banners).toHaveLength(1);
+      expect(banners[0].props()).toStrictEqual(expect.objectContaining({ color: 'warning', closable: true }));
+      expect(banners[0].attributes('data-testid')).toBe('fleet-dashboard-notices-fleet-default');
+      expect(banners[0].findAll('li').map((li) => li.attributes('data-testid'))).toStrictEqual(['fleet-dashboard-notice-fleet-default/c-1', 'fleet-dashboard-notice-fleet-default/c-2']);
+      expect(wrapper.emitted('dismiss')).toStrictEqual([[['fleet-default/c-1', 'fleet-default/c-2']]]);
     });
 
-    it('should link to the cluster that stopped reporting', () => {
-      // The banner's slot holds the sentence and its link, which the stub of a shallow mount would leave out
+    it('should link to the cluster that stopped reporting, and say when it last did', () => {
       const wrapper = mountWith({ workspace: workspace({ notices: [notice] }) }, true, true);
       const banner = wrapper.findComponent(Banner);
       const link = banner.findComponent(RouterLinkStub);
@@ -334,6 +345,11 @@ describe('component: WorkspaceSection', () => {
       expect(link.props('to')).toStrictEqual({ name: 'cluster-detail' });
       expect(link.text()).toBe('prod-1');
       expect(banner.text()).toBe('prod-1 stopped reporting');
+      expect(banner.findComponent(LiveDate).props()).toStrictEqual(expect.objectContaining({ value: '2026-12-22T10:00:00Z', addSuffix: true }));
+    });
+
+    it('should show no box without a cluster to warn of', () => {
+      expect(mountWith().findComponent(Banner).exists()).toBe(false);
     });
 
     it('should not warn while the workspace is closed', () => {

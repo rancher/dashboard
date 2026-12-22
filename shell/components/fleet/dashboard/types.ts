@@ -55,6 +55,7 @@ export interface FleetDashboardCluster {
   metadata: { name: string, namespace: string };
   isNotReporting: boolean;
   detailLocation: RouteLocationRaw;
+  status?: { agent?: { lastSeen?: string } };
 }
 
 export interface FleetDashboardClusterGroup {
@@ -95,6 +96,8 @@ export interface FleetDashboardNotice {
   clusterName: string;
   to: RouteLocationRaw;
   appBundles: number;
+  /** When its agent last reported */
+  lastSeen: string;
 }
 
 export interface FleetDashboardWorkspace {

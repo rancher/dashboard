@@ -3,12 +3,13 @@ import { createStore } from 'vuex';
 import ProgressBarMulti from '@shell/components/ProgressBarMulti.vue';
 import StateDot from '@shell/components/StateDot/index.vue';
 import AppBundleResourceBar from '@shell/components/fleet/dashboard/AppBundleResourceBar.vue';
+import type { FleetDashboardColor } from '@shell/components/fleet/dashboard/types';
 
 describe('component: AppBundleResourceBar', () => {
   const store = createStore({ getters: { 'i18n/t': () => (key: string) => key } });
 
-  const mountWith = (counts: Record<string, number>) => shallowMount(AppBundleResourceBar, {
-    props:  { counts },
+  const mountWith = (counts: Record<string, number>, color?: FleetDashboardColor) => shallowMount(AppBundleResourceBar, {
+    props:  { counts, color },
     global: { plugins: [store] },
   });
 
@@ -55,9 +56,15 @@ describe('component: AppBundleResourceBar', () => {
   it.each([
     ['there are no counts', {}],
     ['every state is empty', { desiredReady: 3, ready: 0 }],
-  ])('should show nothing when %s', (_, counts) => {
-    const wrapper = mountWith(counts);
+  ])('should show a bar of the colour it is given, with no legend, when %s', (_, counts) => {
+    const wrapper = mountWith(counts, 'error');
 
-    expect(wrapper.find('[data-testid="fleet-dashboard-resource-bar"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="fleet-dashboard-resource-bar-empty"]').exists()).toBe(true);
+    expect(wrapper.findComponent(ProgressBarMulti).props('values')).toStrictEqual([{ value: 1, bg: 'bg-error' }]);
+    expect(wrapper.find('li').exists()).toBe(false);
+  });
+
+  it('should show just the grey track with no resources and no colour', () => {
+    expect(mountWith({}).findComponent(ProgressBarMulti).props('values')).toStrictEqual([]);
   });
 });

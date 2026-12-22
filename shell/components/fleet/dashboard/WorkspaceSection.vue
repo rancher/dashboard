@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
 import RichTranslation from '@shell/components/RichTranslation.vue';
+import LiveDate from '@shell/components/formatter/LiveDate.vue';
 import AppBundleCard from '@shell/components/fleet/dashboard/AppBundleCard.vue';
 import AppBundleTable from '@shell/components/fleet/dashboard/AppBundleTable.vue';
 import { useI18n } from '@shell/composables/useI18n';
@@ -31,7 +32,7 @@ const emit = defineEmits<{
   'open': [appBundle: FleetDashboardAppBundle, tab?: string];
   'open-count': [count: FleetDashboardCount];
   'create': [];
-  'dismiss': [clusterId: string];
+  'dismiss': [clusterIds: string[]];
 }>();
 
 const store = useStore();
@@ -155,7 +156,7 @@ const open = (count: FleetDashboardCount) => {
       </div>
       <RcButton
         v-if="expanded && canCreate"
-        variant="secondary"
+        variant="tertiary"
         size="small"
         :data-testid="`fleet-dashboard-create-${ workspace.id }`"
         @click="emit('create')"
@@ -169,24 +170,38 @@ const open = (count: FleetDashboardCount) => {
       class="workspace-body"
     >
       <Banner
-        v-for="notice in workspace.notices"
-        :key="notice.clusterId"
+        v-if="workspace.notices.length"
         color="warning"
         class="m-0"
         :closable="true"
-        :data-testid="`fleet-dashboard-notice-${ notice.clusterId }`"
-        @close="emit('dismiss', notice.clusterId)"
+        :data-testid="`fleet-dashboard-notices-${ workspace.id }`"
+        @close="emit('dismiss', workspace.notices.map((n) => n.clusterId))"
       >
-        <RichTranslation
-          k="fleet.dashboard.notice.notReporting"
-          :args="{ count: notice.appBundles }"
-        >
-          <template #cluster>
-            <router-link :to="notice.to">
-              {{ notice.clusterName }}
-            </router-link>
-          </template>
-        </RichTranslation>
+        <ul class="notices">
+          <li
+            v-for="notice in workspace.notices"
+            :key="notice.clusterId"
+            :data-testid="`fleet-dashboard-notice-${ notice.clusterId }`"
+          >
+            <RichTranslation
+              k="fleet.dashboard.notice.notReporting"
+              :args="{ count: notice.appBundles }"
+            >
+              <template #cluster>
+                <router-link :to="notice.to">
+                  {{ notice.clusterName }}
+                </router-link>
+              </template>
+              <template #since>
+                <LiveDate
+                  :value="notice.lastSeen"
+                  :add-suffix="true"
+                  :show-tooltip="true"
+                />
+              </template>
+            </RichTranslation>
+          </li>
+        </ul>
       </Banner>
 
       <template
@@ -322,6 +337,16 @@ const open = (count: FleetDashboardCount) => {
     flex-direction: column;
     gap: 16px;
     padding-left: 24px;
+  }
+
+  // One box for every cluster that stopped reporting, a line each
+  .notices {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
 
   .bucket {

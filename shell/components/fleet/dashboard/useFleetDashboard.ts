@@ -456,6 +456,7 @@ export function useFleetDashboard() {
         clusterName: c.nameDisplay,
         to:          c.detailLocation,
         appBundles:  waiting.filter((b) => b.notReadyClusterIds.includes(c.id)).length,
+        lastSeen:    c.status?.agent?.lastSeen || '',
       }))
       .filter((n) => n.appBundles > 0);
   }
@@ -664,8 +665,8 @@ export function useFleetDashboard() {
     layout.value = FLEET_DASHBOARD_LAYOUT.CARDS;
   }
 
-  function dismissNotice(clusterId: string) {
-    dismissedNotices.value = [...dismissedNotices.value, clusterId];
+  function dismissNotice(clusterIds: string[]) {
+    dismissedNotices.value = [...dismissedNotices.value, ...clusterIds];
   }
 
   /** The clusters list matches display names, so a count reads the ones it doesn't know before opening it */

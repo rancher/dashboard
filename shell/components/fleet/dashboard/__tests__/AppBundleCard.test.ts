@@ -117,6 +117,16 @@ describe('component: AppBundleCard', () => {
     expect(mountWith({ status: { resourceCounts: null } }).findComponent(AppBundleResourceBar).props('counts')).toStrictEqual({});
   });
 
+  it.each([
+    ['its state\'s colour', {}, 'warning'],
+    ['green when Active on clusters', { dashboardColor: 'success' }, 'success'],
+    ['no colour when Active on no clusters, as it has deployed nothing', {
+      dashboardColor: 'success', targetClusterIds: [], status: { desiredReadyClusters: 0 }
+    }, undefined],
+  ])('should give the bar %s, for when no resources are counted', (_, more, color) => {
+    expect(mountWith(more as Partial<FleetDashboardAppBundle>).findComponent(AppBundleResourceBar).props('color')).toBe(color);
+  });
+
   it('should offer its actions and its source', () => {
     const wrapper = mountWith();
 

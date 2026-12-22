@@ -285,12 +285,12 @@ describe('page: Continuous Delivery dashboard', () => {
       section.vm.$emit('filter', 'workspace:fleet-local state:Error');
       section.vm.$emit('open-count', to);
       section.vm.$emit('create');
-      section.vm.$emit('dismiss', 'fleet-local/c-1');
+      section.vm.$emit('dismiss', ['fleet-local/c-1', 'fleet-local/c-2']);
 
       expect(state.setQuery).toHaveBeenCalledWith('workspace:fleet-local state:Error');
       expect(state.openCount).toHaveBeenCalledWith('fleet-local', to);
       expect(state.createAppBundle).toHaveBeenCalledWith('fleet-local');
-      expect(state.dismissNotice).toHaveBeenCalledWith('fleet-local/c-1');
+      expect(state.dismissNotice).toHaveBeenCalledWith(['fleet-local/c-1', 'fleet-local/c-2']);
     });
   });
 
