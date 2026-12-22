@@ -63,7 +63,6 @@
     "axios-retry": "3.1.9",
     "babel-preset-vue": "2.0.2",
     "buffer": "5.7.1",
-    "chart.js": "4.5.1",
     "clipboard-polyfill": "4.0.1",
     "codemirror": "5.65.21",
     "codemirror-editor-vue3": "2.8.0",
