@@ -55,9 +55,9 @@ export function matches(pl) {
 }
 
 export function getVendor() {
-  const vendor = getSharedState('vendor', STANDARD_VENDOR);
+  const vendor = getSharedState('vendor', SETTING.PL_RANCHER_VALUE);
 
-  if ( vendor === SETTING.PL_RANCHER_VALUE ) {
+  if ( !vendor || vendor === SETTING.PL_RANCHER_VALUE ) {
     // If using the default 'rancher' vendor then return either Community or Prime based as appropriate
     return isRancherPrime() ? PRIME_VENDOR : STANDARD_VENDOR;
   }
