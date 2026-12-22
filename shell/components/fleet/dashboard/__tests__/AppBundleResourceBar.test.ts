@@ -53,6 +53,14 @@ describe('component: AppBundleResourceBar', () => {
     expect((wrapper.findComponent(ProgressBarMulti).props('values') as { key: string }[]).map((p) => p.key)).toStrictEqual(['modified', 'orphaned']);
   });
 
+  it('should draw one state as a solid bar of its colour, as ProgressBarMulti fades a bar that is all green', () => {
+    const wrapper = mountWith({ desiredReady: 3, ready: 3 });
+
+    expect(wrapper.findComponent(ProgressBarMulti).exists()).toBe(false);
+    expect(wrapper.find('.bar.solid').classes()).toContain('bg-success');
+    expect(wrapper.findAll('li')).toHaveLength(1);
+  });
+
   it.each([
     ['there are no counts', {}],
     ['every state is empty', { desiredReady: 3, ready: 0 }],
@@ -60,11 +68,11 @@ describe('component: AppBundleResourceBar', () => {
     const wrapper = mountWith(counts, 'error');
 
     expect(wrapper.find('[data-testid="fleet-dashboard-resource-bar-empty"]').exists()).toBe(true);
-    expect(wrapper.findComponent(ProgressBarMulti).props('values')).toStrictEqual([{ value: 1, bg: 'bg-error' }]);
+    expect(wrapper.find('.bar.solid').classes()).toContain('bg-error');
     expect(wrapper.find('li').exists()).toBe(false);
   });
 
   it('should show just the grey track with no resources and no colour', () => {
-    expect(mountWith({}).findComponent(ProgressBarMulti).props('values')).toStrictEqual([]);
+    expect(mountWith({}).find('.bar.solid').classes()).toContain('track');
   });
 });

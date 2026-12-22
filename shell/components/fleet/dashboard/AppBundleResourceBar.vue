@@ -30,22 +30,38 @@ const parts = computed(() => Object.entries(props.counts)
   })
   .sort((a, b) => FLEET_DASHBOARD_COLORS.indexOf(a.color) - FLEET_DASHBOARD_COLORS.indexOf(b.color) || a.label.localeCompare(b.label)));
 
-const solid = computed(() => (props.color ? [{ value: 1, bg: `bg-${ props.color }` }] : []));
+/** One colour, or none, is drawn as a plain bar: ProgressBarMulti fades a bar that is all green, and the design keeps it solid */
+const solid = computed(() => {
+  if (parts.value.length > 1) {
+    return null;
+  }
+
+  return parts.value[0]?.bg || (props.color ? `bg-${ props.color }` : 'track');
+});
 </script>
 
 <template>
   <div
-    v-if="parts.length"
     class="resource-bar"
-    data-testid="fleet-dashboard-resource-bar"
+    :data-testid="parts.length ? 'fleet-dashboard-resource-bar' : 'fleet-dashboard-resource-bar-empty'"
   >
+    <div
+      v-if="solid"
+      class="bar solid"
+      :class="solid"
+      aria-hidden="true"
+    />
     <ProgressBarMulti
+      v-else
       class="bar"
       :values="parts"
       color-key="bg"
       aria-hidden="true"
     />
-    <ul class="legend">
+    <ul
+      v-if="parts.length"
+      class="legend"
+    >
       <li
         v-for="(part, i) in parts"
         :key="part.key"
@@ -55,18 +71,6 @@ const solid = computed(() => (props.color ? [{ value: 1, bg: `bg-${ props.color 
         <span class="count">{{ part.value }}</span>
       </li>
     </ul>
-  </div>
-  <div
-    v-else
-    class="resource-bar"
-    data-testid="fleet-dashboard-resource-bar-empty"
-  >
-    <ProgressBarMulti
-      class="bar"
-      :values="solid"
-      color-key="bg"
-      aria-hidden="true"
-    />
   </div>
 </template>
 
@@ -79,6 +83,16 @@ const solid = computed(() => (props.color ? [{ value: 1, bg: `bg-${ props.color 
   // The bar spans the card rather than the list cell's 100px
   .bar {
     width: 100%;
+  }
+
+  // As ProgressBarMulti draws its bar
+  .solid {
+    height: 10px;
+    border-radius: 90px;
+
+    &.track {
+      background-color: var(--progress-bg);
+    }
   }
 
   .legend {
