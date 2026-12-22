@@ -198,12 +198,6 @@ function nameSession(keepTabs: boolean) {
             data-testid="api-ui-sessions-save-as"
             @click="nameSession(true)"
           >
-            <template #before>
-              <RcIcon
-                type="download"
-                size="inherit"
-              />
-            </template>
             {{ t('internalApiUi.sessions.saveAs', {}, true) }}…
           </RcDropdownItem>
           <RcDropdownSeparator />
