@@ -24,18 +24,10 @@ const resourceCounts = computed(() => props.appBundle.status?.resourceCounts || 
 
 const clusters = computed(() => props.appBundle.status?.desiredReadyClusters ?? props.appBundle.targetClusterIds.length);
 
-const summary = computed(() => {
-  const parts = [props.appBundle.stateDisplay];
-  const desired = resourceCounts.value.desiredReady || 0;
-
-  if (desired) {
-    parts.push(t('fleet.dashboard.card.resourcesReady', { ready: resourceCounts.value.ready || 0, total: desired }));
-  }
-
-  parts.push(clusters.value ? t('fleet.dashboard.card.clusters', { count: clusters.value }) : t('fleet.dashboard.card.noClusters'));
-
-  return parts.join(' · ');
-});
+const summary = computed(() => [
+  props.appBundle.stateDisplay,
+  clusters.value ? t('fleet.dashboard.card.clusters', { count: clusters.value }) : t('fleet.dashboard.card.noClusters'),
+].join(' · '));
 </script>
 
 <template>
