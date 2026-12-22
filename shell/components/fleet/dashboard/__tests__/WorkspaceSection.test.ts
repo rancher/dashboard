@@ -58,12 +58,13 @@ function workspace(more: Partial<FleetDashboardWorkspace> = {}): FleetDashboardW
     appBundles:     [web, api],
     needsAttention: true,
     badges:         [{
-      color: 'error', count: 1, query: 'workspace:fleet-default state:Error'
+      color: 'error', count: 1, query: 'workspace:fleet-default state:Error', pressed: false
     }, {
-      color: 'success', count: 1, query: 'workspace:fleet-default state:Active'
+      color: 'success', count: 1, query: 'workspace:fleet-default state:Active', pressed: false
     }],
     clusters:      count(1, 3, CLUSTERS_LIST),
     clusterGroups: count(1, 2, GROUPS_LIST),
+    onClusters:    null,
     buckets:       [{
       id: 'attention', label: 'Needs attention', appBundles: [web], openByDefault: true
     }, {
@@ -131,8 +132,34 @@ describe('component: WorkspaceSection', () => {
 
       expect(error.text()).toBe('1');
       expect(error.classes()).toContain('bg-error');
+      expect(error.classes()).not.toContain('pressed');
       expect(error.attributes('aria-label')).toContain('fleet.dashboard.badge.error');
+      expect(error.attributes('aria-pressed')).toBe('false');
       expect(wrapper.emitted('filter')).toStrictEqual([['workspace:fleet-default state:Error']]);
+    });
+
+    it('should mark the badge in use as pressed, and clear the filter when it is picked again', async() => {
+      const wrapper = mountWith({
+        workspace: workspace({
+          badges: [{
+            color: 'error', count: 1, query: 'workspace:fleet-default state:Error', pressed: true
+          }]
+        })
+      });
+      const error = byTestId(wrapper, 'fleet-dashboard-badge-fleet-default-error');
+
+      await error.trigger('click');
+
+      expect(error.classes()).toContain('pressed');
+      expect(error.attributes('aria-pressed')).toBe('true');
+      expect(wrapper.emitted('filter')).toStrictEqual([['']]);
+    });
+
+    it('should name the badge once, with no tooltip saying it again', () => {
+      const error = byTestId(mountWith(), 'fleet-dashboard-badge-fleet-default-error');
+
+      expect(error.attributes('aria-describedby')).toBeUndefined();
+      expect(error.attributes('aria-label')).toContain('fleet.dashboard.badge.error');
     });
 
     it('should show none when the workspace has no app bundles', () => {
@@ -152,8 +179,7 @@ describe('component: WorkspaceSection', () => {
     it.each([
       ['what needs attention affects, with groups', { needsAttention: true, clusterGroups: count(0, 2, null) }, 'fleet.dashboard.workspace.affecting'],
       ['what needs attention affects, without groups', { needsAttention: true, clusterGroups: count(0, 0, null) }, 'fleet.dashboard.workspace.affectingClusters'],
-      ['where it is deployed, with groups', { needsAttention: false, clusterGroups: count(1, 1, GROUPS_LIST) }, 'fleet.dashboard.workspace.deployedOn'],
-      ['where it is deployed, without groups', { needsAttention: false, clusterGroups: count(0, 1, null) }, 'fleet.dashboard.workspace.deployedOnClusters'],
+      ['where it is deployed', { needsAttention: false, clusterGroups: count(0, 1, null) }, 'fleet.dashboard.workspace.deployedOn'],
     ])('should say %s', (_, more, key) => {
       const sentenceOf = mountWith({ workspace: workspace(more) }).findComponent(RichTranslation);
 
@@ -161,6 +187,14 @@ describe('component: WorkspaceSection', () => {
       expect(sentenceOf.props('args')).toStrictEqual({
         clusters: 1, clustersTotal: 3, groups: more.clusterGroups.count, groupsTotal: more.clusterGroups.total
       });
+    });
+
+    it('should name the clusters a cluster filter matches instead', () => {
+      const wrapper = mountWith({ workspace: workspace({ onClusters: ['prod-1', 'prod-2'] }) });
+      const sentence = byTestId(wrapper, 'fleet-dashboard-counts-fleet-default');
+
+      expect(wrapper.findComponent(RichTranslation).exists()).toBe(false);
+      expect(sentence.text()).toContain('fleet.dashboard.workspace.onCluster');
     });
 
     it('should open the clusters and the groups it counts', async() => {

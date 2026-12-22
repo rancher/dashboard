@@ -35,8 +35,9 @@ function workspace(id: string, more: Partial<FleetDashboardWorkspace> = {}): Fle
     clusterGroups: {
       count: 0, total: 0, to: null
     },
-    buckets: [],
-    notices: [],
+    onClusters: null,
+    buckets:    [],
+    notices:    [],
     ...more,
   };
 }

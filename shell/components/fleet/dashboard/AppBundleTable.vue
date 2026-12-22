@@ -55,7 +55,6 @@ const resourceParts = (row: FleetDashboardAppBundle) => Object.entries(row.statu
         v-if="row.status?.desiredReadyClusters"
         type="button"
         class="cell-link"
-        :class="{ 'text-warning': (row.status.readyClusters || 0) < row.status.desiredReadyClusters }"
         :aria-label="t('fleet.dashboard.list.openClusters', { name: row.nameDisplay, ready: row.status.readyClusters || 0, total: row.status.desiredReadyClusters })"
         data-testid="fleet-dashboard-list-clusters"
         @click="emit('open', row, 'clusters')"

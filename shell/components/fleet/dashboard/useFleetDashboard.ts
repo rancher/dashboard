@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue';
 import { useStore } from 'vuex';
+import type { Store } from 'vuex';
 import { useRoute, useRouter } from 'vue-router';
 import type { RouteLocationRaw } from 'vue-router';
 import { COUNT, FLEET } from '@shell/config/types';
@@ -19,7 +20,7 @@ import { fleetWorkspaceOptions, showFleetWorkspace } from '@shell/utils/fleet-wo
 import { applyQueryExpression, fieldsFor, parseQueryExpression, quoteIfNeeded } from '@shell/utils/table-views';
 import { NO_GROUPING } from '@shell/utils/table-views/views';
 import { FilterArgs, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
-import type { TableViewColumn, TableViewField, TableViewState } from '@shell/types/table-views';
+import type { TableViewColumn, TableViewField, TableViewQuery, TableViewState } from '@shell/types/table-views';
 import { FLEET_DASHBOARD_COLORS, FLEET_DASHBOARD_GROUP, FLEET_DASHBOARD_LAYOUT } from '@shell/components/fleet/dashboard/types';
 import type {
   FleetDashboardAppBundle,
@@ -88,6 +89,35 @@ function splitClusterId(id: string): { namespace: string, name: string } {
   return at < 0 ? { namespace: '', name: id } : { namespace: id.substring(0, at), name: id.substring(at + 1) };
 }
 
+/** Fleet clusters by id, read without storing them, a workspace and a batch of names at a time */
+export async function readFleetClustersByName(store: Store<unknown>, ids: string[]): Promise<FleetDashboardCluster[]> {
+  const byNamespace: Record<string, string[]> = {};
+
+  ids.forEach((id) => {
+    const { namespace, name } = splitClusterId(id);
+
+    byNamespace[namespace] = byNamespace[namespace] || [];
+    byNamespace[namespace].push(name);
+  });
+
+  const requests: Promise<{ data?: FleetDashboardCluster[] }>[] = [];
+
+  Object.entries(byNamespace).forEach(([namespace, names]) => {
+    for (let i = 0; i < names.length; i += NAMES_PER_REQUEST) {
+      const pagination = new FilterArgs({
+        filters:              PaginationParamFilter.createMultipleFields(names.slice(i, i + NAMES_PER_REQUEST).map((value) => new PaginationFilterField({ field: 'metadata.name', value }))),
+        projectsOrNamespaces: [new PaginationParamProjectOrNamespace({ projectOrNamespace: [namespace] })],
+      });
+
+      requests.push(store.dispatch('management/findPage', { type: FLEET.CLUSTER, opt: { transient: true, pagination } }));
+    }
+  });
+
+  const results = await Promise.allSettled(requests);
+
+  return results.flatMap((r) => (r.status === 'fulfilled' ? r.value?.data || [] : []));
+}
+
 export function useFleetDashboard() {
   const store = useStore();
   const route = useRoute();
@@ -109,6 +139,7 @@ export function useFleetDashboard() {
   /** Display names of Fleet clusters, by id, as far as they have been read */
   const clusterNames = ref<Record<string, string>>({});
   const askedForNames = new Set<string>();
+  const unhealthyRead = ref(false);
   const dismissedNotices = ref<string[]>([]);
 
   const saved: SavedView = store.getters['prefs/get'](FLEET_DASHBOARD_VIEW) || {};
@@ -201,6 +232,19 @@ export function useFleetDashboard() {
 
   const filteredAppBundles = computed(() => applyQueryExpression(appBundles.value, parsedQuery.value, fields.value));
 
+  /** The query without its states: a workspace's badges and counts go by it, so picking a badge keeps the others */
+  const facetQuery = computed<TableViewQuery>(() => ({ clauses: parsedQuery.value.clauses.map((clause) => ({ groups: clause.groups.map((group) => group.filter((term) => term.field !== 'state')) })) }));
+
+  const clusterTerms = computed(() => parsedQuery.value.clauses
+    .flatMap((clause) => clause.groups.flat())
+    .filter((term) => term.field === 'cluster' && !term.negated && term.value)
+    .map((term) => term.value.toLowerCase()));
+
+  const matchesClusterTerms = (id: string) => clusterTerms.value.some((value) => clusterName(id).toLowerCase().includes(value) || splitClusterId(id).name.toLowerCase().includes(value));
+
+  /** The clusters the app bundles that need attention are not ready on */
+  const affectedClusterIds = computed(() => Array.from(new Set(appBundles.value.filter((b) => b.needsAttention).flatMap((b) => b.notReadyClusterIds))));
+
   const listHeaders = computed(() => {
     const ids = view.value.columns || DEFAULT_COLUMNS;
     const order = view.value.columnOrder || LIST_HEADERS.map((h) => (h.name || '').toLowerCase());
@@ -209,8 +253,8 @@ export function useFleetDashboard() {
     return shown.sort((a, b) => order.indexOf((a.name || '').toLowerCase()) - order.indexOf((b.name || '').toLowerCase()));
   });
 
-  /** The list of what a number counts. The whole workspace needs no filter */
-  function countLink(resource: string, names: string[], count: number, total: number): FleetDashboardCount {
+  /** The list of what a number counts; without names, or when they are all of them, the workspace's whole list */
+  function countLink(resource: string, names: string[] | null, count: number, total: number): FleetDashboardCount {
     if (!count) {
       return {
         count, total, to: null
@@ -224,7 +268,7 @@ export function useFleetDashboard() {
       },
     };
 
-    if (count < total) {
+    if (names && count < total) {
       to.query = { [NAME_FILTER_QUERY]: names };
     }
 
@@ -311,6 +355,7 @@ export function useFleetDashboard() {
 
     return unhealthyClusters.value
       .filter((c) => c.metadata.namespace === workspace && c.isNotReporting && !dismissedNotices.value.includes(c.id))
+      .filter((c) => !clusterTerms.value.length || matchesClusterTerms(c.id))
       .map((c) => ({
         clusterId:   c.id,
         clusterName: c.nameDisplay,
@@ -327,33 +372,52 @@ export function useFleetDashboard() {
       .map(({ label, value: id }) => {
         const own = appBundles.value.filter((b) => b.metadata.namespace === id);
         const shown = filtering ? filteredAppBundles.value.filter((b) => b.metadata.namespace === id) : own;
-        const attention = shown.filter((b) => b.needsAttention);
+        const facet = filtering ? applyQueryExpression(own, facetQuery.value, fields.value) : own;
+        const attention = facet.filter((b) => b.needsAttention);
         const inWorkspace = (clusterId: string) => clusterId.startsWith(`${ id }/`);
+        const query = view.value.query.trim();
 
         const badges = FLEET_DASHBOARD_COLORS
           .map((color) => {
-            const states = Array.from(new Set(shown.filter((b) => b.dashboardColor === color).map((b) => b.stateDisplay)));
+            const states = Array.from(new Set(facet.filter((b) => b.dashboardColor === color).map((b) => b.stateDisplay)));
+            const badgeQuery = [`workspace:${ quoteIfNeeded(id) }`, ...states.map((s) => `state:${ quoteIfNeeded(s) }`)].join(' ');
 
             return {
               color,
-              count: shown.filter((b) => b.dashboardColor === color).length,
-              query: [`workspace:${ quoteIfNeeded(id) }`, ...states.map((s) => `state:${ quoteIfNeeded(s) }`)].join(' '),
+              count:   facet.filter((b) => b.dashboardColor === color).length,
+              query:   badgeQuery,
+              pressed: query === badgeQuery,
             };
           })
           .filter((b) => b.count);
 
-        // Needing attention, a workspace counts what is affected; all ready, what its app bundles are on
-        const clusterIds = Array.from(new Set((attention.length ? attention.flatMap((b) => b.notReadyClusterIds) : shown.flatMap((b) => b.targetClusterIds)).filter(inWorkspace)));
-        const clusterTotal = Math.max(countIn(FLEET.CLUSTER, id), clusterIds.length);
+        const clusterTotal = countIn(FLEET.CLUSTER, id);
         const groups = clusterGroups.value.filter((g) => g.metadata.namespace === id);
-        const affectedNames = clusterIds.map((c) => splitClusterId(c).name);
-        // A group lists ten of the clusters it isn't ready on: past that, any of them counts
-        const affectedGroups = attention.length ? groups.filter((g) => {
-          const nonReady = g.status?.nonReadyClusters || [];
-          const count = g.status?.nonReadyClusterCount || 0;
+        const groupTotal = Math.max(countIn(FLEET.CLUSTER_GROUP, id), groups.length);
+        let clusters: FleetDashboardCount;
+        let groupCount: FleetDashboardCount;
 
-          return nonReady.some((name) => affectedNames.includes(name)) || (count > nonReady.length && clusterIds.length > 0);
-        }) : groups.filter((g) => (g.status?.clusterCount || 0) > 0);
+        if (attention.length) {
+          const affected = Array.from(new Set(attention.flatMap((b) => b.notReadyClusterIds).filter(inWorkspace)));
+          const affectedNames = affected.map((c) => splitClusterId(c).name);
+          // A group lists ten of the clusters it isn't ready on: past that, any of them counts
+          const affectedGroups = groups.filter((g) => {
+            const nonReady = g.status?.nonReadyClusters || [];
+
+            return nonReady.some((name) => affectedNames.includes(name)) || ((g.status?.nonReadyClusterCount || 0) > nonReady.length && affected.length > 0);
+          });
+
+          clusters = countLink(FLEET.CLUSTER, affected.map(clusterName), affected.length, Math.max(clusterTotal, affected.length));
+          groupCount = countLink(FLEET.CLUSTER_GROUP, affectedGroups.map((g) => g.metadata.name), affectedGroups.length, groupTotal);
+        } else {
+          // Fleet names only the clusters a group isn't ready on, so with all ready the groups can't be counted
+          const on = new Set(facet.flatMap((b) => b.targetClusterIds).filter(inWorkspace));
+
+          clusters = countLink(FLEET.CLUSTER, null, on.size, Math.max(clusterTotal, on.size));
+          groupCount = countLink(FLEET.CLUSTER_GROUP, null, 0, groupTotal);
+        }
+
+        const onClusters = clusterTerms.value.length ? Array.from(new Set(facet.flatMap((b) => b.targetClusterIds).filter(matchesClusterTerms).map(clusterName))).sort() : null;
 
         return {
           id,
@@ -362,10 +426,11 @@ export function useFleetDashboard() {
           appBundles:     shown,
           needsAttention: attention.length > 0,
           badges,
-          clusters:       countLink(FLEET.CLUSTER, clusterIds.map(clusterName), clusterIds.length, clusterTotal),
-          clusterGroups:  countLink(FLEET.CLUSTER_GROUP, affectedGroups.map((g) => g.metadata.name), affectedGroups.length, Math.max(countIn(FLEET.CLUSTER_GROUP, id), groups.length)),
+          clusters,
+          clusterGroups:  groupCount,
+          onClusters,
           buckets:        buckets(id, shown),
-          notices:        notices(id, shown),
+          notices:        notices(id, facet),
         };
       })
       .filter((ws) => !filtering || ws.appBundles.length);
@@ -377,19 +442,10 @@ export function useFleetDashboard() {
 
   const canCreate = computed(() => permissions.value.gitRepos || permissions.value.helmOps);
 
-  async function readClusters(filters: PaginationParamFilter | PaginationParamFilter[], namespace?: string): Promise<FleetDashboardCluster[]> {
-    const pagination = new FilterArgs({
-      filters,
-      projectsOrNamespaces: namespace ? [new PaginationParamProjectOrNamespace({ projectOrNamespace: [namespace] })] : [],
-    });
-    const res = await store.dispatch('management/findPage', { type: FLEET.CLUSTER, opt: { transient: true, pagination } });
-    const clusters: FleetDashboardCluster[] = res?.data || [];
-
+  function rememberNames(clusters: FleetDashboardCluster[]) {
     clusters.forEach((c) => {
       clusterNames.value[c.id] = c.nameDisplay;
     });
-
-    return clusters;
   }
 
   async function loadUnhealthyClusters() {
@@ -398,51 +454,50 @@ export function useFleetDashboard() {
     }
 
     try {
-      unhealthyClusters.value = await readClusters(PaginationParamFilter.createSingleField({
-        field: 'metadata.state.name', value: 'active', equals: false
-      }));
+      const pagination = new FilterArgs({
+        filters: PaginationParamFilter.createSingleField({
+          field: 'metadata.state.name', value: 'active', equals: false
+        })
+      });
+      const res = await store.dispatch('management/findPage', { type: FLEET.CLUSTER, opt: { transient: true, pagination } });
+
+      unhealthyClusters.value = res?.data || [];
+      rememberNames(unhealthyClusters.value);
     } catch (e) {
       // The notice and the names are extras: the page works without them
       console.warn('Fleet dashboard: could not read the clusters that are not active', e); // eslint-disable-line no-console
     }
+
+    unhealthyRead.value = true;
+    await loadClusterNames(affectedClusterIds.value);
   }
 
-  /** Grouping or filtering by cluster shows names, so read the ones not known yet */
-  async function loadClusterNames() {
+  /** Display names for these clusters, read once each */
+  async function loadClusterNames(ids: string[]) {
     if (!store.getters['management/schemaFor'](FLEET.CLUSTER)) {
       return;
     }
 
-    const byNamespace: Record<string, string[]> = {};
+    const missing = Array.from(new Set(ids)).filter((id) => !clusterNames.value[id] && !askedForNames.has(id));
 
-    appBundles.value.flatMap((b) => b.targetClusterIds).forEach((id) => {
-      if (clusterNames.value[id] || askedForNames.has(id)) {
-        return;
-      }
-      askedForNames.add(id);
+    missing.forEach((id) => askedForNames.add(id));
 
-      const { namespace, name } = splitClusterId(id);
-
-      byNamespace[namespace] = byNamespace[namespace] || [];
-      byNamespace[namespace].push(name);
-    });
-
-    const requests: Promise<FleetDashboardCluster[]>[] = [];
-
-    Object.entries(byNamespace).forEach(([namespace, names]) => {
-      for (let i = 0; i < names.length; i += NAMES_PER_REQUEST) {
-        const fieldsForNames = names.slice(i, i + NAMES_PER_REQUEST).map((value) => new PaginationFilterField({ field: 'metadata.name', value }));
-
-        requests.push(readClusters(PaginationParamFilter.createMultipleFields(fieldsForNames), namespace));
-      }
-    });
-
-    await Promise.allSettled(requests);
+    if (missing.length) {
+      rememberNames(await readFleetClustersByName(store, missing));
+    }
   }
 
+  // Grouping or filtering by cluster shows the names of all the clusters
   watch(() => [groupBy.value === FLEET_DASHBOARD_GROUP.CLUSTER || queriesClusters.value, appBundles.value.length], ([wanted]) => {
     if (wanted && !loading.value) {
-      loadClusterNames();
+      loadClusterNames(appBundles.value.flatMap((b) => b.targetClusterIds));
+    }
+  });
+
+  // The clusters a count links to are named by display name: an affected one the not-active read missed is read here
+  watch(() => affectedClusterIds.value.join(','), () => {
+    if (!loading.value && unhealthyRead.value) {
+      loadClusterNames(affectedClusterIds.value);
     }
   });
 
@@ -489,8 +544,8 @@ export function useFleetDashboard() {
     if (!fetchError.value) {
       loadUnhealthyClusters();
 
-      if (groupBy.value === FLEET_DASHBOARD_GROUP.CLUSTER) {
-        loadClusterNames();
+      if (groupBy.value === FLEET_DASHBOARD_GROUP.CLUSTER || queriesClusters.value) {
+        loadClusterNames(appBundles.value.flatMap((b) => b.targetClusterIds));
       }
     }
   }

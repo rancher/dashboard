@@ -317,13 +317,13 @@ describe('composable: useFleetDashboard', () => {
 
       expect(workspaceOf(dashboard).badges).toStrictEqual([
         {
-          color: 'error', count: 1, query: 'workspace:fleet-default state:"Err Applied"'
+          color: 'error', count: 1, query: 'workspace:fleet-default state:"Err Applied"', pressed: false
         },
         {
-          color: 'warning', count: 2, query: 'workspace:fleet-default state:Modified state:"Not Ready"'
+          color: 'warning', count: 2, query: 'workspace:fleet-default state:Modified state:"Not Ready"', pressed: false
         },
         {
-          color: 'success', count: 1, query: 'workspace:fleet-default state:Active'
+          color: 'success', count: 1, query: 'workspace:fleet-default state:Active', pressed: false
         },
       ]);
     });
@@ -334,8 +334,43 @@ describe('composable: useFleetDashboard', () => {
       await query(dashboard, 'name:ok');
 
       expect(workspaceOf(dashboard).badges).toStrictEqual([{
-        color: 'success', count: 1, query: 'workspace:fleet-default state:Active'
+        color: 'success', count: 1, query: 'workspace:fleet-default state:Active', pressed: false
       }]);
+    });
+
+    it('should keep every badge and its counts when one is picked, marking that one pressed', async() => {
+      const { dashboard } = await run({
+        counts:     { [FLEET.CLUSTER]: { namespaces: { 'fleet-default': { count: 3 } } } },
+        appBundles: [
+          appBundle('ok', { clusters: ['fleet-default/c-3'] }),
+          appBundle('failed', {
+            color: 'error', clusters: ['fleet-default/c-1'], notReady: ['fleet-default/c-1']
+          }),
+          appBundle('waiting', {
+            color: 'info', clusters: ['fleet-default/c-2'], notReady: ['fleet-default/c-2']
+          }),
+        ]
+      });
+
+      await query(dashboard, 'workspace:fleet-default state:"Err Applied"');
+
+      const ws = workspaceOf(dashboard);
+
+      expect(ws.badges.map((b) => ({
+        color: b.color, count: b.count, pressed: b.pressed
+      }))).toStrictEqual([
+        {
+          color: 'error', count: 1, pressed: true
+        },
+        {
+          color: 'info', count: 1, pressed: false
+        },
+        {
+          color: 'success', count: 1, pressed: false
+        },
+      ]);
+      expect(ws.clusters.count).toBe(2);
+      expect(ws.appBundles.map((b) => b.nameDisplay)).toStrictEqual(['failed']);
     });
   });
 
@@ -366,7 +401,20 @@ describe('composable: useFleetDashboard', () => {
       });
     });
 
-    it('should name a cluster by its Fleet name until its display name is known', async() => {
+    it('should read the display name of an affected cluster the not-active read missed, and link to it by that', async() => {
+      const { dashboard, dispatch } = await run({
+        counts,
+        clusters:   [cluster('c-1', { display: 'edge-1' })],
+        appBundles: [appBundle('failed', {
+          color: 'error', clusters: ['fleet-default/c-1'], notReady: ['fleet-default/c-1']
+        })],
+      });
+
+      expect(nameReads(dispatch)).toStrictEqual(['fleet-default: c-1']);
+      expect(workspaceOf(dashboard).clusters.to).toStrictEqual(list({ nameFilter: ['edge-1'] }));
+    });
+
+    it('should name a cluster by its Fleet name when its display name can\'t be read', async() => {
       const { dashboard } = await run({
         counts,
         appBundles: [appBundle('failed', {
@@ -375,6 +423,15 @@ describe('composable: useFleetDashboard', () => {
       });
 
       expect(workspaceOf(dashboard).clusters.to).toStrictEqual(list({ nameFilter: ['c-1'] }));
+    });
+
+    it('should link to the workspace\'s whole list when all is ready, as the design asks', async() => {
+      const { dashboard, dispatch } = await run({ counts, appBundles: [appBundle('ok', { clusters: ['fleet-default/c-1', 'fleet-default/c-2'] })] });
+
+      expect(nameReads(dispatch)).toStrictEqual([]);
+      expect(workspaceOf(dashboard).clusters).toStrictEqual({
+        count: 2, total: 3, to: list()
+      });
     });
 
     it('should link to the whole list when every cluster counts', async() => {
@@ -458,7 +515,7 @@ describe('composable: useFleetDashboard', () => {
       });
     });
 
-    it('should count the groups with clusters when nothing needs attention', async() => {
+    it('should count no groups when nothing needs attention, as Fleet names only the clusters a group isn\'t ready on', async() => {
       const { dashboard } = await run({
         counts:        { [FLEET.CLUSTER_GROUP]: { namespaces: { 'fleet-default': { count: 3 } } } },
         appBundles:    [appBundle('ok', { clusters: ['fleet-default/c-1'] })],
@@ -466,7 +523,7 @@ describe('composable: useFleetDashboard', () => {
       });
 
       expect(workspaceOf(dashboard).clusterGroups).toStrictEqual({
-        count: 1, total: 3, to: groupsList(['used'])
+        count: 0, total: 3, to: null
       });
     });
   });
@@ -518,6 +575,19 @@ describe('composable: useFleetDashboard', () => {
 
       expect(nameReads(dispatch)).toStrictEqual(['fleet-default: c-1,c-2']);
       expect(workspaceOf(dashboard).appBundles.map((b) => b.nameDisplay)).toStrictEqual(expected);
+    });
+
+    it('should name the clusters a cluster filter matches, and nothing without one', async() => {
+      const { dashboard } = await run({
+        clusters:   [cluster('c-1', { display: 'prod-1' }), cluster('c-2', { display: 'prod-2' }), cluster('c-3', { display: 'staging' })],
+        appBundles: [appBundle('wide', { clusters: ['fleet-default/c-1', 'fleet-default/c-2', 'fleet-default/c-3'] })],
+      });
+
+      expect(workspaceOf(dashboard).onClusters).toBeNull();
+
+      await query(dashboard, 'cluster:prod');
+
+      expect(workspaceOf(dashboard).onClusters).toStrictEqual(['prod-1', 'prod-2']);
     });
 
     it('should not ask for the cluster names again', async() => {
@@ -577,7 +647,8 @@ describe('composable: useFleetDashboard', () => {
 
       await groupBy(dashboard, 'cluster');
 
-      expect(nameReads(dispatch)).toStrictEqual(['fleet-default: c-1,c-2', 'other: c-9']);
+      // The affected cluster is read on loading, the others once grouped
+      expect(nameReads(dispatch)).toStrictEqual(['fleet-default: c-2', 'fleet-default: c-1', 'other: c-9']);
       expect(dispatch).toHaveBeenCalledWith('management/findPage', {
         type: FLEET.CLUSTER,
         opt:  {
@@ -687,6 +758,22 @@ describe('composable: useFleetDashboard', () => {
       await query(dashboard, 'name:web');
 
       expect(workspaceOf(dashboard).notices).toStrictEqual([]);
+    });
+
+    it('should tell only of the clusters a cluster filter matches', async() => {
+      const other = cluster('c-2', { display: 'edge-2', notReporting: true });
+      const { dashboard } = await run({
+        unhealthy:  [silent, other],
+        appBundles: [appBundle('both', {
+          color: 'info', clusters: ['fleet-default/c-1', 'fleet-default/c-2'], notReady: ['fleet-default/c-1', 'fleet-default/c-2']
+        })],
+      });
+
+      expect(workspaceOf(dashboard).notices.map((n) => n.clusterName)).toStrictEqual(['prod-1', 'edge-2']);
+
+      await query(dashboard, 'cluster:edge');
+
+      expect(workspaceOf(dashboard).notices.map((n) => n.clusterName)).toStrictEqual(['edge-2']);
     });
 
     it('should leave the notices out, and the page working, when the clusters cannot be read', async() => {

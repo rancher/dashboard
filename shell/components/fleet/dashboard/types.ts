@@ -20,7 +20,6 @@ export const FLEET_DASHBOARD_GROUP = {
   CLUSTER:   'cluster',
 } as const;
 
-/** What the page reads of a GitRepo or HelmOp model */
 export interface FleetDashboardAppBundle {
   id: string;
   type: string;
@@ -50,7 +49,6 @@ export interface FleetDashboardAppBundle {
   goToEdit: () => void;
 }
 
-/** What the page reads of a Fleet cluster model */
 export interface FleetDashboardCluster {
   id: string;
   nameDisplay: string;
@@ -59,7 +57,6 @@ export interface FleetDashboardCluster {
   detailLocation: RouteLocationRaw;
 }
 
-/** What the page reads of a Fleet cluster group model */
 export interface FleetDashboardClusterGroup {
   id: string;
   metadata: { name: string, namespace: string };
@@ -80,6 +77,8 @@ export interface FleetDashboardBadge {
   count: number;
   /** The page's query that shows them: this workspace and their states */
   query: string;
+  /** That query is the page's */
+  pressed: boolean;
 }
 
 export interface FleetDashboardCount {
@@ -99,15 +98,16 @@ export interface FleetDashboardNotice {
 export interface FleetDashboardWorkspace {
   id: string;
   label: string;
-  /** Its app bundles, before the query */
   total: number;
-  /** Its app bundles the query lets through */
+  /** The ones the query lets through */
   appBundles: FleetDashboardAppBundle[];
   needsAttention: boolean;
   badges: FleetDashboardBadge[];
   /** The clusters the app bundles that need attention are not ready on; when none do, the clusters they are on */
   clusters: FleetDashboardCount;
   clusterGroups: FleetDashboardCount;
+  /** The names of the clusters a cluster filter matches, or null without one */
+  onClusters: string[] | null;
   buckets: FleetDashboardBucket[];
   notices: FleetDashboardNotice[];
 }

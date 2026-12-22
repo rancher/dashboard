@@ -50,7 +50,7 @@ const countsKey = computed(() => {
     return props.workspace.clusterGroups.total ? 'fleet.dashboard.workspace.affecting' : 'fleet.dashboard.workspace.affectingClusters';
   }
 
-  return props.workspace.clusterGroups.count ? 'fleet.dashboard.workspace.deployedOn' : 'fleet.dashboard.workspace.deployedOnClusters';
+  return 'fleet.dashboard.workspace.deployedOn';
 });
 
 const countArgs = computed(() => ({
@@ -59,6 +59,9 @@ const countArgs = computed(() => ({
   groups:        props.workspace.clusterGroups.count,
   groupsTotal:   props.workspace.clusterGroups.total,
 }));
+
+/** Picking the badge in use again clears the filter */
+const pick = (badge: FleetDashboardBadge) => emit('filter', badge.pressed ? '' : badge.query);
 
 const hrefOf = (count: FleetDashboardCount) => (count.to ? router.resolve(count.to).href : undefined);
 
@@ -105,19 +108,24 @@ const open = (count: FleetDashboardCount) => {
           <button
             v-for="badge in workspace.badges"
             :key="badge.color"
-            v-clean-tooltip="colorLabel(badge)"
             type="button"
             class="state-badge"
-            :class="`bg-${ badge.color }`"
+            :class="[`bg-${ badge.color }`, { pressed: badge.pressed }]"
             :aria-label="colorLabel(badge)"
+            :aria-pressed="badge.pressed"
             :data-testid="`fleet-dashboard-badge-${ workspace.id }-${ badge.color }`"
-            @click="emit('filter', badge.query)"
+            @click="pick(badge)"
           >
             {{ badge.count }}
           </button>
         </span>
+        <span
+          v-if="workspace.onClusters"
+          class="sentence"
+          :data-testid="`fleet-dashboard-counts-${ workspace.id }`"
+        >{{ t('fleet.dashboard.workspace.onCluster', { count: workspace.onClusters.length, names: workspace.onClusters.join(', ') }) }}</span>
         <RichTranslation
-          v-if="workspace.appBundles.length"
+          v-else-if="workspace.appBundles.length"
           :k="countsKey"
           :args="countArgs"
           class="sentence"
@@ -307,6 +315,11 @@ const open = (count: FleetDashboardCount) => {
 
       &:focus-visible {
         @include focus-outline;
+      }
+
+      // The ring in the page's text colour, around a gap, reads on every badge colour in both themes
+      &.pressed {
+        box-shadow: 0 0 0 2px var(--body-bg), 0 0 0 4px var(--body-text);
       }
     }
   }
