@@ -487,6 +487,23 @@ describe('class Node', () => {
       expect(nodeWith(labels)[getter]).toStrictEqual(true);
     });
 
+    describe('hasARole', () => {
+      it.each([
+        ['kubeadm\'s empty control-plane label', true, { [CONTROL_PLANE]: '' }],
+        ['a role label set to false', true, { [WORKER]: 'false' }],
+        ['RKE1\'s controlplane label', true, { [CONTROL_PLANE_OLD]: 'true' }],
+        ['no role labels', false, { 'kubernetes.io/hostname': 'node-1' }],
+      ])('given %s should be %p', (_, expected, labels) => {
+        expect(nodeWith(labels).hasARole).toStrictEqual(expected);
+      });
+
+      it('should be set for every node that isn\'t a worker, so the cluster\'s node metrics leave it out', () => {
+        const node = nodeWith({ [CONTROL_PLANE]: '' });
+
+        expect([node.hasARole, node.isWorker]).toStrictEqual([true, false]);
+      });
+    });
+
     it('should not look up the management node, so the roles shown match the server side sort', () => {
       const managementAll = jest.fn(() => []);
       const node = new Node({ metadata: { labels: { [CONTROL_PLANE]: 'true' } } }, { rootGetters: { 'management/all': managementAll } });

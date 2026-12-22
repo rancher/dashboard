@@ -164,16 +164,11 @@ export default class ClusterNode extends SteveModel {
     return NODE_ROLES.WORKER in this.labels || (!this.isControlPlane && !this.isEtcd);
   }
 
+  /**
+   * Whether the node has any role label, whatever its value, like `isControlPlane`, `isEtcd` and `isWorker`
+   */
   get hasARole() {
-    const roleLabelKeys = Object.values(NODE_ROLES);
-
-    return Object.keys(this.labels)
-      .some((labelKey) => {
-        const hasRoleLabel = roleLabelKeys.includes(labelKey);
-        const isExpectedValue = `${ this.labels[labelKey] }` === 'true';
-
-        return hasRoleLabel && isExpectedValue;
-      });
+    return Object.values(NODE_ROLES).some((role) => role in this.labels);
   }
 
   get roles() {
