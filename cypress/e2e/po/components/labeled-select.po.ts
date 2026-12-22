@@ -169,6 +169,13 @@ export default class LabeledSelectPo extends ComponentPo {
   }
 
   /**
+   * The search input element inside the select
+   */
+  searchInput(): Cypress.Chainable {
+    return this.self().find('input.vs__search');
+  }
+
+  /**
    * Press a key in the select's search input, e.g. `{downArrow}`
    */
   pressKey(key: string): Cypress.Chainable {

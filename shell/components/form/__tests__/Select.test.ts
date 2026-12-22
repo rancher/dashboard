@@ -282,4 +282,32 @@ describe('select.vue', () => {
       expect(wrapper.vm.isOpen).toBe(false);
     });
   });
+
+  it('should return focus to the wrapper on Escape without leaking skipFocusWrapperOnClose', async() => {
+    const wrapper = mount(Select, {
+      props: {
+        value:      'foo',
+        options:    [{ label: 'Foo', value: 'foo' }],
+        searchable: true,
+        mode:       _EDIT,
+      },
+      attachTo: document.body,
+    });
+
+    const input = wrapper.find('input.vs__search');
+
+    await wrapper.trigger('click');
+    await wrapper.vm.$nextTick();
+    (input.element as HTMLInputElement).focus();
+    await wrapper.vm.$nextTick();
+
+    await input.trigger('keydown', { keyCode: 27 });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.isOpen).toBe(false);
+    expect('skipFocusWrapperOnClose' in wrapper.vm).toBe(false);
+    expect(document.activeElement).toBe(wrapper.find('.unlabeled-select').element);
+
+    wrapper.unmount();
+  });
 });

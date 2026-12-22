@@ -1,6 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import { _VIEW, _EDIT, _CREATE } from '@shell/config/query-params';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
+import VueSelectOverrides from '@shell/mixins/vue-select-overrides';
 import { defineComponent } from 'vue';
 import { announce } from '@shell/utils/aria-announce';
 
@@ -1087,6 +1088,276 @@ describe('component: LabeledSelect', () => {
         label: 'My Secret',
         value: 'my-secret'
       });
+    });
+
+    it('should reopen a closed dropdown on Enter, Up, and Down without submitting a form', () => {
+      const wrapper = mount(LabeledSelect, {
+        props: {
+          value:      'foo',
+          options:    [{ label: 'Foo', value: 'foo' }],
+          searchable: true,
+        }
+      });
+
+      const makeVm = () => ({
+        open:          false,
+        typeAheadUp:   jest.fn(),
+        typeAheadDown: jest.fn(),
+      });
+
+      const enterEvent = { preventDefault: jest.fn() };
+      const enterVm = makeVm();
+
+      wrapper.vm.mappedKeys({}, enterVm)[13](enterEvent);
+      expect(enterEvent.preventDefault).toHaveBeenCalledWith();
+      expect(wrapper.vm.isOpen).toBe(true);
+      expect(enterVm.open).toBe(true);
+
+      wrapper.vm.isOpen = false;
+      const upEvent = { preventDefault: jest.fn() };
+      const upVm = makeVm();
+
+      wrapper.vm.mappedKeys({}, upVm)[38](upEvent);
+      expect(upEvent.preventDefault).toHaveBeenCalledWith();
+      expect(wrapper.vm.isOpen).toBe(true);
+      expect(upVm.open).toBe(true);
+      expect(upVm.typeAheadUp).toHaveBeenCalledWith();
+
+      wrapper.vm.isOpen = false;
+      const downEvent = { preventDefault: jest.fn() };
+      const downVm = makeVm();
+
+      wrapper.vm.mappedKeys({}, downVm)[40](downEvent);
+      expect(downEvent.preventDefault).toHaveBeenCalledWith();
+      expect(wrapper.vm.isOpen).toBe(true);
+      expect(downVm.open).toBe(true);
+      expect(downVm.typeAheadDown).toHaveBeenCalledWith();
+    });
+
+    it('should not create isOpen on VueSelectOverrides consumers without isOpen', () => {
+      const ctx: Record<string, any> = { $refs: { select: { focus: jest.fn() } } };
+      const vm = {
+        open:          false,
+        searchable:    false,
+        search:        '',
+        typeAheadUp:   jest.fn(),
+        typeAheadDown: jest.fn(),
+      };
+      const keys = VueSelectOverrides.methods.mappedKeys.call(ctx, {}, vm);
+
+      keys[13]({ preventDefault: jest.fn() });
+      expect('isOpen' in ctx).toBe(false);
+      expect(vm.open).toBe(true);
+
+      vm.open = false;
+      keys[38]({ preventDefault: jest.fn() });
+      expect('isOpen' in ctx).toBe(false);
+      expect(vm.open).toBe(true);
+
+      vm.open = false;
+      keys[40]({ preventDefault: jest.fn() });
+      expect('isOpen' in ctx).toBe(false);
+      expect(vm.open).toBe(true);
+
+      keys[27]({ preventDefault: jest.fn(), stopPropagation: jest.fn() });
+      expect('isOpen' in ctx).toBe(false);
+      expect(vm.open).toBe(false);
+      expect(ctx.$refs.select.focus).toHaveBeenCalledWith();
+    });
+  });
+
+  describe('Escape key focus and reopen behavior', () => {
+    const mountAttached = (props: Record<string, any> = {}) => mount(LabeledSelect, {
+      props: {
+        options:    ['kube-system', 'kube-public', 'default'],
+        searchable: true,
+        ...props,
+      },
+      attachTo: document.body,
+      global:   { mocks: { $store: { getters: { 'i18n/t': (key: string, args?: Record<string, string>) => (args?.search ? `${ key }:${ args.search }` : key) } } } },
+    });
+
+    it('should keep focus in input.vs__search on Escape for searchable selects and reopen on typing', async() => {
+      const wrapper = mountAttached();
+      const input = wrapper.find('input.vs__search');
+
+      await wrapper.trigger('click');
+      await wrapper.vm.$nextTick();
+      (input.element as HTMLInputElement).focus();
+      await input.setValue('kube');
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(true);
+      expect(document.activeElement).toBe(input.element);
+      expect(wrapper.find('.labeled-select').attributes('tabindex')).toStrictEqual('-1');
+
+      await input.trigger('keydown', { keyCode: 27 });
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(false);
+      expect((wrapper.vm.$refs['select-input'] as any).open).toBe(false);
+      expect(document.activeElement).toBe(input.element);
+      expect((input.element as HTMLInputElement).value).toStrictEqual('');
+
+      await input.setValue('sys');
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(true);
+      expect((wrapper.vm.$refs['select-input'] as any).open).toBe(true);
+      expect((input.element as HTMLInputElement).value).toStrictEqual('sys');
+
+      wrapper.unmount();
+    });
+
+    it('should return focus to the wrapper on Escape for non-searchable selects', async() => {
+      const wrapper = mountAttached({ searchable: false });
+      const input = wrapper.find('input.vs__search');
+
+      await wrapper.trigger('click');
+      await wrapper.vm.$nextTick();
+      (input.element as HTMLInputElement).focus();
+      await wrapper.vm.$nextTick();
+
+      await input.trigger('keydown', { keyCode: 27 });
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(false);
+      expect(document.activeElement).toBe(wrapper.find('.labeled-select').element);
+
+      wrapper.unmount();
+    });
+
+    it('should let Escape bubble when dropdown is closed and search is empty', async() => {
+      const wrapper = mountAttached();
+      const input = wrapper.find('input.vs__search');
+      const listener = jest.fn();
+
+      (input.element as HTMLInputElement).focus();
+      wrapper.vm.isOpen = false;
+      (wrapper.vm.$refs['select-input'] as any).open = false;
+      await wrapper.vm.$nextTick();
+
+      document.addEventListener('keydown', listener);
+      await input.trigger('keydown', { keyCode: 27 });
+      document.removeEventListener('keydown', listener);
+
+      expect(listener).toHaveBeenCalledWith(expect.any(KeyboardEvent));
+      wrapper.unmount();
+    });
+
+    it('should clear retained search on second Escape and bubble on third when keepSearchOnBlur is true', async() => {
+      const wrapper = mountAttached({ keepSearchOnBlur: true, placeholder: 'Search' });
+      const input = wrapper.find('input.vs__search');
+      const listener = jest.fn();
+
+      await wrapper.trigger('click');
+      (input.element as HTMLInputElement).focus();
+      await input.setValue('kube');
+      await wrapper.vm.$nextTick();
+
+      await input.trigger('keydown', { keyCode: 27 });
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(false);
+      expect(document.activeElement).toBe(input.element);
+      expect((input.element as HTMLInputElement).value).toStrictEqual('kube');
+
+      document.addEventListener('keydown', listener);
+      await input.trigger('keydown', { keyCode: 27 });
+      document.removeEventListener('keydown', listener);
+      await wrapper.vm.$nextTick();
+
+      expect((input.element as HTMLInputElement).value).toStrictEqual('');
+      expect(listener).toHaveBeenCalledTimes(0);
+
+      document.addEventListener('keydown', listener);
+      await input.trigger('keydown', { keyCode: 27 });
+      document.removeEventListener('keydown', listener);
+
+      expect(listener).toHaveBeenCalledWith(expect.any(KeyboardEvent));
+      wrapper.unmount();
+    });
+
+    it('should move search to keptSearch on blur after Escape when keepSearchOnBlur is true', async() => {
+      const wrapper = mountAttached({ keepSearchOnBlur: true, placeholder: 'Search' });
+      const input = wrapper.find('input.vs__search');
+
+      await wrapper.trigger('click');
+      (input.element as HTMLInputElement).focus();
+      await input.setValue('kube');
+      await wrapper.vm.$nextTick();
+
+      await input.trigger('keydown', { keyCode: 27 });
+      await wrapper.vm.$nextTick();
+
+      expect(input.attributes('placeholder')).toStrictEqual('Search');
+
+      (input.element as HTMLInputElement).blur();
+      await wrapper.vm.$nextTick();
+
+      expect(input.attributes('placeholder')).toStrictEqual('kube');
+      expect(wrapper.find('.labeled-select').attributes('tabindex')).toStrictEqual('0');
+      wrapper.unmount();
+    });
+
+    it('should not leave skipFocusWrapperOnClose stale if vm.open was already false on Escape', async() => {
+      const wrapper = mountAttached();
+      const input = wrapper.find('input.vs__search');
+
+      (input.element as HTMLInputElement).focus();
+      wrapper.vm.isOpen = true;
+      (wrapper.vm.$refs['select-input'] as any).open = false;
+      await wrapper.vm.$nextTick();
+
+      await input.trigger('keydown', { keyCode: 27 });
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(false);
+
+      wrapper.vm.onClose();
+      expect(document.activeElement).toBe(wrapper.find('.labeled-select').element);
+
+      wrapper.unmount();
+    });
+
+    it('should reopen a paginated searchable select when typing after Escape', async() => {
+      const paginate = jest.fn().mockResolvedValue({
+        page: [{ label: 'Option 1', value: 'option-1' }], pages: 1, total: 1
+      });
+      const store = {
+        getters: {
+          'cluster/paginationEnabled': () => true,
+          'i18n/t':                    (key: string) => key
+        }
+      };
+      const wrapper = mount(LabeledSelect, {
+        props: {
+          paginate, resourceType: 'pod', options: [], appendToBody: false
+        },
+        attachTo: document.body,
+        global:   { mocks: { $store: store }, provide: { store } }
+      });
+
+      const input = wrapper.find('input.vs__search');
+
+      await wrapper.trigger('click');
+      (input.element as HTMLInputElement).focus();
+      await input.setValue('opt');
+      await wrapper.vm.$nextTick();
+
+      await input.trigger('keydown', { keyCode: 27 });
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(false);
+      expect(document.activeElement).toBe(input.element);
+
+      await input.setValue('pod');
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.isOpen).toBe(true);
+      expect((wrapper.vm.$refs['select-input'] as any).open).toBe(true);
+
+      wrapper.unmount();
     });
   });
 

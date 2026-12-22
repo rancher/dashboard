@@ -17,17 +17,41 @@ export default {
 
       // escape
       (out[27] = (e) => {
+        const hasIsOpen = 'isOpen' in this;
+
+        if (!(hasIsOpen && this.isOpen) && !vm.open) {
+          if (vm.search) {
+            e.preventDefault();
+            e.stopPropagation();
+            vm.search = '';
+
+            return false;
+          }
+
+          return;
+        }
+
         e.preventDefault();
         e.stopPropagation();
 
-        this.isOpen = false;
+        const wasOpen = vm.open;
+
+        if (hasIsOpen) {
+          this.isOpen = false;
+        }
         vm.open = false;
 
         if (!this.keepSearchOnBlur) {
           vm.search = '';
         }
 
-        this.$refs.select.focus();
+        if (vm.searchable && 'skipFocusWrapperOnClose' in this) {
+          if (wasOpen) {
+            this.skipFocusWrapperOnClose = true;
+          }
+        } else {
+          this.$refs.select?.focus();
+        }
 
         return false;
       });
@@ -35,6 +59,10 @@ export default {
       // enter
       (out[13] = (e, opt) => {
         if (!vm.open) {
+          e.preventDefault();
+          if ('isOpen' in this) {
+            this.isOpen = true;
+          }
           vm.open = true;
 
           return;
@@ -83,6 +111,9 @@ export default {
         e.preventDefault();
 
         if (!vm.open) {
+          if ('isOpen' in this) {
+            this.isOpen = true;
+          }
           vm.open = true;
         }
 
@@ -94,6 +125,9 @@ export default {
         e.preventDefault();
 
         if (!vm.open) {
+          if ('isOpen' in this) {
+            this.isOpen = true;
+          }
           vm.open = true;
         }
 
