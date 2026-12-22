@@ -45,6 +45,12 @@ describe('releaseLines', () => {
     expect(rows.map((row: any) => row.distTags)).toStrictEqual([['rancher-2.18', 'latest'], ['rancher-2.17']]);
   });
 
+  it('gives a line whose Shell range does not start at its own major no line tag', () => {
+    const rows = releaseLines({ branches: { 'release-2.18': live('v2.18.1', '>= 217.0.0 < 220.0.0') } });
+
+    expect(rows.map((row: any) => row.distTags)).toStrictEqual([['latest']]);
+  });
+
   it('gives a pre-scheme line (3.x Shell) no line tag', () => {
     const rows = releaseLines({ branches: { 'release-2.15': live('v2.15.6', '>= 3.0.0 < 4.0.0'), 'release-2.16': live('v2.16.2', '>= 3.0.0 < 4.0.0') } });
 
