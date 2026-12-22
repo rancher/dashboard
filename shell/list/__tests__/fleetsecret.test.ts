@@ -19,5 +19,7 @@ describe('list: fleetsecret', () => {
     expect(schemaFor).toHaveBeenCalledWith(SECRET);
     expect(list.props('schema')).toStrictEqual(schema);
     expect(list.props('resource')).toBe(SECRET);
+    // Its rows are all in the header's workspace, as on the other Fleet lists
+    expect(list.props('hideNamespace')).toBe(true);
   });
 });

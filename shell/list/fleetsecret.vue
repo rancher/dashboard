@@ -45,5 +45,6 @@ export default defineComponent({
     :resource="SECRET"
     :schema="schema"
     :use-query-params-for-simple-filtering="useQueryParamsForSimpleFiltering"
+    hide-namespace
   />
 </template>
