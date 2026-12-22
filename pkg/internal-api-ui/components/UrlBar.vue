@@ -243,12 +243,13 @@ function reset() {
             @click="pick(entry.index)"
           >
             <span class="entry-url">{{ entry.url || t('internalApiUi.intro.title', {}, true) }}</span>
-            <RcIcon
-              v-if="entry.index === at"
-              type="checkmark"
-              size="inherit"
-              :aria-label="t('internalApiUi.urlBar.current', {}, true)"
-            />
+            <template v-if="entry.index === at">
+              <RcIcon
+                type="checkmark"
+                size="inherit"
+              />
+              <span class="sr-only">{{ t('internalApiUi.urlBar.current', {}, true) }}</span>
+            </template>
           </li>
         </ul>
       </div>
@@ -336,8 +337,11 @@ function reset() {
       cursor: pointer;
       color: var(--dropdown-text);
 
+      // The tint alone is too faint against the list to show where the arrows are (1.4.11)
       &.highlighted {
         background: var(--dropdown-hover-bg);
+        outline: 2px solid var(--primary-keyboard-focus);
+        outline-offset: -2px;
       }
 
       &.current {

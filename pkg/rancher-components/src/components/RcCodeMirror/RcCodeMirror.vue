@@ -695,7 +695,8 @@ defineExpose({ view });
       height: $fold-action-size;
       border: 1px solid var(--border);
       border-radius: var(--border-radius);
-      color: var(--darker);
+      // Not `--darker`, which is the same in both themes and too faint on the dark background
+      color: var(--body-text);
       background-color: var(--body-bg);
 
       &:hover, &:focus-visible {

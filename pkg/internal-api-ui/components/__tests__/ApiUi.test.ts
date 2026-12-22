@@ -232,13 +232,13 @@ async function chooseOperation(wrapper: VueWrapper<any>, operation: any) {
 }
 
 // A steve configmap page with the schema its operations come from: by default one that can be put, so ViewActions shows
-async function mountResource(options: { schema?: any, response?: any, url?: string, props?: Record<string, any> } = {}) {
+async function mountResource(options: { schema?: any, response?: any, url?: string, props?: Record<string, any>, attachTo?: HTMLElement } = {}) {
   const url = options.url || RESOURCE_URL;
 
   respond(url, options.response || configMap());
   respond('/v1/schemas/configmap', schemaOf('configmap', options.schema ?? { resourceMethods: ['PUT'] }));
 
-  return mountApi(url, { props: options.props });
+  return mountApi(url, { props: options.props, attachTo: options.attachTo });
 }
 
 beforeEach(() => {
@@ -820,8 +820,29 @@ describe('component: ApiUi', () => {
       it('shows no title of its own: the tab names the page', async() => {
         const wrapper = await mountResource();
 
-        expect(wrapper.find('h1').exists()).toBe(false);
         expect(wrapper.find('[data-testid="api-ui-title"]').exists()).toBe(false);
+      });
+
+      it('gives the page a visually hidden h1 with the title', async() => {
+        const wrapper = await mountResource();
+        const h1 = wrapper.find('h1[data-testid="api-ui-heading"]');
+
+        expect(h1.classes()).toStrictEqual(['sr-only']);
+        expect(h1.text()).toStrictEqual(lastTitle(wrapper));
+      });
+
+      it('falls back to the url for the h1 when there is no title', async() => {
+        respondError(RESOURCE_URL, 500, 'Server Error', { type: 'error' });
+
+        const wrapper = await mountApi(RESOURCE_URL);
+
+        expect(wrapper.find('h1[data-testid="api-ui-heading"]').text()).toStrictEqual(RESOURCE_URL);
+      });
+
+      it('gives a panel no h1, as its drawer\'s header names it', async() => {
+        const wrapper = await mountResource({ props: { panel: true } });
+
+        expect(wrapper.find('h1').exists()).toStrictEqual(false);
       });
     });
   });
@@ -1117,6 +1138,57 @@ describe('component: ApiUi', () => {
           expect(side(wrapper).attributes('inert')).toBeDefined();
 
           again.resolve(configMap());
+        });
+      });
+
+      describe('the focus around a refresh', () => {
+        // Refresh pressed with the focus on it, then the focus dropped to the page as `inert` drops it. jsdom won't blur
+        // a disabled button, so the focus goes to an element that is then removed
+        const keyboardRefresh = async() => {
+          const wrapper = await mountResource({ attachTo: document.body });
+          const again = defer(RESOURCE_URL);
+          const gone = document.createElement('input');
+
+          (refresh(wrapper).element as HTMLElement).focus();
+          await refresh(wrapper).trigger('click');
+          document.body.appendChild(gone);
+          gone.focus();
+          gone.remove();
+
+          return { wrapper, again };
+        };
+
+        it('goes back to Refresh once the refresh has finished', async() => {
+          const { wrapper, again } = await keyboardRefresh();
+
+          again.resolve(configMap());
+          await flushPromises();
+
+          expect(document.activeElement).toBe(refresh(wrapper).element);
+        });
+
+        it('stays where the user moved it during the refresh', async() => {
+          const { again } = await keyboardRefresh();
+          const elsewhere = document.createElement('input');
+
+          document.body.appendChild(elsewhere);
+          elsewhere.focus();
+          again.resolve(configMap());
+          await flushPromises();
+
+          expect(document.activeElement).toBe(elsewhere);
+          elsewhere.remove();
+        });
+
+        it('isn\'t moved by a refresh started with the focus outside the heading row', async() => {
+          const wrapper = await mountResource({ attachTo: document.body });
+          const again = defer(RESOURCE_URL);
+
+          await refresh(wrapper).trigger('click');
+          again.resolve(configMap());
+          await flushPromises();
+
+          expect(document.activeElement).toBe(document.body);
         });
       });
 

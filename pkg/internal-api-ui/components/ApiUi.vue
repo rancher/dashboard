@@ -96,6 +96,7 @@ const operation = ref<OfferedOperation>();
 // The heading's place for a write flow's own controls
 const toolbar = ref<HTMLElement>();
 const side = ref<HTMLElement>();
+const headingActions = ref<HTMLElement>();
 
 // Responses that arrive after the user has moved on are dropped
 let latestRequest = 0;
@@ -634,6 +635,35 @@ async function closeOperation(changed: boolean) {
   side.value?.querySelector<HTMLElement>('[data-testid="api-ui-actions"] button, [data-testid="api-ui-operation"]')?.focus();
 }
 
+/**
+ * The heading row is inert (and Refresh disabled) while a request runs, which drops a keyboard user's focus to the page.
+ * It goes back to the control they used once the request is done, or the row's first one if that one was re-rendered.
+ * Watched before the DOM updates, so the control still has the focus when it's taken
+ */
+let focusBeforeLoad: HTMLElement | null = null;
+
+watch(loading, async(on) => {
+  if (on) {
+    const active = document.activeElement;
+
+    focusBeforeLoad = active instanceof HTMLElement && headingActions.value?.contains(active) ? active : null;
+
+    return;
+  }
+
+  const before = focusBeforeLoad;
+
+  focusBeforeLoad = null;
+  await nextTick();
+
+  // Nothing to do unless the focus is still where `inert` left it
+  if (!before || (document.activeElement && document.activeElement !== document.body)) {
+    return;
+  }
+
+  (before.isConnected ? before : headingActions.value?.querySelector<HTMLElement>('button:not([disabled])'))?.focus();
+});
+
 // After the url watcher has cleared the old response: before it, a new url's title is made from the old response
 // A panel's title is its heading, which it doesn't show itself
 watch(() => (props.panel ? heading.value : title.value), (neu) => emit('title', neu), { immediate: true, flush: 'post' });
@@ -731,10 +761,18 @@ watch([apiUrl, enabled], async() => {
     />
 
     <template v-else-if="enabled">
-      <!-- No title of its own: the tab (or the panel's header) names what's shown. Across both columns, so the side
-           starts level with the response -->
+      <!-- No visible title: the tab (or the panel's header) names what's shown. The page still needs a heading -->
+      <h1
+        v-if="!panel"
+        class="sr-only"
+        data-testid="api-ui-heading"
+      >
+        {{ title || apiUrl }}
+      </h1>
+      <!-- Across both columns, so the side starts level with the response -->
       <div class="heading">
         <div
+          ref="headingActions"
           class="heading-actions"
           :class="{ refreshing }"
           :inert="refreshing || undefined"

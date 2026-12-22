@@ -203,6 +203,7 @@ function nameSession(keepTabs: boolean) {
                     type="checkmark"
                     size="inherit"
                   />
+                  <span class="sr-only">{{ t('internalApiUi.urlBar.current', {}, true) }}</span>
                 </template>
               </RcDropdownItem>
             </template>

@@ -348,13 +348,18 @@ describe('component: UrlBar', () => {
         expect(entries(wrapper).map((entry) => entry.classes('current'))).toStrictEqual([true, false, false]);
       });
 
-      it('should give only the current entry a checkmark, labelled as current', () => {
+      it('should give only the current entry a checkmark', () => {
         const wrapper = mountWithHistory();
         const checkmarks = wrapper.findAll('rc-icon-stub');
 
         expect(checkmarks).toHaveLength(1);
         expect(entries(wrapper)[0].find('rc-icon-stub').attributes('type')).toStrictEqual('checkmark');
-        expect(entries(wrapper)[0].find('rc-icon-stub').attributes('aria-label')).toStrictEqual('%internalApiUi.urlBar.current%');
+      });
+
+      it('should name only the current entry as current to assistive tech, as the checkmark is hidden from it', () => {
+        const wrapper = mountWithHistory();
+
+        expect(entries(wrapper).map((entry) => entry.find('.sr-only').exists() ? entry.find('.sr-only').text() : null)).toStrictEqual(['%internalApiUi.urlBar.current%', null, null]);
       });
 
       it('should mark no entry as current when the place is not the latest one of its url', () => {

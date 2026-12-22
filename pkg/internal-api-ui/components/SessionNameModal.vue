@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useStore } from 'vuex';
 import { LabeledInput } from '@components/Form/LabeledInput';
 import { RcButton } from '@components/RcButton';
@@ -24,6 +24,7 @@ const { t } = useI18n(useStore());
 const name = ref(props.initialName);
 const trimmed = computed(() => name.value.trim());
 const duplicate = computed(() => props.taken.includes(trimmed.value));
+const errorId = useId();
 
 function confirm() {
   if (trimmed.value && !duplicate.value) {
@@ -48,11 +49,16 @@ function confirm() {
         v-model:value="name"
         :label="t('internalApiUi.sessions.name', {}, true)"
         autofocus
+        aria-required="true"
+        :aria-invalid="duplicate ? 'true' : undefined"
+        :aria-describedby="duplicate ? errorId : undefined"
         data-testid="api-ui-session-name-input"
       />
       <p
         v-if="duplicate"
+        :id="errorId"
         class="text-error"
+        role="alert"
         data-testid="api-ui-session-name-duplicate"
       >
         {{ t('internalApiUi.sessions.duplicate', { name: trimmed }, true) }}

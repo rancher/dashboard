@@ -222,4 +222,38 @@ describe('component: SessionNameModal', () => {
       expect(onConfirm).not.toHaveBeenCalled();
     });
   });
+
+  describe('for assistive tech', () => {
+    const field = (wrapper: Mounted) => wrapper.findComponent(LabeledInput);
+
+    it('should mark the name as required', () => {
+      const { wrapper } = mountModal();
+
+      expect(field(wrapper).attributes('aria-required')).toStrictEqual('true');
+    });
+
+    it('should not mark a free name invalid or describe it', () => {
+      const { wrapper } = mountModal({ taken: ['Other'] });
+
+      expect(field(wrapper).attributes('aria-invalid')).toBeUndefined();
+      expect(field(wrapper).attributes('aria-describedby')).toBeUndefined();
+    });
+
+    it('should mark a taken name invalid, described by the message', async() => {
+      const { wrapper } = mountModal({ taken: ['Taken'] });
+
+      await nameInput(wrapper).setValue('Taken');
+
+      expect(field(wrapper).attributes('aria-invalid')).toStrictEqual('true');
+      expect(field(wrapper).attributes('aria-describedby')).toStrictEqual(duplicate(wrapper).attributes('id'));
+    });
+
+    it('should announce the taken name message as an alert', async() => {
+      const { wrapper } = mountModal({ taken: ['Taken'] });
+
+      await nameInput(wrapper).setValue('Taken');
+
+      expect(duplicate(wrapper).attributes('role')).toStrictEqual('alert');
+    });
+  });
 });

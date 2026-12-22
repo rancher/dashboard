@@ -857,6 +857,13 @@ describe('component: ApiTabs', () => {
         expect(openItems()[1].findComponent(RcIcon).props('type')).toStrictEqual('checkmark');
       });
 
+      it('should name the bound session as current to assistive tech, as the checkmark is hidden from it', async() => {
+        localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(saved));
+        await mountTabs('/v1/a', [tab('a', '/v1/a')], 's2');
+
+        expect(openItems().map((item) => (item.find('.sr-only').exists() ? item.find('.sr-only').text() : null))).toStrictEqual([null, '%internalApiUi.urlBar.current%']);
+      });
+
       it('should load a session that is clicked', async() => {
         localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(saved));
         await mountTabs('/v1/a');
