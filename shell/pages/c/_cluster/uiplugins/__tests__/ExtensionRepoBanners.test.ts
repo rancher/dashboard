@@ -40,9 +40,11 @@ const repoOf = (uid: string, indexed = false, url = `https://example.com/${ uid 
   } : {}) as Record<string, any>,
 });
 
-const mountWithRepos = async(repos: any[], loading = false): Promise<VueWrapper<any>> => {
+const mountWithRepos = async(repos: any[], loading = false, showAddReposBanner = false): Promise<VueWrapper<any>> => {
   const w = shallowMount(ExtensionRepoBanners, {
-    props:  { repos, loading },
+    props: {
+      repos, loading, showAddReposBanner
+    },
     global: { mocks: { t } },
   }) as VueWrapper<any>;
 
@@ -269,6 +271,37 @@ describe('component: ExtensionRepoBanners', () => {
 
       expect(w.vm.pendingRepos).toStrictEqual([]);
       expect(downloadingBanner(w).exists()).toBe(false);
+    });
+  });
+
+  describe('while the page is loading', () => {
+    it.each([
+      ['failed', 'extensions-failed-repos-banner'],
+      ['downloading', 'extensions-downloading-repos-banner'],
+      ['add repositories', 'extensions-new-repos-banner'],
+    ])('should not show the %s banner', async(_label, testId) => {
+      const broken = repoOf('repo-1', false, UI_PLUGINS_REPOS.OFFICIAL.URL);
+      const slow = repoOf('repo-2', false, UI_PLUGINS_REPOS.PARTNERS.URL);
+
+      broken.status.conditions = [{
+        type: 'Downloaded', status: 'False', message: 'repository not found'
+      }];
+      const w = await mountWithRepos(reactive([broken, slow]), true, true);
+
+      expect(w.find(`[data-testid="${ testId }"]`).exists()).toBe(false);
+    });
+  });
+
+  describe('add repositories banner', () => {
+    it('should ask the page to add the repositories when its button is clicked', async() => {
+      const w = shallowMount(ExtensionRepoBanners, {
+        props:  { repos: [], showAddReposBanner: true },
+        global: { mocks: { t }, renderStubDefaultSlot: true },
+      });
+
+      await w.find('[data-testid="extensions-new-repos-banner-action-btn"]').trigger('click');
+
+      expect(w.emitted('add-repos')).toStrictEqual([[]]);
     });
   });
 });
