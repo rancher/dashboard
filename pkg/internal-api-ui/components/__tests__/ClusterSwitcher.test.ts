@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { flushPromises, shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import ClusterSwitcher from '../ClusterSwitcher.vue';
 import ResourceLabeledSelect from '@shell/components/form/ResourceLabeledSelect.vue';
@@ -69,6 +69,66 @@ describe('component: ClusterSwitcher', () => {
 
   it('should label the select', () => {
     expect(select(mountSwitcher('/v1/pods')).attributes()['aria-label']).toStrictEqual('%internalApiUi.urlBar.cluster%');
+  });
+
+  describe('a cluster the user can\'t see', () => {
+    const mountWithFind = (url: string, find: jest.Mock) => shallowMount(ClusterSwitcher, {
+      props:  { url },
+      global: {
+        plugins: [createStore({
+          getters: { 'i18n/t': () => (key: string) => `%${ key }%` },
+          actions: { 'management/find': (_ctx: unknown, args: unknown) => find(args) },
+        })],
+      },
+    });
+
+    it('should ask for the url\'s cluster once, without caching or watching it', async() => {
+      const find = jest.fn().mockResolvedValue({});
+
+      mountWithFind('/k8s/clusters/c-1/v1/pods', find);
+      await flushPromises();
+
+      expect(find).toHaveBeenCalledWith({
+        type: MANAGEMENT.CLUSTER, id: 'c-1', opt: { transient: true, watch: false }
+      });
+      expect(find).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep the cluster as the value when the user can see it', async() => {
+      const wrapper = mountWithFind('/v1/pods', jest.fn().mockResolvedValue({}));
+
+      await flushPromises();
+
+      expect(select(wrapper).attributes().value).toStrictEqual('local');
+    });
+
+    it('should show no value when the user can\'t see it', async() => {
+      const wrapper = mountWithFind('/v1/pods', jest.fn().mockRejectedValue({ _status: 404 }));
+
+      await flushPromises();
+
+      expect(select(wrapper).attributes().value).toBeUndefined();
+    });
+
+    it('should ask again for a new url\'s cluster, and not blank it for the old one\'s late answer', async() => {
+      let rejectOld: (e: unknown) => void = () => {};
+      const find = jest.fn()
+        .mockImplementationOnce(() => new Promise((resolve, reject) => {
+          rejectOld = reject;
+        }))
+        .mockResolvedValueOnce({});
+      const wrapper = mountWithFind('/k8s/clusters/c-1/v1/pods', find);
+
+      await wrapper.setProps({ url: '/k8s/clusters/c-2/v1/pods' });
+      await flushPromises();
+      rejectOld({ _status: 404 });
+      await flushPromises();
+
+      expect(find).toHaveBeenNthCalledWith(2, {
+        type: MANAGEMENT.CLUSTER, id: 'c-2', opt: { transient: true, watch: false }
+      });
+      expect(select(wrapper).attributes().value).toStrictEqual('c-2');
+    });
   });
 
   describe('all resources settings', () => {

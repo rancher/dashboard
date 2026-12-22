@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import ResourceLabeledSelect from '@shell/components/form/ResourceLabeledSelect.vue';
 import { LOCAL_CLUSTER, MANAGEMENT } from '@shell/config/types';
@@ -20,10 +20,38 @@ const emit = defineEmits<{
   go: [url: string],
 }>();
 
-const { t } = useI18n(useStore());
+const store = useStore();
+const { t } = useI18n(store);
 
 const root = computed(() => apiRootOf(props.url) || '');
 const cluster = computed(() => clusterOfRoot(root.value));
+
+/**
+ * Whether the user can see the url's cluster: false shows no value, as the select would offer it no option for
+ * it (e.g. User Base, which sees no clusters). Asked once per cluster, outside the store's cluster cache
+ */
+const visible = ref<boolean>();
+
+watch(cluster, async(id) => {
+  visible.value = undefined;
+  if (!id) {
+    return;
+  }
+
+  let seen = true;
+
+  try {
+    await store.dispatch(`${ STORE.MANAGEMENT }/find`, {
+      type: MANAGEMENT.CLUSTER, id, opt: { transient: true, watch: false }
+    });
+  } catch {
+    seen = false;
+  }
+
+  if (cluster.value === id) {
+    visible.value = seen;
+  }
+}, { immediate: true });
 
 // Every cluster, as an api browser can reach any of them: none hidden for being local or harvester
 const allSettings: ResourceLabeledSelectSettings = { updateResources: (clusters) => clusters.map((c) => ({ value: c.id, label: c.nameDisplay })) };
@@ -59,7 +87,7 @@ function choose(id: string) {
   <ResourceLabeledSelect
     v-if="cluster"
     class="cluster-switcher"
-    :value="cluster"
+    :value="visible === false ? null : cluster"
     :resource-type="MANAGEMENT.CLUSTER"
     :in-store="STORE.MANAGEMENT"
     :context="PAGINATION_CONTEXT"
