@@ -122,6 +122,20 @@ describe('Namespace picker', { testIsolation: false }, () => {
     namespacePicker.checkIcon().should('have.length', 1);
   });
 
+  it('closes the menu with Escape after picking an option', { tags: ['@explorer2', '@adminUser', '@standardUser'] }, () => {
+    namespacePicker.toggle();
+    namespacePicker.menu().should('be.visible');
+    namespacePicker.filterInput().should('be.focused');
+
+    namespacePicker.clickOptionByLabelAndWaitForRequest('All Namespaces');
+    namespacePicker.menu().should('be.visible');
+    namespacePicker.filterInput().should('be.focused');
+
+    cy.focused().type('{esc}');
+    namespacePicker.menu().should('not.exist');
+    namespacePicker.self().should('be.focused');
+  });
+
   it('can select multiple projects/namespaces', { tags: ['@explorer2', '@adminUser'] }, () => {
     namespacePicker.toggle();
 

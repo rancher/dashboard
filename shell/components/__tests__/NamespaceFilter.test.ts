@@ -399,4 +399,221 @@ describe('component: NamespaceFilter', () => {
       expect(mousedownEvent.defaultPrevented).toBe(false);
     });
   });
+
+  describe('given menu focus and Escape handling', () => {
+    const mountAttachedMenu = (options: any[] = []) => {
+      const dispatch = jest.fn();
+      const wrapper = mount(NamespaceFilter, {
+        attachTo: document.body,
+        computed: {
+          ...NamespaceFilter.computed,
+          filtered: () => options,
+          options:  () => options,
+          value:    {
+            get: () => [],
+            set: dispatch,
+          },
+        },
+        global: {
+          mocks: {
+            t:           (key: string) => key,
+            $store:      { getters: { 'i18n/t': (key: string) => key } },
+            $fetchState: { pending: false },
+          },
+          directives: {
+            'clean-tooltip': () => {},
+            shortkey:        () => {},
+          },
+        },
+      });
+
+      (wrapper.vm as any).cachedFiltered = options;
+
+      return { wrapper, dispatch };
+    };
+
+    const menuOptions = [
+      {
+        id:        'ns://default',
+        elementId: 'ns_default',
+        kind:      NAMESPACE_FILTER_KINDS.NAMESPACE,
+        label:     'default',
+        enabled:   true,
+      },
+      {
+        id:        'ns://kube-system',
+        elementId: 'ns_kube-system',
+        kind:      NAMESPACE_FILTER_KINDS.NAMESPACE,
+        label:     'kube-system',
+        enabled:   true,
+      },
+    ];
+
+    const singleOption = [menuOptions[0]];
+
+    it('should keep focus in the menu and close on Escape after clicking an option', async() => {
+      const { wrapper, dispatch } = mountAttachedMenu(singleOption);
+
+      try {
+        await wrapper.get('[data-testid="namespaces-dropdown"]').trigger('click');
+        const filterInput = wrapper.get('[data-testid="namespaces-filter-input"]').element;
+
+        expect(document.activeElement).toBe(filterInput);
+
+        await wrapper.get('[data-testid="namespaces-option-0"]').trigger('click');
+
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith([singleOption[0]]);
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(true);
+        expect(document.activeElement).toBe(filterInput);
+
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+          key:     'Escape',
+          keyCode: 27,
+          bubbles: true,
+        }));
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(false);
+        expect(document.activeElement).toBe(wrapper.get('[data-testid="namespaces-filter"]').element);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('should return focus to the filter input when clicking an option after keyboard navigation', async() => {
+      const { wrapper, dispatch } = mountAttachedMenu(menuOptions);
+
+      try {
+        await wrapper.get('[data-testid="namespaces-dropdown"]').trigger('click');
+        const filterInput = wrapper.get('[data-testid="namespaces-filter-input"]').element;
+        const firstOption = wrapper.get('[data-testid="namespaces-option-0"]').element as HTMLElement;
+
+        firstOption.focus();
+        expect(document.activeElement).toBe(firstOption);
+
+        await wrapper.get('[data-testid="namespaces-option-1"]').trigger('click');
+
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith([menuOptions[1]]);
+        expect(document.activeElement).toBe(filterInput);
+
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+          key:     'Escape',
+          keyCode: 27,
+          bubbles: true,
+        }));
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(false);
+        expect(document.activeElement).toBe(wrapper.get('[data-testid="namespaces-filter"]').element);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('should ignore clicks on disabled options', async() => {
+      const disabledOption = [{ ...singleOption[0], enabled: false }];
+      const { wrapper, dispatch } = mountAttachedMenu(disabledOption);
+
+      try {
+        await wrapper.get('[data-testid="namespaces-dropdown"]').trigger('click');
+        await wrapper.get('[data-testid="namespaces-option-0"]').trigger('click');
+
+        expect(dispatch).not.toHaveBeenCalled();
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('should keep focus in the filter input and close on Escape after selecting a single match with Enter', async() => {
+      const { wrapper, dispatch } = mountAttachedMenu(singleOption);
+
+      try {
+        await wrapper.get('[data-testid="namespaces-dropdown"]').trigger('click');
+        const filterInput = wrapper.get('[data-testid="namespaces-filter-input"]');
+
+        await filterInput.setValue('def');
+        await filterInput.trigger('keydown', { key: 'Enter', keyCode: 13 });
+
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith([singleOption[0]]);
+        expect((filterInput.element as HTMLInputElement).value).toBe('');
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(true);
+        expect(document.activeElement).toBe(filterInput.element);
+
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+          key:     'Escape',
+          keyCode: 27,
+          bubbles: true,
+        }));
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(false);
+        expect(document.activeElement).toBe(wrapper.get('[data-testid="namespaces-filter"]').element);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('should keep focus on the option and close on Escape after selecting an option with Space', async() => {
+      const { wrapper, dispatch } = mountAttachedMenu(singleOption);
+
+      try {
+        await wrapper.get('[data-testid="namespaces-dropdown"]').trigger('click');
+        const option = wrapper.get('[data-testid="namespaces-option-0"]');
+
+        (option.element as HTMLElement).focus();
+        expect(document.activeElement).toBe(option.element);
+
+        await option.trigger('keydown', { key: ' ', keyCode: 32 });
+
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith([singleOption[0]]);
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(true);
+        expect(document.activeElement).toBe(option.element);
+
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+          key:     'Escape',
+          keyCode: 27,
+          bubbles: true,
+        }));
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(false);
+        expect(document.activeElement).toBe(wrapper.get('[data-testid="namespaces-filter"]').element);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('should close on Escape and stop propagation when focus is on a menu button', async() => {
+      const { wrapper } = mountAttachedMenu(singleOption);
+      const parentKeydown = jest.fn();
+
+      document.body.addEventListener('keydown', parentKeydown);
+
+      try {
+        await wrapper.get('[data-testid="namespaces-dropdown"]').trigger('click');
+        const clearButton = wrapper.get('.ns-clear').element as HTMLElement;
+
+        clearButton.focus();
+        expect(document.activeElement).toBe(clearButton);
+
+        clearButton.dispatchEvent(new KeyboardEvent('keydown', {
+          key:     'Escape',
+          keyCode: 27,
+          bubbles: true,
+        }));
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(false);
+        expect(document.activeElement).toBe(wrapper.get('[data-testid="namespaces-filter"]').element);
+        expect(parentKeydown).not.toHaveBeenCalled();
+      } finally {
+        document.body.removeEventListener('keydown', parentKeydown);
+        wrapper.unmount();
+      }
+    });
+  });
 });
