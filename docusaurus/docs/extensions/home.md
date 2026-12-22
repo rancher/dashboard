@@ -11,7 +11,7 @@ You can find some example extensions here: https://github.com/rancher/ui-plugin-
 From Rancher 2.17, `@rancher/shell` is versioned by Rancher release line: Shell `217.x.y` is for Rancher 2.17, `218.x.y` for Rancher 2.18, and so on. Each line is built from its own release branch, extensions declare which Shell they were built for with the new `catalog.cattle.io/ui-shell-version` annotation, and each line is published under its own npm tag.
 
 :::info
-Extensions published before Rancher 2.17 keep working on Rancher 2.17, 2.18 and 2.19 with no change. They need rebuilding before Rancher 2.20.
+Extensions that declare a 3.x `catalog.cattle.io/ui-extensions-version`, which every extension built for Rancher 2.10 onwards does, keep working on Rancher 2.17, 2.18 and 2.19 with no change. They need rebuilding before Rancher 2.20. An extension with an older range, or with no annotation at all, is refused from 2.17: see [Check your extension](./migrating-to-release-lines.md#check-your-extension).
 :::
 
 - [Announcement: Shell versioning from Rancher 2.17](./shell-versioning-announcement.md) — what changed and why

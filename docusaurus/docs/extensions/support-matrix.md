@@ -8,7 +8,7 @@ The Shell package enables Extensions to integrate with Rancher. From Rancher 2.1
 
 <ReleaseLines from="2.17" />
 
-This table is generated from [`branches-metadata.json`](https://github.com/rancher/dashboard/blob/master/branches-metadata.json) every time this site is published. For which annotation each Rancher version checks, the grace period for extensions built against Shell 3.x, and the npm dist-tags, see **[Versioning and compatibility](./versioning.mdx)**.
+This table is generated from [`branches-metadata.json`](https://github.com/rancher/dashboard/blob/master/branches-metadata.json) every time this site is published. A line that has only just been cut gets its npm tags with the first stable Shell published from its branch. For which annotation each Rancher version checks, the grace period for extensions built against Shell 3.x, and the npm dist-tags, see **[Versioning and compatibility](./versioning.mdx)**.
 
 Rancher 2.16 and earlier use the Shell 3.x line and aren't listed here — that matrix is in the [v3 documentation](/extensions/v3/support-matrix).
 

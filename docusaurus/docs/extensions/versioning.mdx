@@ -19,6 +19,8 @@ This table is generated from [`branches-metadata.json`](https://github.com/ranch
 - **Supported**: an older line that still receives fixes.
 - **End of life**: the line is retired and gets no more releases. Nothing is unpublished, so existing builds keep installing.
 
+A line that has only just been cut gets its `rancher-2.N` tag, and `latest` if it's the GA line, with the first stable Shell published from its new branch. Until then, `latest` stays on the previous line.
+
 **Shell versions** and **Rancher versions** are the ranges the creators package writes into a new extension's `catalog.cattle.io/ui-shell-version` and `catalog.cattle.io/rancher-version` annotations for that line. Lines from before 2.17 show their 3.x Shell range and have no line tag.
 
 ## Which annotation Rancher checks
@@ -30,7 +32,9 @@ Every extension declares which Shell it was built for, in its chart annotations 
 | 2.10 up to and including 2.16 | `catalog.cattle.io/ui-extensions-version` | The extension is refused |
 | 2.17 onwards | `catalog.cattle.io/ui-shell-version` | See [the grace period](#the-grace-period-ends-at-rancher-220) |
 
-From 2.17, `ui-extensions-version` is not compared at all, and on 2.16 and earlier `ui-shell-version` is not compared at all. **An extension that has to load on both 2.16 and 2.17 needs both annotations**, each set to what the extension was built and tested against.
+From 2.17, `ui-extensions-version` is not compared at all, and on 2.16 and earlier `ui-shell-version` is not compared at all.
+
+**One build can't load on both 2.16 and 2.17.** A build against Shell 217 is refused by 2.16 (see below), and a build against Shell 3.x loads on 2.17 to 2.19 through [the grace period](#the-grace-period-ends-at-rancher-220). To support both, either stay on a 3.x build until Rancher 2.20, or publish a 3.x release for Rancher 2.16 and earlier alongside a 217 release for 2.17 onwards.
 
 An extension scaffolded by the 2.17 creators package carries:
 
