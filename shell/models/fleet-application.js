@@ -279,7 +279,6 @@ export default class FleetApplication extends SteveModel {
     return normalizeStateCounts(this.status?.resourceCounts || {});
   }
 
-  /** The colour of its state: error, warning, info or success */
   get dashboardColor() {
     return FleetUtils.getDashboardStateId(this);
   }

@@ -713,12 +713,14 @@ describe('component: FleetClusters', () => {
       }));
       expect((column.value as (row: { id: string }) => string)({ id: 'fleet-default/c-2' })).toBe('Modified');
       expect((column.value as (row: { id: string }) => string)({ id: 'fleet-default/c-9' })).toBeUndefined();
+      expect(headers[1]).toStrictEqual(expect.objectContaining({ name: 'state', labelKey: 'fleet.dashboard.details.clusterState' }));
     });
 
     it('should add no column without them', () => {
       const wrapper = shallowWith({});
 
       expect((wrapper.vm.headers as { name: string }[]).some((h) => h.name === 'appBundleState')).toBe(false);
+      expect((wrapper.vm.headers as { name: string, labelKey?: string }[]).find((h) => h.name === 'state')?.labelKey).toBe('tableHeaders.state');
     });
 
     it('should show the state as a badge, and a dash on a cluster it has none for', () => {

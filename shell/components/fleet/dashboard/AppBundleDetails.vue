@@ -17,7 +17,9 @@ import { useI18n } from '@shell/composables/useI18n';
 import { FLEET } from '@shell/config/types';
 import { FLEET as FLEET_LABELS } from '@shell/config/labels-annotations';
 import { colorForState, primaryDisplayStatusFromCount, stateDisplay, stateSort } from '@shell/plugins/dashboard-store/resource-class';
-import { FilterArgs, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
+import { FilterArgs, PaginationParamFilter } from '@shell/types/store/pagination.types';
+import FleetUtils from '@shell/utils/fleet';
+import { readFleetClustersByName } from '@shell/components/fleet/dashboard/useFleetDashboard';
 import type { FleetDashboardAppBundle, FleetDashboardClusterGroup } from '@shell/components/fleet/dashboard/types';
 
 interface AppBundleModel extends FleetDashboardAppBundle {
@@ -52,9 +54,6 @@ const store = useStore();
 const route = useRoute();
 const { t } = useI18n(store);
 
-/** A filter over this many names answers 500, so the names are asked for in batches */
-const NAMES_PER_REQUEST = 50;
-
 const loading = ref(true);
 const clusters = ref<{ id: string, metadata: { name: string } }[]>([]);
 const bundleDeployments = ref<BundleDeployment[]>([]);
@@ -84,9 +83,11 @@ const clusterStates = computed<Record<string, ClusterState>>(() => {
   bundleDeployments.value.forEach((bd) => {
     const labels = bd.metadata.labels || {};
     const clusterId = `${ labels['fleet.cattle.io/cluster-namespace'] }/${ labels['fleet.cattle.io/cluster'] }`;
-    const state = bd.metadata.state || {};
+    const raw = bd.metadata.state || {};
+    // Coloured as the app bundles are, where a state that isn't a failure loses the error flag; its message stays
+    const state = FleetUtils.resourceStateObj(raw) || raw;
     const color = colorForState(state.name, state.error, state.transitioning);
-    const message = state.error || state.transitioning ? state.message || '' : '';
+    const message = raw.error || raw.transitioning ? raw.message || '' : '';
     const neu = {
       stateDisplay:    stateDisplay(state.name),
       stateBackground: color.replace('text-', 'bg-'),
@@ -161,32 +162,7 @@ const groupLinks = computed(() => groups.value.map((g) => ({
 })));
 
 async function readClusters() {
-  const byNamespace: Record<string, string[]> = {};
-
-  props.value.targetClusterIds.forEach((id) => {
-    const at = id.indexOf('/');
-    const namespace = id.substring(0, at);
-
-    byNamespace[namespace] = byNamespace[namespace] || [];
-    byNamespace[namespace].push(id.substring(at + 1));
-  });
-
-  const requests: Promise<{ data?: { id: string, metadata: { name: string } }[] }>[] = [];
-
-  Object.entries(byNamespace).forEach(([namespace, names]) => {
-    for (let i = 0; i < names.length; i += NAMES_PER_REQUEST) {
-      const pagination = new FilterArgs({
-        filters:              PaginationParamFilter.createMultipleFields(names.slice(i, i + NAMES_PER_REQUEST).map((value) => new PaginationFilterField({ field: 'metadata.name', value }))),
-        projectsOrNamespaces: [new PaginationParamProjectOrNamespace({ projectOrNamespace: [namespace] })],
-      });
-
-      requests.push(store.dispatch('management/findPage', { type: FLEET.CLUSTER, opt: { transient: true, pagination } }));
-    }
-  });
-
-  const results = await Promise.allSettled(requests);
-
-  clusters.value = results.flatMap((r) => (r.status === 'fulfilled' ? r.value?.data || [] : []));
+  clusters.value = await readFleetClustersByName(store, props.value.targetClusterIds);
 }
 
 async function readBundleDeployments() {

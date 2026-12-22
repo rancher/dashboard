@@ -81,7 +81,7 @@ describe('component: AppBundleTable', () => {
     expect(wrapper.emitted('open')).toStrictEqual([[row]]);
   });
 
-  it('should open an app bundle on its clusters from its ready count, warning while some are not ready', async() => {
+  it('should open an app bundle on its clusters from its ready count, which reads as a link however many are ready', async() => {
     const row = appBundle('web', { readyClusters: 1, desiredReadyClusters: 3 });
     const wrapper = mountWith([row]);
     const clusters = wrapper.find('[data-testid="fleet-dashboard-list-clusters"]');
@@ -89,16 +89,16 @@ describe('component: AppBundleTable', () => {
     await clusters.trigger('click');
 
     expect(clusters.text()).toBe('1/3');
-    expect(clusters.classes()).toContain('text-warning');
+    expect(clusters.classes()).toStrictEqual(['cell-link']);
     expect(clusters.attributes('aria-label')).toContain('fleet.dashboard.list.openClusters');
     expect(wrapper.emitted('open')).toStrictEqual([[row, 'clusters']]);
   });
 
-  it('should not warn when every cluster is ready', () => {
+  it('should show every cluster ready the same way', () => {
     const clusters = mountWith([appBundle('web', { readyClusters: 2, desiredReadyClusters: 2 })]).find('[data-testid="fleet-dashboard-list-clusters"]');
 
     expect(clusters.text()).toBe('2/2');
-    expect(clusters.classes()).not.toContain('text-warning');
+    expect(clusters.classes()).toStrictEqual(['cell-link']);
   });
 
   it('should show a dash where it should be on no cluster', () => {

@@ -220,7 +220,7 @@ describe('component: AppBundleDetails', () => {
       expect(wrapper.findComponent(FleetClusters).exists()).toBe(true);
     });
 
-    it('should read nothing the user has no schema for, and still show the clusters it knows from its counts', async() => {
+    it('should read nothing the user has no schema for, leaving the clusters table empty', async() => {
       const { wrapper, dispatch } = mountWith({ schemas: [] });
 
       await flushPromises();
@@ -274,6 +274,18 @@ describe('component: AppBundleDetails', () => {
 
       expect(states['fleet-default/c-1']).toStrictEqual({
         stateDisplay: 'Err Applied', stateBackground: 'bg-error', sort: '1 errapplied', error: true, message: 'image not found; still applying'
+      });
+    });
+
+    it('should colour a state that is no failure as the app bundles are, keeping its message', async() => {
+      const states = await appBundleStates({
+        bundleDeployments: [bundleDeployment('fleet-default/c-1', {
+          name: 'notready', error: true, message: 'deployment is not available'
+        })]
+      });
+
+      expect(states['fleet-default/c-1']).toStrictEqual({
+        stateDisplay: 'Not Ready', stateBackground: 'bg-warning', sort: '2 notready', error: false, message: 'deployment is not available'
       });
     });
 
