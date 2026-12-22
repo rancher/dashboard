@@ -132,6 +132,10 @@ const field = useFieldControl({
   onReset: () => emit('reset'),
 });
 
+// Name the list as the combobox is named: the caller's attributes, then the field's label
+const listboxLabel = computed(() => (field.attrs['aria-label'] as string | undefined) ?? props.label);
+const listboxLabelledby = computed(() => field.attrs['aria-labelledby'] as string | undefined);
+
 // The menu lines up with the field's border, not with the button inside it
 const fieldBox = () => control.value?.closest('.rc-field-box') ?? control.value;
 
@@ -522,7 +526,8 @@ defineExpose<RcSelectBaseExpose>({
             :loading="props.loading"
             :selected="values"
             :active-index="listbox.activeIndex.value"
-            :label="props.label"
+            :label="listboxLabel"
+            :labelledby="listboxLabelledby"
             :multiselectable="props.multiple"
             @choose="choose"
             @end="loadMore"

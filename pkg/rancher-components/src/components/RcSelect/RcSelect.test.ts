@@ -337,6 +337,31 @@ describe('component: RcSelect', () => {
     });
   });
 
+  describe('name of the list', () => {
+    const listbox = () => wrapper.findComponent(RcSelectListbox).find('[role="listbox"]');
+
+    it('comes from the label', async() => {
+      mountSelect();
+      await openList();
+
+      expect(listbox().attributes('aria-label')).toStrictEqual('Fruit');
+    });
+
+    it.each([undefined, 'Label'])('comes from `aria-label` with the label %p', async(label) => {
+      mountSelect({ label }, { attrs: { 'aria-label': 'Fruit' } });
+      await openList();
+
+      expect(listbox().attributes('aria-label')).toStrictEqual('Fruit');
+    });
+
+    it('comes from `aria-labelledby`', async() => {
+      mountSelect({ label: undefined }, { attrs: { 'aria-labelledby': 'heading' } });
+      await openList();
+
+      expect(listbox().attributes('aria-labelledby')).toStrictEqual('heading');
+    });
+  });
+
   describe('typeahead while closed', () => {
     it('opens at the matching option', async() => {
       mountSelect({ modelValue: 'apple' });

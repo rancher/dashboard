@@ -49,6 +49,10 @@ const props = defineProps<{
    */
   label?: string;
   /**
+   * The id of an element that names the list, in place of `label`.
+   */
+  labelledby?: string;
+  /**
    * Allows multiple options to be selected, marked with `aria-checked`.
    * Otherwise, `aria-selected` follows the active option per the WAI-ARIA
    * select-only combobox pattern, and `selected` only renders the checkmark.
@@ -158,6 +162,7 @@ const ariaChecked = (option: RcSelectOption) => (props.multiselectable ? isSelec
     role="listbox"
     class="rc-select-listbox"
     :aria-label="props.label"
+    :aria-labelledby="props.labelledby"
     :aria-multiselectable="props.multiselectable || undefined"
     :aria-busy="props.loading || undefined"
     @mousedown.prevent
