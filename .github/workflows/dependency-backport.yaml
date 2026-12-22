@@ -12,7 +12,8 @@ name: Dependency Backport
 #   late. Branches that already have a backport are skipped.
 #
 # Backport PRs are opened with a GitHub App token (not the default GITHUB_TOKEN), so the PR
-# checks run on them. This mirrors port-pr.yaml.
+# checks run on them. This mirrors port-pr.yaml. They don't get the area/dependencies label, so
+# each needs a linked backport issue and a completed checklist before it can merge.
 on:
   pull_request_target:
     types: [closed]

@@ -13,6 +13,9 @@ set -eo pipefail
 # the script can be re-run safely. A failed push or PR creation is reported and the remaining
 # branches are still tried.
 #
+# The backport PRs don't get the labels that let a PR skip the linked issue and checklist checks,
+# so each one needs a backport issue and validation on its branch before it can merge.
+#
 # Environment:
 #   GH_TOKEN               - token that can push branches and open PRs (required, used by gh)
 #   PR_NUMBER              - the merged master PR to backport (required)
@@ -36,7 +39,12 @@ STATE=$(node -p 'JSON.parse(process.argv[1]).state' "$PR_JSON")
 BASE=$(node -p 'JSON.parse(process.argv[1]).baseRefName' "$PR_JSON")
 TITLE=$(node -p 'JSON.parse(process.argv[1]).title' "$PR_JSON")
 MERGE_SHA=$(node -p 'JSON.parse(process.argv[1]).mergeCommit?.oid ?? ""' "$PR_JSON")
-LABELS=$(node -p 'JSON.parse(process.argv[1]).labels.map(({ name }) => name).join(",")' "$PR_JSON")
+# Without the labels that bypass the PR checks (see pr-check-linked-issue.js and valid-pr.yaml)
+LABELS=$(node -p 'JSON.parse(process.argv[1]).labels.map(({ name }) => name).filter((name) => ![process.argv[2], "QA/None"].includes(name)).join(",")' "$PR_JSON" "$DEPENDENCIES_LABEL")
+LABEL_ARGS=()
+if [ -n "$LABELS" ]; then
+  LABEL_ARGS+=(--label "$LABELS")
+fi
 
 if [ "$STATE" != "MERGED" ] || [ "$BASE" != "master" ] || [ -z "$MERGE_SHA" ]; then
   echo "PR #${PR_NUMBER} is not merged into master (state '${STATE}', base '${BASE}'), nothing to backport"
@@ -118,11 +126,18 @@ while IFS=$'\t' read -r TARGET MILESTONE CODE_FREEZE; do
 Automated backport of #${PR_NUMBER} to \`${TARGET}\`, so the branch keeps the same dependency versions as \`master\`.
 
 Created by the [Dependency Backport workflow](${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).
+
+Fixes #
+<!-- Add the backport issue for ${MILESTONE} above -->
+
+### Checklist
+- [ ] The PR is linked to a backport issue that has a Milestone and the appropriate QA label
+- [ ] The functionality affected by this bump has been validated on \`${TARGET}\`
 EOF
 
   if ! NEW_PR=$(gh pr create --repo "$GITHUB_REPOSITORY" --base "$TARGET" --head "$BRANCH" \
     --title "[backport ${MILESTONE}] ${TITLE}" --body-file "$BODY" \
-    --milestone "$MILESTONE" --label "$LABELS" 2> "$GH_LOG"); then
+    --milestone "$MILESTONE" "${LABEL_ARGS[@]}" 2> "$GH_LOG"); then
     cat "$GH_LOG" >&2
     FAILED+=("\`${TARGET}\`: could not open the PR: $(tail -n 1 "$GH_LOG")")
     continue

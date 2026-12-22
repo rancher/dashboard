@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { checkLinkedIssue } from '../pr-check-linked-issue';
 
 const SCRIPT = path.resolve(__dirname, '../dependency-backport.sh');
 const BUMP = 'ws 8.23.0\n';
@@ -45,6 +46,7 @@ case "$cmd" in
     fi
     url="https://github.com/rancher/dashboard/pull/new-$base"
     echo "$url" > "$GH_STUB_DIR/open-$head"
+    cp "$body" "$GH_STUB_DIR/body-$base.md"
     echo "$base|$head|$milestone|$label|$title" >> "$GH_STUB_DIR/creates.log"
     echo "$url" ;;
   "pr comment") cp "$body" "$GH_STUB_DIR/comment.md" ;;
@@ -80,7 +82,7 @@ const git = (cwd: string, env: NodeJS.ProcessEnv, ...args: string[]) => execFile
   cwd, env, encoding: 'utf8'
 }).trim();
 
-const createFixture = (): Fixture => {
+const createFixture = (labels = ['area/dependencies', 'QA/None', 'kind/enhancement']): Fixture => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-backport-'));
   const origin = path.join(root, 'origin.git');
   const clone = path.join(root, 'clone');
@@ -139,7 +141,7 @@ const createFixture = (): Fixture => {
     state:       'MERGED',
     baseRefName: 'master',
     mergeCommit: { oid: git(clone, env, 'rev-parse', 'HEAD') },
-    labels:      [{ name: 'area/dependencies' }],
+    labels:      labels.map((name) => ({ name })),
     url:         'https://github.com/rancher/dashboard/pull/1',
   }));
 
@@ -167,7 +169,7 @@ const runScript = (fixture: Fixture): Run => {
   };
 };
 
-const created = (base: string, milestone: string) => `${ base }|gha-depport-1-${ base }|${ milestone }|area/dependencies|[backport ${ milestone }] Bump ws`;
+const created = (base: string, milestone: string, labels = 'kind/enhancement') => `${ base }|gha-depport-1-${ base }|${ milestone }|${ labels }|[backport ${ milestone }] Bump ws`;
 
 const comment = (...lines: string[]) => ['Dependency backport of this PR:', '', ...lines, '', FOOTER, ''].join('\n');
 
@@ -194,8 +196,23 @@ describe('dependency-backport.sh', () => {
       expect(run.output).toContain('Dependency backport of this PR:');
     });
 
-    it('opens a backport PR with the milestone and labels for each branch that applies cleanly', () => {
+    it('opens a backport PR for each branch that applies cleanly, without the labels that bypass the PR checks', () => {
       expect(run.creates).toStrictEqual([created('release-2.16', 'v2.16.1'), created('release-2.18', 'v2.18.1')]);
+    });
+
+    it('leaves the linked issue for a person to add', () => {
+      const body = fs.readFileSync(path.join(fixture.stubDir, 'body-release-2.16.md'), 'utf8');
+
+      expect(checkLinkedIssue({ body, labels: [{ name: 'kind/enhancement' }] }).ok).toStrictEqual(false);
+    });
+
+    it('leaves the checklist for a person to complete', () => {
+      const body = fs.readFileSync(path.join(fixture.stubDir, 'body-release-2.16.md'), 'utf8');
+
+      expect(body.match(/^- \[.\] .*$/gm)).toStrictEqual([
+        '- [ ] The PR is linked to a backport issue that has a Milestone and the appropriate QA label',
+        '- [ ] The functionality affected by this bump has been validated on `release-2.16`',
+      ]);
     });
 
     it('pushes the cherry-picked bump to the backport branch', () => {
@@ -220,6 +237,24 @@ describe('dependency-backport.sh', () => {
 
     it('fails the run because of the conflict', () => {
       expect(run.status).toStrictEqual(1);
+    });
+  });
+
+  describe('when the PR only has the dependencies label', () => {
+    let fixture: Fixture;
+    let run: Run;
+
+    beforeAll(() => {
+      fixture = createFixture(['area/dependencies']);
+      run = runScript(fixture);
+    }, 60000);
+
+    afterAll(() => {
+      fs.rmSync(fixture.root, { recursive: true, force: true });
+    });
+
+    it('opens the backport PRs without labels', () => {
+      expect(run.creates).toStrictEqual([created('release-2.16', 'v2.16.1', ''), created('release-2.18', 'v2.18.1', '')]);
     });
   });
 
