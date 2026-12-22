@@ -32,6 +32,7 @@ const {
   layout,
   view,
   fields,
+  fieldValues,
   groupFields,
   listHeaders,
   appBundles,
@@ -66,7 +67,10 @@ function toggleBucket(ws: FleetDashboardWorkspace, bucketId: string, open: boole
   openBuckets.value = { ...openBuckets.value, [ws.id]: { ...(openBuckets.value[ws.id] || {}), [bucketId]: open } };
 }
 
-function filter(query: string) {
+/** A section's badge: its results show even when the section, or a bucket in it, was closed by hand */
+function filter(ws: FleetDashboardWorkspace, query: string) {
+  expanded.value = { ...expanded.value, [ws.id]: true };
+  openBuckets.value = { ...openBuckets.value, [ws.id]: {} };
   setQuery(query);
 }
 
@@ -112,6 +116,7 @@ onBeforeUnmount(() => {
     <TableViewControls
       :view="view"
       :fields="fields"
+      :field-values="fieldValues"
       :group-fields="groupFields"
       :default-group-by="FLEET_DASHBOARD_GROUP.ATTENTION"
       :core-columns="coreColumns"
@@ -185,7 +190,7 @@ onBeforeUnmount(() => {
         :can-create="canCreate"
         @toggle="toggleWorkspace(ws)"
         @toggle-bucket="(bucketId, open) => toggleBucket(ws, bucketId, open)"
-        @filter="filter"
+        @filter="(query) => filter(ws, query)"
         @open="openDetails"
         @open-count="(count) => openCount(ws.id, count)"
         @create="createAppBundle(ws.id)"

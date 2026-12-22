@@ -21,9 +21,10 @@ import {
   applyQueryExpression, fieldsFor, isNegator, parseQueryExpression, quoteIfNeeded, scanQuery
 } from '@shell/utils/table-views';
 import { NO_GROUPING } from '@shell/utils/table-views/views';
+import { NO_MATCH, expandQuery } from '@shell/utils/table-views/query-fields';
 import { FilterArgs, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
 import type {
-  TableViewColumn, TableViewField, TableViewQuery, TableViewQueryTerm, TableViewState
+  TableViewColumn, TableViewField, TableViewQuery, TableViewQueryTerm, TableViewState, TableViewTerm
 } from '@shell/types/table-views';
 import { FLEET_DASHBOARD_COLORS, FLEET_DASHBOARD_GROUP, FLEET_DASHBOARD_LAYOUT } from '@shell/components/fleet/dashboard/types';
 import type {
@@ -81,6 +82,16 @@ const LIST_HEADERS: TableViewColumn[] = [
     width:         140,
   },
 ];
+
+/** App bundles matched whole by id, which `state:Ready` turns into. Only the filter reads it, so the box never offers it */
+const APP_BUNDLE_ID: TableViewField = {
+  id:        'appbundleid',
+  label:     'ID',
+  isLabel:   false,
+  queryOnly: true,
+  exact:     true,
+  header:    { name: 'appbundleid', value: 'id' },
+};
 
 const byName = (a: FleetDashboardAppBundle, b: FleetDashboardAppBundle) => a.nameDisplay.localeCompare(b.nameDisplay);
 
@@ -188,8 +199,51 @@ export function useFleetDashboard() {
 
   const clusterName = (id: string) => clusterNames.value[id] || splitClusterId(id).name;
 
+  /** The Ready bucket as a state: Fleet calls its app bundles' states by their own names, and "Not Ready" isn't one */
+  const readyState = computed(() => t('fleet.dashboard.buckets.ready'));
+
+  const isReady = (term: TableViewTerm) => term.value.trim().toLowerCase() === readyState.value.toLowerCase();
+
+  const stateValues = computed(() => {
+    const counts: Record<string, number> = {};
+
+    appBundles.value.forEach((b) => {
+      counts[b.stateDisplay] = (counts[b.stateDisplay] || 0) + 1;
+    });
+
+    return [
+      { value: readyState.value, count: appBundles.value.filter((b) => !b.needsAttention).length },
+      ...Object.entries(counts)
+        .filter(([value]) => value.toLowerCase() !== readyState.value.toLowerCase())
+        .map(([value, count]) => ({ value, count }))
+        .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)),
+    ];
+  });
+
+  /**
+   * A group's state terms with `state:Ready` among them, as the ids of the app bundles they pick: a state is matched as
+   * part of its name, so Ready would also be "Not Ready". The others go along, as the states asked for are any of them
+   */
+  const expandReady = (terms: TableViewTerm[]): TableViewTerm[] => {
+    if (!terms.some(isReady)) {
+      return terms;
+    }
+
+    const ids = (term: TableViewTerm) => (isReady(term) ? appBundles.value.filter((b) => !b.needsAttention) : applyQueryExpression(appBundles.value, { clauses: [{ groups: [[{ ...term, negated: false }]] }] }, fields.value))
+      .map((b) => b.id);
+    const asked = terms.filter((term) => !term.negated);
+    const picked = Array.from(new Set(asked.flatMap(ids)));
+    const kept = asked.length ? (picked.length ? picked : [NO_MATCH]).map((value) => ({
+      field: APP_BUNDLE_ID.id, value, negated: false
+    })) : [];
+
+    return kept.concat(terms.filter((term) => term.negated).flatMap((term) => ids(term).map((value) => ({
+      field: APP_BUNDLE_ID.id, value, negated: true
+    }))));
+  };
+
   const fields = computed<TableViewField[]>(() => [
-    ...fieldsFor(LIST_HEADERS, appBundles.value, t),
+    ...fieldsFor(LIST_HEADERS, appBundles.value, t).map((field) => (field.id === STATE.name ? { ...field, expand: expandReady } : field)),
     {
       id:        'workspace',
       label:     t('fleet.dashboard.fields.workspace'),
@@ -209,6 +263,9 @@ export function useFleetDashboard() {
       },
     },
   ]);
+
+  /** What the filter matches on: the fields, and the ids `state:Ready` turns into */
+  const matchFields = computed(() => [...fields.value, APP_BUNDLE_ID]);
 
   const groupFields = computed<TableViewField[]>(() => [
     {
@@ -230,11 +287,11 @@ export function useFleetDashboard() {
     return view.value.groupBy || FLEET_DASHBOARD_GROUP.ATTENTION;
   });
 
-  const parsedQuery = computed(() => parseQueryExpression(view.value.query, fields.value));
+  const parsedQuery = computed(() => expandQuery(parseQueryExpression(view.value.query, fields.value), fields.value));
 
   const queriesClusters = computed(() => parsedQuery.value.clauses.some((clause) => clause.groups.some((group) => group.some((term) => term.field === 'cluster'))));
 
-  const filteredAppBundles = computed(() => applyQueryExpression(appBundles.value, parsedQuery.value, fields.value));
+  const filteredAppBundles = computed(() => applyQueryExpression(appBundles.value, parsedQuery.value, matchFields.value));
 
   const isPick = (field: string) => (t: TableViewQueryTerm) => !t.negated && t.field?.id === field;
 
@@ -284,7 +341,7 @@ export function useFleetDashboard() {
    * The query without the states it picks: a workspace's badges and counts go by it, so picking a badge keeps the
    * rest. A negated state is a filter like any other and stays
    */
-  const facetQuery = computed<TableViewQuery>(() => ({
+  const facetQuery = computed<TableViewQuery>(() => expandQuery({
     clauses: queryClauses.value.map((groups) => ({
       groups: groups.map((group) => group
         .filter((t) => !isPick('state')(t))
@@ -292,7 +349,10 @@ export function useFleetDashboard() {
           field: t.field?.id || null, value: t.value, negated: t.negated
         })))
     }))
-  }));
+  }, fields.value));
+
+  /** The values the query box suggests where the rows can't tell it, eg Ready */
+  const fieldValues = computed(() => ({ [STATE.name]: stateValues.value }));
 
   /** What a badge leaves of each clause: everything but the workspaces and states it picks */
   const keptClauses = computed(() => queryClauses.value.map((groups) => groups
@@ -458,7 +518,9 @@ export function useFleetDashboard() {
         appBundles:  waiting.filter((b) => b.notReadyClusterIds.includes(c.id)).length,
         lastSeen:    c.status?.agent?.lastSeen || '',
       }))
-      .filter((n) => n.appBundles > 0);
+      .filter((n) => n.appBundles > 0)
+      // The one that stopped last first
+      .sort((a, b) => (Date.parse(b.lastSeen) || 0) - (Date.parse(a.lastSeen) || 0));
   }
 
   const workspaceSummaries = computed<FleetDashboardWorkspace[]>(() => {
@@ -468,7 +530,7 @@ export function useFleetDashboard() {
       .map(({ label, value: id }) => {
         const own = appBundles.value.filter((b) => b.metadata.namespace === id);
         const shown = filtering ? filteredAppBundles.value.filter((b) => b.metadata.namespace === id) : own;
-        const facet = filtering ? applyQueryExpression(own, facetQuery.value, fields.value) : own;
+        const facet = filtering ? applyQueryExpression(own, facetQuery.value, matchFields.value) : own;
         // The workspaces a clause picks decide it for all of this one's app bundles alike
         const letsThrough = facetQuery.value.clauses.map((clause) => {
           const picked = clause.groups.map((group) => group.filter((term) => term.field === 'workspace' && !term.negated));
@@ -701,6 +763,7 @@ export function useFleetDashboard() {
     layout,
     view,
     fields,
+    fieldValues,
     groupFields,
     groupBy,
     listHeaders,
