@@ -67,6 +67,6 @@ describe('class Secret (seen from Fleet)', () => {
     expect(instance.isFleetScoped).toBe(false);
     expect(instance.doneOverride).toBeUndefined();
     expect(instance.parentNameOverride).toBeUndefined();
-    expect(instance.parentLocationOverride).not.toStrictEqual(FLEET_LIST);
+    expect(instance.parentLocationOverride).toBeUndefined();
   });
 });
