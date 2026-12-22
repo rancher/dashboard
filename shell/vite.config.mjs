@@ -7,7 +7,7 @@ import { searchForWorkspaceRoot } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { rancherIndexHtml } from './vite/index-html.mjs';
 import { rancherDynamicModules } from './vite/dynamic-modules.mjs';
-import { rancherLoaders } from './vite/loaders.mjs';
+import { rancherLoaders, webWorkerLoader } from './vite/loaders.mjs';
 import { vueParenthesisedDefaultExport } from './vite/vue-compat.mjs';
 import { rancherRequireCompat } from './vite/require-compat.mjs';
 import { rancherDevServer } from './vite/dev-server.mjs';
@@ -269,6 +269,7 @@ export default async function(dir, appConfig = {}) {
       rancherIndexHtml({ root: dir, shellDir: SHELL_ABS }),
       rancherDynamicModules({ root: dir, includePkg }),
       rancherLoaders(),
+      webWorkerLoader(),
       rancherDevServer({ api, shellRancherVersion: shellRancherLine(shellPkgData) }),
       rancherShellDependencies({ root: dir, shellDir: SHELL_ABS }),
       ...await instrumentCode(),
