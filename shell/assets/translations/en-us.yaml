@@ -3432,7 +3432,6 @@ fleet:
   dashboard:
     pageTitle: Continuous Delivery Dashboard
     menuLabel: Dashboard
-    subtitle: App bundles that need attention in each workspace, and what they affect.
     queryPlaceholder: Filter by workspace, state, type or cluster
     failed: App bundles could not be loaded because Fleet did not respond. Reload the page to try again.
     createAppBundle: Create App Bundle
@@ -3474,7 +3473,6 @@ fleet:
       notReporting: "Cluster <cluster></cluster> is not reporting. {count, plural, =1 {1 app bundle is} other {# app bundles are}} waiting on it, and there is nothing to change in {count, plural, =1 {it} other {them}}."
     card:
       open: "Show the details of {name}"
-      resourcesReady: "{ready} of {total} resources ready"
       clusters: "{count, plural, =1 {1 cluster} other {# clusters}}"
       noClusters: No clusters
       resourcesOfState: "{state} resources"

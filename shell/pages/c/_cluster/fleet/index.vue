@@ -105,14 +105,27 @@ onBeforeUnmount(() => {
     class="fleet-dashboard"
     data-testid="fleet-dashboard"
   >
-    <header class="dashboard-header">
-      <h1 class="m-0">
-        {{ t('fleet.dashboard.pageTitle') }}
-      </h1>
-      <p class="text-deemphasized m-0">
-        {{ t('fleet.dashboard.subtitle') }}
-      </p>
-    </header>
+    <h1 class="m-0">
+      {{ t('fleet.dashboard.pageTitle') }}
+    </h1>
+
+    <TableViewControls
+      :view="view"
+      :fields="fields"
+      :group-fields="groupFields"
+      :default-group-by="FLEET_DASHBOARD_GROUP.ATTENTION"
+      :core-columns="coreColumns"
+      :default-columns="defaultColumns"
+      :rows="appBundles"
+      :show-columns="layout === FLEET_DASHBOARD_LAYOUT.LIST"
+      :layout-options="layoutOptions"
+      :layout="layout"
+      :page-modified="layout !== FLEET_DASHBOARD_LAYOUT.CARDS"
+      :query-placeholder="t('fleet.dashboard.queryPlaceholder')"
+      @update:view="updateView"
+      @update:layout="setLayout"
+      @reset="resetView"
+    />
 
     <Banner
       v-if="fetchError"
@@ -143,24 +156,6 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-else>
-      <TableViewControls
-        :view="view"
-        :fields="fields"
-        :group-fields="groupFields"
-        :default-group-by="FLEET_DASHBOARD_GROUP.ATTENTION"
-        :core-columns="coreColumns"
-        :default-columns="defaultColumns"
-        :rows="appBundles"
-        :show-columns="layout === FLEET_DASHBOARD_LAYOUT.LIST"
-        :layout-options="layoutOptions"
-        :layout="layout"
-        :page-modified="layout !== FLEET_DASHBOARD_LAYOUT.CARDS"
-        :query-placeholder="t('fleet.dashboard.queryPlaceholder')"
-        @update:view="updateView"
-        @update:layout="setLayout"
-        @reset="resetView"
-      />
-
       <div
         v-if="!workspaceSummaries.length"
         class="empty-state"
@@ -205,12 +200,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 24px;
-
-  .dashboard-header {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
 
   .empty-state {
     display: flex;

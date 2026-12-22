@@ -67,7 +67,7 @@ describe('component: AppBundleCard', () => {
     expect(wrapper.emitted('open')).toStrictEqual([[wrapper.props('appBundle')]]);
   });
 
-  it('should sum up its state, its resources and the clusters it should be ready on', () => {
+  it('should sum up its state and the clusters it should be ready on, leaving its resources to the bar', () => {
     const wrapper = mountWith({
       status: {
         resourceCounts: {
@@ -77,7 +77,7 @@ describe('component: AppBundleCard', () => {
       }
     });
 
-    expect(summary(wrapper)).toBe('Modified · fleet.dashboard.card.resourcesReady-{"ready":3,"total":4} · fleet.dashboard.card.clusters-{"count":5}');
+    expect(summary(wrapper)).toBe('Modified · fleet.dashboard.card.clusters-{"count":5}');
   });
 
   it('should count the clusters it is on when its status has no count', () => {

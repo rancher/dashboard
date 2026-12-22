@@ -143,7 +143,7 @@ describe('page: Continuous Delivery dashboard', () => {
     it.each([
       ['with the workspaces read', [{ label: 'fleet-default', value: 'fleet-default' }]],
       ['before any workspace was read', []],
-    ])('should say it failed, %s, and show nothing more', (_, workspaces) => {
+    ])('should say it failed, %s, under the controls as the design keeps them', (_, workspaces) => {
       state.fetchError.value = true;
       state.workspaces.value = workspaces;
 
@@ -151,7 +151,7 @@ describe('page: Continuous Delivery dashboard', () => {
 
       expect(wrapper.findComponent(Banner).attributes('data-testid')).toBe('fleet-dashboard-error');
       expect(wrapper.findComponent(NoWorkspaces).exists()).toBe(false);
-      expect(wrapper.findComponent(TableViewControls).exists()).toBe(false);
+      expect(wrapper.findComponent(TableViewControls).exists()).toBe(true);
       expect(wrapper.find('[data-testid="fleet-dashboard-empty"]').exists()).toBe(false);
       expect(sections(wrapper)).toHaveLength(0);
     });
@@ -170,7 +170,7 @@ describe('page: Continuous Delivery dashboard', () => {
 
       expect(wrapper.find('[data-testid="fleet-dashboard-empty"]').text()).toContain('fleet.dashboard.empty.title');
       expect(state.createAppBundle).toHaveBeenCalledWith('fleet-default');
-      expect(wrapper.findComponent(TableViewControls).exists()).toBe(false);
+      expect(wrapper.findComponent(TableViewControls).exists()).toBe(true);
     });
 
     it('should not offer to create one to a user who cannot', () => {
