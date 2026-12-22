@@ -339,7 +339,7 @@ const open = (count: FleetDashboardCount) => {
     padding-left: 24px;
   }
 
-  // One box for every cluster that stopped reporting, a line each
+  // Each line is a sentence of its own, so it reads without bullets
   .notices {
     display: flex;
     flex-direction: column;
