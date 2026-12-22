@@ -61,6 +61,12 @@ describe('getBackportTargets', () => {
     ]);
   });
 
+  it('skips a release branch that is EOL', () => {
+    const eol = { branches: { 'release-2.16': { milestone: { version: 'v2.16.9', eol: true } }, 'release-2.17': branch('v2.17.1') } };
+
+    expect(getBackportTargets(eol, 'release-2.16').map(({ branch }: { branch: string }) => branch)).toStrictEqual(['release-2.17']);
+  });
+
   it('skips a release branch without a milestone', () => {
     expect(getBackportTargets({ branches: { 'release-2.16': {} } }, 'release-2.16')).toStrictEqual([]);
   });

@@ -4,7 +4,8 @@
  * Lists the release branches that should receive automatic dependency backports.
  *
  * A branch is a target when it is a `release-X.Y` branch in branches-metadata.json at or after
- * the first backport branch. Branches added for future releases become targets automatically.
+ * the first backport branch and isn't EOL. Branches added for future releases become targets
+ * automatically.
  *
  * Usage: dependency-backport-targets.js <path to branches-metadata.json> <first backport branch>
  * Prints one tab separated line per target: `<branch>\t<milestone>\t<codeFreeze>`
@@ -31,7 +32,7 @@ function getBackportTargets(metadata, firstBranch) {
     .map(([branch, config]) => ({
       branch, version: parseReleaseBranch(branch), config
     }))
-    .filter(({ version, config }) => version && config?.milestone?.version && (version[0] - first[0] || version[1] - first[1]) >= 0)
+    .filter(({ version, config }) => version && config?.milestone?.version && !config.milestone.eol && (version[0] - first[0] || version[1] - first[1]) >= 0)
     .sort((a, b) => a.version[0] - b.version[0] || a.version[1] - b.version[1])
     .map(({ branch, config }) => ({
       branch,
