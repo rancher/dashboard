@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       rancher_version:
-        description: "Test a specific version only (e.g., v2.14-head; head runs both the latest row and master's release-line row). Leave empty for all."
+        description: "Test a specific version only (e.g., v2.14-head; head is master's release-line row). Leave empty for all."
         required: false
         type: string
         default: ""
@@ -68,14 +68,14 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          # NOTE: For this phase we test 2.10, 2.11, 2.12, 2.13, 2.14 and `latest` (Rancher head=2.15).
+          # NOTE: These rows are the lines on the old Shell format, 2.10 to 2.16.
           #
           # Version differences are expressed through skip_* flags (and a couple of version-gated
           # `if`s in the spec). Per the test spec's version notes and what works in practice:
           #   - Shell API tests and the table hook are v2.14.0+ (skipped on 2.10-2.13)
           #   - The new RESOURCE_* tabs render from 2.13 in practice (skipped on 2.10-2.12)
           #   - ABOUT_TOP and CLUSTER_CREATE_RKE2 are v2.13.0+ (skipped on 2.10-2.12)
-          #   - The legacy RESOURCE_DETAIL tab is "up until v2.14.0" (run on 2.10-2.14, skip on 2.15)
+          #   - The legacy RESOURCE_DETAIL tab is "up until v2.14.0" (run on 2.10-2.14, skip from 2.15)
           # NOTE: kube_version below is the exact k3s version bundled in each Rancher
           # version's all-in-one Docker image (what the Docker-based test ran against),
           # read via `docker run --entrypoint k3s rancher/rancher:<tag> --version`.
@@ -160,8 +160,8 @@ jobs:
             kube_version: "v1.36.2+k3s1"
             helm_repo: "https://charts.optimus.rancher.io/server-charts/release-2.15"
             version_label: "2.15"
-            # Same test config as the latest node: every extension point is present in 2.15, and the
-            # legacy RESOURCE_DETAIL tab ("up until v2.14") is skipped from 2.15 on.
+            # Every extension point is present in 2.15, and the legacy RESOURCE_DETAIL tab
+            # ("up until v2.14") is skipped from 2.15 on.
             skip_shell_api_tests: "false"
             skip_tab_resource_detail_page: "false"
             skip_table_hook: "false"
@@ -171,20 +171,22 @@ jobs:
             # 2.15 ships dashboard v2.15.2, where an extension that registers a product through the
             # Product Registration API blanks the Name column on explorer lists. Rows still load and
             # filter, so the tests keep running - they just assert on the filtered row count instead
-            # of the name. `latest` ships UI master, which has the fix, so it keeps asserting by name.
+            # of the name.
             # Remove this once the fix is backported to release-2.15 and the image re-pins.
             skip_row_name_assert: "true"
-          - rancher_version: "head"
+          # The last line on the old Shell format. From 2.17 the rows come from branches-metadata.json
+          # (test-release-lines).
+          - rancher_version: "v2.16-head"
             rancher_registry: ""
-            kube_version: "v1.36.1+k3s1"
-            helm_repo: "https://charts.optimus.rancher.io/server-charts/release-2.15"
-            version_label: "latest"
+            kube_version: "v1.36.2+k3s1"
+            helm_repo: "https://charts.optimus.rancher.io/server-charts/release-2.16"
+            version_label: "2.16"
             skip_shell_api_tests: "false"
             skip_tab_resource_detail_page: "false"
             skip_table_hook: "false"
             skip_about_top: "false"
             skip_cluster_create_rke2: "false"
-            # Legacy RESOURCE_DETAIL tab is "up until v2.14" per the test spec - skip on 2.15
+            # Legacy RESOURCE_DETAIL tab is "up until v2.14" per the test spec
             skip_resource_detail_legacy: "true"
             skip_row_name_assert: "false"
 
@@ -580,7 +582,7 @@ jobs:
           script: |
             // Columns match the version_labels of the test-matrix rows, then the release-line rows,
             // in display order.
-            const versions = ['2.10', '2.11', '2.12', '2.13', '2.14', '2.15', 'latest', ...JSON.parse(process.env.RELEASE_LINE_LABELS || '[]')];
+            const versions = ['2.10', '2.11', '2.12', '2.13', '2.14', '2.15', '2.16', ...JSON.parse(process.env.RELEASE_LINE_LABELS || '[]')];
 
             // Each matrix row is a job named "Rancher <version_label>"; read its conclusion.
             // This job can start a few seconds before the API records the last row's conclusion,

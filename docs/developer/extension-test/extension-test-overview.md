@@ -19,8 +19,8 @@ Rancher versions we support?**
 
 The key property is that it exercises the **stock dashboard UI shipped with each Rancher
 version** — the workflow never overrides the shipped UI. The same externally-built extension
-is dynamically loaded ("developer load") into 2.10, 2.11, 2.12, 2.13, 2.14 and `latest`
-(head = 2.15), and, from 2.17, into every live release line in `branches-metadata.json` (see
+is dynamically loaded ("developer load") into 2.10 to 2.16, the lines on the old Shell format,
+and, from 2.17, into every live release line in `branches-metadata.json` (see
 [Release-line rows](#release-line-rows-217-and-later)). A Cypress spec drives every extension
 point (actions, tabs, panels, cards, table hooks/columns, and the Shell API).
 
@@ -37,10 +37,12 @@ extension points only exist from a given version) rather than by forking the spe
 | `2.12` | `v2.12-head` | `v1.33.12+k3s1` | release-2.12 / `stgregistry.suse.com` |
 | `2.13` | `v2.13-head` | `v1.34.8+k3s1` | release-2.13 / `stgregistry.suse.com` |
 | `2.14` | `v2.14-head` | `v1.35.5+k3s1` | release-2.14 / Docker Hub |
-| `latest` | `head` (2.15) | `v1.36.1+k3s1` | release-2.15 / Docker Hub |
+| `2.15` | `v2.15-head` | `v1.36.2+k3s1` | release-2.15 / Docker Hub |
+| `2.16` | `v2.16-head` | `v1.36.2+k3s1` | release-2.16 / Docker Hub |
 
-These rows are written by hand in the `test-matrix` job. Lines from **2.17** on, where the
-release-line Shell versioning starts, are not: see [Release-line rows](#release-line-rows-217-and-later).
+These rows are written by hand in the `test-matrix` job: up to and including 2.16 the old Shell
+format is still published, so they stay. Lines from **2.17** on, where the release-line Shell
+versioning starts, are not: see [Release-line rows](#release-line-rows-217-and-later).
 
 Each row runs on its own runner with its own k3s, so the rows are independent. The matrix is
 `fail-fast: false` with `max-parallel: 3` (to bound concurrent multi-GB image pulls).
@@ -81,11 +83,13 @@ Each of those entries needs an `extension-compat` block:
 - The `skip` flags are the `skip_*` flags of the [correlation doc](./extension-test-correlation.md),
   written by hand. All seven are required.
 
-A selected line with no block, a missing field or an unknown or non-boolean skip flag fails
-`prepare-matrix` with an error naming the branch, and Slack reports the run as failed. So when a
-`release-X.Y` entry is added at a branch cut, add its `extension-compat` block with it. The cut
-automation doesn't touch these blocks, so at the same time move `master`'s `helm.repo-url` on to
-the new line's chart channel and check its `kube.version` still suits Rancher `head`.
+A selected line with no block, a missing field, an unknown or non-boolean skip flag, or a
+`release-X.Y` block whose image tag is `head` fails `prepare-matrix` with an error naming the
+branch, and Slack reports the run as failed. So when a `release-X.Y` entry is added at a branch
+cut, add its `extension-compat` block with it. A block copied from `master` keeps `head`, which is
+master's image: set the release line's own tag (e.g. `v2.17-head`), its chart channel and k3s. At
+the same time move `master`'s `helm.repo-url` on to the new line's chart channel and check its
+`kube.version` still suits Rancher `head`.
 
 ## How a run is assembled
 
@@ -145,7 +149,7 @@ Defined in the workflow's `on:` block:
 
 | Input | Default | Effect |
 |---|---|---|
-| `rancher_version` | `""` (all) | Test a single row only, e.g. `v2.14-head`. Empty = full matrix. `head` matches both the `latest` row and `master`'s release-line row. |
+| `rancher_version` | `""` (all) | Test a single row only, e.g. `v2.14-head`. Empty = full matrix. `head` is `master`'s release-line row. |
 | `extension_repo` | `rancher/elemental-ui.git` | Override the test extension repo. |
 | `extension_branch` | `compatibility-tests-version` | Override the extension branch/tag. |
 
@@ -170,7 +174,7 @@ tab:
 
 ```
 ✅ Extension Compatibility Test — passed (Run #92, 2026-08-07)
-2.10 ✅  |  2.11 ✅  |  2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  latest ✅
+2.10 ✅  |  2.11 ✅  |  2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅  |  2.17 ✅
 Commit a1b2c3d (extension-test)
 https://github.com/<owner>/dashboard/actions/runs/<run_id>
 https://github.com/<owner>/dashboard/commit/<sha>
@@ -228,7 +232,7 @@ example body of `{ "text": "Example text" }` and content type `application/json`
 
 ```bash
 TEXT="✅ Extension Compatibility Test — passed (Run #0, test)
-2.10 ✅  |  2.11 ✅  |  2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  latest ✅
+2.10 ✅  |  2.11 ✅  |  2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅  |  2.17 ✅
 (test message)"
 jq -n --arg text "$TEXT" '{ text: $text }' \
   | curl -sS -X POST -H 'Content-Type: application/json' --data @- \
