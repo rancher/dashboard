@@ -4,6 +4,7 @@ import routes from './routing';
 import { addHeaderMenu } from './header-menu';
 import { addResourceAction } from './resource-action';
 import { PAGINATION_CONFIG } from './config/pagination';
+import metadata from './package.json';
 
 // Init the package
 export default function(extension: IExtension, internal: IInternal): void {
@@ -11,7 +12,7 @@ export default function(extension: IExtension, internal: IInternal): void {
   importTypes(extension);
 
   // Provide extension metadata from package.json
-  extension.metadata = require('./package.json');
+  extension.metadata = metadata;
 
   extension.addRoutes(routes);
   extension.enableServerSidePagination(PAGINATION_CONFIG);
