@@ -235,7 +235,6 @@ export default [
   // imports has to be declared in `shell/package.json` — an extension's install has no
   // other way to learn it is needed, and relying on a transitive copy being hoisted into
   // the consumer's tree breaks on a dedupe upstream or a stricter resolver.
-  // `vue.config.js` is included: extensions run it from `@rancher/shell` at build time.
   // Tests are not part of that published surface, so they are excluded.
   {
     files:   ['shell/**/*.{js,ts,vue}'],
