@@ -589,16 +589,12 @@ export default {
           };
         }
 
-        // The cells show a tick or a dash, so the groups are Yes and No rather than true and false
-        if (field.header?.formatter === 'Checked') {
-          const yes = this.t('generic.yes');
-          const no = this.t('generic.no');
+        const groupLabel = field.header?.groupLabel;
 
-          return (row) => {
-            const value = fieldValue(row, field);
+        if (groupLabel) {
+          const t = (key) => this.t(key);
 
-            return value === true || value === 'true' ? yes : no;
-          };
+          return (row) => groupLabel(fieldValue(row, field), t) || empty;
         }
 
         return (row) => stringifyValue(fieldValue(row, field)) || empty;

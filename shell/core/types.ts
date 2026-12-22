@@ -315,6 +315,16 @@ export interface HeaderOptions {
   groupSortFields?: string[];
 
   /**
+   * The heading of the group a row falls in when the table is grouped by this column, in place of its value. Rows with the
+   * same heading share a group, e.g. a ticked column's true and false grouped as Yes and No
+   *
+   * @param value the row's value for this column
+   * @param t translates a key
+   * @returns the group's heading
+   */
+  groupLabel?: (value: unknown, t: (key: string) => string) => string;
+
+  /**
    * A string which represents the path to access the value from the row object which we'll use to search i.e. `row.meta.value`.
    * A column can name more than one path, as `sort` can. It can be false to disable searching on this field
    */

@@ -60,6 +60,20 @@ describe('product: explorer', () => {
     expect(nodeRoleColumns(commit, mutation).map((header: any) => header.search)).toStrictEqual([false, false, false]);
   });
 
+  it.each([
+    ['list', 'headers'],
+    ['paginated list', 'paginationHeaders'],
+  ])('should group the role columns of the nodes %s under Yes and No, as their cells show a tick or a dash', (_, mutation) => {
+    const commit = initExplorer();
+    const t = (key: string) => key;
+
+    expect(nodeRoleColumns(commit, mutation).map((header: any) => [header.groupLabel(true, t), header.groupLabel(false, t)])).toStrictEqual([
+      ['generic.yes', 'generic.no'],
+      ['generic.yes', 'generic.no'],
+      ['generic.yes', 'generic.no'],
+    ]);
+  });
+
   it('should group the paginated nodes list\'s worker column on all its sort paths, which together say a node is a worker', () => {
     const commit = initExplorer();
     const worker = nodeRoleColumns(commit, 'paginationHeaders').find((header: any) => header.name === NODE_WORKER.name);
