@@ -18,7 +18,11 @@ const roots = [
 ];
 
 function follow(path: string, event: MouseEvent) {
-  emit(event.metaKey || event.ctrlKey || event.shiftKey ? 'open' : 'navigate', path);
+  if (event.metaKey || event.ctrlKey || event.shiftKey) {
+    emit('open', path);
+  } else {
+    emit('navigate', path);
+  }
 }
 </script>
 

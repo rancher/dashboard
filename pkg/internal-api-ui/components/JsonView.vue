@@ -202,8 +202,10 @@ function follow(link: Link, apart: boolean) {
     if (!apart) {
       emit('action', link.action.name, link.action.target);
     }
+  } else if (link.url && apart) {
+    emit('open', link.url);
   } else if (link.url) {
-    emit(apart ? 'open' : 'navigate', link.url);
+    emit('navigate', link.url);
   }
 }
 

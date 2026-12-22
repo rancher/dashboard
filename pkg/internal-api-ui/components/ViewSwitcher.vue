@@ -34,7 +34,7 @@ function switchView(view: ResourceView) {
 <template>
   <ButtonGroup
     v-if="options.length"
-    :value="currentView"
+    :value="currentView || ''"
     :options="options"
     size="medium"
     data-testid="api-ui-views"
