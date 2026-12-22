@@ -64,7 +64,6 @@ export default {
 
       const out = [
         ...appBundleState,
-        // Beside the app bundle's state, whose state this one is has to be said
         this.appBundleStates ? { ...STATE, labelKey: 'fleet.dashboard.details.clusterState' } : STATE,
         NAME,
         {

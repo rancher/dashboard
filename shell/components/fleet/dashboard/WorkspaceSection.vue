@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
-import type { RouteLocationRaw } from 'vue-router';
 import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
 import RichTranslation from '@shell/components/RichTranslation.vue';
@@ -30,7 +29,7 @@ const emit = defineEmits<{
   'toggle-bucket': [bucketId: string, open: boolean];
   'filter': [query: string];
   'open': [appBundle: FleetDashboardAppBundle, tab?: string];
-  'open-count': [to: RouteLocationRaw];
+  'open-count': [count: FleetDashboardCount];
   'create': [];
   'dismiss': [clusterId: string];
 }>();
@@ -60,14 +59,11 @@ const countArgs = computed(() => ({
   groupsTotal:   props.workspace.clusterGroups.total,
 }));
 
-/** Picking the badge in use again clears the filter */
-const pick = (badge: FleetDashboardBadge) => emit('filter', badge.pressed ? '' : badge.query);
-
 const hrefOf = (count: FleetDashboardCount) => (count.to ? router.resolve(count.to).href : undefined);
 
 const open = (count: FleetDashboardCount) => {
   if (count.to) {
-    emit('open-count', count.to);
+    emit('open-count', count);
   }
 };
 </script>
@@ -100,7 +96,11 @@ const open = (count: FleetDashboardCount) => {
 
     <div class="workspace-summary">
       <div class="counts">
-        <span>{{ t('fleet.dashboard.workspace.appBundles', { count: workspace.appBundles.length }) }}</span>
+        <span
+          v-if="!workspace.appBundles.length"
+          class="text-deemphasized"
+        >{{ t('fleet.dashboard.workspace.empty') }}</span>
+        <span v-else>{{ t('fleet.dashboard.workspace.appBundles', { count: workspace.appBundles.length }) }}</span>
         <span
           v-if="workspace.badges.length"
           class="badges"
@@ -114,7 +114,7 @@ const open = (count: FleetDashboardCount) => {
             :aria-label="colorLabel(badge)"
             :aria-pressed="badge.pressed"
             :data-testid="`fleet-dashboard-badge-${ workspace.id }-${ badge.color }`"
-            @click="pick(badge)"
+            @click="emit('filter', badge.query)"
           >
             {{ badge.count }}
           </button>
@@ -188,13 +188,6 @@ const open = (count: FleetDashboardCount) => {
           </template>
         </RichTranslation>
       </Banner>
-
-      <p
-        v-if="!workspace.appBundles.length"
-        class="text-deemphasized m-0"
-      >
-        {{ t('fleet.dashboard.workspace.empty') }}
-      </p>
 
       <template
         v-for="bucket in workspace.buckets"

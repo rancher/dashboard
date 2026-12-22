@@ -17,7 +17,9 @@ import { useI18n } from '@shell/composables/useI18n';
 import { FLEET_DASHBOARD_VIEW } from '@shell/store/prefs';
 import { checkPermissions, checkSchemasForFindAllHash } from '@shell/utils/auth';
 import { fleetWorkspaceOptions, showFleetWorkspace } from '@shell/utils/fleet-workspace';
-import { applyQueryExpression, fieldsFor, parseQueryExpression, quoteIfNeeded } from '@shell/utils/table-views';
+import {
+  applyQueryExpression, fieldsFor, isNegator, parseQueryExpression, quoteIfNeeded, scanQuery
+} from '@shell/utils/table-views';
 import { NO_GROUPING } from '@shell/utils/table-views/views';
 import { FilterArgs, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
 import type { TableViewColumn, TableViewField, TableViewQuery, TableViewState } from '@shell/types/table-views';
@@ -235,6 +237,31 @@ export function useFleetDashboard() {
   /** The query without its states: a workspace's badges and counts go by it, so picking a badge keeps the others */
   const facetQuery = computed<TableViewQuery>(() => ({ clauses: parsedQuery.value.clauses.map((clause) => ({ groups: clause.groups.map((group) => group.filter((term) => term.field !== 'state')) })) }));
 
+  const queryTerms = computed(() => scanQuery(view.value.query, fields.value));
+
+  const isPick = (field: string) => (t: { kind: string, negated: boolean, field: TableViewField | null }) => t.kind === 'term' && !t.negated && t.field?.id === field;
+
+  /** What a badge leaves of the query: everything but the workspaces and states it picks, without joining words left dangling */
+  const keptQuery = computed(() => {
+    const kept = queryTerms.value.filter((t) => !isPick('workspace')(t) && !isPick('state')(t));
+    const out: string[] = [];
+
+    kept.forEach((t, i) => {
+      const joiner = t.kind === 'connective' && !isNegator(t.text);
+
+      if (joiner && (!out.length || i === kept.length - 1 || (kept[i + 1].kind === 'connective' && !isNegator(kept[i + 1].text)))) {
+        return;
+      }
+      out.push(t.text);
+    });
+
+    return out.join(' ');
+  });
+
+  const pickedWorkspaces = computed(() => queryTerms.value.filter(isPick('workspace')).map((t) => t.value));
+
+  const pickedStates = computed(() => queryTerms.value.filter(isPick('state')).map((t) => t.value.toLowerCase()).sort());
+
   const clusterTerms = computed(() => parsedQuery.value.clauses
     .flatMap((clause) => clause.groups.flat())
     .filter((term) => term.field === 'cluster' && !term.negated && term.value)
@@ -375,18 +402,19 @@ export function useFleetDashboard() {
         const facet = filtering ? applyQueryExpression(own, facetQuery.value, fields.value) : own;
         const attention = facet.filter((b) => b.needsAttention);
         const inWorkspace = (clusterId: string) => clusterId.startsWith(`${ id }/`);
-        const query = view.value.query.trim();
 
         const badges = FLEET_DASHBOARD_COLORS
           .map((color) => {
             const states = Array.from(new Set(facet.filter((b) => b.dashboardColor === color).map((b) => b.stateDisplay)));
-            const badgeQuery = [`workspace:${ quoteIfNeeded(id) }`, ...states.map((s) => `state:${ quoteIfNeeded(s) }`)].join(' ');
+            const pressed = pickedWorkspaces.value.length === 1 && pickedWorkspaces.value[0] === id &&
+              pickedStates.value.join(',') === states.map((s) => s.toLowerCase()).sort().join(',');
 
             return {
               color,
-              count:   facet.filter((b) => b.dashboardColor === color).length,
-              query:   badgeQuery,
-              pressed: query === badgeQuery,
+              count: facet.filter((b) => b.dashboardColor === color).length,
+              // Picked again, it gives back what it took away
+              query: pressed ? keptQuery.value : [keptQuery.value, `workspace:${ quoteIfNeeded(id) }`, ...states.map((s) => `state:${ quoteIfNeeded(s) }`)].filter(Boolean).join(' '),
+              pressed,
             };
           })
           .filter((b) => b.count);
@@ -407,13 +435,14 @@ export function useFleetDashboard() {
             return nonReady.some((name) => affectedNames.includes(name)) || ((g.status?.nonReadyClusterCount || 0) > nonReady.length && affected.length > 0);
           });
 
-          clusters = countLink(FLEET.CLUSTER, affected.map(clusterName), affected.length, Math.max(clusterTotal, affected.length));
+          clusters = { ...countLink(FLEET.CLUSTER, affected.map(clusterName), affected.length, Math.max(clusterTotal, affected.length)), clusterIds: affected };
           groupCount = countLink(FLEET.CLUSTER_GROUP, affectedGroups.map((g) => g.metadata.name), affectedGroups.length, groupTotal);
         } else {
           // Fleet names only the clusters a group isn't ready on, so with all ready the groups can't be counted
-          const on = new Set(facet.flatMap((b) => b.targetClusterIds).filter(inWorkspace));
+          const on = Array.from(new Set(facet.flatMap((b) => b.targetClusterIds).filter(inWorkspace)));
+          const named = on.every((c) => clusterNames.value[c]);
 
-          clusters = countLink(FLEET.CLUSTER, null, on.size, Math.max(clusterTotal, on.size));
+          clusters = { ...countLink(FLEET.CLUSTER, named ? on.map(clusterName) : null, on.length, Math.max(clusterTotal, on.length)), clusterIds: on };
           groupCount = countLink(FLEET.CLUSTER_GROUP, null, 0, groupTotal);
         }
 
@@ -487,14 +516,14 @@ export function useFleetDashboard() {
     }
   }
 
-  // Grouping or filtering by cluster shows the names of all the clusters
+  // Grouping or filtering by cluster needs every cluster's display name
   watch(() => [groupBy.value === FLEET_DASHBOARD_GROUP.CLUSTER || queriesClusters.value, appBundles.value.length], ([wanted]) => {
     if (wanted && !loading.value) {
       loadClusterNames(appBundles.value.flatMap((b) => b.targetClusterIds));
     }
   });
 
-  // The clusters a count links to are named by display name: an affected one the not-active read missed is read here
+  // A count links to its clusters by display name, so read any affected cluster the not-active read missed
   watch(() => affectedClusterIds.value.join(','), () => {
     if (!loading.value && unhealthyRead.value) {
       loadClusterNames(affectedClusterIds.value);
@@ -566,9 +595,19 @@ export function useFleetDashboard() {
     dismissedNotices.value = [...dismissedNotices.value, clusterId];
   }
 
-  function openCount(workspace: string, to: RouteLocationRaw) {
-    showFleetWorkspace(store, workspace);
-    router.push(to);
+  /** The clusters list matches display names, so a count reads the ones it doesn't know before opening it */
+  async function openCount(workspace: string, count: FleetDashboardCount) {
+    let to = count.to;
+
+    if (count.clusterIds && count.count < count.total) {
+      await loadClusterNames(count.clusterIds);
+      to = countLink(FLEET.CLUSTER, count.clusterIds.map(clusterName), count.count, count.total).to;
+    }
+
+    if (to) {
+      showFleetWorkspace(store, workspace);
+      router.push(to);
+    }
   }
 
   function createAppBundle(workspace: string) {
