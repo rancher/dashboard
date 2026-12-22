@@ -70,10 +70,34 @@ export default {
 
       return this.t('ingress.rules.target.tooltip');
     },
+    isPathRequired() {
+      return this.ingress.showPathType && (this.pathType === 'Prefix' || this.pathType === 'Exact');
+    },
+    showPathRequiredImmediately() {
+      const hasServicePort = this.servicePort !== undefined && this.servicePort !== null && this.servicePort !== '';
+
+      return Boolean(this.serviceName?.label || this.serviceName || hasServicePort || this.pathType === 'Exact');
+    },
+    pathRules() {
+      const rules = [...(this.rules.path || [])];
+
+      if (this.isPathRequired) {
+        const validatePath = (val) => !val ? this.t('validation.required', { key: this.t('ingress.rules.path.label') }) : undefined;
+        // useLabeledFormElement gates rules named `required` on blur; other names honor `requireDirty`.
+        const rule = this.showPathRequiredImmediately ? function pathRequired(val) {
+          return validatePath(val);
+        } : function required(val) {
+          return validatePath(val);
+        };
+
+        rules.unshift(rule);
+      }
+
+      return rules;
+    },
   },
   created() {
     this.queueUpdate = debounce(this.update, 500);
-    this.queueUpdatePathTypeAndPath = debounce(this.updatePathTypeAndPath, 500);
 
     set(this.value, 'backend', this.value.backend || {});
     set(this.value, 'path', this.value.path || '');
@@ -81,9 +105,11 @@ export default {
     set(this.value.backend, this.ingress.serviceNamePath, get(this.value.backend, this.ingress.serviceNamePath) || '');
 
     this.serviceName = get(this.value.backend, this.ingress.serviceNamePath);
-    this.servicePort = get(this.value.backend, this.ingress.servicePortPath) ||
-      get(this.value.backend, this.ingress.servicePortNamePath) ||
+    this.servicePort = get(this.value.backend, this.ingress.servicePortPath) ??
+      get(this.value.backend, this.ingress.servicePortNamePath) ??
       '';
+    this.pathType = this.value.pathType;
+    this.path = this.value.path;
   },
   methods: {
     update() {
@@ -102,9 +128,17 @@ export default {
       this.$emit('update:value', out);
     },
     updatePathTypeAndPath(values) {
+      const pathTypeChanged = values.selected !== this.pathType;
+
       this.path = values.text;
       this.pathType = values.selected;
-      this.update();
+
+      if (pathTypeChanged) {
+        this.queueUpdate.cancel();
+        this.update();
+      } else {
+        this.queueUpdate();
+      }
     },
     focus() {
       this.$refs.first.focus();
@@ -129,8 +163,10 @@ export default {
         :select-value="value.pathType"
         :text-value="value.path"
         :searchable="false"
-        :text-rules="rules.path"
-        @update:value="queueUpdatePathTypeAndPath"
+        :text-required="isPathRequired"
+        :text-rules="pathRules"
+        :require-dirty="!showPathRequiredImmediately"
+        @update:value="updatePathTypeAndPath"
       />
     </div>
     <div
