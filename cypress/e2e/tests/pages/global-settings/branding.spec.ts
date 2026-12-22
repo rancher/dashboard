@@ -396,6 +396,8 @@ describe('Branding', { testIsolation: false }, () => {
     // Reset
     brandingPage.customFaviconCheckbox().set();
     brandingPage.applyAndWait('/v1/management.cattle.io.settings/ui-favicon', 200);
+    // The page sets the favicon once every setting it saves has been answered, not just this one
+    brandingPage.applyButton().label('Applied');
 
     // Prime builds use SUSE brand favicon, community builds use default favicon.png
     cy.getRancherVersion().then((version) => {

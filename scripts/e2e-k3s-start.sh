@@ -8,6 +8,8 @@
 USE_LOCAL_BRANCH_METADATA=false # branch_metadata usually just comes from `master`. if there are dependent changes in a PR and the local version is needed toggle this to `true`
 KUBE_TYPE=${KUBE_TYPE:-K3S} # K3S or K3D
 OVERRIDE_UIS=${OVERRIDE_UIS:-true} # use UI bits supplied externally (e.g. by CI) rather than the built in UI bits
+E2E_UI_READY_FILE=${E2E_UI_READY_FILE:-} # if set, wait for this file to exist before using the external UI bits, so they can still be downloading while Rancher boots
+E2E_UI_WAIT_SECONDS=${E2E_UI_WAIT_SECONDS:-900} # how long to wait for E2E_UI_READY_FILE
 TEST_BASE_URL=${TEST_BASE_URL:-https://127.0.0.1.sslip.io}
 
 # On a probe wedge (steve/RBAC not converged) we do a FULL REBUILD: k3s-uninstall + re-run this whole
@@ -283,6 +285,20 @@ fi
 
 
 if [ "$OVERRIDE_UIS" == "true" ]; then
+  if [ -n "$E2E_UI_READY_FILE" ]; then
+    echo "Waiting for the UI builds.........."
+    waited=0
+    until [ -f "$E2E_UI_READY_FILE" ] || [ $waited -ge $E2E_UI_WAIT_SECONDS ]; do
+      sleep 2
+      waited=$((waited+2))
+    done
+    if [ ! -f "$E2E_UI_READY_FILE" ]; then
+      echo "The UI builds were not ready after ${waited}s"
+      exit 1
+    fi
+    echo "UI builds ready after waiting ${waited}s"
+  fi
+
   echo "Updating UI within Rancher container.........."
   # Note - these will pick the first container within the pod, so replicas=1 above is important
   POD_NAME=$(kubectl get pods --selector=app=rancher -n $RANCHER_NAMESPACE | tail -n 1 | cut -d ' ' -f1)
