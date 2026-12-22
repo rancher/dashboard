@@ -20,12 +20,17 @@ export default {
 
 <template>
   <span v-if="checked">
-    <i class="icon icon-checkmark" />
+    <i
+      class="icon icon-checkmark"
+      aria-hidden="true"
+    />
+    <span class="sr-only">{{ t('generic.yes') }}</span>
   </span>
   <span
     v-else
     class="text-muted"
   >
-    &mdash;
+    <span aria-hidden="true">&mdash;</span>
+    <span class="sr-only">{{ t('generic.no') }}</span>
   </span>
 </template>
