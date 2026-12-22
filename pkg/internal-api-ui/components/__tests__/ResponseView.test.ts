@@ -246,4 +246,56 @@ describe('component: ResponseView', () => {
       expect(wrapper.find(id('api-ui-response-close')).exists()).toStrictEqual(true);
     });
   });
+
+  describe('closeWhenDone', () => {
+    const DELETE: ApiRequest = { method: 'DELETE', url: '/v1/configmaps/ns/x' };
+
+    it.each([
+      ['a GET with a self link', GET, { status: 200, body: { links: { self: '/v1/configmaps/ns/x' } } }, {}],
+      ['a 399', GET, { status: 399, body: {} }, {}],
+      ['a delete with a list url', DELETE, { status: 200, body: {} }, { listUrl: '/v1/configmaps' }],
+    ])('should offer only Done after %s', (_, request, response, props) => {
+      const wrapper = render(request, response, { closeWhenDone: true, ...props });
+      const done = wrapper.find(id('api-ui-response-done'));
+
+      expect(done.exists()).toStrictEqual(true);
+      expect(done.text()).toStrictEqual('generic.close');
+      expect(wrapper.find(id('api-ui-response-close')).exists()).toStrictEqual(false);
+      expect(wrapper.find(id('api-ui-response-list')).exists()).toStrictEqual(false);
+      expect(wrapper.find(id('api-ui-response-followSelf')).exists()).toStrictEqual(false);
+      expect(wrapper.find(id('api-ui-response-reload')).exists()).toStrictEqual(false);
+    });
+
+    it('should emit done and nothing else when Done is clicked', async() => {
+      const wrapper = render(GET, { status: 200, body: {} }, { closeWhenDone: true });
+
+      await wrapper.find(id('api-ui-response-done')).trigger('click');
+
+      expect(wrapper.emitted('done')).toStrictEqual([[]]);
+      expect(wrapper.emitted('close')).toBeUndefined();
+      expect(wrapper.emitted('reload')).toBeUndefined();
+      expect(wrapper.emitted('navigate')).toBeUndefined();
+    });
+
+    it.each([
+      ['a 400', { status: 400, body: {} }, 'editRetry'],
+      ['a 500', { status: 500, body: {} }, 'editRetry'],
+      ['no status', { message: 'Network down' }, 'retry'],
+    ])('should keep Back and the follow-on, with no Done, after %s', (_, response, followOn) => {
+      const wrapper = render(GET, response, { closeWhenDone: true });
+
+      expect(wrapper.find(id('api-ui-response-done')).exists()).toStrictEqual(false);
+      expect(wrapper.find(id('api-ui-response-close')).exists()).toStrictEqual(true);
+      expect(wrapper.find(id(`api-ui-response-${ followOn }`)).exists()).toStrictEqual(true);
+    });
+
+    it('should not emit done from a failed response\'s buttons', async() => {
+      const wrapper = render(GET, { status: 500, body: {} }, { closeWhenDone: true });
+
+      await wrapper.find(id('api-ui-response-editRetry')).trigger('click');
+      await wrapper.find(id('api-ui-response-close')).trigger('click');
+
+      expect(wrapper.emitted('done')).toBeUndefined();
+    });
+  });
 });

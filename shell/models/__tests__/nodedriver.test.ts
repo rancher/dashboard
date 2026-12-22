@@ -2,7 +2,9 @@ import NodeDriver from '@shell/models/nodedriver';
 
 const ctx = { rootGetters: { 'i18n/t': (key: string) => key } };
 
-const driverWith = (canViewInApi: boolean) => {
+const extensionBlock = [{ divider: true }, { id: 'view-in-api', enabled: true }];
+
+const driverWith = (extensionTableActions: any[] = []) => {
   const driver: any = new NodeDriver({
     id:      'driver',
     links:   { update: 'u' },
@@ -10,27 +12,32 @@ const driverWith = (canViewInApi: boolean) => {
     state:   'active',
   }, ctx);
 
-  Object.defineProperty(driver, 'canViewInApi', { value: canViewInApi });
+  Object.defineProperty(driver, 'extensionTableActions', { value: extensionTableActions });
 
   return driver;
 };
 
 describe('class NodeDriver', () => {
   describe('_availableActions', () => {
-    it.each([true, false])('enables viewInApi exactly when canViewInApi is %p', (canViewInApi) => {
-      const action = driverWith(canViewInApi)._availableActions.find((a: any) => a.action === 'viewInApi');
+    it('has no View in API entry of its own', () => {
+      const actions = driverWith()._availableActions;
 
-      expect(action.enabled).toStrictEqual(canViewInApi);
-      expect(action.label).toStrictEqual('action.viewInApi');
-      expect(action.icon).toStrictEqual('icon icon-external-link');
+      expect(actions.some((a: any) => a.action === 'viewInApi')).toStrictEqual(false);
     });
 
-    it('keeps the other actions and their order', () => {
-      const actions = driverWith(true)._availableActions;
+    it('keeps its own actions and their order', () => {
+      const actions = driverWith()._availableActions;
 
       expect(actions.map((a: any) => a.action || 'divider')).toStrictEqual([
-        'activate', 'deactivate', 'divider', 'viewInApi', 'divider', 'goToEdit', 'promptRemove',
+        'activate', 'deactivate', 'divider', 'goToEdit', 'promptRemove',
       ]);
+    });
+
+    it('ends with the extensions\' actions', () => {
+      const actions = driverWith(extensionBlock)._availableActions;
+
+      expect(actions.slice(-extensionBlock.length)).toStrictEqual(extensionBlock);
+      expect(actions).toHaveLength(5 + extensionBlock.length);
     });
   });
 });

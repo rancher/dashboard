@@ -375,6 +375,61 @@ describe('TableViewTabs', () => {
       });
     });
 
+    describe('the strip it feeds', () => {
+      it('should key each tab by its id, with the table\'s own tab as `all` and a test id of its own', () => {
+        const { vm } = createWrapper();
+
+        expect((vm as unknown as { stripTabs: { id: string, label: string, testid: string }[] }).stripTabs.map(({ id, label, testid }) => ({
+          id, label, testid
+        }))).toStrictEqual([
+          {
+            id: 'all', label: 'tableViews.tabs.all', testid: 'table-views-tab-all'
+          },
+          {
+            id: 'aaa', label: 'Need attention', testid: 'table-views-tab-aaa'
+          },
+          {
+            id: 'bbb', label: 'test', testid: 'table-views-tab-bbb'
+          },
+        ]);
+      });
+
+      it('should hand each slot the tab it was made from, so the unsaved dot is on the tab with changes only', () => {
+        const { wrapper } = createWrapper({ view: { ...EMPTY, query: 'state:Running name:x' }, initialViewId: 'aaa' });
+
+        expect(wrapper.findAll('[data-testid="table-views-unsaved"]')).toHaveLength(1);
+        expect(wrapper.find('[data-testid="table-views-tab-aaa"] [data-testid="table-views-unsaved"]').exists()).toBe(true);
+      });
+
+      it('should leave the unsaved dot off every tab when nothing has changed', () => {
+        const { wrapper } = createWrapper({ view: { ...EMPTY, query: 'state:Running' }, initialViewId: 'aaa' });
+
+        expect(wrapper.find('[data-testid="table-views-unsaved"]').exists()).toBe(false);
+      });
+
+      it.each(['Delete', 'Backspace'])('should do nothing when %s is pressed on a view tab', async(key) => {
+        const { wrapper, stored, growl } = createWrapper({ view: { ...EMPTY, query: 'state:Running' }, initialViewId: 'aaa' });
+        const before = stored();
+
+        await wrapper.find('[data-testid="table-views-tab-bbb"]').trigger('keydown', { key });
+
+        expect(stored()).toStrictEqual(before);
+        expect(growl).not.toHaveBeenCalled();
+        expect(wrapper.emitted('update:view')).toBeUndefined();
+      });
+
+      it.each(['scroll', 'drag-start'])('should close the open tab menus when the strip emits %s', async(event) => {
+        const { wrapper, vm } = createWrapper();
+        const menus = vm as unknown as { openTabMenuId: string | null };
+
+        menus.openTabMenuId = 'aaa';
+        wrapper.findComponent({ name: 'RcTabStrip' }).vm.$emit(event);
+        await wrapper.vm.$nextTick();
+
+        expect(menus.openTabMenuId).toBeNull();
+      });
+    });
+
     describe('sharing a tab', () => {
       const sharedIn = (vm: TabsInternals) => decodeSharedViews(vm.modal?.text || '')?.tables;
 
@@ -812,6 +867,14 @@ describe('TableViewTabs', () => {
       const { vm } = createWrapper({ defaultViewId: 'all' });
 
       expect(vm.tabs.map((tab) => [tab.id, !!tab.shared])).toStrictEqual([[null, false], ['pv', true], ['sv', true], ['own', false]]);
+    });
+
+    it('should mark only the shared views\' tabs, each by its own id', () => {
+      const { wrapper } = createWrapper();
+
+      expect(wrapper.findAll('[data-testid^="table-views-shared-"]').map((mark) => mark.attributes('data-testid'))).toStrictEqual([
+        'table-views-shared-pv', 'table-views-shared-sv'
+      ]);
     });
 
     it('should lead with the page\'s shared default when the user has none', () => {

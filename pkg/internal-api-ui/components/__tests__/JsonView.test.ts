@@ -677,11 +677,52 @@ describe('component: JsonView', () => {
       name:  'x',
     };
 
-    it('should show the buttons labelled json.collapseAll and json.expandAll', async() => {
+    const COLLAPSE = '[data-testid="code-mirror-collapse-all"]';
+    const EXPAND = '[data-testid="code-mirror-expand-all"]';
+
+    it('should show the editor\'s buttons labelled json.collapseAll and json.expandAll', async() => {
       const mounted = await mountReady({ data: resource });
 
-      expect(mounted.find('[data-testid="api-ui-json-collapse-all"]').text()).toBe('internalApiUi.json.collapseAll');
-      expect(mounted.find('[data-testid="api-ui-json-expand-all"]').text()).toBe('internalApiUi.json.expandAll');
+      expect(mounted.find(COLLAPSE).attributes('aria-label')).toBe('internalApiUi.json.collapseAll');
+      expect(mounted.find(EXPAND).attributes('aria-label')).toBe('internalApiUi.json.expandAll');
+    });
+
+    it('should translate the editor\'s Collapse all and Expand all phrases from json.collapseAll and json.expandAll', async() => {
+      const mounted = await mountReady({ data: resource });
+      const { state } = viewOf(mounted);
+
+      expect([state.phrase('Collapse all'), state.phrase('Expand all')]).toStrictEqual(['internalApiUi.json.collapseAll', 'internalApiUi.json.expandAll']);
+    });
+
+    it('should show no buttons of its own', async() => {
+      const mounted = await mountReady({ data: resource });
+
+      expect(mounted.find('[data-testid="api-ui-json-collapse-all"]').exists()).toBe(false);
+      expect(mounted.find('[data-testid="api-ui-json-expand-all"]').exists()).toBe(false);
+    });
+
+    it('should give the editor foldActions that fold each root field, leaving the root open', async() => {
+      const mounted = await mountReady({ data: resource });
+      const view = viewOf(mounted);
+      const text = view.state.doc.toString();
+      const actions = mounted.findComponent(RcCodeMirror).props('foldActions') as { collapseAll: (view: EditorView) => void, expandAll: (view: EditorView) => void };
+
+      actions.collapseAll(view);
+
+      expect(foldsOf(view)).toStrictEqual([foldOf(text, 'links'), foldOf(text, 'spec'), foldOf(text, 'nums')]);
+    });
+
+    it('should give the editor foldActions whose expandAll leaves no folds', async() => {
+      const mounted = await mountReady({ data: resource });
+      const view = viewOf(mounted);
+      const actions = mounted.findComponent(RcCodeMirror).props('foldActions') as { collapseAll: (view: EditorView) => void, expandAll: (view: EditorView) => void };
+
+      actions.collapseAll(view);
+      expect(foldsOf(view)).toHaveLength(3);
+
+      actions.expandAll(view);
+
+      expect(foldsOf(view)).toStrictEqual([]);
     });
 
     it('should fold each root field\'s multi-line object or array, but not the root, not deeper ones, not one line values', async() => {
@@ -689,7 +730,7 @@ describe('component: JsonView', () => {
       const view = viewOf(mounted);
       const text = view.state.doc.toString();
 
-      await mounted.find('[data-testid="api-ui-json-collapse-all"]').trigger('click');
+      await mounted.find(COLLAPSE).trigger('click');
 
       expect(foldsOf(view)).toStrictEqual([foldOf(text, 'links'), foldOf(text, 'spec'), foldOf(text, 'nums')]);
     });
@@ -704,7 +745,7 @@ describe('component: JsonView', () => {
       const view = viewOf(mounted);
       const text = view.state.doc.toString();
 
-      await mounted.find('[data-testid="api-ui-json-collapse-all"]').trigger('click');
+      await mounted.find(COLLAPSE).trigger('click');
 
       expect(text.length).toBeGreaterThan(20000);
       expect(foldsOf(view)).toStrictEqual([foldOf(text, 'data'), foldOf(text, 'pagination')]);
@@ -714,42 +755,11 @@ describe('component: JsonView', () => {
       const mounted = await mountReady({ data: resource });
       const view = viewOf(mounted);
 
-      await mounted.find('[data-testid="api-ui-json-collapse-all"]').trigger('click');
+      await mounted.find(COLLAPSE).trigger('click');
 
       expect(foldsOf(view)).toHaveLength(3);
 
-      await mounted.find('[data-testid="api-ui-json-expand-all"]').trigger('click');
-
-      expect(foldsOf(view)).toStrictEqual([]);
-    });
-
-    it('should throw nothing without an editor yet', async() => {
-      const mounted = mountComponent({ data: resource }, { RcCodeMirror: true });
-
-      expect(() => {
-        mounted.vm.collapseAll();
-        mounted.vm.expandAll();
-      }).not.toThrow();
-      expect(mounted.findComponent(RcCodeMirror).exists()).toBe(true);
-    });
-
-    it('should show no buttons with hide-fold-actions', async() => {
-      const mounted = await mountReady({ data: resource, hideFoldActions: true });
-
-      expect(mounted.find('[data-testid="api-ui-json-collapse-all"]').exists()).toBe(false);
-      expect(mounted.find('[data-testid="api-ui-json-expand-all"]').exists()).toBe(false);
-    });
-
-    it('should expose collapseAll and expandAll, doing what the buttons do', async() => {
-      const mounted = await mountReady({ data: resource, hideFoldActions: true });
-      const view = viewOf(mounted);
-      const text = view.state.doc.toString();
-
-      mounted.vm.collapseAll();
-
-      expect(foldsOf(view)).toStrictEqual([foldOf(text, 'links'), foldOf(text, 'spec'), foldOf(text, 'nums')]);
-
-      mounted.vm.expandAll();
+      await mounted.find(EXPAND).trigger('click');
 
       expect(foldsOf(view)).toStrictEqual([]);
     });
@@ -848,7 +858,7 @@ describe('component: JsonView', () => {
       const view = viewOf(mounted);
       const text = view.state.doc.toString();
 
-      await mounted.find('[data-testid="api-ui-json-collapse-all"]').trigger('click');
+      await mounted.find('[data-testid="code-mirror-collapse-all"]').trigger('click');
 
       expect(foldsOf(view)).toStrictEqual([foldOf(text, 'a'), foldOf(text, 'data')]);
     });

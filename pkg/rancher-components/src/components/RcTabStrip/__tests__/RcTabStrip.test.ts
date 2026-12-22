@@ -23,7 +23,7 @@ type MountOptions = {
 
 const mountStrip = ({ props = {}, slots = {}, attach = false }: MountOptions = {}) => mount(RcTabStrip, {
   props: {
-    tabs: TABS, activeId: 'b', ariaLabel: 'Views', ...props
+    tabs: TABS, activeId: 'b', tablistLabel: 'Views', ...props
   },
   slots,
   attachTo: attach ? document.body : undefined,
@@ -173,6 +173,52 @@ describe('component: RcTabStrip', () => {
       await tab(wrapper, 'a').trigger('keydown', { key: 'ArrowDown' });
 
       expect(wrapper.emitted('menu-key')).toStrictEqual([['a']]);
+    });
+
+    it.each([
+      ['Delete', 'a'],
+      ['Backspace', 'a'],
+      ['Delete', 'c'],
+      ['Backspace', 'b'],
+    ])('should emit close-key with the tab\'s id on %s on tab %s, for the consumer to close it', async(key, id) => {
+      const wrapper = mountStrip();
+
+      await tab(wrapper, id).trigger('keydown', { key });
+
+      expect(wrapper.emitted('close-key')).toStrictEqual([[id]]);
+    });
+
+    it.each([
+      ['Enter'],
+      ['Escape'],
+      ['x'],
+      [' '],
+      ['ArrowUp'],
+    ])('should not emit close-key on %s', async(key) => {
+      const wrapper = mountStrip();
+
+      await tab(wrapper, 'a').trigger('keydown', { key });
+
+      expect(wrapper.emitted('close-key')).toBeUndefined();
+    });
+
+    it('should do nothing on Delete when no close-key listener is given', async() => {
+      const wrapper = mountStrip();
+
+      await expect(tab(wrapper, 'a').trigger('keydown', { key: 'Delete' })).resolves.toBeUndefined();
+
+      expect(wrapper.findAll('[role="tab"]').map((el) => el.text())).toStrictEqual(['Alpha', 'Beta', 'Gamma']);
+      expect(wrapper.emitted('select')).toBeUndefined();
+    });
+  });
+
+  describe('scrolling', () => {
+    it('should emit scroll when the tabs scroll', async() => {
+      const wrapper = mountStrip();
+
+      await wrapper.find('.view-tabs').trigger('scroll');
+
+      expect(wrapper.emitted('scroll')).toStrictEqual([[]]);
     });
   });
 

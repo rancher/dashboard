@@ -2,10 +2,13 @@ import jsyaml from 'js-yaml';
 import Resource from '@shell/plugins/dashboard-store/resource-class.js';
 import { resourceClassJunkObject } from '@shell/plugins/dashboard-store/__tests__/utils/store-mocks';
 import { EVENT } from '@shell/config/types';
+import { ActionLocation, ExtensionPoint, TABLE_ROW_ACTION_ID } from '@shell/core/types';
+import { getApplicableExtensionEnhancements } from '@shell/core/plugin-helpers';
+import { DEV, VIEW_IN_API } from '@shell/store/prefs';
 
 jest.mock('@shell/config/version', () => ({ getVersionData: () => ({ Version: 'v2.13.0' }) }));
 jest.mock('@shell/config/uiplugins', () => ({ parseRancherVersion: (v: string) => v }));
-jest.mock('@shell/core/plugin-helpers', () => ({ getApplicableExtensionEnhancements: () => [] }));
+jest.mock('@shell/core/plugin-helpers', () => ({ getApplicableExtensionEnhancements: jest.fn(() => []) }));
 
 describe('class: Resource', () => {
   describe('given custom resource keys', () => {
@@ -950,6 +953,204 @@ describe('class: Resource', () => {
 
       expect(showConfig.enabled).toBe(false);
       expect(viewConfig.enabled).toBe(true);
+    });
+  });
+
+  describe('extension table actions', () => {
+    const applicable = getApplicableExtensionEnhancements as jest.Mock;
+
+    /** `prefs` answers the `prefs/get` getter: the value for a key, or a throw for one that isn't there */
+    function createResource(prefs: (key: string) => unknown = () => false, links: Record<string, string> = { self: '/v1/test' }) {
+      const route = { name: 'a-route' };
+      const resource = new Resource({ type: 'test-type', links }, {
+        getters: {
+          schemaFor: () => ({
+            linkFor: jest.fn(), resourceMethods: [], collectionMethods: []
+          })
+        },
+        dispatch:    jest.fn(),
+        rootState:   { $extension: { getPlugins: () => ({}) } },
+        rootGetters: {
+          'i18n/t':                 (key: string) => key,
+          'type-map/hasCustomEdit': () => false,
+          'type-map/optionsFor':    () => ({
+            isEditable: false, isRemovable: true, isCreatable: false
+          }),
+          'prefs/get': prefs,
+        },
+      });
+
+      jest.spyOn(resource, 'currentRouter').mockReturnValue({ currentRoute: { value: route } } as any);
+
+      return { resource, route };
+    }
+
+    const viewInApiAction = (overrides: Record<string, unknown> = {}) => ({
+      id: TABLE_ROW_ACTION_ID.VIEW_IN_API, label: 'View in API', invoke: jest.fn(), ...overrides
+    });
+
+    beforeEach(() => {
+      applicable.mockReset();
+      applicable.mockReturnValue([]);
+    });
+
+    it('should add nothing when no extension has an action for it', () => {
+      expect(createResource().resource.extensionTableActions).toStrictEqual([]);
+    });
+
+    it('should put the extensions\' actions after a divider, as copies', () => {
+      const action = { id: 'one', label: 'One' };
+
+      applicable.mockReturnValue([action]);
+
+      const actions = createResource().resource.extensionTableActions;
+
+      expect(actions).toStrictEqual([{ divider: true }, {
+        id: 'one', label: 'One', enabled: true
+      }]);
+      expect(actions[1]).not.toBe(action);
+    });
+
+    it('should ask for the actions of the table row, on the current route, for this resource', () => {
+      const { resource, route } = createResource();
+
+      resource.extensionTableActions; // eslint-disable-line no-unused-expressions
+
+      expect(applicable).toHaveBeenCalledWith(resource.$rootState, ExtensionPoint.ACTION, ActionLocation.TABLE, route, resource);
+    });
+
+    it.each([
+      ['not set', undefined, true],
+      ['true', true, true],
+      ['false', false, false],
+    ])('should keep an `enabled` that is %s as %s', (_, enabled, expected) => {
+      const action = { id: 'one', enabled };
+
+      applicable.mockReturnValue([action]);
+
+      expect(createResource().resource.extensionTableActions[1].enabled).toBe(expected);
+      expect(action.enabled).toBe(enabled);
+    });
+
+    it('should ask an `enabled` function about this resource each time it is read, without changing the extension\'s action', () => {
+      const enabled = jest.fn().mockReturnValueOnce(true).mockReturnValueOnce(false);
+      const action = { id: 'one', enabled };
+      const { resource } = createResource();
+
+      applicable.mockReturnValue([action]);
+
+      const copy = resource.extensionTableActions[1];
+
+      expect(enabled).not.toHaveBeenCalled();
+      expect([copy.enabled, copy.enabled]).toStrictEqual([true, false]);
+      expect(enabled).toHaveBeenCalledWith(resource);
+      expect(action.enabled).toBe(enabled);
+    });
+
+    it('should warn about, and drop, an `enabled` of any other type', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const action = { id: 'one', enabled: 'yes' };
+
+      applicable.mockReturnValue([action]);
+
+      const copy = createResource().resource.extensionTableActions[1];
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Unsupported \'enabled\' property type'));
+      expect('enabled' in copy).toBe(false);
+      expect(action.enabled).toBe('yes');
+      warn.mockRestore();
+    });
+
+    it('should list no View in API action of its own, and end with the extensions\' actions after Delete', () => {
+      applicable.mockReturnValue([{ id: 'one' }]);
+
+      const actions = createResource().resource._availableActions;
+      const removeAt = actions.findIndex((a: any) => a.action === 'promptRemove');
+
+      expect(actions.some((a: any) => a.action === 'viewInApi')).toBe(false);
+      expect(actions.slice(removeAt + 1)).toStrictEqual([{ divider: true }, { id: 'one', enabled: true }]);
+    });
+
+    describe('getter: canViewInApi', () => {
+      const prefs = (view: unknown) => (key: string) => (key === VIEW_IN_API ? view : false);
+
+      it.each([
+        ['it is all there', true, { self: '/v1/test' }, [viewInApiAction()], true],
+        ['the preference is off', false, { self: '/v1/test' }, [viewInApiAction()], false],
+        ['there is no self link', true, {}, [viewInApiAction()], false],
+        ['no extension provides the action', true, { self: '/v1/test' }, [{ id: 'other' }], false],
+        ['no extension has an action at all', true, { self: '/v1/test' }, [], false],
+      ])('should say whether it can when %s', (_, pref, links, actions, expected) => {
+        applicable.mockReturnValue(actions);
+
+        expect(createResource(prefs(pref), links).resource.canViewInApi).toBe(expected);
+      });
+
+      it.each([
+        ['on', true],
+        ['off', false],
+      ])('should read the dev preference when the View in API one can\'t be read, and it is %s', (_, dev) => {
+        applicable.mockReturnValue([viewInApiAction()]);
+
+        const getPref = (key: string) => {
+          if (key === VIEW_IN_API) {
+            throw new Error('no such preference');
+          }
+
+          return key === DEV ? dev : undefined;
+        };
+
+        expect(createResource(getPref).resource.canViewInApi).toBe(dev);
+      });
+
+      it('should not read the action\'s `enabled`, which asks this', () => {
+        const enabled = jest.fn();
+
+        applicable.mockReturnValue([viewInApiAction({ enabled })]);
+
+        expect(createResource(prefs(true)).resource.canViewInApi).toBe(true);
+        expect(enabled).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('method: viewInApi', () => {
+      let open: jest.SpyInstance;
+
+      beforeEach(() => {
+        open = jest.spyOn(window, 'open').mockImplementation(() => null);
+      });
+
+      afterEach(() => open.mockRestore());
+
+      it('should run the extension\'s action with this resource, when it is enabled', () => {
+        const action = viewInApiAction({ enabled: true });
+        const { resource } = createResource();
+
+        applicable.mockReturnValue([action]);
+        resource.viewInApi();
+
+        expect(action.invoke).toHaveBeenCalledWith({ action: expect.objectContaining({ id: TABLE_ROW_ACTION_ID.VIEW_IN_API }) }, [resource]);
+        expect(open).not.toHaveBeenCalled();
+      });
+
+      it('should run nothing when the action is disabled', () => {
+        const action = viewInApiAction({ enabled: () => false });
+
+        applicable.mockReturnValue([action]);
+        createResource().resource.viewInApi();
+
+        expect(action.invoke).not.toHaveBeenCalled();
+      });
+
+      it('should do nothing, and not open a window, when no extension provides the action', () => {
+        const other = { id: 'other', invoke: jest.fn() };
+
+        applicable.mockReturnValue([other]);
+        createResource().resource.viewInApi();
+
+        expect(other.invoke).not.toHaveBeenCalled();
+        expect(open).not.toHaveBeenCalled();
+      });
     });
   });
 

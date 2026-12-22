@@ -26,53 +26,21 @@ describe('component: ViewActions', () => {
 
   // The default shallow stub of RcButton doesn't render its slots
   // In a template `t` is the one from the mocks, not the one from setup
-  const mountComponent = (operations: OfferedOperation[] = [], loading = false) => shallowMount(ViewActions, {
-    props:  { loading, operations },
+  const mountComponent = (operations: OfferedOperation[] = []) => shallowMount(ViewActions, {
+    props:  { operations },
     global: {
       stubs: { RcButton: false, RcButtonSplit: false },
       mocks: { t: (key: string) => key },
     },
   });
 
-  describe('refresh', () => {
-    it('should be a plain button that emits reload', async() => {
-      const wrapper = mountComponent();
-
-      await wrapper.find('[data-testid="api-ui-refresh"]').trigger('click');
-
-      expect(wrapper.find('[data-testid="api-ui-refresh"]').text()).toBe('internalApiUi.header.refresh');
-      expect(wrapper.emitted('reload')).toStrictEqual([[]]);
-    });
-
-    it('should show the refresh icon and no spinner when not loading', () => {
-      const wrapper = mountComponent();
-
-      expect(wrapper.find('[data-testid="api-ui-refresh"] .left-icon').attributes('type')).toBe('refresh');
-      expect(wrapper.find('.icon-spinner').exists()).toBe(false);
-    });
-
-    it('should be disabled, with the spinner and no refresh icon, while loading', () => {
-      const wrapper = mountComponent([edit], true);
-
-      expect(wrapper.find('[data-testid="api-ui-refresh"]').attributes('disabled')).toBeDefined();
-      expect(wrapper.find('[data-testid="api-ui-refresh"] .icon-spinner').exists()).toBe(true);
-      expect(wrapper.find('[data-testid="api-ui-refresh"] .left-icon').exists()).toBe(false);
-    });
-
-    it('should leave the operations enabled while loading', () => {
-      const wrapper = mountComponent([edit], true);
-
-      expect(wrapper.find('[data-testid="api-ui-operation"]').attributes('disabled')).toBeUndefined();
-    });
-  });
-
   describe('operations', () => {
-    it('should offer no other button without operations', () => {
+    it('should offer no buttons at all without operations', () => {
       const wrapper = mountComponent();
 
       expect(wrapper.find('[data-testid="api-ui-operation"]').exists()).toBe(false);
       expect(wrapper.find('[data-testid="api-ui-actions"]').exists()).toBe(false);
-      expect(wrapper.findAll('button')).toHaveLength(1);
+      expect(wrapper.findAll('button')).toHaveLength(0);
     });
 
     it('should offer one operation as a plain button labelled from internalApiUi.operation.<op>', () => {

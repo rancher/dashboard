@@ -1,6 +1,7 @@
 import { createRouter, createMemoryHistory, RouteRecordRaw } from 'vue-router';
 import { IExtension } from '@shell/core/types';
 import { getProductFromRoute } from '@shell/utils/router';
+import { BLANK_CLUSTER } from '@shell/store/store-types';
 import { GLOBAL_PATH, GLOBAL_ROUTE_NAME } from '../routing';
 
 jest.doMock('@rancher/auto-import', () => ({ importTypes: jest.fn() }), { virtual: true });
@@ -8,7 +9,8 @@ jest.doMock('@rancher/auto-import', () => ({ importTypes: jest.fn() }), { virtua
 const STUB = { template: '<div />' };
 
 /**
- * The subset of shell/config/router/routes.js that the extension's own route competes with.
+ * The subset of shell/config/router/routes.js the extension's own route sits beside. The route isn't under
+ * `/c/:cluster/` any more, so it can't clash with these: the cases below guard that.
  * Kept as literal copies of the real paths and names - if those change upstream, this test
  * should be updated alongside them.
  */
@@ -33,15 +35,19 @@ const CORE_ROUTES: RouteRecordRaw[] = [
 /**
  * The routes the extension registers, as its real index gives them to `addRoutes`
  */
-async function extensionRoutes(): Promise<RouteRecordRaw[]> {
+async function addedRoutes(): Promise<any[]> {
   const extension = await import('../index');
   const addRoutes = jest.fn();
 
   extension.default({
     addRoutes, enableServerSidePagination: jest.fn(), addAction: jest.fn(), metadata: {}
-  } as any as IExtension);
+  } as any as IExtension, { store: {} });
 
-  return addRoutes.mock.calls[0][0].map(({ route }: any) => ({ ...route, component: STUB }));
+  return addRoutes.mock.calls[0][0];
+}
+
+async function extensionRoutes(): Promise<RouteRecordRaw[]> {
+  return (await addedRoutes()).map(({ route }: any) => ({ ...route, component: STUB }));
 }
 
 async function buildRouter() {
@@ -60,7 +66,7 @@ describe('extension: internal-api-ui routes', () => {
   it.each([
     [GLOBAL_PATH],
     [`${ GLOBAL_PATH }?api=/v3/clusters`],
-  ])('should resolve %s to the global route, not the core resource route', async(path) => {
+  ])('should resolve %s to the global route and not a core route', async(path) => {
     const router = await buildRouter();
     const resolved = router.resolve(path);
 
@@ -68,8 +74,24 @@ describe('extension: internal-api-ui routes', () => {
     expect(resolved.name).not.toStrictEqual('c-cluster-product-resource');
   });
 
-  it('should have a global path of /c/_/internal-api-global', () => {
-    expect(GLOBAL_PATH).toStrictEqual('/c/_/internal-api-global');
+  it('should have a global path of /internal-api-global', () => {
+    expect(GLOBAL_PATH).toStrictEqual('/internal-api-global');
+  });
+
+  it.each([
+    ['/c/_/internal-api-global'],
+    ['/c/_/internal-api-global?api=/v3/clusters'],
+  ])('should no longer resolve the old path %s to the global route', async(path) => {
+    const router = await buildRouter();
+
+    expect(router.resolve(path).name).not.toStrictEqual(GLOBAL_ROUTE_NAME);
+  });
+
+  it('should put the global route under the plain parent with the blank cluster in its meta', async() => {
+    const [added] = await addedRoutes();
+
+    expect(added.parent).toStrictEqual('plain');
+    expect(added.route.meta.cluster).toStrictEqual(BLANK_CLUSTER);
   });
 
   it.each([

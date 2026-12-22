@@ -93,4 +93,35 @@ describe('page: prefs should', () => {
 
     expect(options[index].label).toBe(expected);
   });
+
+  it('describe what the View in API preference does', () => {
+    const wrapper = shallowMount(Preferences, {
+      props: { value: 'asd' },
+
+      global: {
+        mocks: {
+          $store: {
+            getters: {
+              'prefs/options':        () => [],
+              'prefs/get':            jest.fn().mockReturnValue('YYYY-MM-DD HH:mm:ss'),
+              'management/schemaFor': jest.fn(),
+              isSingleProduct:        jest.fn(),
+              'i18n/t':               jest.fn(),
+            }
+          }
+        },
+
+        stubs: {
+          BackLink:              { template: '<div />' },
+          ButtonGroup:           { template: '<div />' },
+          LabeledSelect:         { template: '<div />' },
+          Checkbox:              { template: '<div />' },
+          LandingPagePreference: { template: '<div />' },
+          LocaleSelector:        { template: '<div />' },
+        },
+      },
+    });
+
+    expect(wrapper.find('[data-testid="prefs__viewInApi"]').attributes('description-key')).toBe('prefs.advFeatures.viewInApiDescription');
+  });
 });

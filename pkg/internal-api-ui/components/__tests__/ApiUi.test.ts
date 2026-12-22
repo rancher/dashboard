@@ -35,6 +35,7 @@ const TRANSLATIONS: Record<string, string> = {
   'internalApiUi.operation.edit':              'Put',
   'internalApiUi.operation.patch':             'Patch',
   'internalApiUi.operation.delete':            'Delete',
+  'internalApiUi.header.refresh':              'Refresh',
 };
 
 const mockTranslate = (key: string, args: Record<string, any> = {}) => (TRANSLATIONS[key] ?? key).replace(/\{(\w+)\}/g, (_match, name) => args[name]);
@@ -150,31 +151,41 @@ const normanPage = (extra: any = {}) => ({
 const JsonViewStub = defineComponent({
   name:  'JsonView',
   props: {
-    data:            { type: Object, default: undefined },
-    apiRoot:         { type: String, default: undefined },
-    schemaId:        { type: String, default: undefined },
-    references:      { type: Object, default: undefined },
-    foldExcept:      { type: Array, default: undefined },
-    linkActions:     Boolean,
-    hideFoldActions: Boolean,
-    fill:            Boolean,
+    data:        { type: Object, default: undefined },
+    apiRoot:     { type: String, default: undefined },
+    schemaId:    { type: String, default: undefined },
+    references:  { type: Object, default: undefined },
+    foldExcept:  { type: Array, default: undefined },
+    linkActions: Boolean,
+    fill:        Boolean,
   },
   emits: ['action', 'navigate', 'open'],
-  setup(_props, { expose }) {
-    expose({ collapseAll: (...args: any[]) => mockCollapseAll(...args), expandAll: (...args: any[]) => mockExpandAll(...args) });
-
+  setup() {
     return () => h('div', { class: 'json-view-stub' });
   }
 });
 
-const mockCollapseAll = jest.fn();
-const mockExpandAll = jest.fn();
+// The shell button as far as the heading's Refresh needs: its props, its click and its `before` slot
+const RcButtonStub = defineComponent({
+  name:  'RcButton',
+  props: {
+    variant:   { type: String, default: undefined },
+    size:      { type: String, default: undefined },
+    leftIcon:  { type: String, default: undefined },
+    disabled:  Boolean,
+    ariaLabel: { type: String, default: undefined },
+  },
+  emits: ['click'],
+  setup(props, { emit, slots }) {
+    return () => h('button', { disabled: props.disabled, onClick: () => emit('click') }, [slots.before?.(), slots.default?.()]);
+  }
+});
 
 // The operations the sidebar holds, as buttons the focus can land on
 const ViewActionsButtons = (template: 'single' | 'split') => defineComponent({
   name:  'ViewActions',
-  props: { loading: Boolean, operations: { type: Array, default: () => [] } },
-  emits: ['reload', 'operation'],
+  props: { operations: { type: Array, default: () => [] } },
+  emits: ['operation'],
   setup() {
     return () => (template === 'single' ? h('div', [h('button', { 'data-testid': 'api-ui-operation' }, 'Op')]) : h('div', { 'data-testid': 'api-ui-actions' }, [h('button', { class: 'own' }, 'Own'), h('button', { class: 'item' }, 'Item')]));
   }
@@ -186,8 +197,10 @@ async function mountApi(url: string, options: { props?: Record<string, any>, stu
     attachTo: options.attachTo,
     global:   {
       renderStubDefaultSlot: true,
-      stubs:                 { JsonView: JsonViewStub, ...options.stubs },
-      mocks:                 { t: (key: string, args?: any) => mockTranslate(key, args) }
+      stubs:                 {
+        JsonView: JsonViewStub, RcButton: RcButtonStub, ...options.stubs
+      },
+      mocks: { t: (key: string, args?: any) => mockTranslate(key, args) }
     }
   });
 
@@ -199,6 +212,16 @@ async function mountApi(url: string, options: { props?: Record<string, any>, stu
 
 const json = (wrapper: VueWrapper<any>) => wrapper.findComponent(JsonViewStub);
 const actions = (wrapper: VueWrapper<any>) => wrapper.findComponent(ViewActions);
+const refresh = (wrapper: VueWrapper<any>) => wrapper.find('[data-testid="api-ui-refresh"]');
+const refreshButton = (wrapper: VueWrapper<any>) => wrapper.findComponent(RcButtonStub);
+
+async function clickRefresh(wrapper: VueWrapper<any>) {
+  await refresh(wrapper).trigger('click');
+  await flushPromises();
+}
+
+// What the tab would be named
+const lastTitle = (wrapper: VueWrapper<any>) => emittedValues(wrapper, 'title').at(-1);
 const switcher = (wrapper: VueWrapper<any>) => wrapper.findComponent(ViewSwitcher);
 const writeFlow = (wrapper: VueWrapper<any>) => wrapper.findComponent(WriteFlow);
 const side = (wrapper: VueWrapper<any>) => wrapper.find('[data-testid="api-ui-side"]');
@@ -208,14 +231,14 @@ async function chooseOperation(wrapper: VueWrapper<any>, operation: any) {
   await flushPromises();
 }
 
-// A steve configmap page with the schema its operations come from
-async function mountResource(options: { schema?: any, response?: any, url?: string } = {}) {
+// A steve configmap page with the schema its operations come from: by default one that can be put, so ViewActions shows
+async function mountResource(options: { schema?: any, response?: any, url?: string, props?: Record<string, any> } = {}) {
   const url = options.url || RESOURCE_URL;
 
   respond(url, options.response || configMap());
-  respond('/v1/schemas/configmap', schemaOf('configmap', options.schema));
+  respond('/v1/schemas/configmap', schemaOf('configmap', options.schema ?? { resourceMethods: ['PUT'] }));
 
-  return mountApi(url);
+  return mountApi(url, { props: options.props });
 }
 
 beforeEach(() => {
@@ -232,8 +255,6 @@ beforeEach(() => {
   localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ exclude: [] }));
 
   mockVaiCheck.mockReset();
-  mockCollapseAll.mockReset();
-  mockExpandAll.mockReset();
   mockVaiCheck.mockImplementation((_ctx: any, cluster: string) => (state.vai[cluster] ? state.vai[cluster]() : Promise.resolve(true)));
 
   mockStore.dispatch = jest.fn((action: string, arg: any) => {
@@ -420,6 +441,32 @@ describe('component: ApiUi', () => {
 
       expect(wrapper.emitted(event)).toStrictEqual([[]]);
     });
+
+    it('gets the tab\'s history and where it is in it', async() => {
+      const history = ['', '/v1/configmaps', RESOURCE_URL];
+      const wrapper = await mountResource({ props: { history, at: 2 } });
+      const bar = wrapper.findComponent(UrlBar);
+
+      expect(bar.props('history')).toStrictEqual(history);
+      expect(bar.props('at')).toBe(2);
+    });
+
+    it('re-emits goTo with the index', async() => {
+      const wrapper = await mountResource();
+
+      wrapper.findComponent(UrlBar).vm.$emit('goTo', 1);
+
+      expect(wrapper.emitted('goTo')).toStrictEqual([[1]]);
+    });
+
+    it.each([
+      [true, true],
+      [false, false],
+    ])('tells it to hide the cluster switcher only on a panel (panel %p)', async(panel, expected) => {
+      const wrapper = await mountResource({ props: { panel } });
+
+      expect(wrapper.findComponent(UrlBar).props('hideClusterSwitcher')).toBe(expected);
+    });
   });
 
   describe('requests', () => {
@@ -429,11 +476,10 @@ describe('component: ApiUi', () => {
       expect(mockStore.dispatch).toHaveBeenCalledWith('management/request', { url: RESOURCE_URL, redirectUnauthorized: false });
     });
 
-    it('requests again on Reload', async() => {
+    it('requests again when the heading\'s Refresh is clicked', async() => {
       const wrapper = await mountResource();
 
-      actions(wrapper).vm.$emit('reload');
-      await flushPromises();
+      await clickRefresh(wrapper);
 
       expect(requested().filter((url) => url === RESOURCE_URL)).toHaveLength(2);
     });
@@ -703,7 +749,7 @@ describe('component: ApiUi', () => {
 
         const wrapper = await mountApi(url);
 
-        return wrapper.find('[data-testid="api-ui-title"]').text();
+        return lastTitle(wrapper);
       };
 
       it('is the type and name for a resource without a namespace', async() => {
@@ -768,6 +814,13 @@ describe('component: ApiUi', () => {
 
         const wrapper = await mountApi(RESOURCE_URL);
 
+        expect(lastTitle(wrapper)).toBeUndefined();
+      });
+
+      it('shows no title of its own: the tab names the page', async() => {
+        const wrapper = await mountResource();
+
+        expect(wrapper.find('h1').exists()).toBe(false);
         expect(wrapper.find('[data-testid="api-ui-title"]').exists()).toBe(false);
       });
     });
@@ -804,7 +857,7 @@ describe('component: ApiUi', () => {
 
       const wrapper = await mountApi(CLUSTER_URL);
 
-      expect(wrapper.find('[data-testid="api-ui-title"]').text()).toBe('ConfigMap x in default (c-1)');
+      expect(lastTitle(wrapper)).toBe('ConfigMap x in default (c-1)');
       expect(info).toHaveBeenCalledWith('internal-api-ui: cluster c-1 couldn\'t be fetched for its name', failure);
     });
   });
@@ -820,17 +873,17 @@ describe('component: ApiUi', () => {
       expect(side(wrapper).exists()).toBe(false);
     });
 
-    it('has the writing class on .view only while the write flow is open', async() => {
+    it('has the one-column class on .view while the write flow is open, and not with operations in the sidebar', async() => {
       const wrapper = await mountResource();
 
-      expect(wrapper.find('.view').classes()).not.toContain('writing');
+      expect(wrapper.find('.view').classes()).not.toContain('one-column');
 
       await chooseOperation(wrapper, { operation: 'edit' });
 
-      expect(wrapper.find('.view').classes()).toContain('writing');
+      expect(wrapper.find('.view').classes()).toContain('one-column');
     });
 
-    it.each([true, false])('brings the sidebar back, without writing, when the flow closes (changed %p)', async(changed) => {
+    it.each([true, false])('brings the sidebar back, in two columns, when the flow closes (changed %p)', async(changed) => {
       const wrapper = await mountResource({ schema: { resourceMethods: ['PUT', 'PATCH', 'DELETE'] } });
 
       await chooseOperation(wrapper, { operation: 'edit' });
@@ -840,7 +893,7 @@ describe('component: ApiUi', () => {
       expect(side(wrapper).exists()).toBe(true);
       expect(actions(wrapper).exists()).toBe(true);
       expect(actions(wrapper).props('operations')).toStrictEqual([{ operation: 'edit' }, { operation: 'patch' }, { operation: 'delete' }]);
-      expect(wrapper.find('.view').classes()).not.toContain('writing');
+      expect(wrapper.find('.view').classes()).not.toContain('one-column');
     });
 
     it('reloads on close(true)', async() => {
@@ -888,38 +941,49 @@ describe('component: ApiUi', () => {
       const wrapper = await mountResource({ schema: { resourceMethods: ['PUT', 'PATCH', 'DELETE'] } });
       const again = defer(RESOURCE_URL);
 
-      actions(wrapper).vm.$emit('reload');
-      await flushPromises();
+      await clickRefresh(wrapper);
 
       expect(actions(wrapper).props('operations')).toStrictEqual([{ operation: 'edit' }, { operation: 'patch' }, { operation: 'delete' }]);
 
       again.resolve(configMap());
     });
 
-    describe('heading with an operation', () => {
+    describe('title with an operation', () => {
       it.each([
         ['create', undefined, 'Create: ConfigMap x in default'],
         ['edit', undefined, 'Put: ConfigMap x in default'],
         ['patch', undefined, 'Patch: ConfigMap x in default'],
         ['delete', undefined, 'Delete: ConfigMap x in default'],
         ['action', 'restart', 'restart: ConfigMap x in default'],
-      ])('reads "<operation>: <title>" for %s %s', async(operation, action, expected) => {
-        const wrapper = await mountResource();
+      ])('is "<operation>: <title>" for %s %s on a panel', async(operation, action, expected) => {
+        const wrapper = await mountResource({ props: { panel: true } });
 
         await chooseOperation(wrapper, { operation, action });
 
-        expect(wrapper.find('[data-testid="api-ui-title"]').text()).toBe(expected);
+        expect(lastTitle(wrapper)).toBe(expected);
       });
 
-      it('keeps the title it emits unchanged', async() => {
+      it('is the plain title again once the flow closes, on a panel', async() => {
+        const wrapper = await mountResource({ props: { panel: true } });
+
+        await chooseOperation(wrapper, { operation: 'edit' });
+        writeFlow(wrapper).vm.$emit('close', false);
+        await flushPromises();
+
+        expect(lastTitle(wrapper)).toBe('ConfigMap x in default');
+      });
+
+      it('keeps the plain title without a panel', async() => {
         const wrapper = await mountResource();
 
         await chooseOperation(wrapper, { operation: 'edit' });
 
-        expect(emittedValues(wrapper, 'title').at(-1)).toBe('ConfigMap x in default');
+        expect(lastTitle(wrapper)).toBe('ConfigMap x in default');
         expect(emittedValues(wrapper, 'title')).not.toContain('Put: ConfigMap x in default');
       });
+    });
 
+    describe('with an operation', () => {
       it.each<[string, 'currentUrl' | 'apiRoot', string]>([
         ['current url', 'currentUrl', RESOURCE_URL],
         ['api root', 'apiRoot', '/v1'],
@@ -954,6 +1018,26 @@ describe('component: ApiUi', () => {
 
         expect(writeFlow(wrapper).props('title')).toBe('ConfigMap x in default');
       });
+
+      it.each([
+        [true, true],
+        [false, false],
+      ])('gives WriteFlow closeWhenDone only on a panel (panel %p)', async(panel, expected) => {
+        const wrapper = await mountResource({ props: { panel } });
+
+        await chooseOperation(wrapper, { operation: 'edit' });
+
+        expect(writeFlow(wrapper).props('closeWhenDone')).toBe(expected);
+      });
+
+      it('emits done when WriteFlow is done', async() => {
+        const wrapper = await mountResource({ props: { panel: true } });
+
+        await chooseOperation(wrapper, { operation: 'edit' });
+        writeFlow(wrapper).vm.$emit('done');
+
+        expect(wrapper.emitted('done')).toStrictEqual([[]]);
+      });
     });
 
     describe('loading and refreshing', () => {
@@ -967,23 +1051,19 @@ describe('component: ApiUi', () => {
         expect(wrapper.find('[data-testid="api-ui-loading"]').exists()).toBe(true);
         expect(wrapper.find('.heading').exists()).toBe(true);
         expect(wrapper.find('.heading-actions').classes()).not.toContain('refreshing');
-        expect(wrapper.find('[data-testid="api-ui-title"]').exists()).toBe(false);
         expect(switcher(wrapper).props('views')).toStrictEqual([]);
-        expect(wrapper.find('[data-testid="api-ui-json-collapse-all"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="api-ui-json-expand-all"]').exists()).toBe(false);
+        expect(refresh(wrapper).exists()).toBe(false);
         expect(side(wrapper).exists()).toBe(false);
 
         pending.resolve(configMap());
       });
 
-      it('shows the title, views, fold buttons and sidebar, without the loading, once the response is in', async() => {
+      it('shows the views, Refresh and sidebar, without the loading, once the response is in', async() => {
         const wrapper = await mountResource();
 
         expect(wrapper.find('[data-testid="api-ui-loading"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="api-ui-title"]').exists()).toBe(true);
         expect(switcher(wrapper).props('views')).not.toHaveLength(0);
-        expect(wrapper.find('[data-testid="api-ui-json-collapse-all"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="api-ui-json-expand-all"]').exists()).toBe(true);
+        expect(refresh(wrapper).exists()).toBe(true);
         expect(side(wrapper).exists()).toBe(true);
       });
 
@@ -992,8 +1072,7 @@ describe('component: ApiUi', () => {
           const wrapper = await mountResource();
           const again = defer(RESOURCE_URL);
 
-          actions(wrapper).vm.$emit('reload');
-          await flushPromises();
+          await clickRefresh(wrapper);
 
           return { wrapper, again };
         };
@@ -1045,8 +1124,7 @@ describe('component: ApiUi', () => {
         const wrapper = await mountResource();
         const again = defer(RESOURCE_URL);
 
-        actions(wrapper).vm.$emit('reload');
-        await flushPromises();
+        await clickRefresh(wrapper);
         again.resolve(configMap());
         await flushPromises();
 
@@ -1075,83 +1153,114 @@ describe('component: ApiUi', () => {
     });
 
     describe('heading', () => {
-      it('is inside the main column, before the JSON, beside the sidebar', async() => {
+      it('comes before the view, across both columns', async() => {
         const wrapper = await mountResource();
-        const view = wrapper.find('.view').element;
-        const main = wrapper.find('.main').element;
+        const heading = wrapper.find('.heading').element;
 
-        expect(Array.from(view.children).map((child) => child.tagName.toLowerCase())).toStrictEqual(['div', 'aside']);
-        expect(view.children[0]).toBe(main);
-        expect(main.children[0].classList.contains('heading')).toBe(true);
-        expect(main.children[main.children.length - 1].classList.contains('viewer')).toBe(true);
+        expect(heading.nextElementSibling).toBe(wrapper.find('.view').element);
+        expect(wrapper.find('.main').element.contains(heading)).toBe(false);
       });
 
-      it('is before the write flow', async() => {
+      it('comes before the write flow', async() => {
         const wrapper = await mountResource();
 
         await chooseOperation(wrapper, { operation: 'edit' });
 
         const main = wrapper.find('.main').element;
 
-        expect(main.children[0].classList.contains('heading')).toBe(true);
+        expect(wrapper.find('.heading').element.nextElementSibling).toBe(wrapper.find('.view').element);
         expect(main.children[main.children.length - 1].tagName.toLowerCase()).toBe('write-flow-stub');
       });
 
-      it('holds the title, then the views, then Collapse all and Expand all', async() => {
+      it('holds the heading-actions (views, then Refresh) and the toolbar', async() => {
         const wrapper = await mountResource();
         const heading = wrapper.find('.heading').element;
         const controls = wrapper.find('.heading-actions').element;
 
-        expect(heading.children[0].getAttribute('data-testid')).toBe('api-ui-title');
-        expect(heading.children[1]).toBe(controls);
+        expect(Array.from(heading.children)).toStrictEqual([controls, wrapper.find('.toolbar').element]);
         expect(Array.from(controls.children).map((child) => child.getAttribute('data-testid') || child.tagName.toLowerCase())).toStrictEqual([
-          'div', 'view-switcher-stub', 'api-ui-json-collapse-all', 'api-ui-json-expand-all'
+          'view-switcher-stub', 'api-ui-refresh'
         ]);
       });
 
-      it('has no title on an error, and no fold buttons without a body', async() => {
-        state.responses[RESOURCE_URL] = () => Promise.reject(new Error('boom'));
-
-        const wrapper = await mountApi(RESOURCE_URL);
-
-        expect(wrapper.find('[data-testid="api-ui-title"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="api-ui-json-collapse-all"]').exists()).toBe(false);
-      });
-
-      it('has no fold buttons, and no views, in a write flow', async() => {
+      it('has no views and no Refresh in a write flow', async() => {
         const wrapper = await mountResource();
 
         await chooseOperation(wrapper, { operation: 'edit' });
 
-        expect(wrapper.find('[data-testid="api-ui-json-collapse-all"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="api-ui-json-expand-all"]').exists()).toBe(false);
+        expect(refresh(wrapper).exists()).toBe(false);
         expect(switcher(wrapper).props('views')).toStrictEqual([]);
       });
 
-      it('has the fold buttons the medium size', async() => {
+      it('has no fold buttons: they are the editor\'s', async() => {
         const wrapper = await mountResource();
 
-        expect(wrapper.find('[data-testid="api-ui-json-collapse-all"]').attributes('size')).toBe('medium');
-        expect(wrapper.find('[data-testid="api-ui-json-expand-all"]').attributes('size')).toBe('medium');
+        expect(wrapper.find('[data-testid="api-ui-json-collapse-all"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="api-ui-json-expand-all"]').exists()).toBe(false);
       });
 
-      it('calls the JsonView\'s collapseAll and expandAll from the fold buttons', async() => {
+      it('passes fill to JsonView', async() => {
         const wrapper = await mountResource();
 
-        await wrapper.find('[data-testid="api-ui-json-collapse-all"]').trigger('click');
-        await wrapper.find('[data-testid="api-ui-json-expand-all"]').trigger('click');
-
-        expect(mockCollapseAll).toHaveBeenCalledWith();
-        expect(mockExpandAll).toHaveBeenCalledWith();
+        expect(json(wrapper).props('fill')).toBe(true);
       });
 
-      it.each<[string, 'hideFoldActions' | 'fill']>([
-        ['hide-fold-actions', 'hideFoldActions'],
-        ['fill', 'fill'],
-      ])('passes %s to JsonView', async(_name, prop) => {
-        const wrapper = await mountResource();
+      describe('Refresh', () => {
+        it('is a multiAction, medium RcButton labelled internalApiUi.header.refresh with the refresh icon', async() => {
+          const wrapper = await mountResource();
 
-        expect(json(wrapper).props(prop)).toBe(true);
+          expect(refreshButton(wrapper).props('variant')).toBe('multiAction');
+          expect(refreshButton(wrapper).props('size')).toBe('medium');
+          expect(refreshButton(wrapper).props('ariaLabel')).toBe('Refresh');
+          expect(refreshButton(wrapper).props('leftIcon')).toBe('refresh');
+          expect(refreshButton(wrapper).props('disabled')).toBe(false);
+        });
+
+        it('is disabled, with no icon and the spinner in the before slot, while loading', async() => {
+          const wrapper = await mountResource();
+
+          defer(RESOURCE_URL);
+          await clickRefresh(wrapper);
+
+          expect(refreshButton(wrapper).props('disabled')).toBe(true);
+          expect(refreshButton(wrapper).props('leftIcon')).toBeUndefined();
+          expect(refresh(wrapper).find('.icon-spinner').exists()).toBe(true);
+        });
+
+        it('has no spinner when not loading', async() => {
+          const wrapper = await mountResource();
+
+          expect(refresh(wrapper).find('.icon-spinner').exists()).toBe(false);
+        });
+
+        it('is there for an error, and for raw text', async() => {
+          respondError(RESOURCE_URL, 500, 'Server Error', { type: 'error' });
+          state.responses['/v1/configmaps/default/raw'] = { data: 'text', _headers: { 'content-type': 'text/plain' } };
+
+          const errored = await mountApi(RESOURCE_URL);
+          const raw = await mountApi('/v1/configmaps/default/raw');
+
+          expect(refresh(errored).exists()).toBe(true);
+          expect(refresh(raw).exists()).toBe(true);
+        });
+
+        it('is not there before the first response, or on the introduction', async() => {
+          defer(RESOURCE_URL);
+
+          const pending = await mountApi(RESOURCE_URL);
+          const intro = await mountApi('');
+
+          expect(refresh(pending).exists()).toBe(false);
+          expect(refresh(intro).exists()).toBe(false);
+        });
+
+        it('requests the url again when clicked', async() => {
+          const wrapper = await mountResource();
+
+          await clickRefresh(wrapper);
+
+          expect(requested().filter((url) => url === RESOURCE_URL)).toHaveLength(2);
+        });
       });
 
       it.each<[string, 'apiRoot' | 'schemaId' | 'linkActions', string | boolean]>([
@@ -1164,19 +1273,16 @@ describe('component: ApiUi', () => {
         expect(json(wrapper).props(prop)).toBe(expected);
       });
 
-      it('tells ViewActions it is loading only while a request is pending', async() => {
+      it('enables Refresh again once the request is in', async() => {
         const wrapper = await mountResource();
-
-        expect(actions(wrapper).props('loading')).toBe(false);
-
         const again = defer(RESOURCE_URL);
 
-        actions(wrapper).vm.$emit('reload');
+        await clickRefresh(wrapper);
+        again.resolve(configMap());
         await flushPromises();
 
-        expect(actions(wrapper).props('loading')).toBe(true);
-
-        again.resolve(configMap());
+        expect(refreshButton(wrapper).props('disabled')).toBe(false);
+        expect(refreshButton(wrapper).props('leftIcon')).toBe('refresh');
       });
     });
 
@@ -1184,16 +1290,81 @@ describe('component: ApiUi', () => {
       const tags = (wrapper: VueWrapper<any>) => Array.from(side(wrapper).element.children).map((child) => child.tagName.toLowerCase());
 
       it.each([
-        ['a steve list', '/v1/configmaps?pagesize=25', stevePage(), ['view-actions-stub', 'exclude-paths-stub', 'collection-controls-stub']],
-        ['a steve resource', RESOURCE_URL, configMap(), ['view-actions-stub', 'exclude-paths-stub']],
-        ['a norman list', '/v3/users?limit=25', normanPage(), ['view-actions-stub', 'collection-controls-stub']],
-        ['a norman resource', '/v3/users/u-1', { type: 'user', id: 'u-1' }, ['view-actions-stub']],
-      ])('holds, in order, the right parts for %s', async(_name, url, response, expected) => {
+        ['a steve list', '/v1/configmaps?pagesize=25', stevePage(), ['exclude-paths-stub', 'collection-controls-stub']],
+        ['a steve resource', RESOURCE_URL, configMap(), ['exclude-paths-stub']],
+        ['a norman list', '/v3/users?limit=25', normanPage(), ['collection-controls-stub']],
+      ])('holds, in order, the right parts for %s when the schema offers no operations', async(_name, url, response, expected) => {
         respond(url, response);
 
         const wrapper = await mountApi(url);
 
         expect(tags(wrapper)).toStrictEqual(expected);
+      });
+
+      it('has no sidebar for a norman resource when the schema offers no operations', async() => {
+        respond('/v3/users/u-1', { type: 'user', id: 'u-1' });
+
+        const wrapper = await mountApi('/v3/users/u-1');
+
+        expect(side(wrapper).exists()).toBe(false);
+      });
+
+      it.each([
+        ['a steve resource', RESOURCE_URL, configMap(), 'configmap', { resourceMethods: ['PUT'] }, ['view-actions-stub', 'exclude-paths-stub']],
+        ['a steve list', '/v1/configmaps?pagesize=25', stevePage({ createTypes: { configmap: 'x' } }), 'configmap', { collectionMethods: ['POST'] }, ['view-actions-stub', 'exclude-paths-stub', 'collection-controls-stub']],
+        ['a norman resource', '/v3/users/u-1', {
+          type: 'user', id: 'u-1', links: { update: 'x' }
+        }, 'user', { resourceMethods: ['PUT'] }, ['view-actions-stub']],
+      ])('holds ViewActions first when the schema offers operations, for %s', async(_name, url, response, type, schema, expected) => {
+        respond(url, response);
+        respond(`${ url.startsWith('/v3') ? '/v3' : '/v1' }/schemas/${ type }`, schemaOf(type, schema));
+
+        const wrapper = await mountApi(url);
+
+        expect(tags(wrapper)).toStrictEqual(expected);
+      });
+
+      describe('hasSide', () => {
+        it.each([
+          ['a steve resource without operations', RESOURCE_URL, configMap(), undefined, true, ['exclude-paths-stub']],
+          ['a norman resource without operations', '/v3/users/u-1', { type: 'user', id: 'u-1' }, undefined, false, undefined],
+          ['a steve list with a revision', '/v1/configmaps?pagesize=25', stevePage(), undefined, true, ['exclude-paths-stub', 'collection-controls-stub']],
+          ['a steve schema', '/v1/schemas/x', { type: 'schema', id: 'x' }, undefined, false, undefined],
+          ['a norman resource with operations', '/v3/users/u-1', {
+            type: 'user', id: 'u-1', links: { update: 'x' }
+          }, { resourceMethods: ['PUT'] }, true, ['view-actions-stub']],
+        ])('is %s', async(_name, url, response, schema, hasSide, expectedTags) => {
+          respond(url, response);
+
+          if (schema) {
+            respond('/v3/schemas/user', schemaOf('user', schema));
+          }
+
+          const wrapper = await mountApi(url);
+
+          expect(side(wrapper).exists()).toBe(hasSide);
+          expect(wrapper.find('.view').classes().includes('one-column')).toBe(!hasSide);
+          expect(hasSide ? tags(wrapper) : undefined).toStrictEqual(expectedTags);
+        });
+
+        it('is there for a steve-no-vai list, which shows the collection note', async() => {
+          state.vai['c-1'] = () => Promise.resolve(false);
+          respond('/k8s/clusters/c-1/v1/pods?limit=25', stevePage());
+
+          const wrapper = await mountApi('/k8s/clusters/c-1/v1/pods?limit=25');
+
+          expect(side(wrapper).exists()).toBe(true);
+          expect(side(wrapper).findComponent(CollectionControls).exists()).toBe(true);
+        });
+
+        it('is not there during a write flow', async() => {
+          const wrapper = await mountResource();
+
+          await chooseOperation(wrapper, { operation: 'edit' });
+
+          expect(side(wrapper).exists()).toBe(false);
+          expect(wrapper.find('.view').classes()).toContain('one-column');
+        });
       });
 
       it('is left out on the introduction', async() => {
@@ -1219,6 +1390,17 @@ describe('component: ApiUi', () => {
 
         expect(side(errored).exists()).toBe(true);
         expect(side(raw).exists()).toBe(true);
+      });
+
+      it('is left out for a norman error and norman raw text', async() => {
+        respondError('/v3/users/u-1', 500, 'Server Error', { type: 'error' });
+        state.responses['/v3/users/raw'] = { data: 'text', _headers: { 'content-type': 'text/plain' } };
+
+        const errored = await mountApi('/v3/users/u-1');
+        const raw = await mountApi('/v3/users/raw');
+
+        expect(side(errored).exists()).toBe(false);
+        expect(side(raw).exists()).toBe(false);
       });
     });
 
@@ -1251,7 +1433,7 @@ describe('component: ApiUi', () => {
       const wrapper = await mountApi(RESOURCE_URL);
 
       expect(requested()).toStrictEqual([RESOURCE_URL]);
-      expect(actions(wrapper).props('operations')).toStrictEqual([]);
+      expect(actions(wrapper).exists()).toBe(false);
     });
 
     it('shows the body, title and operations after a Refresh succeeds from an error', async() => {
@@ -1263,12 +1445,11 @@ describe('component: ApiUi', () => {
       expect(wrapper.find('[data-testid="api-ui-error"]').exists()).toBe(true);
 
       respond(RESOURCE_URL, configMap());
-      actions(wrapper).vm.$emit('reload');
-      await flushPromises();
+      await clickRefresh(wrapper);
 
       expect(wrapper.find('[data-testid="api-ui-error"]').exists()).toBe(false);
       expect(json(wrapper).props('data')!.id).toBe('default/x');
-      expect(wrapper.find('[data-testid="api-ui-title"]').text()).toBe('ConfigMap x in default');
+      expect(lastTitle(wrapper)).toBe('ConfigMap x in default');
       expect(actions(wrapper).props('operations')).toStrictEqual([{ operation: 'edit' }]);
     });
 
@@ -1322,7 +1503,7 @@ describe('component: ApiUi', () => {
       await flushPromises();
 
       expect(json(wrapper).props('schemaId')).toBe('configmap');
-      expect(actions(wrapper).props('operations')).toStrictEqual([]);
+      expect(actions(wrapper).exists()).toBe(false);
     });
 
     it('shows no body on a schema definition until the defined type\'s schema is in', async() => {
@@ -1428,8 +1609,7 @@ describe('component: ApiUi', () => {
         const wrapper = await mountApi(RESOURCE_URL);
         const newer = defer('/v1/schemas/cluster');
 
-        actions(wrapper).vm.$emit('reload');
-        await flushPromises();
+        await clickRefresh(wrapper);
 
         expect(json(wrapper).props('references')).toStrictEqual({ clusterId: 'https://rancher.example/v1/clusters' });
 
@@ -1540,7 +1720,12 @@ describe('component: ApiUi', () => {
   });
 
   describe('operations', () => {
-    const operationsOf = async(options: { schema?: any, response?: any, url?: string }) => actions(await mountResource(options)).props('operations');
+    // ViewActions is only there with operations to offer
+    const operationsOf = async(options: { schema?: any, response?: any, url?: string }) => {
+      const found = actions(await mountResource(options));
+
+      return found.exists() ? found.props('operations') : [];
+    };
 
     it.each([
       ['PUT with links.update', { resourceMethods: ['GET', 'PUT'] }, [{ operation: 'edit' }]],
@@ -1578,16 +1763,21 @@ describe('component: ApiUi', () => {
       respondError(RESOURCE_URL, 500, 'Server Error', {
         type: 'error', links: { update: 'x' }, actions: { restart: 'x' }
       });
-      actions(wrapper).vm.$emit('reload');
-      await flushPromises();
+      await clickRefresh(wrapper);
 
-      expect(actions(wrapper).props('operations')).toStrictEqual([]);
+      expect(actions(wrapper).exists()).toBe(false);
     });
 
     it('offers none without a schema', async() => {
       respond(RESOURCE_URL, configMap());
 
-      expect(actions(await mountApi(RESOURCE_URL)).props('operations')).toStrictEqual([]);
+      expect(actions(await mountApi(RESOURCE_URL)).exists()).toBe(false);
+    });
+
+    it('has no ViewActions when nothing is offered', async() => {
+      const wrapper = await mountResource({ schema: { resourceMethods: ['GET'] } });
+
+      expect(actions(wrapper).exists()).toBe(false);
     });
 
     it('offers actions from the response\'s actions, sorted, after the method operations', async() => {
@@ -1618,7 +1808,7 @@ describe('component: ApiUi', () => {
     it('offers no action without a schema', async() => {
       respond(RESOURCE_URL, configMap({ actions: { restart: 'x' } }));
 
-      expect(actions(await mountApi(RESOURCE_URL)).props('operations')).toStrictEqual([]);
+      expect(actions(await mountApi(RESOURCE_URL)).exists()).toBe(false);
     });
 
     it('gives WriteFlow the operation and the action', async() => {
@@ -1671,14 +1861,14 @@ describe('component: ApiUi', () => {
       });
 
       it('gives WriteFlow no namespace for an unlimited list', async() => {
-        const wrapper = await mountNamespaced('/v1/configmaps?pagesize=25', [['/v1/schemas/configmap', schemaOf('configmap')]]);
+        const wrapper = await mountNamespaced('/v1/configmaps?pagesize=25', [['/v1/schemas/configmap', schemaOf('configmap', { collectionMethods: ['POST'] })]]);
 
         expect(writeFlow(wrapper).props('namespace')).toBeUndefined();
       });
 
       it('gives WriteFlow no namespace for a norman collection', async() => {
         respond('/v3/clusters/local/nodes?limit=25', normanPage({ resourceType: 'node', createTypes: { node: 'x' } }));
-        respond('/v3/schemas/node', schemaOf('node'));
+        respond('/v3/schemas/node', schemaOf('node', { collectionMethods: ['POST'] }));
 
         const wrapper = await mountApi('/v3/clusters/local/nodes?limit=25');
 
@@ -1745,7 +1935,8 @@ describe('component: ApiUi', () => {
         mounted.push(wrapper);
         respond(RESOURCE_URL, configMap());
         await flushPromises();
-        await chooseOperation(wrapper, { operation: 'edit' });
+        json(wrapper).vm.$emit('action', 'restart', undefined);
+        await flushPromises();
         writeFlow(wrapper).vm.$emit('close', false);
         await flushPromises();
 
@@ -1869,7 +2060,7 @@ describe('component: ApiUi', () => {
       expect(viewsOf(wrapper).map((view: any) => view.view)).toStrictEqual(['schema', 'schemaDefinition']);
     });
 
-    it('offers the schemas collection\'s views', async() => {
+    it('offers the schemas collection only its list: a schema\'s own schema describes schemas', async() => {
       respond('/v1/schemas?pagesize=25', {
         type: 'collection', resourceType: 'schema', data: []
       });
@@ -1878,11 +2069,63 @@ describe('component: ApiUi', () => {
       const wrapper = await mountApi('/v1/schemas?pagesize=25');
 
       expect(switcher(wrapper).props('currentView')).toBe('list');
-      expect(viewsOf(wrapper)).toStrictEqual([
-        { view: 'list', url: '/v1/schemas' },
-        { view: 'schema', url: '/v1/schemas/schema' },
-        { view: 'schemaDefinition', url: '/v1/schemaDefinitions/schema' },
-      ]);
+      expect(viewsOf(wrapper)).toStrictEqual([{ view: 'list', url: '/v1/schemas' }]);
+    });
+
+    describe('of the schema type', () => {
+      const SCHEMA_LIST = 'https://other.example/v1/schemas';
+
+      it.each([
+        [
+          '/v1/schemas?pagesize=25',
+          {
+            type: 'collection', resourceType: 'schema', data: []
+          },
+          [['/v1/schemas/schema', schemaOf('schema', { links: { collection: SCHEMA_LIST } })]],
+          [{ view: 'list', url: '/v1/schemas' }],
+          'list'
+        ],
+        [
+          '/v1/schemas/schema',
+          schemaOf('schema', { links: { collection: SCHEMA_LIST } }),
+          [],
+          [{ view: 'list', url: '/v1/schemas' }, { view: 'schema', url: '/v1/schemas/schema' }],
+          'schema'
+        ],
+        [
+          '/v1/schemaDefinitions/schema',
+          {
+            type: 'schemaDefinition', id: 'schema', definitions: {}
+          },
+          [['/v1/schemas/schema', schemaOf('schema', { links: { collection: SCHEMA_LIST } })]],
+          [{ view: 'list', url: '/v1/schemas' }, { view: 'schemaDefinition', url: '/v1/schemaDefinitions/schema' }],
+          'schemaDefinition'
+        ],
+        [
+          '/v1/schemas/pod',
+          schemaOf('pod', { links: { collection: 'https://other.example/v1/pods' } }),
+          [],
+          [{ view: 'list', url: '/v1/pods' }, { view: 'schema', url: '/v1/schemas/pod' }, { view: 'schemaDefinition', url: '/v1/schemaDefinitions/pod' }],
+          'schema'
+        ],
+        [
+          '/v3/schemas?limit=25',
+          {
+            type: 'collection', resourceType: 'schema', data: []
+          },
+          [],
+          [],
+          'list'
+        ],
+      ])('offers %s its own views', async(url, response, schemas: any[][], expected, current) => {
+        respond(url, response);
+        schemas.forEach(([schemaUrl, schema]) => respond(schemaUrl, schema));
+
+        const wrapper = await mountApi(url);
+
+        expect(viewsOf(wrapper)).toStrictEqual(expected);
+        expect(switcher(wrapper).props('currentView')).toBe(current);
+      });
     });
 
     it.each([

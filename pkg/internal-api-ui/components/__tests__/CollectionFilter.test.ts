@@ -118,7 +118,13 @@ describe('component: CollectionFilter', () => {
     ])('should offer the modifiers of %s as the operator options', (field, options) => {
       const wrapper = mountNorman(`/v3/clusters?${ field }=a`);
 
-      expect(selectsOf(rowElements(wrapper)[0])[1].props('options')).toStrictEqual(options);
+      expect(selectsOf(rowElements(wrapper)[0])[1].props('options')).toStrictEqual(options.map((modifier) => ({ label: modifier, value: modifier })));
+    });
+
+    it('should keep the operator value a plain string', () => {
+      const wrapper = mountNorman('/v3/clusters?name_prefix=a');
+
+      expect(selectsOf(rowElements(wrapper)[0])[1].props('value')).toStrictEqual('prefix');
     });
 
     it('should reset the operator to eq when a field is chosen', async() => {

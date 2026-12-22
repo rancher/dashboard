@@ -33,8 +33,8 @@ const STUBS = {
     template: '<div class="request-preview"><button class="p-cancel" @click="$emit(\'cancel\')">cancel</button><button class="p-send" @click="$emit(\'send\')">send</button></div>',
   },
   ResponseView: {
-    props:    ['request', 'response', 'currentUrl', 'title', 'listUrl'],
-    emits:    ['retry', 'edit', 'reload', 'close', 'navigate', 'open'],
+    props:    ['request', 'response', 'currentUrl', 'title', 'listUrl', 'closeWhenDone'],
+    emits:    ['retry', 'edit', 'reload', 'close', 'done', 'navigate', 'open'],
     template: '<div class="response-view"><button class="r-close" @click="$emit(\'close\')">close</button></div>',
   },
   LabeledSelect: {
@@ -1615,6 +1615,44 @@ describe('component: WriteFlow', () => {
       await flushPromises();
 
       expect(document.activeElement).toBe(wrapper.find('.editor-input').element);
+    });
+  });
+
+  describe('closeWhenDone', () => {
+    const target = { links: { remove: '/v1/configmaps/ns/x' } };
+
+    it('should pass closeWhenDone to the response', async() => {
+      const { wrapper } = render({
+        operation: 'delete', target, closeWhenDone: true
+      });
+
+      await send(wrapper);
+
+      expect(responseView(wrapper).props('closeWhenDone')).toStrictEqual(true);
+    });
+
+    it('should re-emit done from the response, with no close', async() => {
+      const { wrapper } = render({
+        operation: 'delete', target, closeWhenDone: true
+      });
+
+      await send(wrapper);
+      responseView(wrapper).vm.$emit('done');
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.emitted('done')).toStrictEqual([[]]);
+      expect(closed(wrapper)).toBeUndefined();
+    });
+
+    it('should still emit close(changed) and close(true) from the response without it', async() => {
+      const { wrapper } = render({ operation: 'delete', target });
+
+      await send(wrapper);
+      responseView(wrapper).vm.$emit('close');
+      responseView(wrapper).vm.$emit('reload');
+
+      expect(responseView(wrapper).props('closeWhenDone')).toStrictEqual(false);
+      expect(closed(wrapper)).toStrictEqual([[true], [true]]);
     });
   });
 });

@@ -750,6 +750,185 @@ describe('component: RcCodeMirror', () => {
     });
   });
 
+  describe('foldActions prop', () => {
+    const COLLAPSE = '[data-testid="code-mirror-collapse-all"]';
+    const EXPAND = '[data-testid="code-mirror-expand-all"]';
+    const ACTIONS = '.rc-cm-fold-actions';
+    const yamlDoc = 'a:\n  b: 1\nc:\n  d: 2';
+
+    // The buttons render once the view exists
+    async function mountWithActions(props: Record<string, unknown>): Promise<Wrapper> {
+      mountEditor({
+        language: 'yaml', modelValue: yamlDoc, ...props
+      });
+      await wrapper.vm.$nextTick();
+
+      return wrapper;
+    }
+
+    function pressCtrlAlt(view: EditorView, key: '[' | ']'): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', {
+        key, keyCode: key === '[' ? 219 : 221, ctrlKey: true, altKey: true, bubbles: true, cancelable: true
+      });
+
+      view.contentDOM.dispatchEvent(event);
+
+      return event;
+    }
+
+    it('should not show the actions or the keys by default', async() => {
+      await mountWithActions({ keymap: 'vim', keymapIndicator: true });
+
+      expect(wrapper.find(ACTIONS).exists()).toStrictEqual(false);
+      expect(wrapper.find(COLLAPSE).exists()).toStrictEqual(false);
+      expect(wrapper.find(EXPAND).exists()).toStrictEqual(false);
+      expect(wrapper.find('.rc-cm-keymap-indicator').classes()).not.toContain('rc-cm-keymap-indicator--below-fold-actions');
+    });
+
+    it('should show a collapse and an expand button when true', async() => {
+      await mountWithActions({ foldActions: true });
+      const collapse = wrapper.find(COLLAPSE);
+      const expand = wrapper.find(EXPAND);
+
+      expect(collapse.attributes('type')).toStrictEqual('button');
+      expect(collapse.attributes('aria-label')).toStrictEqual('Collapse all');
+      expect(collapse.find('i').classes()).toContain('icon-chevron-up');
+      expect(expand.attributes('type')).toStrictEqual('button');
+      expect(expand.attributes('aria-label')).toStrictEqual('Expand all');
+      expect(expand.find('i').classes()).toContain('icon-chevron-down');
+    });
+
+    it('should translate the button labels through CodeMirror phrases', async() => {
+      await mountWithActions({
+        foldActions: true,
+        extensions:  [EditorState.phrases.of({ 'Collapse all': 'Alles einklappen', 'Expand all': 'Alles ausklappen' })]
+      });
+
+      expect([wrapper.find(COLLAPSE).attributes('aria-label'), wrapper.find(EXPAND).attributes('aria-label')]).toStrictEqual(['Alles einklappen', 'Alles ausklappen']);
+    });
+
+    it('should fold everything with Collapse all and unfold it with Expand all when true', async() => {
+      await mountWithActions({ foldActions: true });
+      const view = getView(wrapper);
+
+      await wrapper.find(COLLAPSE).trigger('click');
+      expect(foldedRanges(view.state).size).toStrictEqual(2);
+
+      await wrapper.find(EXPAND).trigger('click');
+      expect(foldedRanges(view.state).size).toStrictEqual(0);
+    });
+
+    it('should call the given actions with the EditorView instead of CodeMirror\'s', async() => {
+      const collapseAll = jest.fn();
+      const expandAll = jest.fn();
+
+      await mountWithActions({ foldActions: { collapseAll, expandAll } });
+      const view = getView(wrapper);
+
+      await wrapper.find(COLLAPSE).trigger('click');
+      expect(collapseAll).toHaveBeenCalledWith(view);
+      expect(expandAll).toHaveBeenCalledTimes(0);
+
+      await wrapper.find(EXPAND).trigger('click');
+      expect(expandAll).toHaveBeenCalledWith(view);
+      expect(foldedRanges(view.state).size).toStrictEqual(0);
+    });
+
+    it('should show no buttons and bind no keys in the input variant', async() => {
+      const collapseAll = jest.fn();
+
+      await mountWithActions({ foldActions: { collapseAll, expandAll: jest.fn() }, variant: 'input' });
+
+      pressCtrlAlt(getView(wrapper), '[');
+
+      expect(wrapper.find(ACTIONS).exists()).toStrictEqual(false);
+      expect(collapseAll).toHaveBeenCalledTimes(0);
+    });
+
+    it('should run CodeMirror\'s fold all and unfold all with Ctrl-Alt-[ and Ctrl-Alt-] when true', async() => {
+      await mountWithActions({ foldActions: true });
+      const view = getView(wrapper);
+
+      const collapse = pressCtrlAlt(view, '[');
+
+      expect(collapse.defaultPrevented).toStrictEqual(true);
+      expect(foldedRanges(view.state).size).toStrictEqual(2);
+
+      const expand = pressCtrlAlt(view, ']');
+
+      expect(expand.defaultPrevented).toStrictEqual(true);
+      expect(foldedRanges(view.state).size).toStrictEqual(0);
+    });
+
+    it.each([
+      ['[', 'collapseAll'],
+      [']', 'expandAll'],
+    ] as const)('should run the given action for Ctrl-Alt-%s', async(key, action) => {
+      const actions = { collapseAll: jest.fn(), expandAll: jest.fn() };
+
+      await mountWithActions({ foldActions: actions });
+      const view = getView(wrapper);
+
+      pressCtrlAlt(view, key);
+
+      expect(actions[action]).toHaveBeenCalledWith(view);
+      expect(foldedRanges(view.state).size).toStrictEqual(0);
+    });
+
+    it('should leave the fold keymap alone when the prop is off', async() => {
+      await mountWithActions({});
+      const view = getView(wrapper);
+
+      pressCtrlAlt(view, '[');
+
+      // The keymaps' own Ctrl-Alt-[ still folds all
+      expect(foldedRanges(view.state).size).toStrictEqual(2);
+      expect(wrapper.find(COLLAPSE).exists()).toStrictEqual(false);
+    });
+
+    it('should add and remove the buttons and keys when the prop changes', async() => {
+      const collapseAll = jest.fn();
+
+      await mountWithActions({});
+      const view = getView(wrapper);
+
+      await wrapper.setProps({ foldActions: { collapseAll, expandAll: jest.fn() } });
+      pressCtrlAlt(view, '[');
+
+      expect(wrapper.find(COLLAPSE).exists()).toStrictEqual(true);
+      expect(collapseAll).toHaveBeenCalledWith(view);
+
+      collapseAll.mockClear();
+      await wrapper.setProps({ foldActions: false });
+      pressCtrlAlt(view, '[');
+
+      expect(wrapper.find(COLLAPSE).exists()).toStrictEqual(false);
+      expect(collapseAll).toHaveBeenCalledTimes(0);
+    });
+
+    it('should move the keymap indicator below the actions', async() => {
+      await mountWithActions({
+        keymap: 'vim', keymapIndicator: true, foldActions: true
+      });
+
+      expect(wrapper.find('.rc-cm-keymap-indicator').classes()).toContain('rc-cm-keymap-indicator--below-fold-actions');
+    });
+
+    it('should sit left of the scrollbar and follow its width', async() => {
+      await mountWithActions({ foldActions: true });
+      const view = getView(wrapper);
+
+      expect((wrapper.find(ACTIONS).element as HTMLElement).style.right).toStrictEqual('7px');
+
+      Object.defineProperty(view.scrollDOM, 'offsetWidth', { configurable: true, value: 20 });
+      Object.defineProperty(view.scrollDOM, 'clientWidth', { configurable: true, value: 5 });
+      replaceDoc(view, 'a: 1');
+      await wrapper.vm.$nextTick();
+
+      expect((wrapper.find(ACTIONS).element as HTMLElement).style.right).toStrictEqual('22px');
+    });
+  });
+
   describe('v-model', () => {
     it('should emit update:modelValue when the document changes', () => {
       mountEditor({ modelValue: 'a' });

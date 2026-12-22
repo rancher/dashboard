@@ -13,7 +13,7 @@ function addedAction() {
 }
 
 describe('extension: internal-api-ui header menu', () => {
-  it('should add only the View Internal API entry, to the header menu, for every route', () => {
+  it('should add only the Explore API entry, to the header menu, for every route', () => {
     const { addAction, action } = addedAction();
 
     expect(addAction).toHaveBeenCalledTimes(1);
@@ -48,11 +48,11 @@ describe('extension: internal-api-ui header menu', () => {
 
     action.invoke.call({ $router: { push } }, {} as any, [], {} as any);
 
-    expect(push).toHaveBeenCalledWith('/c/_/internal-api-global');
+    expect(push).toHaveBeenCalledWith('/internal-api-global');
   });
 
   it('should push the path GLOBAL_PATH names', () => {
-    expect(GLOBAL_PATH).toStrictEqual('/c/_/internal-api-global');
+    expect(GLOBAL_PATH).toStrictEqual('/internal-api-global');
   });
 
   it('should be added by the extension\'s index', async() => {
@@ -61,7 +61,7 @@ describe('extension: internal-api-ui header menu', () => {
       addRoutes: jest.fn(), enableServerSidePagination: jest.fn(), addAction: jest.fn(), metadata: {}
     } as any as IExtension;
 
-    plugin.default(extension);
+    plugin.default(extension, { store: {} });
 
     expect(extension.addAction).toHaveBeenCalledWith(ActionLocation.HEADER_MENU, {}, expect.objectContaining({ labelKey: 'internalApiUi.headerMenu.global' }));
   });

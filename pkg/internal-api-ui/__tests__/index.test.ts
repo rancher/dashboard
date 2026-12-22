@@ -1,4 +1,4 @@
-import { IExtension } from '@shell/core/types';
+import { ActionLocation, IExtension } from '@shell/core/types';
 import { PAGINATION_CONFIG, PAGINATION_CONTEXT } from '../config/pagination';
 import { GLOBAL_PATH, GLOBAL_ROUTE_NAME } from '../routing';
 import { MANAGEMENT } from '@shell/config/types';
@@ -17,11 +17,15 @@ function createMockExtension() {
   } as any as IExtension;
 }
 
-async function registerExtension() {
+function createMockStore() {
+  return { $shell: { slideIn: { open: jest.fn() } } };
+}
+
+async function registerExtension(store = createMockStore()) {
   const plugin = await import('../index');
   const mock = createMockExtension();
 
-  plugin.default(mock);
+  plugin.default(mock, { store });
 
   return mock;
 }
@@ -42,7 +46,8 @@ describe('extension: internal-api-ui', () => {
       expect(routes).toHaveLength(1);
       expect(routes[0].route.name).toStrictEqual(GLOBAL_ROUTE_NAME);
       expect(GLOBAL_ROUTE_NAME).toStrictEqual('internal-api-ui-global');
-      expect(GLOBAL_PATH).toStrictEqual('/c/_/internal-api-global');
+      expect(GLOBAL_PATH).toStrictEqual('/internal-api-global');
+      expect(routes[0].route.path).toStrictEqual(GLOBAL_PATH);
     });
 
     it('should add it under the plain parent', async() => {
@@ -68,6 +73,21 @@ describe('extension: internal-api-ui', () => {
     const mock = await registerExtension();
 
     expect(mock.metadata).toStrictEqual(require('../package.json'));
+  });
+
+  it('should pass the internal store to the resource action, which opens the slide-in through it', async() => {
+    const store = createMockStore();
+    const mock = await registerExtension(store);
+    const call = (mock.addAction as jest.Mock).mock.calls.find(([location]) => location === ActionLocation.TABLE);
+    const resource = {
+      links:        { self: '/v1/pods/ns/x' },
+      $getters:     { storeName: 'management' },
+      $rootGetters: { clusterId: 'c-1' },
+    };
+
+    call[2].invoke({}, [resource]);
+
+    expect(store.$shell.slideIn.open).toHaveBeenCalledTimes(1);
   });
 
   it('should enable server side pagination once with its config', async() => {
