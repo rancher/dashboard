@@ -503,7 +503,6 @@ export function init(store) {
       {
         ...NODE_CONTROL_PLANE,
         sort:             [`metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]`],
-        search:           false,
         tableViewsFilter: roleFilter({
           true:  [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE))],
           false: [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE, false))],
@@ -511,7 +510,6 @@ export function init(store) {
       }, {
         ...NODE_ETCD,
         sort:             [`metadata.labels[${ NODE_ROLES.ETCD }]`],
-        search:           false,
         tableViewsFilter: roleFilter({
           true:  [anyOf(roleLabel(NODE_ROLES.ETCD))],
           false: [anyOf(roleLabel(NODE_ROLES.ETCD, false))],
@@ -523,7 +521,6 @@ export function init(store) {
           `metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]:desc`,
           `metadata.labels[${ NODE_ROLES.ETCD }]:desc`,
         ],
-        search:           false,
         // The worker label, or none of the others
         tableViewsFilter: roleFilter({
           true: [
