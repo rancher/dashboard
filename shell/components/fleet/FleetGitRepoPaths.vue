@@ -312,7 +312,6 @@ export default {
   </p>
   <ArrayList
     data-testid="gitRepo-paths"
-    class="mmt-4"
     :value="paths"
     :mode="mode"
     :initial-empty-row="false"
@@ -320,7 +319,7 @@ export default {
     :add-label="t('fleet.gitRepo.paths.addLabel')"
     :add-btn-aria-label="t('fleet.gitRepo.paths.addBtnAriaLabel')"
     :add-icon="'icon-plus'"
-    :add-class="'btn-sm role-secondary'"
+    :use-rc-button="true"
     :protip="t('fleet.gitRepo.paths.tooltip', {}, true)"
     :remove-allowed="false"
     @add="onAddPath"
