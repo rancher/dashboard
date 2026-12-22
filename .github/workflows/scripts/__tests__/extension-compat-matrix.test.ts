@@ -26,7 +26,8 @@ interface Compat {
 
 interface Entry {
   milestone: { version?: string; eol?: boolean };
-  'extension-compat'?: Compat | null;
+  // unknown, so a fixture can hold a block that is not an object
+  'extension-compat'?: unknown;
 }
 
 interface Run {
@@ -62,8 +63,9 @@ const tempDir = (prefix: string): string => {
   return dir;
 };
 
+// A release line's own tag: only master may use head
 const compat = (overrides: Compat = {}): Compat => ({
-  'rancher-image': { tag: 'head' },
+  'rancher-image': { tag: 'v2.17-head' },
   helm:            { 'repo-url': 'https://charts.example.com/release' },
   kube:            { version: 'v1.36.1+k3s1' },
   skip:            Object.fromEntries(FLAGS.map((flag) => [flag, false])),
@@ -145,7 +147,7 @@ const rowsOf = (result: Run): Row[] => JSON.parse(result.values.matrix);
 const labelsOf = (result: Run): string[] => JSON.parse(result.values.labels);
 
 const TODAY = {
-  master:         withCompat('v2.17.0'),
+  master:         withCompat('v2.17.0', compat({ 'rancher-image': { tag: 'head' } })),
   'release-2.16': entry('v2.16.2'),
   'release-2.15': entry('v2.15.6'),
   'release-2.14': entry('v2.14.10'),
@@ -189,10 +191,13 @@ describe('extension-compat-matrix.sh', () => {
     });
 
     it('drops an end of life line from 2.17 on', () => {
-      const result = run(metadataFor({ ...TODAY, 'release-2.17': withCompat('v2.17.3', compat(), true) }));
+      // master is past 2.17, so only the end of life filter can drop release-2.17
+      const result = run(metadataFor({
+        master:         withCompat('v2.18.0'),
+        'release-2.17': withCompat('v2.17.3', compat(), true)
+      }));
 
-      expect(labelsOf(result)).toStrictEqual(['2.17']);
-      expect(rowsOf(result)).toHaveLength(1);
+      expect(labelsOf(result)).toStrictEqual(['2.18']);
     });
 
     it('does not fail on an end of life line from 2.17 on that has no block', () => {
@@ -429,10 +434,33 @@ describe('extension-compat-matrix.sh', () => {
     });
 
     it('fails when the registry is not a string', () => {
-      const { code, output } = run(withBlock(compat({ 'rancher-image': { tag: 'head', registry: 5 } })));
+      const { code, output } = run(withBlock(compat({ 'rancher-image': { tag: 'v2.17-head', registry: 5 } })));
 
       expect(code).toStrictEqual(1);
       expect(output).toContain('::error::branches-metadata.json release-2.17: extension-compat.rancher-image.registry must be a string');
+    });
+
+    it('fails a release line whose image tag is head, as when its block was copied from master', () => {
+      const { code, output } = run(withBlock(compat({ 'rancher-image': { tag: 'head' } })));
+
+      expect(code).toStrictEqual(1);
+      expect(output).toContain('::error::branches-metadata.json release-2.17: extension-compat.rancher-image.tag is head, which is the image for master');
+    });
+
+    it('allows head as the image tag of master', () => {
+      const { code } = run(metadataFor({ master: withCompat('v2.17.0', compat({ 'rancher-image': { tag: 'head' } })) }));
+
+      expect(code).toStrictEqual(0);
+    });
+
+    it.each([
+      ['false', false],
+      ['an array', []]
+    ])('names the branch when its block is %s', (_name, block) => {
+      const { code, output } = run(metadataFor({ ...TODAY, 'release-2.17': entry('v2.17.3', { 'extension-compat': block }) }));
+
+      expect(code).toStrictEqual(1);
+      expect(output).toContain('::error::branches-metadata.json release-2.17: has no extension-compat block');
     });
 
     it('fails when master has no usable milestone.version', () => {

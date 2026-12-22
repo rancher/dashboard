@@ -37,6 +37,8 @@ if ! RESULT=$(jq -c --arg floor "${FLOOR}" '
     | if ($c | type) != "object" then ["has no extension-compat block"]
       else [
         (if ($c["rancher-image"].tag | text) then empty else "extension-compat.rancher-image.tag is missing" end),
+        # A release entry made by copying the master block keeps the master image
+        (if .branch != "master" and $c["rancher-image"].tag == "head" then "extension-compat.rancher-image.tag is head, which is the image for master" else empty end),
         (if $c["rancher-image"].registry == null or ($c["rancher-image"].registry | type) == "string" then empty else "extension-compat.rancher-image.registry must be a string" end),
         (if ($c.helm["repo-url"] | text) then empty else "extension-compat.helm.repo-url is missing" end),
         (if ($c.kube.version | text) then empty else "extension-compat.kube.version is missing" end),
@@ -69,10 +71,9 @@ if ! RESULT=$(jq -c --arg floor "${FLOOR}" '
   # Mid branch cut, master still names the line just cut. The release branch owns it.
   | ($all | map(select(.branch != "master" or (.line as $l | $branched | index($l) | not)))) as $lines
   | ($lines | map(select(.line != null and (.line | version) >= ($floor | version))) | sort_by(.line | version)) as $selected
-  | {
-      errors: ($unknown + [$selected[] | .branch as $b | problems[] | "\($b): \(.)"]),
-      rows:   [$selected[] | row]
-    }
+  | ($unknown + [$selected[] | .branch as $b | problems[] | "\($b): \(.)"]) as $errors
+  # row cannot read a block that failed the checks (false, [])
+  | { errors: $errors, rows: (if $errors == [] then [$selected[] | row] else [] end) }
 ' "${BASE_DIR}/branches-metadata.json"); then
   echo "::error::Could not read the release lines from branches-metadata.json"
   exit 1
