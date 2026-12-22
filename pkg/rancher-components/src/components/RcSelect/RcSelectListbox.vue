@@ -332,6 +332,8 @@ const ariaChecked = (option: RcSelectOption) => (props.multiselectable ? isSelec
 .rc-select-option-meta {
   color: var(--dropdown-secondary-text);
   font-size: 13px;
+  // Not bold in a group's title (Figma)
+  font-weight: 400;
 }
 
 .rc-select-option-check {
