@@ -684,33 +684,38 @@ export default {
             :mode="mode"
           >
             <template #column-headers>
-              <div class="column-headers row">
-                <div :class="ruleClass">
-                  <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.verbs') }}
-                    <span class="required">*</span>
-                  </span>
-                </div>
-                <div :class="ruleClass">
-                  <span class="text-label">
-                    {{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.resources') }}
-                    <i
-                      v-clean-tooltip="t('rbac.roletemplate.tabs.grantResources.resourceOptionInfo')"
-                      class="icon icon-info"
-                    />
-                    <span
-                      v-if="isNamespaced"
-                      class="required"
-                    >*</span>
-                  </span>
-                </div>
-                <div :class="ruleClass">
-                  <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.apiGroups') }}</span>
-                </div>
-                <div
-                  v-if="!isNamespaced"
-                  :class="ruleClass"
-                >
-                  <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.nonResourceUrls') }}</span>
+              <div
+                class="column-headers"
+                :class="{ 'hide-remove': isView || isBuiltin }"
+              >
+                <div class="row">
+                  <div :class="ruleClass">
+                    <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.verbs') }}
+                      <span class="required">*</span>
+                    </span>
+                  </div>
+                  <div :class="ruleClass">
+                    <span class="text-label">
+                      {{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.resources') }}
+                      <i
+                        v-clean-tooltip="t('rbac.roletemplate.tabs.grantResources.resourceOptionInfo')"
+                        class="icon icon-info"
+                      />
+                      <span
+                        v-if="isNamespaced"
+                        class="required"
+                      >*</span>
+                    </span>
+                  </div>
+                  <div :class="ruleClass">
+                    <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.apiGroups') }}</span>
+                  </div>
+                  <div
+                    v-if="!isNamespaced"
+                    :class="ruleClass"
+                  >
+                    <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.nonResourceUrls') }}</span>
+                  </div>
                 </div>
               </div>
             </template>
@@ -830,11 +835,21 @@ export default {
     color: var(--error);
   }
 
-  :deep() {
-    .column-headers {
-      margin-bottom: 5px;
+  .column-headers {
+    display: grid;
+    grid-template-columns: auto $array-list-remove-margin;
+    margin-bottom: 5px;
+
+    &.hide-remove {
+      grid-template-columns: auto;
     }
 
+    > .row {
+      align-items: flex-end;
+    }
+  }
+
+  :deep() {
     .box {
       align-items: initial;
 
