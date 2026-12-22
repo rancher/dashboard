@@ -536,9 +536,10 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
   /**
    * Wait until the cluster entrypoint secret is gone so a follow-up create does not
    * hit AlreadyExists/409 while finalizers run. Only invoked after an actual remove.
+   * Each check reads the server, so it checks once a second and only after the previous read returned.
    * The backing setTimeout is tracked and cleared on completion.
    */
-  const waitForSecretDeleted = async(timeoutMs = 30000): Promise<void> => {
+  const waitForSecretDeleted = async(timeoutMs = 30000, frequency = 1000): Promise<void> => {
     const start = Date.now();
 
     return new Promise<void>((resolve) => {
@@ -555,7 +556,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
           return;
         }
 
-        deleteWaitTimer = setTimeout(check, 250);
+        deleteWaitTimer = setTimeout(check, frequency);
       };
 
       check();

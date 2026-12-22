@@ -472,6 +472,46 @@ describe('registration composable', () => {
   });
 
   describe('deregistering', () => {
+    describe('while the deleted secret is still there', () => {
+      const isRead = ([action]: [string]) => action === 'management/findPage';
+      const registrationSecret = {
+        metadata: { namespace: REGISTRATION_NAMESPACE, name: REGISTRATION_SECRET },
+        remove:   () => Promise.resolve(),
+      };
+
+      // The first read finds the secret to delete, the others wait for it to be gone
+      const readsWhileWaiting = async(readsBeforeGone = Infinity) => {
+        dispatchSpy = jest.fn().mockImplementation((action: string) => {
+          if (action === 'management/findPage') {
+            return Promise.resolve({ data: dispatchSpy.mock.calls.filter(isRead).length <= readsBeforeGone ? [registrationSecret] : [] });
+          }
+
+          return Promise.resolve(undefined);
+        });
+
+        const { deregister } = usePrimeRegistration(createStore());
+        const asyncButtonResolution = jest.fn();
+        const clock = useFakePollClock();
+        const deregisterPromise = deregister(asyncButtonResolution);
+
+        await clock.advance();
+        await deregisterPromise;
+        clock.restore();
+
+        expect(asyncButtonResolution).toHaveBeenCalledWith(true);
+
+        return dispatchSpy.mock.calls.filter(isRead).length - 1;
+      };
+
+      it('should read the secrets once a second, for at most 30 seconds', async() => {
+        expect(await readsWhileWaiting()).toStrictEqual(31);
+      });
+
+      it('should stop reading them once the secret is gone', async() => {
+        expect(await readsWhileWaiting(2)).toStrictEqual(2);
+      });
+    });
+
     it('should reset all the values', async() => {
       const {
         registerOffline,
