@@ -5,6 +5,7 @@ describe('class Node', () => {
   describe('usage and resources', () => {
     const CONTROL_PLANE = 'node-role.kubernetes.io/control-plane';
     const CONTROL_PLANE_OLD = 'node-role.kubernetes.io/controlplane';
+    const MASTER = 'node-role.kubernetes.io/master';
     const ETCD = 'node-role.kubernetes.io/etcd';
     const WORKER = 'node-role.kubernetes.io/worker';
 
@@ -88,7 +89,8 @@ describe('class Node', () => {
       ['a control plane node without a taint, e.g. a k3s server', { [CONTROL_PLANE]: 'true', [ETCD]: 'true' }, [], false, true],
       ['a control plane node tainted NoSchedule', { [CONTROL_PLANE]: 'true' }, [{ key: CONTROL_PLANE, effect: 'NoSchedule' }], false, false],
       ['an etcd node tainted NoExecute', { [ETCD]: 'true' }, [{ key: ETCD, effect: 'NoExecute' }], false, false],
-      ['an RKE1 control plane node tainted NoSchedule', { [CONTROL_PLANE_OLD]: 'true' }, [{ key: CONTROL_PLANE_OLD, effect: 'NoSchedule' }], false, false],
+      ['a master node tainted NoSchedule', { [MASTER]: 'true' }, [{ key: MASTER, effect: 'NoSchedule' }], false, false],
+      ['a node with only RKE1\'s controlplane label, a worker like in the Nodes list', { [CONTROL_PLANE_OLD]: 'true' }, [{ key: CONTROL_PLANE_OLD, effect: 'NoSchedule' }], false, true],
       ['a tainted control plane node that is also a worker', { [CONTROL_PLANE]: 'true', [WORKER]: 'true' }, [{ key: CONTROL_PLANE, effect: 'NoSchedule' }], false, true],
       ['a control plane node tainted PreferNoSchedule', { [CONTROL_PLANE]: 'true' }, [{ key: CONTROL_PLANE, effect: 'PreferNoSchedule' }], false, true],
       ['a control plane node with a taint of another key', { [CONTROL_PLANE]: 'true' }, [{ key: 'nvidia.com/gpu', effect: 'NoSchedule' }], false, true],

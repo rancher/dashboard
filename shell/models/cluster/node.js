@@ -304,20 +304,18 @@ export default class ClusterNode extends SteveModel {
    * cluster's status: every node except cordoned ones, and control plane or etcd nodes tainted to keep workloads off unless
    * they're also workers.
    *
-   * Roles come from the node's labels like Rancher reads them, rather than `isWorker`, which uses the management node when it's
-   * loaded. A node without a role label is a worker, e.g. in an imported cluster
+   * Roles are the ones the Nodes list shows, see `isWorker`
    */
   get isCountedInClusterResources() {
     if (!this.isSchedulable) {
       return false;
     }
 
-    const serverRoles = [NODE_ROLES.ETCD, NODE_ROLES.CONTROL_PLANE, NODE_ROLES.CONTROL_PLANE_OLD];
-    const isWorker = NODE_ROLES.WORKER in this.labels || !serverRoles.some((role) => role in this.labels);
-
-    if (isWorker) {
+    if (this.isWorker) {
       return true;
     }
+
+    const serverRoles = [NODE_ROLES.ETCD, NODE_ROLES.CONTROL_PLANE, NODE_ROLES.MASTER];
 
     return !(this.spec.taints || []).some((taint) => serverRoles.includes(taint.key) && ['NoSchedule', 'NoExecute'].includes(taint.effect));
   }
