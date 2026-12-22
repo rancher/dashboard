@@ -180,11 +180,14 @@ const baseConfig = defineConfig({
     customNodeKey:       process.env.CUSTOM_NODE_KEY,
     gkeServiceAccount:   process.env.GKE_SERVICE_ACCOUNT,
   },
-  reporter:        'cypress-mochawesome-reporter',
+  reporter:        'cypress-multi-reporters',
   reporterOptions: {
-    saveJson:        true,
-    saveAllAttempts: true,
-    reportDir:       'cypress/reports'
+    reporterEnabled:                           'spec, cypress-mochawesome-reporter',
+    cypressMochawesomeReporterReporterOptions: {
+      saveJson:        true,
+      saveAllAttempts: true,
+      reportDir:       'cypress/reports'
+    }
   },
   e2e: {
     fixturesFolder: 'cypress/e2e/blueprints',
