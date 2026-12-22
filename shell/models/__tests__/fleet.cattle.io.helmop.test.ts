@@ -362,6 +362,41 @@ describe('class HelmOp', () => {
       ]);
     });
 
+    it('should list the secrets of its workspace it reads Helm values from', () => {
+      const instance = helmOp({
+        helmSecretName: 'helm',
+        helm:           {
+          valuesFrom: [
+            { secretKeyRef: { name: 'values', key: 'values.yaml' } },
+            {
+              secretKeyRef: {
+                name: 'more-values', namespace: 'fleet-default', key: 'values.yaml'
+              }
+            },
+            { secretKeyRef: { name: 'values', key: 'other.yaml' } },
+            {
+              secretKeyRef: {
+                name: 'elsewhere', namespace: 'other', key: 'values.yaml'
+              }
+            },
+            { configMapKeyRef: { name: 'config', key: 'values.yaml' } },
+          ]
+        }
+      });
+
+      expect(instance.details).toStrictEqual([
+        {
+          label: 'fleet.helmOp.auth.helm', content: 'helm', to: secretLocation('helm')
+        },
+        {
+          label: 'fleet.helmOp.values.valuesFrom.selectLabel', content: 'values', to: secretLocation('values')
+        },
+        {
+          label: 'fleet.helmOp.values.valuesFrom.selectLabel', content: 'more-values', to: secretLocation('more-values')
+        },
+      ]);
+    });
+
     it('should show the Policy default its Bundle records when it names none', () => {
       const instance = helmOp({}, [{ spec: { helmOpOptions: { helmOpSecretName: 'default' } } }]);
 

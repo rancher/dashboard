@@ -223,10 +223,16 @@ export default class HelmOp extends FleetApplication {
     const spec = this.spec || {};
     // With none of its own, Fleet gives it the workspace's Policy default and records the one it applied in its Bundle
     const helmSecretName = spec.helmSecretName || this.bundles?.[0]?.spec?.helmOpOptions?.helmOpSecretName;
+    // Secrets of its own workspace it reads Helm values from, as the HelmOp form offers them
+    const valuesFrom = uniq((spec.helm?.valuesFrom || [])
+      .map((entry) => entry?.secretKeyRef)
+      .filter((ref) => ref?.name && (!ref.namespace || ref.namespace === this.metadata?.namespace))
+      .map((ref) => ref.name));
     const synced = uniq((spec.downstreamResources || []).filter((resource) => resource.kind === 'Secret').map((resource) => resource.name));
 
     return [
       { labelKey: 'fleet.helmOp.auth.helm', name: helmSecretName },
+      ...valuesFrom.map((name) => ({ labelKey: 'fleet.helmOp.values.valuesFrom.selectLabel', name })),
       ...synced.map((name) => ({ labelKey: 'fleet.secrets.reference.synced', name })),
     ].filter(({ name }) => !!name);
   }
