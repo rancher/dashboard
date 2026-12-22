@@ -35,7 +35,7 @@ export default {
     },
 
     /**
-     * Leave out the namespace column, for a list whose rows are all in one namespace (Fleet > Secrets: the header's workspace)
+     * Leave out the namespace column and grouping, for a list whose rows are all in one namespace (Fleet > Secrets: the header's workspace)
      */
     hideNamespace: {
       type:    Boolean,
@@ -127,6 +127,7 @@ export default {
       :headers="namespacedHeaders"
       :pagination-headers="namespacedHeadersSsp"
       :use-query-params-for-simple-filtering="useQueryParamsForSimpleFiltering"
+      :groupable="hideNamespace ? false : null"
 
       :fetchPageSecondaryResources="fetchPageSecondaryResources"
     />

@@ -42,12 +42,14 @@ describe('list: secret', () => {
 
     expect(names(table.props('headers'))).toStrictEqual(['state', 'name', 'namespace', 'age']);
     expect(names(table.props('paginationHeaders'))).toStrictEqual(['state', 'name', 'namespace', 'age']);
+    expect(table.props('groupable')).toBeNull();
   });
 
-  it('should leave it out when its rows are all in one namespace', async() => {
+  it('should leave it and the namespace grouping out when its rows are all in one namespace', async() => {
     const table = await mountList({ hideNamespace: true });
 
     expect(names(table.props('headers'))).toStrictEqual(['state', 'name', 'age']);
     expect(names(table.props('paginationHeaders'))).toStrictEqual(['state', 'name', 'age']);
+    expect(table.props('groupable')).toBe(false);
   });
 });
