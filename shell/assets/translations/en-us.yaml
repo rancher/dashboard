@@ -3469,6 +3469,7 @@ fleet:
   cluster:
     label: Cluster
     summary: Resource Summary
+    summaryDescription: Kubernetes resources deployed to this cluster by its App Bundles. The Fleet agent is not counted.
     nonReady: Non-Ready Bundles
     labels: Labels
     hideLabels: Show less
