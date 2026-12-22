@@ -363,12 +363,25 @@ describe('composable: useFleetDashboard', () => {
       expect(dashboard.view.value.query).toBe('name:test');
     });
 
-    it('should leave no `and` dangling when it takes a state out', async() => {
-      const { dashboard } = await run({ appBundles: [appBundle('web'), appBundle('failed', { color: 'error' })] });
+    it.each([
+      ['at the start', 'state:Active and name:web', 'name:web workspace:fleet-default state:Active'],
+      ['between two others', 'name:web and state:Active and name:shop', 'name:web and name:shop workspace:fleet-default state:Active'],
+      ['as the workspace', 'name:web and workspace:fleet-default and name:shop', 'name:web and name:shop workspace:fleet-default state:Active'],
+    ])('should keep each `and` that joins what is left when it takes a term out %s', async(_, text, expected) => {
+      const { dashboard } = await run({ appBundles: [appBundle('web-shop'), appBundle('web'), appBundle('failed', { color: 'error' })] });
 
-      await query(dashboard, 'state:Active and name:web');
+      await query(dashboard, text);
 
-      expect(workspaceOf(dashboard).badges.map((b) => b.query)).toStrictEqual(['name:web workspace:fleet-default state:Active']);
+      const badges = workspaceOf(dashboard).badges;
+
+      expect(badges.map((b) => b.query)).toContain(expected);
+
+      await query(dashboard, expected);
+      expect(workspaceOf(dashboard).appBundles.map((b) => b.nameDisplay).sort()).toStrictEqual(badges[0].count === 1 ? ['web-shop'] : ['web', 'web-shop']);
+      expect(workspaceOf(dashboard).badges[0].pressed).toBe(true);
+
+      await query(dashboard, workspaceOf(dashboard).badges[0].query);
+      expect(dashboard.view.value.query).toBe(expected.replace(' workspace:fleet-default state:Active', ''));
     });
 
     it('should put its workspace and states in every clause of an `or`, showing what it counts', async() => {
@@ -393,6 +406,38 @@ describe('composable: useFleetDashboard', () => {
 
       await query(dashboard, badge('error')?.query || '');
       expect(dashboard.view.value.query).toBe('name:shop or name:test');
+    });
+
+    it('should leave out a clause that finds nothing in its workspace, eg one naming another workspace', async() => {
+      const { dashboard } = await run({
+        appBundles: [
+          appBundle('shop-a', { color: 'error' }),
+          appBundle('other', { color: 'error' }),
+          appBundle('local-app', { workspace: 'fleet-local', color: 'error' }),
+        ]
+      });
+      const badge = (id?: string) => workspaceOf(dashboard, id).badges.find((b) => b.color === 'error');
+
+      await query(dashboard, 'workspace:fleet-local or name:shop');
+      expect(badge()).toStrictEqual({
+        color: 'error', count: 1, query: 'name:shop workspace:fleet-default state:"Err Applied"', pressed: false
+      });
+      // There the first clause lets everything through
+      expect(badge('fleet-local')?.query).toBe('workspace:fleet-local state:"Err Applied"');
+
+      await query(dashboard, badge()?.query || '');
+      expect(workspaceOf(dashboard).appBundles.map((b) => b.nameDisplay)).toStrictEqual(['shop-a']);
+      expect(badge()).toStrictEqual({
+        color: 'error', count: 1, query: 'name:shop', pressed: true
+      });
+    });
+
+    it.each(['name:shop or', 'or name:shop'])('should read `%s` as the filter does, with no clause either side of the `or`', async(text) => {
+      const { dashboard } = await run({ appBundles: [appBundle('shop-a', { color: 'error' }), appBundle('other', { color: 'error' })] });
+
+      await query(dashboard, text);
+
+      expect(workspaceOf(dashboard).badges.map((b) => `${ b.count } ${ b.query }`)).toStrictEqual(['1 name:shop workspace:fleet-default state:"Err Applied"']);
     });
 
     it('should count a negated state as a filter, so no badge shows what it leaves out', async() => {
