@@ -60,10 +60,14 @@ jobs:
 
       - name: Validate shipped workflows with creator for branch ${{ github.ref_name }}
         shell: bash
-        run: .github/workflows/scripts/check-creators-workflows-code.sh "${{ github.ref_name }}"
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: .github/workflows/scripts/check-creators-workflows-code.sh "$BRANCH"
 
+  # The publish paths all need this job. Started on a tag they stop being dry runs: the charts
+  # release pushes to gh-pages whenever the ref is a tag, whatever is_test says.
   retrieve-tags:
-    if: ${{ github.repository_owner == 'rancher' }}
+    if: ${{ github.repository_owner == 'rancher' && github.ref_type == 'branch' }}
     runs-on: ubuntu-latest
     outputs:
       SHELL_TAG: ${{ steps.retrieve-data.outputs.SHELL_TAG }}
