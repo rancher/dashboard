@@ -320,12 +320,12 @@ export function useFleetDashboard() {
   };
 
   /**
-   * A badge's query: its workspace and states in each clause that finds something in that workspace. One that finds
-   * nothing there, eg it names another workspace, is left out, as it adds nothing to the count
+   * A badge's query: its workspace and states in each clause that lets that workspace through. One that picks
+   * another workspace is left out: it adds nothing to the count, and with this workspace swapped in it would
    */
-  const badgeQuery = (workspace: string, states: string[], finds: boolean[]) => {
+  const badgeQuery = (workspace: string, states: string[], letsThrough: boolean[]) => {
     const own = [`workspace:${ quoteIfNeeded(workspace) }`, ...states.map((s) => `state:${ quoteIfNeeded(s) }`)].join(' ');
-    const rest = orClauses(keptClauses.value.filter((_, i) => finds[i]));
+    const rest = orClauses(keptClauses.value.filter((_, i) => letsThrough[i]));
 
     return rest.length ? rest.map((clause) => `${ clause } ${ own }`).join(' or ') : own;
   };
@@ -468,8 +468,12 @@ export function useFleetDashboard() {
         const own = appBundles.value.filter((b) => b.metadata.namespace === id);
         const shown = filtering ? filteredAppBundles.value.filter((b) => b.metadata.namespace === id) : own;
         const facet = filtering ? applyQueryExpression(own, facetQuery.value, fields.value) : own;
-        // Which clauses find something here
-        const finds = facetQuery.value.clauses.map((clause) => applyQueryExpression(own, { clauses: [clause] }, fields.value).length > 0);
+        // The workspaces a clause picks decide it for all of this one's app bundles alike
+        const letsThrough = facetQuery.value.clauses.map((clause) => {
+          const picked = clause.groups.map((group) => group.filter((term) => term.field === 'workspace' && !term.negated));
+
+          return applyQueryExpression(own, { clauses: [{ groups: picked }] }, fields.value).length > 0;
+        });
         const attention = facet.filter((b) => b.needsAttention);
         const inWorkspace = (clusterId: string) => clusterId.startsWith(`${ id }/`);
 
@@ -482,7 +486,7 @@ export function useFleetDashboard() {
               color,
               count: facet.filter((b) => b.dashboardColor === color).length,
               // Picked again, it gives back what it took away
-              query: pressed ? orClauses(keptClauses.value).join(' or ') : badgeQuery(id, states, finds),
+              query: pressed ? orClauses(keptClauses.value).join(' or ') : badgeQuery(id, states, letsThrough),
               pressed,
             };
           })
