@@ -108,15 +108,29 @@ const moreList = ref<HTMLElement | null>(null);
 
 const focus = () => select.value?.focus();
 
+/**
+ * Closes the "+N more" popover. `refocus` returns focus to its button, which
+ * works in a disabled select too, unlike the combobox.
+ */
 const closeMore = ({ refocus = false } = {}) => {
   moreOpen.value = false;
 
   if (refocus) {
-    focus();
+    moreButton.value?.focus();
   }
 };
 
 const removeButtonsInMore = () => Array.from(moreList.value?.querySelectorAll<HTMLButtonElement>('.rc-tag-close') ?? []);
+
+/**
+ * Focuses a remove button in the popover, or the list itself when its values
+ * can't be removed, so that Escape and the arrow keys work there.
+ */
+const focusInMore = (position = 0) => {
+  const buttons = removeButtonsInMore();
+
+  (buttons[Math.min(position, buttons.length - 1)] ?? moreList.value)?.focus();
+};
 
 const toggleMore = (closeList: () => void) => {
   closeList();
@@ -134,9 +148,11 @@ const onMoreHidden = () => {
  * Closes the popover when Tab or Shift+Tab leaves it. Because the popover
  * renders at the end of the document, default Tab navigation would move to the
  * end of the page instead of the next field:
- * - Tab from the last remove button moves focus to the combobox so the browser
+ * - Tab from the last remove button moves focus to "+N more" so the browser
  *   advances to whatever follows the select.
- * - Shift+Tab from the first remove button returns focus to the combobox.
+ * - Shift+Tab from the first remove button returns focus to "+N more".
+ *
+ * Without remove buttons, the list is the popover's only Tab stop.
  */
 const onMoreKeydown = (event: KeyboardEvent) => {
   if (event.key !== 'Tab') {
@@ -144,12 +160,12 @@ const onMoreKeydown = (event: KeyboardEvent) => {
   }
 
   const buttons = removeButtonsInMore();
-  const index = buttons.indexOf(event.target as HTMLButtonElement);
+  const stops: (HTMLElement | null)[] = buttons.length ? buttons : [moreList.value];
 
-  if (event.shiftKey && index === 0) {
+  if (event.shiftKey && event.target === stops[0]) {
     event.preventDefault();
     closeMore({ refocus: true });
-  } else if (!event.shiftKey && index === buttons.length - 1) {
+  } else if (!event.shiftKey && event.target === stops[stops.length - 1]) {
     closeMore({ refocus: true });
   }
 };
@@ -169,14 +185,14 @@ const onMoreFocusout = (event: FocusEvent) => {
 // closing popover's buttons don't steal focus back.
 const onMoreShown = () => requestAnimationFrame(() => requestAnimationFrame(() => {
   if (moreOpen.value) {
-    removeButtonsInMore()[0]?.focus();
+    focusInMore();
   }
 }));
 
 /**
  * Removes a selected value. Because the token's remove button is removed with
- * it, focus moves to the next remove button in the "+N more" popover or back
- * to the combobox.
+ * it, focus moves to the next remove button in the "+N more" popover (or its
+ * list, if the values left can't be removed) or back to the combobox.
  */
 const remove = async(value: RcSelectOptionValue, { fromMore = false } = {}) => {
   const token = tokens.value.find((candidate) => candidate.value === value);
@@ -189,10 +205,8 @@ const remove = async(value: RcSelectOptionValue, { fromMore = false } = {}) => {
 
   await nextTick();
 
-  const remaining = fromMore ? removeButtonsInMore() : [];
-
-  if (remaining.length) {
-    remaining[Math.min(position, remaining.length - 1)].focus();
+  if (fromMore && hiddenTokens.value.length) {
+    focusInMore(position);
   } else {
     closeMore();
     focus();
@@ -303,7 +317,9 @@ watch(() => tokens.value.length, async(length, before) => {
 
 watch(hiddenTokens, (hidden) => {
   if (!hidden.length && moreOpen.value) {
-    closeMore({ refocus: true });
+    closeMore();
+    // The "+N more" button goes away with the last hidden value
+    focus();
   }
 });
 
@@ -416,7 +432,6 @@ defineExpose<RcSelectExpose>({
             type="button"
             variant="link"
             size="inherit"
-            tabindex="-1"
             class="rc-select-multi-more"
             :aria-expanded="moreOpen"
             :aria-controls="moreOpen ? moreId : undefined"
@@ -454,6 +469,7 @@ defineExpose<RcSelectExpose>({
             :id="moreId"
             ref="moreList"
             class="rc-select-multi-more-list"
+            :tabindex="disabled || hiddenTokens.every((token) => token.locked) ? 0 : undefined"
             :aria-label="t('component.rcSelectMulti.moreValues')"
             @keydown.esc.stop.prevent="closeMore({ refocus: true })"
             @keydown="onMoreKeydown"
@@ -610,6 +626,12 @@ defineExpose<RcSelectExpose>({
   white-space: nowrap;
   pointer-events: auto;
 
+  // A 24px target (WCAG 2.5.8) that doesn't make the line, and so the field, taller
+  &.rc-button {
+    height: 24px;
+    margin-block: -3px;
+  }
+
   // The ghost is a plain span, so it takes the padding RcButton gives the button
   &.rc-select-multi-more-ghost {
     position: absolute;
@@ -632,7 +654,8 @@ defineExpose<RcSelectExpose>({
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  // Keeps the remove buttons of small tokens 24px apart (WCAG 2.5.8)
+  gap: 8px;
   box-sizing: border-box;
   max-width: 320px;
   max-height: 320px;
@@ -644,6 +667,10 @@ defineExpose<RcSelectExpose>({
   background: var(--dropdown-bg);
   box-shadow: var(--popover-shadow);
   list-style: none;
+
+  &:focus-visible {
+    @include focus-outline;
+  }
 
   .rc-select-multi-token {
     max-width: 100%;

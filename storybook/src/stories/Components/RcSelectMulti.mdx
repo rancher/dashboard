@@ -87,7 +87,7 @@ A template ref exposes `focus()` and `blur()`.
 
 ## Accessibility
 
-`RcSelectMulti` follows the [select-only combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/) for focus and opening, and the [listbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) for multiple selection. Focus stays on the combobox while the list is open, and the combobox is the only Tab stop.
+`RcSelectMulti` follows the [select-only combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/) for focus and opening, and the [listbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) for multiple selection. Focus stays on the combobox while the list is open, and the combobox is the only Tab stop besides "+N more".
 
 ### Keyboard
 
@@ -104,9 +104,9 @@ A template ref exposes `focus()` and `blur()`.
 
 Each toggle changes the value immediately; Escape, Alt + Up, Tab, and moving focus away only close the list.
 
-Token remove buttons and the "+N more" button have `tabindex` `-1`; keyboard users uncheck values in the list, which shows every selected value.
+The remove buttons of the tokens in the field have `tabindex` `-1`; keyboard users uncheck values in the list.
 
-Opening the "+N more" popover moves focus to the first remove button, and those remove buttons are Tab stops. Removing a value focuses the next remove button, or the combobox when none remain. Escape closes the popover and returns focus to the combobox. The popover also closes when focus leaves it: Tab from the last remove button moves on to whatever follows the select, and Shift+Tab from the first returns focus to the combobox.
+The "+N more" button is a Tab stop after the combobox, also when the select is disabled. Opening its popover moves focus to the first remove button, and those remove buttons are Tab stops. When none of the values can be removed, the popover's list takes the focus instead, so the arrow keys scroll it. Removing a value focuses the next remove button, or the combobox when no hidden values remain. Escape closes the popover and returns focus to "+N more". The popover also closes when focus leaves it: Tab from the last remove button moves on to whatever follows the select, and Shift+Tab from the first returns focus to "+N more".
 
 ### Mouse and pointer
 

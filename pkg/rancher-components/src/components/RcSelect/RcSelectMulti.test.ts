@@ -405,6 +405,20 @@ describe('component: RcSelectMulti', () => {
 
     const visibleTokens = () => wrapper.findAll('.rc-select-multi-tokens .rc-select-multi-token:not(.rc-select-multi-token-hidden)').map((token) => token.text());
 
+    const moreButton = () => wrapper.find('button.rc-select-multi-more').element;
+
+    // The popover takes the focus two frames after floating-vue shows it, itself a few frames after the click
+    const openPopover = async() => {
+      await wrapper.find('button.rc-select-multi-more').trigger('click');
+      await flushPromises();
+      for (let frame = 0; frame < 5; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+
+      // Through `aria-controls`: popovers of earlier tests may still be in the document
+      return document.getElementById(wrapper.find('button.rc-select-multi-more').attributes('aria-controls') || '') as HTMLElement;
+    };
+
     it('shows every token when they fit', async() => {
       widths(400, 50, 40);
       mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'] });
@@ -504,7 +518,7 @@ describe('component: RcSelectMulti', () => {
       document.querySelector('.rc-select-multi-more-list')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await flushPromises();
 
-      expect([wrapper.find('button.rc-select-multi-more').attributes('aria-expanded'), document.activeElement]).toStrictEqual(['false', combobox().element]);
+      expect([wrapper.find('button.rc-select-multi-more').attributes('aria-expanded'), document.activeElement]).toStrictEqual(['false', moreButton()]);
     });
 
     it('keeps the popover in the document until it has faded out after closing', async() => {
@@ -527,6 +541,70 @@ describe('component: RcSelectMulti', () => {
       expect([...whileFading, !!document.getElementById(id)]).toStrictEqual(['false', true, false]);
     });
 
+    it('is a Tab stop', async() => {
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'] });
+      await flushPromises();
+
+      expect(moreButton().getAttribute('tabindex')).toBeNull();
+    });
+
+    describe.each([
+      ['the select is disabled', { modelValue: ['apple', 'blueberry', 'cherry'], disabled: true }],
+      ['every hidden value is locked', { modelValue: ['apple', 'blueberry', 'banana'] }],
+    ])('when %s', (_, props) => {
+      const openLocked = async() => {
+        widths(150, 50, 40);
+        mountSelect(props);
+        await flushPromises();
+
+        return openPopover();
+      };
+
+      it('moves the focus to the popover list', async() => {
+        const list = await openLocked();
+
+        expect([document.activeElement, list.getAttribute('tabindex')]).toStrictEqual([list, '0']);
+      });
+
+      it.each([
+        ['Escape', { key: 'Escape' }],
+        ['Tab', { key: 'Tab' }],
+        ['Shift+Tab', { key: 'Tab', shiftKey: true }],
+      ])('closes on %s and returns the focus', async(_, init) => {
+        const list = await openLocked();
+
+        list.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+        await flushPromises();
+
+        expect([moreButton().getAttribute('aria-expanded'), document.activeElement]).toStrictEqual(['false', moreButton()]);
+      });
+    });
+
+    it('moves the focus to the popover list when only locked values are left in it', async() => {
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry', 'banana'] });
+      await flushPromises();
+      const list = await openPopover();
+
+      list.querySelector<HTMLButtonElement>('.rc-tag-close')?.click();
+      await flushPromises();
+
+      expect(document.activeElement).toStrictEqual(list);
+    });
+
+    it('returns the focus to the combobox when the last hidden value is removed', async() => {
+      widths(150, 50, 40);
+      mountSelect({ modelValue: ['apple', 'blueberry', 'cherry'] });
+      await flushPromises();
+      const list = await openPopover();
+
+      list.querySelector<HTMLButtonElement>('.rc-tag-close')?.click();
+      await flushPromises();
+
+      expect(document.activeElement).toStrictEqual(combobox().element);
+    });
+
     describe('when the focus leaves the popover', () => {
       // Two values hidden, so the popover has two remove buttons
       const openMore = async() => {
@@ -534,15 +612,9 @@ describe('component: RcSelectMulti', () => {
         // "date" has no option, so it keeps a remove button like the others
         mountSelect({ modelValue: ['apple', 'blueberry', 'cherry', 'date'] });
         await flushPromises();
-        await wrapper.find('button.rc-select-multi-more').trigger('click');
-        await flushPromises();
-        // The first remove button takes the focus two frames after the popover shows
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const list = await openPopover();
 
-        // Through `aria-controls`: popovers of earlier tests may still be in the document
-        const list = document.getElementById(wrapper.find('button.rc-select-multi-more').attributes('aria-controls') || '');
-
-        return Array.from(list?.querySelectorAll<HTMLButtonElement>('.rc-tag-close') ?? []);
+        return Array.from(list.querySelectorAll<HTMLButtonElement>('.rc-tag-close'));
       };
 
       const tab = async(target: HTMLElement, shiftKey = false) => {
@@ -558,18 +630,18 @@ describe('component: RcSelectMulti', () => {
 
       const isOpen = () => wrapper.find('button.rc-select-multi-more').attributes('aria-expanded');
 
-      it('closes on Tab from the last remove button and lets the browser move on from the combobox', async() => {
+      it('closes on Tab from the last remove button and lets the browser move on from "+N more"', async() => {
         const buttons = await openMore();
         const event = await tab(buttons[buttons.length - 1]);
 
-        expect([isOpen(), document.activeElement, event.defaultPrevented]).toStrictEqual(['false', combobox().element, false]);
+        expect([isOpen(), document.activeElement, event.defaultPrevented]).toStrictEqual(['false', moreButton(), false]);
       });
 
-      it('closes on Shift+Tab from the first remove button and returns the focus to the combobox', async() => {
+      it('closes on Shift+Tab from the first remove button and returns the focus to "+N more"', async() => {
         const buttons = await openMore();
         const event = await tab(buttons[0], true);
 
-        expect([isOpen(), document.activeElement, event.defaultPrevented]).toStrictEqual(['false', combobox().element, true]);
+        expect([isOpen(), document.activeElement, event.defaultPrevented]).toStrictEqual(['false', moreButton(), true]);
       });
 
       it('stays open on Tab between remove buttons', async() => {

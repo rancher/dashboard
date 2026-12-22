@@ -592,7 +592,8 @@ defineExpose<RcSelectBaseExpose>({
   // Sits under the `value` slot so clicks outside its buttons open the list
   &.rc-select-control-cover {
     position: absolute;
-    inset: 0;
+    // Over the field's border too, so a small field is a 24px target (WCAG 2.5.8)
+    inset: -1px;
     margin: 0;
     padding: 0 var(--rc-field-padding-x);
     border-radius: inherit;
