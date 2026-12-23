@@ -6,8 +6,12 @@ import type { TableViewField, TableViewState } from '@shell/types/table-views';
 
 /** The menu's lists, which the stubs of a shallow mount would leave closed */
 const stubs = {
-  RcDropdown:          { template: '<div><slot /><slot name="dropdownCollection" /></div>' },
-  RcDropdownSubmenu:   { template: '<div class="submenu"><slot /><span class="value"><slot name="after" /></span><slot name="submenu" /></div>' },
+  RcDropdown:        { template: '<div><slot /><slot name="dropdownCollection" /></div>' },
+  RcDropdownSubmenu: { template: '<div class="submenu"><slot /><span class="value"><slot name="after" /></span><slot name="submenu" /></div>' },
+  RcDropdownGroup:   {
+    props:    ['label'],
+    template: '<div role="group" :aria-label="label"><slot /></div>',
+  },
   RcDropdownItemRadio: {
     props:    ['checked'],
     template: '<button type="button" role="menuitemradio" :aria-checked="String(checked)"><slot /></button>',
@@ -60,12 +64,20 @@ describe('component: TableViewControls', () => {
       expect(byTestId(mountWith(), 'table-views-view-layout').exists()).toBe(false);
     });
 
-    it('should offer the page\'s layouts, showing the one in use', () => {
+    it('should offer the page\'s layouts in a group of their own, checking the one in use', () => {
       const wrapper = mountWith({ layoutOptions: LAYOUTS, layout: 'list' });
       const menu = byTestId(wrapper, 'table-views-view-layout');
 
-      expect(menu.find('.value').text()).toBe('List');
+      expect(menu.attributes('aria-label')).toBe('%tableViews.view.layout%');
       expect(menu.findAll('[role="menuitemradio"]').map((o) => [o.text(), o.attributes('aria-checked')])).toStrictEqual([['Cards', 'false'], ['List', 'true']]);
+    });
+
+    it('should put the layouts after the grouping, before Reset to Default', () => {
+      const wrapper = mountWith({ layoutOptions: LAYOUTS, layout: 'cards' });
+      const order = wrapper.findAll('[data-testid]').map((el) => el.attributes('data-testid'))
+        .filter((id) => ['table-views-view-group', 'table-views-view-layout', 'table-views-reset'].includes(id as string));
+
+      expect(order).toStrictEqual(['table-views-view-group', 'table-views-view-layout', 'table-views-reset']);
     });
 
     it('should hand the picked layout back to the page, leaving the view alone', async() => {

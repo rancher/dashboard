@@ -3441,7 +3441,9 @@ fleet:
     noMatches:
       title: No app bundles match this filter
       message: No app bundle in any workspace matches the filter.
+      cluster: No app bundle in any workspace targets a cluster named "{name}".
       clear: Clear filter
+    loading: Loading app bundles…
     layout:
       cards: Cards
       list: List
@@ -3487,7 +3489,7 @@ fleet:
         unknown: Unknown
       source: "Source:"
     list:
-      lastUpdate: Last Update
+      lastUpdate: Last update
       resourcesReady: "{ready} of {total}"
       openClusters: "Show the clusters of {name}: {ready} of {total} ready"
     details:
@@ -3495,14 +3497,17 @@ fleet:
       resources: Resources
       source: Source
       editConfig: Edit Config
-      appBundleState: App Bundle State
-      clusterState: Cluster State
+      appBundleState: App bundle state
+      clusterState: Cluster state
       summary:
         none: Not deployed to any cluster.
         ready: "Ready on {total, plural, =1 {its cluster} other {all # clusters}}."
         attention: Deployed to {total, plural, =1 {1 cluster} other {# clusters}}.
         notReady: "Not ready on {count} of {total} {total, plural, =1 {cluster} other {clusters}}."
         notReadyInGroups: "Not ready on {count} of {total} {total, plural, =1 {cluster} other {clusters}}, in <groups></groups>."
+        failing: "Failing on {count} of {total} {total, plural, =1 {cluster} other {clusters}}."
+        failingInGroups: "Failing on {count} of {total} {total, plural, =1 {cluster} other {clusters}}, in <groups></groups>."
+        and: and
   cluster:
     label: Cluster
     summary: Resource Summary
@@ -7626,7 +7631,7 @@ tableViews:
     discard: Discard Changes
     saveChanges: Save Changes
     saveAsNew: Save Changes to New View
-    layout: Layout
+    layout: View as
     groupBy: Group By
     columnsConfiguration: Columns Configuration
     columnsDefault: Default

@@ -348,13 +348,25 @@ describe('component: AppBundleDetails', () => {
       ['on no cluster', appBundle({ targetClusterIds: [], notReadyClusterIds: [] }), [], 'none'],
       ['ready', appBundle({ needsAttention: false, notReadyClusterIds: [] }), [], 'ready'],
       ['needing attention, ready on every cluster', appBundle({ notReadyClusterIds: [] }), [], 'attention'],
-      ['not ready on some clusters', appBundle(), [group('beta', ['c-2']), group('elsewhere', ['c-1'], 'fleet-local')], 'notReady'],
-      ['not ready on some clusters, in groups', appBundle(), [group('prod', ['c-1']), group('elsewhere', ['c-1'], 'fleet-local')], 'notReadyInGroups'],
+      ['failing on some clusters', appBundle(), [group('beta', ['c-2']), group('elsewhere', ['c-1'], 'fleet-local')], 'failing'],
+      ['failing on some clusters, in groups', appBundle(), [group('prod', ['c-1']), group('elsewhere', ['c-1'], 'fleet-local')], 'failingInGroups'],
+      ['not ready on some clusters', appBundle({ dashboardColor: 'warning' }), [group('beta', ['c-2'])], 'notReady'],
+      ['not ready on some clusters, in groups', appBundle({ dashboardColor: 'info' }), [group('prod', ['c-1'])], 'notReadyInGroups'],
     ])('should say when it is %s', (_, value, clusterGroups, key) => {
       const sentence = summary(value, clusterGroups);
 
       expect(sentence.props('k')).toBe(`fleet.dashboard.details.summary.${ key }`);
       expect(sentence.props('args')).toStrictEqual({ count: value.notReadyClusterIds.length, total: value.targetClusterIds.length });
+    });
+
+    it.each([
+      [['prod'], 'Not ready in prod'],
+      [['prod', 'edge'], 'Not ready in prod fleet.dashboard.details.summary.and edge'],
+      [['prod', 'edge', 'beta'], 'Not ready in prod, edge fleet.dashboard.details.summary.and beta'],
+    ])('should list the groups %p as a sentence does', (names, expected) => {
+      const { wrapper } = mountWith({ clusterGroups: names.map((name) => group(name, ['c-1'])), sentence: 'Not ready in <groups/>' });
+
+      expect(wrapper.find('[data-testid="fleet-dashboard-details-summary"]').text()).toBe(expected);
     });
 
     it('should link to the groups holding the clusters it is not ready on', () => {
@@ -367,7 +379,7 @@ describe('component: AppBundleDetails', () => {
           cluster: 'local', product: 'fleet', resource: FLEET.CLUSTER_GROUP, namespace: 'fleet-default', id
         }
       })));
-      expect(wrapper.find('[data-testid="fleet-dashboard-details-summary"]').text()).toContain('Not ready in prod, edge');
+      expect(wrapper.find('[data-testid="fleet-dashboard-details-summary"]').text()).toContain('Not ready in prod fleet.dashboard.details.summary.and edge');
     });
   });
 
@@ -409,6 +421,8 @@ describe('component: AppBundleDetails', () => {
       value.goToEdit.mockImplementation(() => {
         closedFirst = !!wrapper.emitted('close');
       });
+
+      expect(wrapper.findComponent(RcButton).props()).toStrictEqual(expect.objectContaining({ variant: 'secondary', size: 'large' }));
 
       wrapper.findComponent(RcButton).vm.$emit('click');
 

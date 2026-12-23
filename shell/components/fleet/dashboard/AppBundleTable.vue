@@ -2,6 +2,7 @@
 import { useStore } from 'vuex';
 import SortableTable from '@shell/components/SortableTable';
 import AppBundleResourceBar from '@shell/components/fleet/dashboard/AppBundleResourceBar.vue';
+import AppBundleSourceLink from '@shell/components/fleet/dashboard/AppBundleSourceLink.vue';
 import { useI18n } from '@shell/composables/useI18n';
 import type { FleetDashboardAppBundle } from '@shell/components/fleet/dashboard/types';
 import type { TableViewColumn } from '@shell/types/table-views';
@@ -26,7 +27,7 @@ const { t } = useI18n(store);
     :headers="headers"
     key-field="_key"
     :search="false"
-    :table-actions="true"
+    :table-actions="false"
     :row-actions="true"
     :sub-rows="false"
     :paging="rows.length > 50"
@@ -44,6 +45,12 @@ const { t } = useI18n(store);
       >
         {{ row.nameDisplay }}
       </button>
+    </template>
+    <template #cell:source="{ row }">
+      <AppBundleSourceLink
+        :app-bundle="row"
+        :plain="true"
+      />
     </template>
     <template #cell:clustersReady="{ row }">
       <button
