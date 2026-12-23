@@ -958,8 +958,15 @@ export default class Resource {
   }
 
   /**
-   * The extensions' row actions for this resource, after a divider, or none. A model that lists its own actions
-   * rather than reading `super._availableActions` adds these at its end
+   * The row actions extensions add (`ActionLocation.TABLE`) that apply to this resource on the current route, each
+   * with `enabled` worked out for it.
+   *
+   * `_availableActions` ends with these. A model that builds its own list instead of extending
+   * `super._availableActions` should add them at its end, or extension actions won't show for it (e.g. node and
+   * kontainer drivers). A model that keeps only some actions by their `action` name drops them, as the shell names
+   * extension actions itself: keep one by its `id` (`TABLE_ROW_ACTION_ID`) instead.
+   *
+   * @returns a divider then the actions, or an empty list when no extension adds one
    */
   get extensionTableActions() {
     const currentRoute = this.currentRouter().currentRoute.value;
