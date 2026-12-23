@@ -193,6 +193,12 @@ describe('component: WorkspaceSection', () => {
       });
     });
 
+    it('should say it is deployed on no clusters, with no link to none', () => {
+      const sentenceOf = mountWith({ workspace: workspace({ needsAttention: false, clusters: count(0, 0, null) }) }).findComponent(RichTranslation);
+
+      expect(sentenceOf.props('k')).toBe('fleet.dashboard.workspace.deployedOnNone');
+    });
+
     it('should name the clusters a cluster filter matches instead', () => {
       const wrapper = mountWith({ workspace: workspace({ onClusters: ['prod-1', 'prod-2'] }) });
       const sentence = byTestId(wrapper, 'fleet-dashboard-counts-fleet-default');

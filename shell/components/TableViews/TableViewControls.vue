@@ -657,6 +657,11 @@ watch(groupPanel, (panel) => {
 .view-menu {
   min-width: 300px;
 
+  // The layouts sit in the menu itself, outside the submenus' panels: picked, they are coloured as the panels' are
+  [role="menuitemradio"][aria-checked="true"] {
+    color: var(--active, var(--primary));
+  }
+
   .menu-nav-value {
     color: var(--muted);
     max-width: 150px;

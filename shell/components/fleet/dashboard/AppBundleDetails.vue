@@ -31,6 +31,7 @@ interface AppBundleModel extends FleetDashboardAppBundle {
 
 interface BundleDeployment {
   metadata: { labels?: Record<string, string>, state?: { name?: string, error?: boolean, transitioning?: boolean, message?: string } };
+  status?: { display?: { state?: string } };
 }
 
 interface ClusterState {
@@ -84,8 +85,10 @@ const clusterStates = computed<Record<string, ClusterState>>(() => {
     const labels = bd.metadata.labels || {};
     const clusterId = `${ labels['fleet.cattle.io/cluster-namespace'] }/${ labels['fleet.cattle.io/cluster'] }`;
     const raw = bd.metadata.state || {};
+    // Fleet's own state: Steve calls both "Err Applied" and "Waiting for Dependency" deploying
+    const name = bd.status?.display?.state?.toLowerCase() || raw.name;
     // Coloured as the app bundles are, where a state that isn't a failure loses the error flag; its message stays
-    const state = FleetUtils.resourceStateObj(raw) || raw;
+    const state = FleetUtils.resourceStateObj({ ...raw, name }) || raw;
     const color = colorForState(state.name, state.error, state.transitioning);
     const message = raw.error || raw.transitioning ? raw.message || '' : '';
     const neu = {
@@ -160,7 +163,7 @@ const separator = (i: number) => {
     return ', ';
   }
 
-  return left === 1 ? ` ${ t('fleet.dashboard.details.summary.and') } ` : '';
+  return left === 1 ? t('generic.and') : '';
 };
 
 const groupLinks = computed(() => groups.value.map((g) => ({

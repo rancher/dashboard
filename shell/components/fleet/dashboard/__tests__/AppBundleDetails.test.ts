@@ -99,10 +99,13 @@ const fleetCluster = (id: string): FleetClusterRow => {
   return { id, metadata: { name, namespace } };
 };
 
-const bundleDeployment = (clusterId: string, state: BundleDeploymentState) => {
+const bundleDeployment = (clusterId: string, state: BundleDeploymentState, displayState?: string) => {
   const [namespace, name] = clusterId.split('/');
 
-  return { metadata: { labels: { 'fleet.cattle.io/cluster-namespace': namespace, 'fleet.cattle.io/cluster': name }, state } };
+  return {
+    metadata: { labels: { 'fleet.cattle.io/cluster-namespace': namespace, 'fleet.cattle.io/cluster': name }, state },
+    ...(displayState ? { status: { display: { state: displayState } } } : {}),
+  };
 };
 
 interface Setup {
@@ -289,6 +292,23 @@ describe('component: AppBundleDetails', () => {
       });
     });
 
+    it.each([
+      ['a failure', 'ErrApplied', {
+        stateDisplay: 'Err Applied', stateBackground: 'bg-error', sort: '1 errapplied', error: true, message: '401 Unauthorized'
+      }],
+      ['a wait on another bundle, as no failure', 'WaitingForDependency', {
+        stateDisplay: 'Waiting for Dependency', stateBackground: 'bg-info', sort: '3 waitingfordependency', error: false, message: '401 Unauthorized'
+      }],
+    ])('should take Fleet\'s own state over the one Steve calls deploying: %s', async(_, displayState, expected) => {
+      const states = await appBundleStates({
+        bundleDeployments: [bundleDeployment('fleet-default/c-1', {
+          name: 'deploying', error: true, message: '401 Unauthorized'
+        }, displayState)]
+      });
+
+      expect(states['fleet-default/c-1']).toStrictEqual(expected);
+    });
+
     it('should give a message two BundleDeployments share once', async() => {
       const states = await appBundleStates({ bundleDeployments: [failed, failed] });
 
@@ -361,8 +381,8 @@ describe('component: AppBundleDetails', () => {
 
     it.each([
       [['prod'], 'Not ready in prod'],
-      [['prod', 'edge'], 'Not ready in prod fleet.dashboard.details.summary.and edge'],
-      [['prod', 'edge', 'beta'], 'Not ready in prod, edge fleet.dashboard.details.summary.and beta'],
+      [['prod', 'edge'], 'Not ready in prodgeneric.andedge'],
+      [['prod', 'edge', 'beta'], 'Not ready in prod, edgegeneric.andbeta'],
     ])('should list the groups %p as a sentence does', (names, expected) => {
       const { wrapper } = mountWith({ clusterGroups: names.map((name) => group(name, ['c-1'])), sentence: 'Not ready in <groups/>' });
 
@@ -379,7 +399,7 @@ describe('component: AppBundleDetails', () => {
           cluster: 'local', product: 'fleet', resource: FLEET.CLUSTER_GROUP, namespace: 'fleet-default', id
         }
       })));
-      expect(wrapper.find('[data-testid="fleet-dashboard-details-summary"]').text()).toContain('Not ready in prod fleet.dashboard.details.summary.and edge');
+      expect(wrapper.find('[data-testid="fleet-dashboard-details-summary"]').text()).toContain('Not ready in prodgeneric.andedge');
     });
   });
 

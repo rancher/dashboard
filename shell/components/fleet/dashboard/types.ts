@@ -13,7 +13,6 @@ export const FLEET_DASHBOARD_LAYOUT = {
 
 export type FleetDashboardLayout = typeof FLEET_DASHBOARD_LAYOUT[keyof typeof FLEET_DASHBOARD_LAYOUT];
 
-/** Group By, besides none */
 export const FLEET_DASHBOARD_GROUP = {
   ATTENTION: 'attention',
   STATE:     'state',
@@ -86,7 +85,6 @@ export interface FleetDashboardCount {
   count: number;
   total: number;
   to: RouteLocationRaw | null;
-  /** The clusters it counts, by id */
   clusterIds?: string[];
 }
 
@@ -96,7 +94,6 @@ export interface FleetDashboardNotice {
   clusterName: string;
   to: RouteLocationRaw;
   appBundles: number;
-  /** When its agent last reported */
   lastSeen: string;
 }
 

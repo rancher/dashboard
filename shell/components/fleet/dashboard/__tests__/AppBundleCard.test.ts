@@ -138,4 +138,11 @@ describe('component: AppBundleCard', () => {
     expect(wrapper.find('.card-action').findComponent(ActionMenu).props('resource')).toStrictEqual(wrapper.props('appBundle'));
     expect(wrapper.findComponent(AppBundleSourceLink).props('appBundle')).toStrictEqual(wrapper.props('appBundle'));
   });
+
+  it.each([
+    ['', false],
+    ['image not found', true],
+  ])('should space the source as the design does after a message %p', (stateDescription, afterMessage) => {
+    expect(mountWith({ stateDescription }).findComponent(AppBundleSourceLink).classes('after-message')).toBe(afterMessage);
+  });
 });

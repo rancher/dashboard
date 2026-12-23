@@ -66,8 +66,8 @@ describe('component: AppBundleTable', () => {
     }));
   });
 
-  it('should leave out the selection the design has no place for', () => {
-    expect(mountWith([appBundle('web')]).findComponent(SortableTable).props('tableActions')).toBe(false);
+  it('should let rows be picked for the table\'s actions, as the design draws them', () => {
+    expect(mountWith([appBundle('web')]).findComponent(SortableTable).props('tableActions')).toBe(true);
   });
 
   it('should name the source on one line, as the cards do', () => {

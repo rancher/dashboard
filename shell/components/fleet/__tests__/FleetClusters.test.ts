@@ -714,6 +714,7 @@ describe('component: FleetClusters', () => {
       expect((column.value as (row: { id: string }) => string)({ id: 'fleet-default/c-2' })).toBe('Modified');
       expect((column.value as (row: { id: string }) => string)({ id: 'fleet-default/c-9' })).toBeUndefined();
       expect(headers[2]).toStrictEqual(expect.objectContaining({ name: 'state', labelKey: 'fleet.dashboard.details.clusterState' }));
+      expect(headers.find((h) => h.name === 'lastSeen')).toStrictEqual(expect.objectContaining({ formatterOpts: { addSuffix: true, wholeUnits: true } }));
     });
 
     it('should give each row the order of its state, to sort it by, as the states change', async() => {
@@ -735,6 +736,7 @@ describe('component: FleetClusters', () => {
       expect(headers.map((h) => h.name).slice(0, 2)).toStrictEqual(['state', 'name']);
       expect(headers.find((h) => h.name === 'state')?.labelKey).toBe('tableHeaders.state');
       expect(headers[headers.length - 1].name).toBe('age');
+      expect(headers.find((h) => h.name === 'lastSeen')).toStrictEqual(expect.objectContaining({ formatterOpts: { addSuffix: true } }));
     });
 
     it('should show the state as a badge, and a dash on a cluster it has none for', () => {
@@ -747,21 +749,20 @@ describe('component: FleetClusters', () => {
     });
 
     it.each([
-      ['an error', 'fleet-default/c-1', 'image not found', true],
-      ['still applying', 'fleet-default/c-2', 'still applying', false],
-    ])('should give the message under the row, styled as an error only for one, when %s', (_, id, message, isError) => {
+      ['an error', 'fleet-default/c-1', 'image not found'],
+      ['still applying', 'fleet-default/c-2', 'still applying'],
+    ])('should give the message under the row, in the design\'s secondary text, when %s', (_, id, message) => {
       const cell = rowOf(shallowWith({ appBundleStates: states, rows: rowsOf(id) }), id).find(`[data-testid="fleet-clusters-app-bundle-message-${ id }"] td`);
 
       expect(cell.text()).toBe(message);
       expect(cell.attributes('colspan')).toBe('9');
-      expect(cell.classes('text-error')).toBe(isError);
+      expect(cell.classes()).toStrictEqual(['text-deemphasized']);
     });
 
-    it('should leave the message row empty when there is none', () => {
+    it('should add no message row when there is none', () => {
       const row = rowOf(shallowWith({ appBundleStates: states, rows: rowsOf('fleet-default/c-3') }), 'fleet-default/c-3');
 
-      expect(row.find('[data-testid="fleet-clusters-app-bundle-message-fleet-default/c-3"]').exists()).toBe(true);
-      expect(row.find('[data-testid="fleet-clusters-app-bundle-message-fleet-default/c-3"] td').exists()).toBe(false);
+      expect(row.find('[data-testid="fleet-clusters-app-bundle-message-fleet-default/c-3"]').exists()).toBe(false);
     });
 
     it('should show the message rather than the labels', () => {
