@@ -272,7 +272,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
     const originalHash = secretHash.value;
 
     secret.value = await createSecret('online', registrationCode.value);
-    registration.value = await pollResource(originalHash, findRegistration, mapRegistration);
+    registration.value = await pollResource(originalHash, () => findNewRegistration(originalHash), mapRegistration, undefined, 1000);
     registrationStatus.value = registration.value ? 'registered' : null;
     store.dispatch('notifications/remove', REGISTRATION_NOTIFICATION_ID);
     asyncButtonResolution(true);
@@ -285,14 +285,16 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
   const registerOffline = async(certificate: string) => {
     registrationStatus.value = 'registering-offline';
     registrationCode.value = null;
-    const originalHash = secretHash.value;
 
     await preRegistration(true);
+    // The hash of the secret just read: a secret saved earlier on this page, as the request's, has no watch to update it
+    const originalHash = secretHash.value;
+
     offlineRegistrationCertificate.value = certificate ? atob(certificate) : null;
 
     try {
       updateSecret(secret.value, offlineRegistrationCertificate.value);
-      registration.value = await pollResource(originalHash, findRegistration, mapRegistration);
+      registration.value = await pollResource(originalHash, () => findNewRegistration(originalHash), mapRegistration, undefined, 1000);
       registrationStatus.value = registration.value ? 'registered' : null;
       store.dispatch('notifications/remove', REGISTRATION_NOTIFICATION_ID);
     } catch (error) {
@@ -400,6 +402,20 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
     );
 
     return newRegistration;
+  };
+
+  /**
+   * Get the registration of the secret's new hash, set by the SCC operator after the secret is saved.
+   * The secret is read without a watch, so it is read again until its hash changes; each read goes to the server,
+   * so the registration is polled once a second. With no secret, saving it failed: a secret read then would be an old one
+   * @param originalHash hash of the secret before it was saved
+   */
+  const findNewRegistration = async(originalHash: string | null): Promise<PartialRegistration | undefined> => {
+    if (secret.value && secretHash.value === originalHash) {
+      secret.value = await getSecret() ?? secret.value;
+    }
+
+    return await findRegistration(secretHash.value);
   };
 
   /**

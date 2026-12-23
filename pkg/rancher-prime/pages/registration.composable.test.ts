@@ -63,6 +63,49 @@ const useFakePollClock = () => {
   };
 };
 
+/**
+ * The registration secret, with the hash the SCC operator sets after it is saved
+ */
+const registrationSecretWith = (hash?: string) => ({
+  metadata: {
+    namespace: REGISTRATION_NAMESPACE,
+    name:      REGISTRATION_SECRET,
+    labels:    hash ? { [REGISTRATION_LABEL]: hash } : {}
+  },
+  data:   {},
+  save:   () => Promise.resolve(),
+  remove: () => Promise.resolve(),
+});
+
+/**
+ * Mock a server whose secrets are read without a watch: each read of the registration secrets returns the next
+ * of `secretReads` (the last one from then on), and there is a completed registration for each of the hashes
+ * @returns how many times the secrets were read
+ */
+const mockHashSetLater = (secretReads: object[][], registrationHashes: string[], mode = 'online') => {
+  let reads = 0;
+
+  dispatchSpy = jest.fn().mockImplementation((action: string) => {
+    switch (action) {
+    case 'management/findPage':
+      return Promise.resolve({ data: secretReads[Math.min(reads++, secretReads.length - 1)] });
+    case 'management/create':
+      return Promise.resolve(registrationSecretWith());
+    case 'management/findAll':
+      return Promise.resolve(registrationHashes.map((hash) => ({
+        spec:     { mode },
+        metadata: { labels: { [REGISTRATION_LABEL]: hash } },
+        links:    { view: '123' },
+        status:   { activationStatus: { activated: true }, currentCondition: { type: 'Done' } },
+      })));
+    default:
+      return Promise.resolve();
+    }
+  });
+
+  return () => reads;
+};
+
 describe('registration composable', () => {
   beforeEach(() => {
     dispatchSpy = jest.fn().mockReturnValue(Promise.resolve([]));
@@ -405,9 +448,112 @@ describe('registration composable', () => {
       expect(dispatchSpy).toHaveBeenCalledWith('notifications/remove', REGISTRATION_NOTIFICATION_ID);
       expect(registration.value.active).toStrictEqual(true);
     });
+
+    it('should find the registration given the saved secret gets its hash later', async() => {
+      // Read before the save, on the first poll, then with the hash
+      const secretReads = mockHashSetLater([[], [registrationSecretWith()], [registrationSecretWith('new')]], ['new']);
+      const { registrationCode, registerOnline, registration } = usePrimeRegistration(createStore());
+      const asyncButtonResolution = jest.fn();
+      const clock = useFakePollClock();
+
+      registrationCode.value = 'test-code';
+      const registerPromise = registerOnline(asyncButtonResolution);
+
+      await clock.advance();
+      await registerPromise;
+      clock.restore();
+
+      expect(asyncButtonResolution).toHaveBeenCalledWith(true);
+      expect(registration.value.active).toStrictEqual(true);
+      expect(secretReads()).toStrictEqual(3);
+    });
+
+    it('should not take the old registration for the new one given the new secret cannot be saved', async() => {
+      // The old secret stays, so saving the new one fails
+      mockHashSetLater([[registrationSecretWith('old')]], ['old']);
+      const serve = dispatchSpy.getMockImplementation() as (action: string) => Promise<unknown>;
+
+      dispatchSpy.mockImplementation((action: string) => (action === 'management/create' ? Promise.resolve({
+        ...registrationSecretWith(),
+        save: () => Promise.reject(new Error('already exists'))
+      }) : serve(action)));
+      const {
+        registrationCode, registerOnline, registration, errors
+      } = usePrimeRegistration(createStore());
+      const asyncButtonResolution = jest.fn();
+      const clock = useFakePollClock();
+
+      registrationCode.value = 'test-code';
+      const registerPromise = registerOnline(asyncButtonResolution).catch(() => undefined);
+
+      await clock.advance();
+      await registerPromise;
+      clock.restore();
+
+      expect(asyncButtonResolution).not.toHaveBeenCalledWith(true);
+      expect(registration.value.active).toStrictEqual(false);
+      expect(errors.value).toContain('already exists');
+    });
   });
 
   describe('registering offline', () => {
+    it('should find the registration given the updated secret gets its new hash later', async() => {
+      // Read when the page opens, before the update and on the first poll, then with the new hash
+      const secretReads = mockHashSetLater([
+        [registrationSecretWith('old')], [registrationSecretWith('old')], [registrationSecretWith('old')], [registrationSecretWith('new')]
+      ], ['old', 'new'], 'offline');
+      const {
+        initRegistration, registerOffline, registration, registrationStatus
+      } = usePrimeRegistration(createStore());
+
+      await initRegistration();
+      const clock = useFakePollClock();
+      const registerPromise = registerOffline(btoa('the certificate'));
+
+      await clock.advance();
+      await registerPromise;
+      clock.restore();
+
+      expect(registrationStatus.value).toStrictEqual('registered');
+      expect(registration.value.code).toStrictEqual('new');
+      expect(secretReads()).toStrictEqual(4);
+    });
+
+    it('should find the registration given the certificate is uploaded after downloading the request on the same page', async() => {
+      const request = {
+        metadata: {
+          namespace: REGISTRATION_NAMESPACE, name: `${ REGISTRATION_REQUEST_PREFIX }abc`, labels: { [REGISTRATION_LABEL]: 'request' }
+        },
+        data: { request: btoa('{}') },
+      };
+      // Read before the download and for the request, then before the update and on the first poll, then with the new hash
+      const secretReads = mockHashSetLater([
+        [], [registrationSecretWith('request'), request], [registrationSecretWith('request')], [registrationSecretWith('request')], [registrationSecretWith('new')]
+      ], ['new'], 'offline');
+      const {
+        downloadOfflineRequest, registerOffline, registration, registrationStatus
+      } = usePrimeRegistration(createStore());
+      const downloaded = jest.fn();
+      const downloadClock = useFakePollClock();
+      const downloadPromise = downloadOfflineRequest(downloaded);
+
+      await downloadClock.advance();
+      await downloadPromise;
+      downloadClock.restore();
+
+      const registerClock = useFakePollClock();
+      const registerPromise = registerOffline(btoa('the certificate'));
+
+      await registerClock.advance();
+      await registerPromise;
+      registerClock.restore();
+
+      expect(downloaded).toHaveBeenCalledWith(true);
+      expect(registrationStatus.value).toStrictEqual('registered');
+      expect(registration.value.code).toStrictEqual('new');
+      expect(secretReads()).toStrictEqual(5);
+    });
+
     it('should set status offline', async() => {
       const {
         registerOffline,
@@ -426,11 +572,12 @@ describe('registration composable', () => {
         metadata: {
           namespace: REGISTRATION_NAMESPACE,
           name:      REGISTRATION_SECRET,
-          labels:    { [REGISTRATION_LABEL]: hash }
+          labels:    { [REGISTRATION_LABEL]: 'before the certificate' }
         },
         data: {},
         save: () => {},
       }];
+      const updatedSecrets = [{ ...secrets[0], metadata: { ...secrets[0].metadata, labels: { [REGISTRATION_LABEL]: hash } } }];
       const registrations = [{
         spec:     { mode: 'offline' },
         metadata: { labels: { [REGISTRATION_LABEL]: hash } },
@@ -444,6 +591,7 @@ describe('registration composable', () => {
       dispatchSpy = jest.fn()
         .mockReturnValueOnce(Promise.resolve(/** Ensure namespace */))
         .mockReturnValueOnce(Promise.resolve({ data: secrets }))
+        .mockReturnValueOnce(Promise.resolve({ data: updatedSecrets })) // with the hash the SCC operator set for the certificate
         .mockReturnValueOnce(Promise.resolve(registrations));
       const {
         registerOffline,
@@ -452,7 +600,7 @@ describe('registration composable', () => {
 
       await registerOffline(certificate);
 
-      expect(dispatchSpy).toHaveBeenCalledTimes(4);
+      expect(dispatchSpy).toHaveBeenCalledTimes(5);
       expect(dispatchSpy).toHaveBeenCalledWith('management/find', namespaceRequest);
       expect(dispatchSpy).toHaveBeenCalledWith('management/findAll', { type: 'scc.cattle.io.registration' });
       expect(dispatchSpy).toHaveBeenCalledWith('notifications/remove', REGISTRATION_NOTIFICATION_ID);
