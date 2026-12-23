@@ -72,6 +72,7 @@ const open = (count: FleetDashboardCount) => {
 <template>
   <section
     class="workspace"
+    :class="{ collapsed: !expanded }"
     :aria-labelledby="headingId"
     :data-testid="`fleet-dashboard-workspace-${ workspace.id }`"
   >
@@ -95,178 +96,190 @@ const open = (count: FleetDashboardCount) => {
       </button>
     </h2>
 
-    <div class="workspace-summary">
-      <div class="counts">
-        <span
-          v-if="!workspace.appBundles.length"
-          class="text-deemphasized"
-        >{{ t('fleet.dashboard.workspace.empty') }}</span>
-        <span v-else>{{ t('fleet.dashboard.workspace.appBundles', { count: workspace.appBundles.length }) }}</span>
-        <span
-          v-if="workspace.badges.length"
-          class="badges"
-        >
-          <button
-            v-for="badge in workspace.badges"
-            :key="badge.color"
-            type="button"
-            class="state-badge"
-            :class="[`bg-${ badge.color }`, { pressed: badge.pressed }]"
-            :aria-label="colorLabel(badge)"
-            :aria-pressed="badge.pressed"
-            :data-testid="`fleet-dashboard-badge-${ workspace.id }-${ badge.color }`"
-            @click="emit('filter', badge.query)"
-          >
-            {{ badge.count }}
-          </button>
-        </span>
-        <span
-          v-if="workspace.onClusters"
-          class="sentence"
-          :data-testid="`fleet-dashboard-counts-${ workspace.id }`"
-        >{{ t('fleet.dashboard.workspace.onCluster', { count: workspace.onClusters.length, names: workspace.onClusters.join(', ') }) }}</span>
-        <RichTranslation
-          v-else-if="workspace.appBundles.length"
-          :k="countsKey"
-          :args="countArgs"
-          class="sentence"
-          :data-testid="`fleet-dashboard-counts-${ workspace.id }`"
-        >
-          <template #clusters="{ content }">
-            <a
-              v-if="workspace.clusters.to"
-              :href="hrefOf(workspace.clusters)"
-              class="link"
-              :data-testid="`fleet-dashboard-clusters-${ workspace.id }`"
-              @click.prevent="open(workspace.clusters)"
-            >{{ content }}</a>
-            <span v-else>{{ content }}</span>
-          </template>
-          <template #groups="{ content }">
-            <a
-              v-if="workspace.clusterGroups.to"
-              :href="hrefOf(workspace.clusterGroups)"
-              class="link"
-              :data-testid="`fleet-dashboard-cluster-groups-${ workspace.id }`"
-              @click.prevent="open(workspace.clusterGroups)"
-            >{{ content }}</a>
-            <span v-else>{{ content }}</span>
-          </template>
-        </RichTranslation>
-      </div>
-      <RcButton
-        v-if="expanded && canCreate"
-        variant="tertiary"
-        size="small"
-        :data-testid="`fleet-dashboard-create-${ workspace.id }`"
-        @click="emit('create')"
-      >
-        {{ t('fleet.dashboard.createAppBundle') }}
-      </RcButton>
-    </div>
-
-    <div
-      v-if="expanded"
-      class="workspace-body"
-    >
-      <Banner
-        v-if="workspace.notices.length"
-        color="warning"
-        class="m-0"
-        :closable="true"
-        :data-testid="`fleet-dashboard-notices-${ workspace.id }`"
-        @close="emit('dismiss', workspace.notices.map((n) => n.clusterId))"
-      >
-        <ul class="notices">
-          <li
-            v-for="notice in workspace.notices"
-            :key="notice.clusterId"
-            :data-testid="`fleet-dashboard-notice-${ notice.clusterId }`"
-          >
-            <RichTranslation
-              k="fleet.dashboard.notice.notReporting"
-              :args="{ count: notice.appBundles }"
-            >
-              <template #cluster>
-                <router-link :to="notice.to">
-                  {{ notice.clusterName }}
-                </router-link>
-              </template>
-              <template #since>
-                <LiveDate
-                  :value="notice.lastSeen"
-                  :add-suffix="true"
-                  :show-tooltip="true"
-                />
-              </template>
-            </RichTranslation>
-          </li>
-        </ul>
-      </Banner>
-
-      <template
-        v-for="bucket in workspace.buckets"
-        :key="bucket.id"
-      >
-        <div
-          class="bucket"
-          :class="{ ungrouped: !bucket.label }"
-          :data-testid="`fleet-dashboard-bucket-${ workspace.id }-${ bucket.id }`"
-        >
-          <h3
-            v-if="bucket.label"
-            class="bucket-title"
+    <div class="workspace-content">
+      <div class="workspace-summary">
+        <div class="counts">
+          <span
+            v-if="!workspace.appBundles.length"
+            class="text-deemphasized"
+          >{{ t('fleet.dashboard.workspace.empty') }}</span>
+          <span v-else>{{ t('fleet.dashboard.workspace.appBundles', { count: workspace.appBundles.length }) }}</span>
+          <span
+            v-if="workspace.badges.length"
+            class="badges"
           >
             <button
+              v-for="badge in workspace.badges"
+              :key="badge.color"
               type="button"
-              class="toggle"
-              :aria-expanded="isOpen(bucket.id, bucket.openByDefault)"
-              :data-testid="`fleet-dashboard-bucket-toggle-${ workspace.id }-${ bucket.id }`"
-              @click="emit('toggle-bucket', bucket.id, !isOpen(bucket.id, bucket.openByDefault))"
+              class="state-badge"
+              :class="[badge.color, { pressed: badge.pressed }]"
+              :aria-label="colorLabel(badge)"
+              :aria-pressed="badge.pressed"
+              :data-testid="`fleet-dashboard-badge-${ workspace.id }-${ badge.color }`"
+              @click="emit('filter', badge.query)"
             >
-              <i
-                class="icon"
-                :class="isOpen(bucket.id, bucket.openByDefault) ? 'icon-chevron-down' : 'icon-chevron-right'"
-                aria-hidden="true"
-              />
-              <span>{{ bucket.label }}</span>
-              <span class="bucket-count">{{ bucket.appBundles.length }}</span>
+              {{ badge.count }}
             </button>
-          </h3>
-          <template v-if="!bucket.label || isOpen(bucket.id, bucket.openByDefault)">
-            <ul
-              v-if="layout === FLEET_DASHBOARD_LAYOUT.CARDS"
-              class="cards"
-            >
-              <li
-                v-for="appBundle in bucket.appBundles"
-                :key="appBundle.id"
-              >
-                <AppBundleCard
-                  :app-bundle="appBundle"
-                  @open="emit('open', $event)"
-                />
-              </li>
-            </ul>
-            <AppBundleTable
-              v-else
-              :rows="bucket.appBundles"
-              :headers="listHeaders"
-              :table-key="`${ workspace.id }-${ bucket.id }`"
-              @open="(appBundle, tab) => emit('open', appBundle, tab)"
-            />
-          </template>
+          </span>
+          <span
+            v-if="workspace.onClusters"
+            class="sentence"
+            :data-testid="`fleet-dashboard-counts-${ workspace.id }`"
+          >{{ t('fleet.dashboard.workspace.onCluster', { count: workspace.onClusters.length, names: workspace.onClusters.join(', ') }) }}</span>
+          <RichTranslation
+            v-else-if="workspace.appBundles.length"
+            :k="countsKey"
+            :args="countArgs"
+            class="sentence"
+            :data-testid="`fleet-dashboard-counts-${ workspace.id }`"
+          >
+            <template #clusters="{ content }">
+              <a
+                v-if="workspace.clusters.to"
+                :href="hrefOf(workspace.clusters)"
+                class="link"
+                :data-testid="`fleet-dashboard-clusters-${ workspace.id }`"
+                @click.prevent="open(workspace.clusters)"
+              >{{ content }}</a>
+              <span v-else>{{ content }}</span>
+            </template>
+            <template #groups="{ content }">
+              <a
+                v-if="workspace.clusterGroups.to"
+                :href="hrefOf(workspace.clusterGroups)"
+                class="link"
+                :data-testid="`fleet-dashboard-cluster-groups-${ workspace.id }`"
+                @click.prevent="open(workspace.clusterGroups)"
+              >{{ content }}</a>
+              <span v-else>{{ content }}</span>
+            </template>
+          </RichTranslation>
         </div>
-      </template>
+        <RcButton
+          v-if="expanded && canCreate"
+          variant="tertiary"
+          size="medium"
+          :data-testid="`fleet-dashboard-create-${ workspace.id }`"
+          @click="emit('create')"
+        >
+          {{ t('fleet.dashboard.createAppBundle') }}
+        </RcButton>
+      </div>
+
+      <div
+        v-if="expanded"
+        class="workspace-body"
+      >
+        <Banner
+          v-if="workspace.notices.length"
+          color="warning"
+          class="m-0"
+          :closable="true"
+          :data-testid="`fleet-dashboard-notices-${ workspace.id }`"
+          @close="emit('dismiss', workspace.notices.map((n) => n.clusterId))"
+        >
+          <ul class="notices">
+            <li
+              v-for="notice in workspace.notices"
+              :key="notice.clusterId"
+              :data-testid="`fleet-dashboard-notice-${ notice.clusterId }`"
+            >
+              <RichTranslation
+                k="fleet.dashboard.notice.notReporting"
+                :args="{ count: notice.appBundles }"
+              >
+                <template #cluster>
+                  <router-link :to="notice.to">
+                    {{ notice.clusterName }}
+                  </router-link>
+                </template>
+                <template #since>
+                  <LiveDate
+                    :value="notice.lastSeen"
+                    :add-suffix="true"
+                    :show-tooltip="true"
+                    :whole-units="true"
+                  />
+                </template>
+              </RichTranslation>
+            </li>
+          </ul>
+        </Banner>
+
+        <template
+          v-for="bucket in workspace.buckets"
+          :key="bucket.id"
+        >
+          <div
+            class="bucket"
+            :class="{ ungrouped: !bucket.label }"
+            :data-testid="`fleet-dashboard-bucket-${ workspace.id }-${ bucket.id }`"
+          >
+            <h3
+              v-if="bucket.label"
+              class="bucket-title"
+            >
+              <button
+                type="button"
+                class="toggle"
+                :aria-expanded="isOpen(bucket.id, bucket.openByDefault)"
+                :data-testid="`fleet-dashboard-bucket-toggle-${ workspace.id }-${ bucket.id }`"
+                @click="emit('toggle-bucket', bucket.id, !isOpen(bucket.id, bucket.openByDefault))"
+              >
+                <i
+                  class="icon"
+                  :class="isOpen(bucket.id, bucket.openByDefault) ? 'icon-chevron-down' : 'icon-chevron-right'"
+                  aria-hidden="true"
+                />
+                <span>{{ bucket.label }}</span>
+                <span class="bucket-count">{{ bucket.appBundles.length }}</span>
+              </button>
+            </h3>
+            <div
+              v-if="!bucket.label || isOpen(bucket.id, bucket.openByDefault)"
+              class="bucket-content"
+            >
+              <ul
+                v-if="layout === FLEET_DASHBOARD_LAYOUT.CARDS"
+                class="cards"
+              >
+                <li
+                  v-for="appBundle in bucket.appBundles"
+                  :key="appBundle.id"
+                >
+                  <AppBundleCard
+                    :app-bundle="appBundle"
+                    @open="emit('open', $event)"
+                  />
+                </li>
+              </ul>
+              <AppBundleTable
+                v-else
+                :rows="bucket.appBundles"
+                :headers="listHeaders"
+                :table-key="`${ workspace.id }-${ bucket.id }`"
+                @open="(appBundle, tab) => emit('open', appBundle, tab)"
+              />
+            </div>
+          </div>
+        </template>
+      </div>
     </div>
   </section>
 </template>
 
 <style lang="scss" scoped>
+// Laid out as the design's sections: a 56px header, then content indented under the title, past the chevron
 .workspace {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+
+  // Collapsed, its summary sits right under the header
+  &.collapsed {
+    gap: 0;
+  }
 
   .toggle {
     display: inline-flex;
@@ -279,15 +292,35 @@ const open = (count: FleetDashboardCount) => {
     font: inherit;
     cursor: pointer;
 
+    // A shell rule spaces an icon from the span after it; the design keeps the title 8px past the chevron
+    .icon {
+      margin: 0;
+      font-size: 16px;
+    }
+
     &:focus-visible {
       @include focus-outline;
     }
   }
 
-  .workspace-title {
+  .workspace-title, .bucket-title {
+    display: flex;
+    align-items: center;
+    height: 56px;
     margin: 0;
     font-size: 18px;
-    line-height: 24px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .workspace-content, .bucket-content {
+    padding: 0 0 16px 24px;
+  }
+
+  .workspace-content, .workspace-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
 
   .workspace-summary {
@@ -296,7 +329,6 @@ const open = (count: FleetDashboardCount) => {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px 16px;
-    padding-left: 24px;
 
     .counts {
       display: flex;
@@ -307,19 +339,41 @@ const open = (count: FleetDashboardCount) => {
 
     .badges {
       display: inline-flex;
-      gap: 6px;
+      gap: 8px;
     }
 
+    // As the design's status badges: an error badge is solid, the others pale
     .state-badge {
-      min-width: 24px;
+      box-sizing: border-box;
+      min-width: 23px;
       min-height: 0;
-      height: 24px;
-      padding: 0 8px;
+      height: 21px;
+      padding: 2px 8px;
       border: 0;
-      border-radius: 12px;
+      border-radius: 30px;
       font-size: 12px;
-      line-height: 24px;
+      line-height: 17px;
       cursor: pointer;
+
+      &.error {
+        background: var(--rc-error);
+        color: var(--error-text);
+      }
+
+      &.warning {
+        background: var(--rc-warning-secondary);
+        color: var(--rc-warning);
+      }
+
+      &.info {
+        background: var(--rc-info-secondary);
+        color: var(--rc-info);
+      }
+
+      &.success {
+        background: var(--rc-success-secondary);
+        color: var(--rc-success);
+      }
 
       &:focus-visible {
         @include focus-outline;
@@ -332,13 +386,6 @@ const open = (count: FleetDashboardCount) => {
     }
   }
 
-  .workspace-body {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    padding-left: 24px;
-  }
-
   // Each line is a sentence of its own, so it reads without bullets
   .notices {
     display: flex;
@@ -349,33 +396,36 @@ const open = (count: FleetDashboardCount) => {
     padding: 0;
   }
 
+  // As a secondary section: its own background, and a header in it
   .bucket {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 16px;
-    border-radius: var(--border-radius-md);
-    background: var(--box-bg);
+    gap: 8px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: var(--rc-section-background-secondary);
 
     &.ungrouped {
       padding: 0;
       background: none;
-    }
 
-    .bucket-title {
-      margin: 0;
-      font-size: 16px;
-      line-height: 24px;
+      .bucket-content {
+        padding: 0;
+      }
     }
 
     .bucket-count {
-      min-width: 20px;
-      padding: 0 6px;
-      border-radius: 10px;
+      box-sizing: border-box;
+      min-width: 23px;
+      height: 21px;
+      margin-left: 4px;
+      padding: 2px 8px;
+      border-radius: 30px;
       font-size: 12px;
-      line-height: 20px;
+      font-weight: 400;
+      line-height: 17px;
       text-align: center;
-      background: var(--body-bg);
+      background: var(--rc-inactive-background);
       color: var(--body-text);
     }
   }

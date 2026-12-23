@@ -3476,6 +3476,15 @@ fleet:
       clusters: "{count, plural, =1 {1 cluster} other {# clusters}}"
       noClusters: No clusters
       resourcesOfState: "{state} resources"
+      noResources: No resources
+      resourceState:
+        ready: Ready
+        notReady: Not ready
+        waitApplied: Wait applied
+        modified: Modified
+        orphaned: Orphaned
+        missing: Missing
+        unknown: Unknown
       source: "Source:"
     list:
       lastUpdate: Last Update

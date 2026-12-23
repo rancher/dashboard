@@ -44,6 +44,14 @@ export default {
     isCountdown: {
       type:    Boolean,
       default: false,
+    },
+
+    /**
+     * Counts whole units ("1 day ago") where it would show a decimal below 5 of them ("1.8 days ago")
+     */
+    wholeUnits: {
+      type:    Boolean,
+      default: false,
     }
   },
 
@@ -123,12 +131,13 @@ export default {
       const diff = diffFrom(this.dayValue, now);
       const prefix = (diff.diff < 0 || !this.addPrefix ? '' : '-');
 
-      let label = diff.label;
+      const count = this.wholeUnits ? Math.floor(diff.absDiff) : diff.label;
+      let label = count;
 
       if ( diff.diff === 0 ) {
         label = 'Just now';
       } else {
-        label += ` ${ prefix }${ this.t(diff.unitsKey, { count: diff.label }) }`;
+        label += ` ${ prefix }${ this.t(diff.unitsKey, { count }) }`;
         label = label.trim();
       }
 

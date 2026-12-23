@@ -1,6 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
-import ProgressBarMulti from '@shell/components/ProgressBarMulti.vue';
+import AppBundleResourceBar from '@shell/components/fleet/dashboard/AppBundleResourceBar.vue';
 import AppBundleTable from '@shell/components/fleet/dashboard/AppBundleTable.vue';
 import type { FleetDashboardAppBundle } from '@shell/components/fleet/dashboard/types';
 
@@ -108,21 +108,20 @@ describe('component: AppBundleTable', () => {
     expect(wrapper.find('.clusters').text()).toBe('—');
   });
 
-  it('should show the ready resources with a bar coloured by state', () => {
-    const wrapper = mountWith([appBundle('web', {
-      resourceCounts: {
-        desiredReady: 4, ready: 3, modified: 1, missing: 0
-      }
-    })]);
+  it('should show the ready resources with the cards\' bar, without its legend', () => {
+    const resourceCounts = {
+      desiredReady: 4, ready: 3, modified: 1, missing: 0
+    };
+    const wrapper = mountWith([appBundle('web', { resourceCounts })]);
 
-    expect(wrapper.findComponent(ProgressBarMulti).props('values')).toStrictEqual([{ value: 3, color: 'bg-success' }, { value: 1, color: 'bg-warning' }]);
+    expect(wrapper.findComponent(AppBundleResourceBar).props()).toStrictEqual({ counts: resourceCounts, compact: true });
     expect(wrapper.find('.resources').text()).toContain('fleet.dashboard.list.resourcesReady');
   });
 
   it('should show a dash where there are no resources', () => {
     const wrapper = mountWith([appBundle('web', { resourceCounts: null })]);
 
-    expect(wrapper.findComponent(ProgressBarMulti).exists()).toBe(false);
+    expect(wrapper.findComponent(AppBundleResourceBar).exists()).toBe(false);
     expect(wrapper.find('.resources').text()).toBe('—');
   });
 });

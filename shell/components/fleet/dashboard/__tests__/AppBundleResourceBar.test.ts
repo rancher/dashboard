@@ -1,78 +1,95 @@
 import { shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
-import ProgressBarMulti from '@shell/components/ProgressBarMulti.vue';
-import StateDot from '@shell/components/StateDot/index.vue';
+import { RcSegmentationBar } from '@components/RcSegmentationBar';
+import type { RcSegment } from '@components/RcSegmentationBar';
 import AppBundleResourceBar from '@shell/components/fleet/dashboard/AppBundleResourceBar.vue';
-import type { FleetDashboardColor } from '@shell/components/fleet/dashboard/types';
 
 describe('component: AppBundleResourceBar', () => {
-  const store = createStore({ getters: { 'i18n/t': () => (key: string) => key } });
-
-  const mountWith = (counts: Record<string, number>, color?: FleetDashboardColor) => shallowMount(AppBundleResourceBar, {
-    props:  { counts, color },
-    global: { plugins: [store] },
+  const mountWith = (counts: Record<string, number>, { compact = false, translated = false } = {}) => shallowMount(AppBundleResourceBar, {
+    props:  { counts, compact },
+    global: { plugins: [createStore({ getters: { 'i18n/t': () => (key: string) => key, 'i18n/exists': () => () => translated } })] },
   });
+
+  const segments = (wrapper: ReturnType<typeof mountWith>) => wrapper.findComponent(RcSegmentationBar).props('segments') as (RcSegment & { key: string })[];
 
   it('should show the resources by state, worst first, leaving out the desired counts and the empty states', () => {
     const wrapper = mountWith({
       desiredReady: 6, ready: 3, waitApplied: 1, modified: 2, missing: 0
     });
 
-    expect(wrapper.findComponent(ProgressBarMulti).props('values')).toStrictEqual([
+    expect(segments(wrapper)).toStrictEqual([
       {
-        key: 'modified', color: 'warning', value: 2, label: 'Modified', bg: 'bg-warning'
+        key: 'modified', value: 2, color: 'warning', label: 'Modified', dot: 'var(--rc-bar-status-warning)'
       },
       {
-        key: 'waitApplied', color: 'info', value: 1, label: 'Wait Applied', bg: 'bg-info'
+        key: 'waitApplied', value: 1, color: 'info', label: 'Wait Applied', dot: 'var(--rc-bar-status-info)'
       },
       {
-        key: 'ready', color: 'success', value: 3, label: 'Ready', bg: 'bg-success'
+        key: 'ready', value: 3, color: 'success', label: 'Ready', dot: 'var(--rc-bar-status-success)'
       },
     ]);
-    expect(wrapper.findComponent(ProgressBarMulti).props('colorKey')).toBe('bg');
+  });
+
+  it('should colour missing resources as an error and unknown ones grey, as the design does', () => {
+    const wrapper = mountWith({
+      ready: 1, unknown: 1, waitApplied: 1, notReady: 1, missing: 1
+    });
+
+    expect(segments(wrapper).map(({ key, color }) => [key, color])).toStrictEqual([
+      ['missing', 'error'],
+      ['notReady', 'warning'],
+      ['unknown', 'unknown'],
+      ['waitApplied', 'info'],
+      ['ready', 'success'],
+    ]);
   });
 
   it('should name the worst state as what the resources are, and the others by state, each with its count and dot', () => {
     const wrapper = mountWith({
       desiredReady: 4, ready: 3, notReady: 1
-    });
+    }, { translated: true });
     const items = wrapper.findAll('li');
 
     expect(items).toHaveLength(2);
     expect(items[0].text()).toContain('fleet.dashboard.card.resourcesOfState');
-    expect(items[0].text()).not.toContain('Not Ready');
+    expect(segments(wrapper)[0]).toStrictEqual(expect.objectContaining({ key: 'notReady', label: 'fleet.dashboard.card.resourceState.notReady' }));
     expect(items[0].find('.count').text()).toBe('1');
-    expect(items[1].text()).toContain('Ready:');
+    expect(items[1].text()).toContain('fleet.dashboard.card.resourceState.ready:');
     expect(items[1].find('.count').text()).toBe('3');
-    expect(wrapper.findAllComponents(StateDot).map((dot) => dot.props('color'))).toStrictEqual(['warning', 'success']);
+    expect(wrapper.findAll('.dot').map((dot) => dot.attributes('style'))).toStrictEqual([
+      'background-color: var(--rc-bar-status-warning);',
+      'background-color: var(--rc-bar-status-success);',
+    ]);
   });
 
   it('should keep states of one colour in name order', () => {
-    const wrapper = mountWith({ orphaned: 1, modified: 1 });
-
-    expect((wrapper.findComponent(ProgressBarMulti).props('values') as { key: string }[]).map((p) => p.key)).toStrictEqual(['modified', 'orphaned']);
+    expect(segments(mountWith({ orphaned: 1, modified: 1 })).map((p) => p.key)).toStrictEqual(['modified', 'orphaned']);
   });
 
-  it('should draw one state as a solid bar of its colour, as ProgressBarMulti fades a bar that is all green', () => {
-    const wrapper = mountWith({ desiredReady: 3, ready: 3 });
-
-    expect(wrapper.findComponent(ProgressBarMulti).exists()).toBe(false);
-    expect(wrapper.find('.bar.solid').classes()).toContain('bg-success');
-    expect(wrapper.findAll('li')).toHaveLength(1);
+  it('should leave the bar to the legend for a screen reader', () => {
+    expect(mountWith({ ready: 1 }).find('.bar').attributes('aria-hidden')).toBe('true');
   });
 
   it.each([
     ['there are no counts', {}],
     ['every state is empty', { desiredReady: 3, ready: 0 }],
-  ])('should show a bar of the colour it is given, with no legend, when %s', (_, counts) => {
-    const wrapper = mountWith(counts, 'error');
+  ])('should show an empty bar that says there are no resources when %s', (_, counts) => {
+    const wrapper = mountWith(counts);
 
     expect(wrapper.find('[data-testid="fleet-dashboard-resource-bar-empty"]').exists()).toBe(true);
-    expect(wrapper.find('.bar.solid').classes()).toContain('bg-error');
+    expect(segments(wrapper)).toStrictEqual([]);
     expect(wrapper.find('li').exists()).toBe(false);
+    expect(wrapper.find('.legend').text()).toContain('fleet.dashboard.card.noResources');
   });
 
-  it('should show just the grey track with no resources and no colour', () => {
-    expect(mountWith({}).find('.bar.solid').classes()).toContain('track');
+  it.each([
+    ['resources', { ready: 2, notReady: 1 }],
+    ['no resources', {}],
+  ])('should show just the bar when compact, with %s', (_, counts) => {
+    const wrapper = mountWith(counts, { compact: true });
+
+    expect(wrapper.findComponent(RcSegmentationBar).exists()).toBe(true);
+    expect(wrapper.find('.legend').exists()).toBe(false);
+    expect(wrapper.find('.bar').attributes('aria-hidden')).toBeUndefined();
   });
 });

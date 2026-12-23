@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useStore } from 'vuex';
-import { RcItemCard } from '@components/RcItemCard';
+import { RcItemCard, RcItemCardAction } from '@components/RcItemCard';
+import { barColorValue } from '@components/utils/barColors';
 import ActionMenu from '@shell/components/ActionMenuShell.vue';
 import LiveDate from '@shell/components/formatter/LiveDate.vue';
 import AppBundleResourceBar from '@shell/components/fleet/dashboard/AppBundleResourceBar.vue';
@@ -25,11 +26,11 @@ const resourceCounts = computed(() => props.appBundle.status?.resourceCounts || 
 
 const clusters = computed(() => props.appBundle.status?.desiredReadyClusters ?? props.appBundle.targetClusterIds.length);
 
-/** With no resources to show, the bar takes the state's colour, unless it can't tell: Active on no clusters has deployed nothing */
-const barColor = computed(() => {
+/** The app bundle's own state, as the bar counts its resources' states */
+const stateColor = computed(() => {
   const color = props.appBundle.dashboardColor;
 
-  return FLEET_DASHBOARD_COLORS.includes(color) && (color !== 'success' || clusters.value > 0) ? color : undefined;
+  return barColorValue(FLEET_DASHBOARD_COLORS.includes(color) ? color : 'unknown');
 });
 
 const summary = computed(() => [
@@ -48,6 +49,7 @@ const summary = computed(() => [
   >
     <template #item-card-header-title>
       <button
+        v-clean-tooltip="appBundle.nameDisplay"
         type="button"
         class="card-title"
         :aria-label="t('fleet.dashboard.card.open', { name: appBundle.nameDisplay })"
@@ -58,18 +60,27 @@ const summary = computed(() => [
       </button>
     </template>
     <template #item-card-actions>
-      <ActionMenu
-        :resource="appBundle"
-        :button-aria-label="t('sortableTable.tableActionsLabel', { resource: appBundle.nameDisplay })"
-        data-testid="fleet-dashboard-card-actions"
-      />
+      <RcItemCardAction>
+        <ActionMenu
+          :resource="appBundle"
+          :button-aria-label="t('sortableTable.tableActionsLabel', { resource: appBundle.nameDisplay })"
+          data-testid="fleet-dashboard-card-actions"
+        />
+      </RcItemCardAction>
     </template>
     <template #item-card-sub-header>
       <div
         class="card-summary text-deemphasized"
         data-testid="fleet-dashboard-card-summary"
       >
-        <span>{{ summary }}</span>
+        <span class="state">
+          <span
+            class="dot"
+            :style="{ backgroundColor: stateColor }"
+            aria-hidden="true"
+          />
+          {{ summary }}
+        </span>
         <span
           v-if="appBundle.lastUpdateTime"
           class="last-update"
@@ -83,16 +94,14 @@ const summary = computed(() => [
             :value="appBundle.lastUpdateTime"
             :add-suffix="true"
             :show-tooltip="true"
+            :whole-units="true"
           />
         </span>
       </div>
     </template>
     <template #item-card-content>
       <div class="card-content">
-        <AppBundleResourceBar
-          :counts="resourceCounts"
-          :color="barColor"
-        />
+        <AppBundleResourceBar :counts="resourceCounts" />
         <p
           v-if="appBundle.stateDescription"
           v-clean-tooltip="appBundle.stateDescription"
@@ -104,7 +113,10 @@ const summary = computed(() => [
       </div>
     </template>
     <template #item-card-footer>
-      <AppBundleSourceLink :app-bundle="appBundle" />
+      <AppBundleSourceLink
+        class="card-footer"
+        :app-bundle="appBundle"
+      />
     </template>
   </RcItemCard>
 </template>
@@ -113,17 +125,22 @@ const summary = computed(() => [
 .app-bundle-card {
   height: 100%;
 
+  // RcItemCard's own title, on one line, as a button that opens the details
   .card-title {
+    max-width: 100%;
     padding: 0;
     border: 0;
     background: none;
     cursor: pointer;
     min-height: 0;
-    font-size: 16px;
+    font-size: 18px;
+    font-weight: 600;
     line-height: 24px;
     color: var(--body-text);
     text-align: left;
-    word-break: break-word;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 
     &:hover, &:focus-visible {
       color: var(--link);
@@ -131,29 +148,50 @@ const summary = computed(() => [
     }
   }
 
+  // The design's title and summary are one block, without RcItemCard's 8px between them
   .card-summary {
+    margin-top: -4px;
+    line-height: 20px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     column-gap: 16px;
     row-gap: 4px;
 
-    .last-update {
+    .state, .last-update {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 8px;
+    }
+
+    .dot {
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .icon-refresh {
+      font-size: 16px;
     }
   }
 
+  // RcItemCard spaces its parts 8px apart; the design has 12px above the bar and 16px above the source
   .card-content {
     width: 100%;
     display: flex;
     flex-direction: column;
     gap: 12px;
+    margin-top: 4px;
+  }
+
+  .card-footer {
+    margin-top: 8px;
   }
 
   .card-message {
     margin: 0;
+    line-height: 20px;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;

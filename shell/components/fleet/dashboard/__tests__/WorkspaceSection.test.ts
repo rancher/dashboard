@@ -133,7 +133,7 @@ describe('component: WorkspaceSection', () => {
       await error.trigger('click');
 
       expect(error.text()).toBe('1');
-      expect(error.classes()).toContain('bg-error');
+      expect(error.classes()).toContain('error');
       expect(error.classes()).not.toContain('pressed');
       expect(error.attributes('aria-label')).toContain('fleet.dashboard.badge.error');
       expect(error.attributes('aria-pressed')).toBe('false');
