@@ -1,5 +1,6 @@
 import Token from '@shell/models/token';
 import Resource from '@shell/plugins/dashboard-store/resource-class.js';
+import { TABLE_ROW_ACTION_ID } from '@shell/core/types';
 
 jest.mock('@shell/config/version', () => ({ getVersionData: () => ({ Version: 'v2.13.0' }) }));
 
@@ -30,16 +31,18 @@ describe('class Token', () => {
       expect(createToken()._availableActions.map((a: any) => a.action)).toStrictEqual(['promptRemove']);
     });
 
-    it('drops an extension\'s action, and the divider before it', () => {
+    it('keeps an extension\'s View in API, by its id, and drops the other extension actions and the divider', () => {
       jest.spyOn(Resource.prototype, 'extensionTableActions', 'get').mockReturnValue([
         { divider: true },
         {
-          action: 'viewInApi', id: 'view-in-api', enabled: true
+          action: 'custom-table-action-abc', id: TABLE_ROW_ACTION_ID.VIEW_IN_API, enabled: true
         },
-        { id: 'extension-action', enabled: true },
+        {
+          action: 'custom-table-action-def', id: 'extension-action', enabled: true
+        },
       ]);
 
-      expect(createToken()._availableActions.map((a: any) => a.action)).toStrictEqual(['promptRemove']);
+      expect(createToken()._availableActions.map((a: any) => a.action)).toStrictEqual(['promptRemove', 'custom-table-action-abc']);
     });
   });
 });
