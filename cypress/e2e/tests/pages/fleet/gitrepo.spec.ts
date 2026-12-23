@@ -90,22 +90,18 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
         repo, branch, paths, helmRepoURLRegex
       } = gitRepoCreateRequest.spec;
 
-      // Metadata step
       gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
         .name()
         .set(name);
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Repository details step - wait for the step to finish rendering before filling it, so a
-      // slow wizard transition does not flake the first field lookup.
+      // Source section - wait for the form to finish rendering before filling it, so a slow
+      // first render does not flake the first field lookup.
       LabeledInputPo.byLabel(cy.get('body'), 'Repository URL', LONG_TIMEOUT_OPT).checkVisible();
       gitRepoCreatePage.setGitRepoUrl(repo);
       gitRepoCreatePage.setBranchName(branch);
       gitRepoCreatePage.setGitRepoPath(paths[0]);
 
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
-
-      // Target selection step
+      // Deploy To section
       gitRepoCreatePage.targetClusterOptions().set(1);
       // The "Manually selected clusters" option only renders once the async fleet-cluster
       // data has loaded; wait for it before selecting to avoid flaking on slow fetches.
@@ -114,19 +110,16 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
       gitRepoCreatePage.targetCluster().toggle();
       gitRepoCreatePage.targetCluster().clickLabel(fakeProvClusterId);
 
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
-
       // Wait for secrets fetch to initialize Secret selectors
       cy.wait('@getSecretsInitialLoad').its('response.statusCode').should('eq', 200);
 
-      // Advanced info step
+      // Git authentication is part of the Source section
       gitRepoCreatePage.gitAuthSelectOrCreate().createSSHAuth('test1', 'test1', 'KNOWN_HOSTS');
+
+      // Advanced section, collapsed until opened
+      gitRepoCreatePage.advancedSection().expand();
       gitRepoCreatePage.helmAuthSelectOrCreate().createBasicAuth('test', 'test');
       gitRepoCreatePage.setHelmRepoURLRegex(helmRepoURLRegex);
-
-      gitRepoCreatePage.resourceDetail().createEditView().previousPage();
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
-      gitRepoCreatePage.helmRepoURLRegex().value().should('eq', helmRepoURLRegex);
 
       // #Percy tests
       gitRepoCreatePage.displaySelfHealingInformationMessage();
@@ -202,22 +195,18 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
       gitRepoCreatePage.waitForPage();
 
       // Use a unique name for this create: the shared '@gitRepo' name is already
-      // created by the `before()` hook, and the new dryRunCreate step validation
-      // would reject it with a 409 (name already exists), blocking navigation.
+      // created by the `before()` hook, and creating it again would fail with a 409.
       cy.createE2EResourceName('git-repo-github-app').then((name) => {
-        // Metadata step
         gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
           .name()
           .set(name);
-        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-        // Repository details step
+        // Source section
         gitRepoCreatePage.setGitRepoUrl(repoInfo.repoUrl);
         gitRepoCreatePage.setBranchName(repoInfo.branch);
         gitRepoCreatePage.setGitRepoPath(repoInfo.paths);
-        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-        // Target selection step
+        // Deploy To section
         gitRepoCreatePage.targetClusterOptions().set(1);
         // The "Manually selected clusters" option only renders once the async fleet-cluster
         // data has loaded; wait for it before selecting to avoid flaking on slow fetches.
@@ -225,12 +214,11 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
         gitRepoCreatePage.targetClusterOptions().set(2);
         gitRepoCreatePage.targetCluster().toggle();
         gitRepoCreatePage.targetCluster().clickLabel(fakeProvClusterId);
-        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
         // Wait for secrets fetch to initialize Secret selectors
         cy.wait('@getSecretsInitialLoad').its('response.statusCode').should('eq', 200);
 
-        // Advanced step - create a GitHub App secret for the git authentication
+        // Source section - create a GitHub App secret for the git authentication
         gitRepoCreatePage.gitAuthSelectOrCreate().createGitHubAppAuth(appId, installationId, privateKey);
 
         gitRepoCreatePage.resourceDetail().createEditView().create()
@@ -272,8 +260,8 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
         gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
           .name()
           .set(name);
-        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
+        // Source section
         LabeledInputPo.byLabel(cy.get('body'), 'Repository URL', LONG_TIMEOUT_OPT).checkVisible();
         gitRepoCreatePage.setBranchName(repoInfo.branch);
         gitRepoCreatePage.setGitRepoUrl('git@gitlab.local:/fleet/fleet-local.git');
@@ -285,11 +273,11 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
 
         gitRepoCreatePage.setGitRepoUrl(sshSchemeRepo);
         gitRepoCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
-        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
+        // Deploy To section
         gitRepoCreatePage.targetClusterOptions().set(noClustersTargetOption);
-        gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
+        // Source section - the SSH secret for the git authentication
         cy.wait('@getSecretsInitialLoad').its('response.statusCode').should('eq', 200);
         gitRepoCreatePage.gitAuthSelectOrCreate().createSSHAuth('private-key', 'public-key', knownHosts);
 
@@ -447,9 +435,6 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
       gitRepoEditPage.resourceDetail().createEditView().nameNsDescription()
         .name()
         .set(`clone-${ editRepoName }`);
-      gitRepoEditPage.resourceDetail().createEditView().nextPage();
-      gitRepoEditPage.resourceDetail().createEditView().nextPage();
-      gitRepoEditPage.resourceDetail().createEditView().nextPage();
       gitRepoEditPage.resourceDetail().createEditView().create();
 
       listPage.waitForPage();
@@ -485,10 +470,6 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
       form().nameNsDescription().namespace().select()
         .checkOptionSelected(targetWorkspace);
       form().nameNsDescription().name().set(cloneName);
-
-      form().nextPage();
-      form().nextPage();
-      form().nextPage();
 
       cy.intercept('POST', '/v1/fleet.cattle.io.gitrepos').as('cloneGitRepo');
       form().create();
@@ -561,7 +542,6 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
       gitRepoEditPage.resourceDetail().createEditView().nameNsDescription()
         .description()
         .set(description);
-      gitRepoEditPage.resourceDetail().createEditView().nextPage();
       gitRepoEditPage.resourceDetail().createEditView().save();
     });
   });

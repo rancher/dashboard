@@ -496,7 +496,7 @@ export default {
             :data-testid="`${componentTestid}-button`"
             :disabled="loading || disableAdd"
             role="button"
-            :aria-label="_addLabel"
+            :aria-label="addBtnAriaLabel || _addLabel"
             @click="add()"
           >
             <i

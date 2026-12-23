@@ -96,35 +96,30 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
 
       helmOpCreatePage.waitForPage();
 
-      // Metadata step
       helmOpCreatePage.resourceDetail().createEditView().nameNsDescription()
         .name()
         .set(helmOpName);
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Chart step
+      // Source section
       // Using Bitnami Redis chart - stable, widely available on Artifact Hub
       helmOpCreatePage.setChart('redis');
       helmOpCreatePage.setRepository('https://charts.bitnami.com/bitnami');
       helmOpCreatePage.setVersion('24.0.0');
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Values step
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
-
-      // Target step
-      helmOpCreatePage.setTargetNamespace('default');
+      // Deploy To section
       helmOpCreatePage.targetClusterOptions().set(2);
       helmOpCreatePage.targetCluster().toggle();
       helmOpCreatePage.targetCluster().clickLabel(fakeProvClusterId);
-
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
       // Wait for resources to load
       cy.wait('@getSecrets', EXTRA_LONG_TIMEOUT_OPT).its('response.statusCode').should('eq', 200);
       cy.wait('@getConfigMaps', EXTRA_LONG_TIMEOUT_OPT).its('response.statusCode').should('eq', 200);
 
-      // Advanced step - Select Secrets
+      // Advanced section, collapsed until opened: the target namespace is in its cluster deployment settings
+      helmOpCreatePage.advancedSection().expand();
+      helmOpCreatePage.setTargetNamespace('default');
+
+      // Advanced section - Select Secrets
       helmOpCreatePage.secretsSelector().checkExists();
       helmOpCreatePage.secretsSelector().toggle();
       helmOpCreatePage.secretsSelector().clickLabel(secret1Name);
@@ -132,7 +127,7 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
       helmOpCreatePage.secretsSelector().toggle();
       helmOpCreatePage.secretsSelector().clickLabel(secret2Name);
 
-      // Advanced step - Select ConfigMaps
+      // Advanced section - Select ConfigMaps
       helmOpCreatePage.configMapsSelector().checkExists();
       helmOpCreatePage.configMapsSelector().toggle();
       helmOpCreatePage.configMapsSelector().clickLabel(configMap1Name);
@@ -226,12 +221,8 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
 
       helmOpEditPage.waitForPage('mode=edit');
 
-      // Navigate through steps to reach advanced step
-      // Start from basics step, navigate to chart, values, target, then advanced
-      helmOpEditPage.resourceDetail().createEditView().nextPage(); // Chart step
-      helmOpEditPage.resourceDetail().createEditView().nextPage(); // Values step
-      helmOpEditPage.resourceDetail().createEditView().nextPage(); // Target step
-      helmOpEditPage.resourceDetail().createEditView().nextPage(); // Advanced step
+      // The Secrets and ConfigMaps are in the Advanced section, collapsed until opened
+      helmOpEditPage.advancedSection().expand();
 
       // Wait for resources to load
       cy.wait('@getSecrets', EXTRA_LONG_TIMEOUT_OPT).its('response.statusCode').should('eq', 200);
@@ -339,18 +330,19 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
       helmOpCreatePage.resourceDetail().createEditView().nameNsDescription()
         .name()
         .set(ociHelmOpName);
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
+      // Source section, with no version
       helmOpCreatePage.sourceType().toggle();
       helmOpCreatePage.sourceType().clickOptionWithLabel('OCI Registry');
       helmOpCreatePage.setOciRegistryUrl(ociChartUrl);
       helmOpCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
 
-      helmOpCreatePage.setTargetNamespace('default');
+      // Deploy To section
       helmOpCreatePage.targetClusterOptions().set(1);
-      helmOpCreatePage.resourceDetail().createEditView().nextPage();
+
+      // Advanced section, collapsed until opened: the target namespace is in its cluster deployment settings
+      helmOpCreatePage.advancedSection().expand();
+      helmOpCreatePage.setTargetNamespace('default');
 
       helmOpCreatePage.resourceDetail().createEditView().create()
         .then(() => {

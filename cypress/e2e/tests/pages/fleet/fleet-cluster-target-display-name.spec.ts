@@ -69,21 +69,18 @@ describe('Fleet Cluster Targets - Display Name', { testIsolation: false, tags: [
 
       gitRepoCreatePage.waitForPage();
 
-      // Step 1: Metadata
       cy.createE2EResourceName('display-name-dropdown').then((name) => {
         gitRepoCreatePage.resourceDetail().createEditView().nameNsDescription()
           .name()
           .set(name);
       });
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Step 2: Repository details
+      // Source section
       gitRepoCreatePage.setGitRepoUrl('https://github.com/rancher/fleet-examples.git');
       gitRepoCreatePage.setBranchName('master');
       gitRepoCreatePage.setGitRepoPath('simple');
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Step 3: Target selection
+      // Deploy To section
       // Wait for fleet clusters to load and "Manually selected clusters" radio to appear
       gitRepoCreatePage.targetClusterOptions().getAllOptions().should('have.length.gte', 3);
       gitRepoCreatePage.targetClusterOptions().set(2);
@@ -114,7 +111,6 @@ describe('Fleet Cluster Targets - Display Name', { testIsolation: false, tags: [
 
       gitRepoCreatePage.waitForPage();
 
-      // Step 1: Metadata
       cy.createE2EResourceName('display-name-value').as('createRepoName');
 
       cy.get<string>('@createRepoName').then((name) => {
@@ -122,15 +118,13 @@ describe('Fleet Cluster Targets - Display Name', { testIsolation: false, tags: [
           .name()
           .set(name);
       });
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Step 2: Repository details
+      // Source section
       gitRepoCreatePage.setGitRepoUrl('https://github.com/rancher/fleet-examples.git');
       gitRepoCreatePage.setBranchName('master');
       gitRepoCreatePage.setGitRepoPath('simple');
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
-      // Step 3: Target selection - select cluster by display name
+      // Deploy To section - select cluster by display name
       gitRepoCreatePage.targetClusterOptions().getAllOptions().should('have.length.gte', 3);
       gitRepoCreatePage.targetClusterOptions().set(2);
       gitRepoCreatePage.targetCluster().toggle();
@@ -139,7 +133,6 @@ describe('Fleet Cluster Targets - Display Name', { testIsolation: false, tags: [
       // Intercept the create request and verify the payload uses display name
       cy.intercept('POST', '/v1/fleet.cattle.io.gitrepos').as('createGitRepo');
 
-      gitRepoCreatePage.resourceDetail().createEditView().nextPage();
       gitRepoCreatePage.resourceDetail().createEditView().create();
 
       cy.wait('@createGitRepo').then(({ request }) => {
@@ -191,10 +184,6 @@ describe('Fleet Cluster Targets - Display Name', { testIsolation: false, tags: [
       const editPage = new FleetGitRepoCreateEditPo(workspace, gitRepoName);
 
       editPage.waitForPage('mode=edit');
-
-      // Navigate to target step
-      editPage.resourceDetail().createEditView().nextPage();
-      editPage.resourceDetail().createEditView().nextPage();
 
       // Wait for clusters to load and resolve - the watcher should convert metadata.name to display name
       cy.wait('@fleetClustersWithDisplayName');

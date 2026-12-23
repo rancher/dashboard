@@ -17,12 +17,10 @@ import {
 } from '@shell/utils/fleet-workspace';
 import FleetUtils from '@shell/utils/fleet';
 import { HARVESTER_CONTAINER } from '@shell/store/features';
-import Tab from '@shell/components/Tabbed/Tab.vue';
-import Tabbed from '@shell/components/Tabbed/index.vue';
-import GitRepoMetadataTab from '@shell/components/fleet/GitRepoMetadataTab.vue';
-import GitRepoRepositoryTab from '@shell/components/fleet/GitRepoRepositoryTab.vue';
-import GitRepoTargetTab from '@shell/components/fleet/GitRepoTargetTab.vue';
-import GitRepoAdvancedTab from '@shell/components/fleet/GitRepoAdvancedTab.vue';
+import { Banner } from '@components/Banner';
+import GitRepoSourceSection from '@shell/components/fleet/GitRepoSourceSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
+import GitRepoAdvancedSection from '@shell/components/fleet/GitRepoAdvancedSection.vue';
 import NameNsDescription from '@shell/components/form/NameNsDescription';
 
 const MINIMUM_POLLING_INTERVAL = 15;
@@ -42,14 +40,12 @@ export default {
   emits: ['input'],
 
   components: {
+    Banner,
     CruResource,
     Loading,
-    Tabbed,
-    Tab,
-    GitRepoMetadataTab,
-    GitRepoRepositoryTab,
-    GitRepoTargetTab,
-    GitRepoAdvancedTab,
+    GitRepoSourceSection,
+    FleetTargetSection,
+    GitRepoAdvancedSection,
     NameNsDescription,
   },
 
@@ -108,22 +104,24 @@ export default {
       targetsCreated:          '',
       fvFormRuleSets:          [
         {
-          step:           'stepMetadata',
           path:           'metadata.name',
-          rules:          ['subDomain'],
+          rules:          ['required', 'subDomain'],
           translationKey: 'nameNsDescription.name.label'
         },
         {
-          step:  'stepRepo',
           path:  'spec.repo',
           rules: ['urlRepository'],
         },
       ],
       touched:             null,
-      // What the workspace's Policy filled in, so moving workspace swaps it for the new one's
+      // What the workspace filled in (its Policy's credential, its default OCI storage secret), so moving workspace swaps it for the new one's
       policyDefaults:      {},
       workspaceNotice:     '',
       workspaceChange:     null,
+      // The sections are off the page while a workspace change resolves their references
+      movingWorkspace:     false,
+      // Kept here so the Advanced section stays open when the sections come back after a workspace change
+      advancedExpanded:    this.mode === _VIEW,
       // The references as they were before the first workspace change, and as the last change left them
       workspaceReferences: null,
     };
@@ -142,52 +140,15 @@ export default {
 
     isGithubDotComRepository() {
       // It needs to be specifically https://github.com, if different it could have something like https://company-intranet.github.com/ or https://company.com/github.com/
-      return this.value.spec.repo?.toLowerCase().includes('https://github.com');
+      return !!this.value.spec.repo?.toLowerCase().includes('https://github.com');
     },
 
     isBasicAuthSelected() {
       return this.tempCachedValues.clientSecretName?.selected === AUTH_TYPE._BASIC;
     },
 
-    steps() {
-      return [
-        {
-          name:           'stepMetadata',
-          title:          this.t('fleet.gitRepo.add.steps.metadata.title'),
-          label:          this.t('fleet.gitRepo.add.steps.metadata.label'),
-          subtext:        this.t('fleet.gitRepo.add.steps.metadata.subtext'),
-          descriptionKey: 'fleet.gitRepo.add.steps.metadata.description',
-          ready:          this.isView || (!!this.value.metadata.name && !!this.value.metadata.namespace && this.stepPathErrors('stepMetadata').length === 0),
-          weight:         1
-        },
-        {
-          name:           'stepRepo',
-          title:          this.t('fleet.gitRepo.add.steps.repo.title'),
-          label:          this.t('fleet.gitRepo.add.steps.repo.label'),
-          subtext:        this.t('fleet.gitRepo.add.steps.repo.subtext'),
-          descriptionKey: 'fleet.gitRepo.add.steps.repo.description',
-          ready:          this.isView || (!!this.refValue && !!this.fvFormIsValid),
-          weight:         1
-        },
-        {
-          name:           'stepTarget',
-          title:          this.t('fleet.gitRepo.add.steps.targetInfo.title'),
-          label:          this.t('fleet.gitRepo.add.steps.targetInfo.label'),
-          subtext:        this.t('fleet.gitRepo.add.steps.targetInfo.subtext'),
-          descriptionKey: 'fleet.gitRepo.steps.add.targetInfo.description',
-          ready:          this.isView || !!this.fvFormIsValid,
-          weight:         1
-        },
-        {
-          name:           'stepAdvanced',
-          title:          this.t('fleet.gitRepo.add.steps.advanced.title'),
-          label:          this.t('fleet.gitRepo.add.steps.advanced.label'),
-          subtext:        this.t('fleet.gitRepo.add.steps.advanced.subtext'),
-          descriptionKey: 'fleet.gitRepo.add.steps.advanced.description',
-          ready:          !!this.fvFormIsValid,
-          weight:         1,
-        },
-      ];
+    validationPassed() {
+      return this.fvFormIsValid && !!this.refValue && !!this.value.metadata?.namespace && !this.movingWorkspace;
     },
 
     isTls() {
@@ -227,12 +188,32 @@ export default {
 
     'value.metadata.namespace'(neu, old) {
       if ( this.isCreate && neu && old && neu !== old ) {
-        this.workspaceChange = this.moveToWorkspace(neu);
+        // The target and secret pickers reset themselves when the namespace changes, which would undo
+        // the move: take the sections off the page until it is done, then mount them on its result.
+        // Moves run one after another, and one whose workspace was changed again before its turn is skipped
+        const move = (this.workspaceChange || Promise.resolve())
+          .catch(() => {})
+          .then(() => (this.value.metadata.namespace === neu ? this.moveToWorkspace(neu) : undefined));
+
+        this.movingWorkspace = true;
+        this.workspaceChange = move;
+        // A failed move fails the save, which waits for it; the sections come back either way
+        move.catch(() => {}).finally(() => {
+          if (this.workspaceChange === move) {
+            this.movingWorkspace = false;
+          }
+        });
       }
+    },
+
+    isView(neu) {
+      this.advancedExpanded = neu;
     },
   },
 
   created() {
+    // A workspace change drops references the new workspace lacks; let it finish before anything is saved
+    this.registerBeforeHook(() => this.workspaceChange, 'workspaceChange', 1);
     this.registerBeforeHook(this.cleanTLS, 'cleanTLS');
     this.registerBeforeHook(this.doCreateSecrets, `registerAuthSecrets${ new Date().getTime() }`, 99);
     this.registerBeforeHook(this.updateBeforeSave);
@@ -261,7 +242,7 @@ export default {
 
       if (clientSecretName) {
         set(this.value.spec, 'clientSecretName', clientSecretName);
-        this.policyDefaults = { clientSecretName };
+        this.policyDefaults = { ...this.policyDefaults, clientSecretName };
       }
     },
 
@@ -345,13 +326,8 @@ export default {
       return untouched ? clone(original[field]) : current;
     },
 
-    stepPathErrors(stepName) {
-      // Helper is used to check which validations is for each step
-      const paths = this.fvFormRuleSets
-        .filter((rule) => rule.step === stepName)
-        .map((rule) => rule.path);
-
-      return this.fvGetPathErrors(paths);
+    ociDefaultFilled(name) {
+      this.policyDefaults = { ...this.policyDefaults, ociRegistrySecret: name };
     },
 
     updatePaths(value) {
@@ -575,20 +551,6 @@ export default {
       }
     },
 
-    async beforeNext(activeStep) {
-      if (activeStep.name !== 'stepMetadata' || !this.isCreate) {
-        return;
-      }
-
-      await this.workspaceChange;
-
-      await this.value.validateNameAndWorkspace({
-        repo:   'https://example.com/placeholder',
-        branch: 'master',
-        paths:  [],
-      });
-    },
-
     durationSeconds(value) {
       return `${ value }s`;
     }
@@ -604,187 +566,111 @@ export default {
     :mode="mode"
     :resource="value"
     :subtypes="[]"
-    :validation-passed="true"
+    :validation-passed="validationPassed"
     :errors="errors"
-    :steps="!isView ? steps : undefined"
-    :finish-mode="'finish'"
-    :before-next="beforeNext"
-    class="wizard"
+    :show-toc="true"
+    data-testid="gitrepo-cru-resource"
     @cancel="done"
     @error="e=>errors = e"
     @finish="save"
   >
-    <template #stepMetadata>
-      <GitRepoMetadataTab
-        :value="value"
-        :mode="mode"
-        :is-view="isView"
-        :name-rules="fvGetAndReportPathRules('metadata.name')"
-        :workspace-options="workspaceOptions"
-        :workspace-notice="workspaceNotice"
-        @input="$emit('input', $event)"
-      />
-    </template>
-    <template #stepRepo>
-      <GitRepoRepositoryTab
-        :value="value"
-        :mode="mode"
-        :is-view="isView"
-        :ref-type="ref"
-        :ref-value="refValue"
-        :touched="touched"
-        :fv-get-and-report-path-rules="fvGetAndReportPathRules"
-        @update:ref="changeRef"
-        @update:paths="updatePaths"
-        @touched="touched=$event"
-      />
-    </template>
-
-    <template #stepAdvanced>
-      <GitRepoAdvancedTab
-        :value="value"
-        :mode="mode"
-        :is-view="isView"
-        :workspace="value.metadata.namespace"
-        :tls-mode="tlsMode"
-        :tls-options="tlsOptions"
-        :ca-bundle="caBundle"
-        :is-tls="isTls"
-        :display-helm-repo-url-regex="displayHelmRepoUrlRegex"
-        :temp-cached-values="tempCachedValues"
-        :correct-drift-enabled="correctDriftEnabled"
-        :polling-interval="pollingInterval"
-        :show-polling-interval-warning="showPollingIntervalWarning"
-        :specify-option="_SPECIFY"
-        :register-before-hook="registerBeforeHook"
-        :is-github-dot-com-repository="isGithubDotComRepository"
-        :is-basic-auth-selected="isBasicAuthSelected"
-        @update:tls-mode="updateTlsMode"
-        @update:ca-bundle="caBundle = $event"
-        @update:auth="updateAuth($event.value, $event.key)"
-        @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
-        @update:correct-drift="correctDriftEnabled = $event"
-        @update:polling-enabled="enablePolling"
-        @update:polling-interval="updatePollingInterval"
-        @update:validate-polling-interval="validatePollingInterval"
-      />
-    </template>
-
-    <template #stepTarget>
-      <GitRepoTargetTab
-        :value="value"
-        :mode="mode"
-        :real-mode="realMode"
-        :targets-created="targetsCreated"
-        @update:targets="updateTargets"
-        @created="targetsCreated=$event"
-      />
-    </template>
-
-    <template
-      v-if="isView"
-      #single
-    >
+    <div class="gitrepo-form">
       <NameNsDescription
         :value="value"
         :mode="mode"
+        :rules="{ name: fvGetAndReportPathRules('metadata.name') }"
         namespace-label="nameNsDescription.workspace.label"
+        namespace-placeholder="nameNsDescription.workspace.placeholder"
         :namespace-options="workspaceOptions"
         :namespace-create-allowed="false"
+        :no-bottom-margin="true"
         @update:value="$emit('input', $event)"
       />
+      <Banner
+        v-if="!isView && workspaceNotice"
+        color="info"
+        class="m-0"
+        role="status"
+        :label="workspaceNotice"
+        data-testid="gitrepo-workspace-notice"
+      />
 
-      <Tabbed
-        v-if="isView && steps.length === 4"
-        :side-tabs="true"
-        :use-hash="true"
+      <div
+        v-if="movingWorkspace"
+        class="gitrepo-form-moving"
+        data-testid="gitrepo-moving-workspace"
       >
-        <Tab
-          v-if="steps[1]"
-          :name="steps[1].name"
-          :label="steps[1].label"
-          :weight="3"
-        >
-          <GitRepoRepositoryTab
-            :value="value"
-            :mode="mode"
-            :is-view="isView"
-            :ref-type="ref"
-            :ref-value="refValue"
-            :touched="touched"
-            :fv-get-and-report-path-rules="fvGetAndReportPathRules"
-            @update:ref="changeRef"
-            @update:paths="updatePaths"
-            @touched="touched=$event"
-          />
-        </Tab>
-        <Tab
-          v-if="steps[2]"
-          :name="steps[2].name"
-          :label="steps[2].label"
-          :weight="2"
-        >
-          <GitRepoTargetTab
-            :value="value"
-            :mode="mode"
-            :real-mode="realMode"
-            :targets-created="targetsCreated"
-            @update:targets="updateTargets"
-            @created="targetsCreated=$event"
-          />
-        </Tab>
-        <Tab
-          v-if="steps[3]"
-          :name="steps[3].name"
-          :label="steps[3].label"
-          :weight="1"
-        >
-          <GitRepoAdvancedTab
-            :value="value"
-            :mode="mode"
-            :is-view="isView"
-            :workspace="value.metadata.namespace"
-            :tls-mode="tlsMode"
-            :tls-options="tlsOptions"
-            :ca-bundle="caBundle"
-            :is-tls="isTls"
-            :display-helm-repo-url-regex="displayHelmRepoUrlRegex"
-            :temp-cached-values="tempCachedValues"
-            :correct-drift-enabled="correctDriftEnabled"
-            :polling-interval="pollingInterval"
-            :show-polling-interval-warning="showPollingIntervalWarning"
-            :specify-option="_SPECIFY"
-            :register-before-hook="registerBeforeHook"
-            @update:tls-mode="updateTlsMode"
-            @update:ca-bundle="caBundle = $event"
-            @update:auth="updateAuth($event.value, $event.key)"
-            @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
-            @update:correct-drift="correctDriftEnabled = $event"
-            @update:polling-enabled="enablePolling"
-            @update:polling-interval="updatePollingInterval"
-            @update:validate-polling-interval="validatePollingInterval"
-          />
-        </Tab>
-        <Tab
-          name="labels"
-          label-key="generic.labelsAndAnnotations"
-          :weight="4"
-        >
-          <GitRepoMetadataTab
-            :value="value"
-            :mode="mode"
-            :is-view="isView"
-            @input="$emit('input', $event)"
-          />
-        </Tab>
-      </Tabbed>
-    </template>
+        <Loading mode="relative" />
+      </div>
+      <template v-else>
+        <GitRepoSourceSection
+          :value="value"
+          :mode="mode"
+          :ref-type="ref"
+          :ref-value="refValue"
+          :touched="touched"
+          :fv-get-and-report-path-rules="fvGetAndReportPathRules"
+          :register-before-hook="registerBeforeHook"
+          :temp-cached-values="tempCachedValues"
+          :is-github-dot-com-repository="isGithubDotComRepository"
+          :is-basic-auth-selected="isBasicAuthSelected"
+          :is-tls="isTls"
+          :tls-mode="tlsMode"
+          :tls-options="tlsOptions"
+          :ca-bundle="caBundle"
+          :specify-option="_SPECIFY"
+          data-testid="gitrepo-source-section"
+          @update:ref="changeRef"
+          @update:paths="updatePaths"
+          @touched="touched=$event"
+          @update:auth="updateAuth($event.value, $event.key)"
+          @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
+          @update:tls-mode="updateTlsMode"
+          @update:ca-bundle="caBundle = $event"
+        />
+
+        <FleetTargetSection
+          :title="t('fleet.gitRepo.target.label')"
+          :value="value"
+          :real-mode="realMode"
+          :targets-created="targetsCreated"
+          data-testid="gitrepo-target-section"
+          @update:targets="updateTargets"
+          @created="targetsCreated=$event"
+        />
+
+        <GitRepoAdvancedSection
+          v-model:expanded="advancedExpanded"
+          :value="value"
+          :mode="mode"
+          :display-helm-repo-url-regex="displayHelmRepoUrlRegex"
+          :temp-cached-values="tempCachedValues"
+          :correct-drift-enabled="correctDriftEnabled"
+          :polling-interval="pollingInterval"
+          :show-polling-interval-warning="showPollingIntervalWarning"
+          :register-before-hook="registerBeforeHook"
+          @update:auth="updateAuth($event.value, $event.key)"
+          @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
+          @oci-default="ociDefaultFilled"
+          @update:correct-drift="correctDriftEnabled = $event"
+          @update:polling-enabled="enablePolling"
+          @update:polling-interval="updatePollingInterval"
+          @update:validate-polling-interval="validatePollingInterval"
+        />
+      </template>
+    </div>
   </CruResource>
 </template>
 
 <style lang="scss" scoped>
-  :deep() .input-container .in-input.labeled-select {
-    min-width: 110px;
-    width: 20%;
+  .gitrepo-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-md);
+  }
+
+  .gitrepo-form-moving {
+    position: relative;
+    min-height: 120px;
   }
 </style>

@@ -31,13 +31,10 @@ import FleetUtils from '@shell/utils/fleet';
 import { fetchHelmOpChartDefaults, findCatalogChart } from '@shell/utils/fleet-chart-defaults';
 import { HARVESTER_CONTAINER } from '@shell/store/features';
 import { EDITOR_MODES } from '@shell/components/YamlEditor';
-import Tab from '@shell/components/Tabbed/Tab.vue';
-import Tabbed from '@shell/components/Tabbed/index.vue';
-import HelmOpMetadataTab from '@shell/components/fleet/HelmOpMetadataTab.vue';
-import HelmOpChartTab from '@shell/components/fleet/HelmOpChartTab.vue';
-import HelmOpValuesTab from '@shell/components/fleet/HelmOpValuesTab.vue';
-import HelmOpTargetTab from '@shell/components/fleet/HelmOpTargetTab.vue';
-import HelmOpAdvancedTab from '@shell/components/fleet/HelmOpAdvancedTab.vue';
+import { Banner } from '@components/Banner';
+import HelmOpSourceSection from '@shell/components/fleet/HelmOpSourceSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
+import HelmOpAdvancedSection from '@shell/components/fleet/HelmOpAdvancedSection.vue';
 import HelmOpAppCoConfigTab from '@shell/components/fleet/HelmOpAppCoConfigTab.vue';
 
 const MINIMUM_POLLING_INTERVAL = 15;
@@ -73,14 +70,11 @@ export default {
   components: {
     CruResource,
     Loading,
+    Banner,
     NameNsDescription,
-    Tabbed,
-    Tab,
-    HelmOpMetadataTab,
-    HelmOpChartTab,
-    HelmOpValuesTab,
-    HelmOpTargetTab,
-    HelmOpAdvancedTab,
+    HelmOpSourceSection,
+    FleetTargetSection,
+    HelmOpAdvancedSection,
     HelmOpAppCoConfigTab,
   },
 
@@ -143,10 +137,16 @@ export default {
       workspaceChange:     null,
       // The references as they were before the first workspace change, and as the last change left them
       workspaceReferences: null,
+      // The sections are off the page while a workspace change resolves their references
+      movingWorkspace:     false,
+      // Kept here so the Advanced section stays open when the sections come back after a workspace change
+      advancedExpanded:    this.mode === _VIEW,
     };
   },
 
   created() {
+    // A workspace change drops references the new workspace lacks; let it finish before anything is saved
+    this.registerBeforeHook(() => this.workspaceChange, 'workspaceChange', 1);
     this.registerBeforeHook(this.doCreateSecrets, `registerAuthSecrets${ new Date().getTime() }`, 99);
     this.registerBeforeHook(this.updateBeforeSave);
 
@@ -222,62 +222,16 @@ export default {
       return fleetWorkspaceOptions(this.$store.state?.allWorkspaces, this.$store.state?.allNamespaces).map((opt) => opt.value);
     },
 
-    steps() {
-      if (this.isSuseAppCollection) {
-        return [];
-      }
-
-      return [
-        {
-          name:           'basics',
-          title:          this.t('fleet.helmOp.add.steps.metadata.title'),
-          label:          this.t('fleet.helmOp.add.steps.metadata.label'),
-          subtext:        this.t('fleet.helmOp.add.steps.metadata.subtext'),
-          descriptionKey: 'fleet.helmOp.add.steps.metadata.description',
-          ready:          this.isView || (!!this.value.metadata.name && !!this.value.metadata.namespace && this.stepPathErrors('basics').length === 0),
-          weight:         1
-        },
-        {
-          name:           'chart',
-          title:          this.t('fleet.helmOp.add.steps.chart.title'),
-          label:          this.t('fleet.helmOp.add.steps.chart.label'),
-          subtext:        this.t('fleet.helmOp.add.steps.chart.subtext'),
-          descriptionKey: 'fleet.helmOp.add.steps.chart.description',
-          ready:          this.isView || !!this.fvFormIsValid,
-          weight:         1
-        },
-        {
-          name:           'values',
-          title:          this.t('fleet.helmOp.add.steps.values.title'),
-          label:          this.t('fleet.helmOp.add.steps.values.label'),
-          subtext:        this.t('fleet.helmOp.add.steps.values.subtext'),
-          descriptionKey: 'fleet.helmOp.add.steps.values.description',
-          ready:          true,
-          weight:         1
-        },
-        {
-          name:           'target',
-          title:          this.t('fleet.helmOp.add.steps.targetInfo.title'),
-          label:          this.t('fleet.helmOp.add.steps.targetInfo.label'),
-          subtext:        this.t('fleet.helmOp.add.steps.targetInfo.subtext'),
-          descriptionKey: 'fleet.helmOp.steps.add.targetInfo.description',
-          ready:          true,
-          weight:         1
-        },
-        {
-          name:           'advanced',
-          title:          this.t('fleet.helmOp.add.steps.advanced.title'),
-          label:          this.t('fleet.helmOp.add.steps.advanced.label'),
-          subtext:        this.t('fleet.helmOp.add.steps.advanced.subtext'),
-          descriptionKey: 'fleet.helmOp.add.steps.advanced.description',
-          ready:          true,
-          weight:         1,
-        },
-      ];
-    },
-
     isSuseAppCollection() {
       return checkIsSuseAppCollection(this.$route, this.value);
+    },
+
+    showPolling() {
+      return this.sourceType === SOURCE_TYPE.REPO && !this.isSuseAppCollection;
+    },
+
+    validationPassed() {
+      return this.fvFormIsValid && !!this.value.metadata?.namespace && !this.movingWorkspace;
     },
 
     sourceTypeOptions() {
@@ -404,26 +358,6 @@ export default {
 
       return [this.sourceType, repo, chart, version, appCoSecret].join('|');
     },
-
-    appCoViewTabs() {
-      return [
-        {
-          name:   'chartConfig',
-          label:  this.t('fleet.helmOp.appCoView.chartConfig'),
-          weight: 3
-        },
-        {
-          name:   'targetDetails',
-          label:  this.t('fleet.helmOp.appCoView.targetDetails'),
-          weight: 2
-        },
-        {
-          name:   'advanced',
-          label:  this.t('fleet.helmOp.appCoView.advanced'),
-          weight: 1
-        },
-      ];
-    },
   },
 
   watch: {
@@ -444,8 +378,26 @@ export default {
 
     'value.metadata.namespace'(neu, old) {
       if (this.isCreate && !this.isSuseAppCollection && neu && old && neu !== old) {
-        this.workspaceChange = this.moveToWorkspace(neu);
+        // The target, secret and values pickers reset themselves when the namespace changes, which would
+        // undo the move: take the sections off the page until it is done, then mount them on its result.
+        // Moves run one after another, and one whose workspace was changed again before its turn is skipped
+        const move = (this.workspaceChange || Promise.resolve())
+          .catch(() => {})
+          .then(() => (this.value.metadata.namespace === neu ? this.moveToWorkspace(neu) : undefined));
+
+        this.movingWorkspace = true;
+        this.workspaceChange = move;
+        // A failed move fails the save, which waits for it; the sections come back either way
+        move.catch(() => {}).finally(() => {
+          if (this.workspaceChange === move) {
+            this.movingWorkspace = false;
+          }
+        });
       }
+    },
+
+    isView(neu) {
+      this.advancedExpanded = neu;
     },
   },
 
@@ -613,10 +565,6 @@ export default {
       });
     },
 
-    refreshAppCoAdvancedYaml() {
-      this.$refs.appCoAdvancedRef?.refreshYamlEditor?.();
-    },
-
     onCancel() {
       if (this.isSuseAppCollection && this.realMode === _CREATE) {
         const querySecret = this.$route.query.secret;
@@ -639,15 +587,6 @@ export default {
       }
 
       this.done();
-    },
-
-    stepPathErrors(stepName) {
-      // Helper is used to check which validations is for each step
-      const paths = this.fvFormRuleSets
-        .filter((rule) => rule.step === stepName)
-        .map((rule) => rule.path);
-
-      return this.fvGetPathErrors(paths);
     },
 
     onSourceTypeSelect(type) {
@@ -867,48 +806,40 @@ export default {
 
     updateValidationRules(sourceType) {
       const nameRule = {
-        step:           'basics',
         path:           'metadata.name',
-        rules:          ['subDomain'],
+        rules:          ['required', 'subDomain'],
         translationKey: 'nameNsDescription.name.label'
       };
 
       switch (sourceType) {
       case SOURCE_TYPE.REPO:
         this.fvFormRuleSets = [nameRule, {
-          step:  'chart',
           path:  'spec.helm.repo',
           rules: ['urlRepository'],
         }, {
-          step:  'chart',
           path:  'spec.helm.chart',
           rules: ['required'],
         }, {
-          step:  'chart',
           path:  'spec.helm.version',
           rules: ['semanticVersion'],
         }];
         break;
       case SOURCE_TYPE.OCI:
         this.fvFormRuleSets = [nameRule, {
-          step:  'chart',
           path:  'spec.helm.repo',
           rules: ['ociRegistry'],
         },
         ...(this.isSuseAppCollection ? [{
-          step:  'chart',
           path:  'spec.helm.chart',
           rules: ['required'],
         }] : []),
         {
-          step:  'chart',
           path:  'spec.helm.version',
           rules: this.isSuseAppCollection ? ['required', 'semanticVersion'] : ['semanticVersion'],
         }];
         break;
       case SOURCE_TYPE.TARBALL:
         this.fvFormRuleSets = [nameRule, {
-          step:  'chart',
           path:  'spec.helm.chart',
           rules: ['urlRepository'],
         }];
@@ -969,21 +900,6 @@ export default {
         break;
       }
     },
-
-    async beforeNext(activeStep) {
-      if (activeStep.name !== 'basics' || !this.isCreate) {
-        return;
-      }
-
-      await this.workspaceChange;
-
-      await this.value.validateNameAndWorkspace({
-        helm: {
-          chart: 'placeholder',
-          repo:  'https://example.com',
-        },
-      });
-    },
   },
 };
 </script>
@@ -998,320 +914,128 @@ export default {
     :mode="mode"
     :resource="value"
     :subtypes="[]"
-    :validation-passed="fvFormIsValid"
+    :validation-passed="validationPassed"
     :errors="errors"
-    :steps="!isView ? steps : undefined"
-    :finish-mode="'finish'"
     :cancel-event="true"
-    :before-next="beforeNext"
-    class="wizard"
+    :show-toc="true"
     data-testid="helmop-cru-resource"
     @cancel="onCancel"
     @error="e=>errors = e"
     @finish="handleSave"
   >
-    <template
-      v-if="!isSuseAppCollection"
-      #basics
+    <HelmOpAppCoConfigTab
+      v-if="isSuseAppCollection"
+      v-bind="appCoConfigProps"
+      :name-rules="fvGetAndReportPathRules('metadata.name')"
+      data-testid="helmop-appco-config"
+      v-on="appCoConfigListeners"
+    />
+
+    <div
+      v-else
+      class="helmop-form"
     >
-      <HelmOpMetadataTab
+      <NameNsDescription
         :value="value"
         :mode="mode"
-        :is-view="isView"
-        data-testid="helmop-metadata-tab"
-        :name-rules="fvGetAndReportPathRules('metadata.name')"
-        :workspace-options="workspaceOptions"
-        :workspace-notice="workspaceNotice"
-        @update:value="$emit('input', $event)"
+        :rules="{ name: fvGetAndReportPathRules('metadata.name') }"
+        namespace-label="nameNsDescription.workspace.label"
+        namespace-placeholder="nameNsDescription.workspace.placeholder"
+        :namespace-options="workspaceOptions"
+        :namespace-create-allowed="false"
+        :no-bottom-margin="true"
+        data-testid="helmop-name-ns-description"
+        @update:value="emitInput"
       />
-    </template>
-
-    <template
-      v-if="!isSuseAppCollection"
-      #chart
-    >
-      <HelmOpChartTab
-        :value="value"
-        :mode="mode"
-        :is-view="isView"
-        :source-type="sourceType"
-        :source-type-options="sourceTypeOptions"
-        :fv-get-and-report-path-rules="fvGetAndReportPathRules"
-        data-testid="helmop-chart-tab"
-        @update:source-type="onSourceTypeSelect"
+      <Banner
+        v-if="!isView && workspaceNotice"
+        color="info"
+        class="m-0"
+        role="status"
+        :label="workspaceNotice"
+        data-testid="helmop-workspace-notice"
       />
-    </template>
 
-    <template
-      v-if="!isSuseAppCollection"
-      #values
-    >
-      <HelmOpValuesTab
-        :value="value"
-        :mode="mode"
-        :real-mode="realMode"
-        :chart-values="chartValues"
-        :chart-values-init="chartValuesInit"
-        :chart-defaults="chartDefaults"
-        :chart-defaults-loading="chartDefaultsLoading"
-        :yaml-form="yamlForm"
-        :yaml-form-options="yamlFormOptions"
-        :yaml-diff-mode-options="yamlDiffModeOptions"
-        :is-yaml-diff="isYamlDiff"
-        :editor-mode="editorMode"
-        :diff-mode="diffMode"
-        :is-real-mode-edit="isRealModeEdit"
-        data-testid="helmop-values-tab"
-        @update:yaml-form="updateYamlForm"
-        @update:chart-values="updateChartValues"
-        @update:diff-mode="diffMode = $event"
-      />
-    </template>
-
-    <template
-      v-if="!isSuseAppCollection"
-      #target
-    >
-      <HelmOpTargetTab
-        :value="value"
-        :mode="mode"
-        :real-mode="realMode"
-        :targets-created="targetsCreated"
-        data-testid="helmop-target-tab"
-        @update:targets="updateTargets"
-        @targets-created="targetsCreated=$event"
-      />
-    </template>
-
-    <template
-      v-if="!isSuseAppCollection"
-      #advanced
-    >
-      <HelmOpAdvancedTab
-        :value="value"
-        :mode="mode"
-        :is-view="isView"
-        :source-type="sourceType"
-        :is-suse-app-collection="isSuseAppCollection"
-        :temp-cached-values="tempCachedValues"
-        :correct-drift-enabled="correctDriftEnabled"
-        :polling-interval="pollingInterval"
-        :is-polling-enabled="isPollingEnabled"
-        :show-polling-interval-min-value-warning="showPollingIntervalMinValueWarning"
-        :enable-polling-tooltip="enablePollingTooltip"
-        :is-null-or-static-version="isNullOrStaticVersion"
-        :downstream-secrets-list="downstreamSecretsList"
-        :downstream-config-maps-list="downstreamConfigMapsList"
-        :register-before-hook="registerBeforeHook"
-        data-testid="helmop-advanced-tab"
-        @update:auth="updateAuth($event.value, $event.key)"
-        @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
-        @update:correct-drift="correctDriftEnabled = $event"
-        @update:downstream-resources="updateDownstreamResources($event.kind, $event.list)"
-        @toggle-polling="togglePolling"
-        @update:polling-interval="updatePollingInterval"
-        @update:validate-polling-interval="validatePollingInterval"
-      />
-    </template>
-
-    <template
-      v-if="isView || isSuseAppCollection"
-      #single
-    >
-      <!-- Non-AppCo view -->
-      <div v-if="!isSuseAppCollection">
-        <NameNsDescription
+      <div
+        v-if="movingWorkspace"
+        class="helmop-form-moving"
+        data-testid="helmop-moving-workspace"
+      >
+        <Loading mode="relative" />
+      </div>
+      <template v-else>
+        <HelmOpSourceSection
           :value="value"
           :mode="mode"
-          namespace-label="nameNsDescription.workspace.label"
-          :namespace-options="workspaceOptions"
-          :namespace-create-allowed="false"
-          data-testid="helmop-view-name-ns-description"
-          @update:value="$emit('input', $event)"
+          :source-type="sourceType"
+          :source-type-options="sourceTypeOptions"
+          :fv-get-and-report-path-rules="fvGetAndReportPathRules"
+          :register-before-hook="registerBeforeHook"
+          :temp-cached-values="tempCachedValues"
+          data-testid="helmop-source-section"
+          @update:source-type="onSourceTypeSelect"
+          @update:auth="updateAuth($event.value, $event.key)"
+          @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
         />
 
-        <Tabbed
-          v-if="isView"
-          :side-tabs="true"
-          :use-hash="true"
-        >
-          <Tab
-            v-if="steps[1]"
-            :name="steps[1].name"
-            :label="steps[1].label"
-            :weight="4"
-          >
-            <HelmOpChartTab
-              :value="value"
-              :mode="mode"
-              :is-view="isView"
-              :source-type="sourceType"
-              :source-type-options="sourceTypeOptions"
-              :fv-get-and-report-path-rules="fvGetAndReportPathRules"
-              data-testid="helmop-view-chart-tab"
-              @update:source-type="onSourceTypeSelect"
-            />
-          </Tab>
-          <Tab
-            v-if="steps[2]"
-            :name="steps[2].name"
-            :label="steps[2].label"
-            :weight="3"
-          >
-            <HelmOpValuesTab
-              :value="value"
-              :mode="mode"
-              :real-mode="realMode"
-              :is-view="isView"
-              :chart-values="chartValues"
-              :chart-values-init="chartValuesInit"
-              :chart-defaults="chartDefaults"
-              :chart-defaults-loading="chartDefaultsLoading"
-              :yaml-form="yamlForm"
-              :yaml-form-options="yamlFormOptions"
-              :yaml-diff-mode-options="yamlDiffModeOptions"
-              :is-yaml-diff="isYamlDiff"
-              :editor-mode="editorMode"
-              :diff-mode="diffMode"
-              :is-real-mode-edit="isRealModeEdit"
-              data-testid="helmop-view-values-tab"
-              @update:yaml-form="updateYamlForm"
-              @update:chart-values="updateChartValues"
-              @update:diff-mode="diffMode = $event"
-            />
-          </Tab>
-          <Tab
-            v-if="steps[3]"
-            :name="steps[3].name"
-            :label="steps[3].label"
-            :weight="2"
-          >
-            <HelmOpTargetTab
-              :value="value"
-              :mode="mode"
-              :real-mode="realMode"
-              :targets-created="targetsCreated"
-              data-testid="helmop-view-target-tab"
-              @update:targets="updateTargets"
-              @targets-created="targetsCreated=$event"
-            />
-          </Tab>
-          <Tab
-            v-if="steps[4]"
-            :name="steps[4].name"
-            :label="steps[4].label"
-            :weight="1"
-          >
-            <HelmOpAdvancedTab
-              :value="value"
-              :mode="mode"
-              :is-view="isView"
-              :source-type="sourceType"
-              :is-suse-app-collection="isSuseAppCollection"
-              :temp-cached-values="tempCachedValues"
-              :correct-drift-enabled="correctDriftEnabled"
-              :polling-interval="pollingInterval"
-              :is-polling-enabled="isPollingEnabled"
-              :show-polling-interval-min-value-warning="showPollingIntervalMinValueWarning"
-              :enable-polling-tooltip="enablePollingTooltip"
-              :is-null-or-static-version="isNullOrStaticVersion"
-              :downstream-secrets-list="downstreamSecretsList"
-              :downstream-config-maps-list="downstreamConfigMapsList"
-              :register-before-hook="registerBeforeHook"
-              data-testid="helmop-view-advanced-tab"
-              @update:auth="updateAuth($event.value, $event.key)"
-              @update:cached-auth="updateCachedAuthVal($event.value, $event.key)"
-              @update:correct-drift="correctDriftEnabled = $event"
-              @update:downstream-resources="updateDownstreamResources($event.kind, $event.list)"
-              @toggle-polling="togglePolling"
-              @update:polling-interval="updatePollingInterval"
-              @update:validate-polling-interval="validatePollingInterval"
-            />
-          </Tab>
-          <Tab
-            name="labels"
-            label-key="generic.labelsAndAnnotations"
-            :weight="5"
-          >
-            <HelmOpMetadataTab
-              :value="value"
-              :mode="mode"
-              :is-view="isView"
-              data-testid="helmop-view-metadata-tab"
-              @update:value="$emit('input', $event)"
-            />
-          </Tab>
-        </Tabbed>
-      </div>
-
-      <!-- AppCo view -->
-      <Tabbed
-        v-else-if="isSuseAppCollection && isView"
-        :side-tabs="true"
-        :use-hash="true"
-        data-testid="helmop-appco-view-tabbed"
-      >
-        <Tab
-          :name="appCoViewTabs[0].name"
-          :label="appCoViewTabs[0].label"
-          :weight="appCoViewTabs[0].weight"
-          :show-header="false"
-        >
-          <HelmOpAppCoConfigTab
-            v-bind="appCoConfigProps"
-            :hide-target="true"
-            :hide-advanced="true"
-            :hide-chart-config="false"
-            data-testid="helmop-appco-view-chart-config"
-            v-on="appCoConfigListeners"
-          />
-        </Tab>
-
-        <Tab
-          :name="appCoViewTabs[1].name"
-          :label="appCoViewTabs[1].label"
-          :weight="appCoViewTabs[1].weight"
-          :show-header="false"
-        >
-          <HelmOpAppCoConfigTab
-            v-bind="appCoConfigProps"
-            :hide-chart-config="true"
-            :hide-advanced="true"
-            data-testid="helmop-appco-view-target-details"
-            v-on="appCoConfigListeners"
-          />
-        </Tab>
-
-        <Tab
-          :name="appCoViewTabs[2].name"
-          :label="appCoViewTabs[2].label"
-          :weight="appCoViewTabs[2].weight"
-          @active="refreshAppCoAdvancedYaml"
-        >
-          <HelmOpAppCoConfigTab
-            ref="appCoAdvancedRef"
-            v-bind="appCoConfigProps"
-            :hide-chart-config="true"
-            :hide-target="true"
-            data-testid="helmop-appco-view-advanced"
-            v-on="appCoConfigListeners"
-          />
-        </Tab>
-      </Tabbed>
-      <div
-        v-else-if="isSuseAppCollection && (isEdit || isCreate)"
-        data-testid="helmop-appco-edit"
-      >
-        <HelmOpAppCoConfigTab
-          v-bind="appCoConfigProps"
-          :name-rules="fvGetAndReportPathRules('metadata.name')"
-          data-testid="helmop-appco-edit-config-tab"
-          v-on="appCoConfigListeners"
+        <FleetTargetSection
+          :title="t('fleet.helmOp.target.label')"
+          :value="value"
+          :real-mode="realMode"
+          :targets-created="targetsCreated"
+          data-testid="helmop-target-section"
+          @update:targets="updateTargets"
+          @created="targetsCreated=$event"
         />
-      </div>
-    </template>
+
+        <HelmOpAdvancedSection
+          v-model:expanded="advancedExpanded"
+          :value="value"
+          :mode="mode"
+          :real-mode="realMode"
+          :correct-drift-enabled="correctDriftEnabled"
+          :downstream-secrets-list="downstreamSecretsList"
+          :downstream-config-maps-list="downstreamConfigMapsList"
+          :chart-values="chartValues"
+          :chart-values-init="chartValuesInit"
+          :chart-defaults="chartDefaults"
+          :chart-defaults-loading="chartDefaultsLoading"
+          :yaml-form="yamlForm"
+          :yaml-form-options="yamlFormOptions"
+          :yaml-diff-mode-options="yamlDiffModeOptions"
+          :is-yaml-diff="isYamlDiff"
+          :editor-mode="editorMode"
+          :diff-mode="diffMode"
+          :is-real-mode-edit="isRealModeEdit"
+          :show-polling="showPolling"
+          :is-polling-enabled="isPollingEnabled"
+          :polling-interval="pollingInterval"
+          :show-polling-interval-min-value-warning="showPollingIntervalMinValueWarning"
+          :enable-polling-tooltip="enablePollingTooltip"
+          :is-null-or-static-version="isNullOrStaticVersion"
+          @update:correct-drift="correctDriftEnabled = $event"
+          @update:downstream-resources="updateDownstreamResources($event.kind, $event.list)"
+          @update:yaml-form="updateYamlForm"
+          @update:chart-values="updateChartValues"
+          @update:diff-mode="diffMode = $event"
+          @toggle-polling="togglePolling"
+          @update:polling-interval="updatePollingInterval"
+          @update:validate-polling-interval="validatePollingInterval"
+        />
+      </template>
+    </div>
   </CruResource>
 </template>
 
 <style lang="scss" scoped>
+  .helmop-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-md);
+  }
+
+  .helmop-form-moving {
+    position: relative;
+    min-height: 120px;
+  }
 </style>

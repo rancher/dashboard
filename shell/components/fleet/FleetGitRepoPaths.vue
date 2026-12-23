@@ -306,14 +306,12 @@ export default {
 };
 </script>
 <template>
-  <h3 v-t="'fleet.gitRepo.paths.title'" />
   <p class="text-label m-0">
     {{ t('fleet.gitRepo.paths.description1') }}<br>
     {{ t('fleet.gitRepo.paths.description2') }}
   </p>
   <ArrayList
     data-testid="gitRepo-paths"
-    class="mmt-4"
     :value="paths"
     :mode="mode"
     :initial-empty-row="false"
@@ -321,7 +319,7 @@ export default {
     :add-label="t('fleet.gitRepo.paths.addLabel')"
     :add-btn-aria-label="t('fleet.gitRepo.paths.addBtnAriaLabel')"
     :add-icon="'icon-plus'"
-    :add-class="'btn-sm role-secondary'"
+    :use-rc-button="true"
     :protip="t('fleet.gitRepo.paths.tooltip', {}, true)"
     :remove-allowed="false"
     @add="onAddPath"

@@ -1,11 +1,14 @@
 import { reactive } from 'vue';
-import { mount } from '@vue/test-utils';
-import { _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
-import { SECRET } from '@shell/config/types';
-import { AFTER_SAVE_HOOKS } from '@shell/mixins/child-hook';
+import { flushPromises, mount } from '@vue/test-utils';
+import { _CLONE, _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
+import { AUTH_TYPE, SECRET } from '@shell/config/types';
+import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import GitRepo from '@shell/models/fleet.cattle.io.gitrepo';
 import GitRepoComponent from '@shell/edit/fleet.cattle.io.gitrepo.vue';
+import GitRepoAdvancedSection from '@shell/components/fleet/GitRepoAdvancedSection.vue';
+import FleetTargetSection from '@shell/components/fleet/FleetTargetSection.vue';
 import { getFleetPolicyDefaults } from '@shell/utils/fleet-policy';
+import { sortBy } from '@shell/utils/sort';
 import { existsInNamespace, retargetToWorkspaceFromStore } from '@shell/utils/fleet-workspace';
 
 jest.mock('@shell/utils/fleet-policy', () => ({ getFleetPolicyDefaults: jest.fn() }));
@@ -41,18 +44,11 @@ const createStore = (workspace = 'fleet-default') => ({
   rootGetters: { 'i18n/t': jest.fn() },
 });
 
-const metadataStep = () => [{
-  name:           'stepMetadata',
-  title:          'title',
-  label:          'label',
-  subtext:        'subtext',
-  descriptionKey: 'description',
-  ready:          true,
-  weight:         1,
-}];
-
 const mountGitRepo = ({
-  mode = _CREATE, realMode = mode, spec = {}, namespace = 'fleet-default', store = createStore()
+  mode = _CREATE, realMode = mode, spec = {}, namespace = 'fleet-default', store = createStore(),
+  stubs = {
+    GitRepoSourceSection: true, FleetTargetSection: true, GitRepoAdvancedSection: true
+  }
 }: any = {}) => {
   const value = reactive(new GitRepo({
     type:         'fleet.cattle.io.gitrepo',
@@ -63,7 +59,9 @@ const mountGitRepo = ({
     status:       {},
     currentRoute: () => {},
   }, {
-    getters:     { schemaFor: () => ({ linkFor: jest.fn() }) },
+    getters: {
+      schemaFor: () => ({ linkFor: jest.fn() }), byId: () => undefined, all: () => []
+    },
     dispatch:    jest.fn(),
     rootState:   { $extension: { getPlugins: () => ({}) } },
     rootGetters: { 'i18n/t': jest.fn() },
@@ -73,14 +71,15 @@ const mountGitRepo = ({
     props: {
       value, liveValue: value, mode, realMode
     },
-    computed: { ...GitRepoComponent.computed, steps: metadataStep },
-    global:   {
+    global: {
       mocks: {
         t,
         $store:      store,
         $fetchState: { pending: false },
         $route:      { query: { AS: '' }, name: { endsWith: () => false } },
       },
+      // These tests are about the page's workspace handling, not what the sections render
+      stubs: { Loading: true, ...stubs },
     },
   });
 
@@ -203,7 +202,7 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
       expect(wrapper.vm.targetsCreated).toBe('none');
     });
 
-    it('waits for the change to settle before checking the name on Next', async() => {
+    it('lets the change settle before anything is saved', async() => {
       const { wrapper, value } = mountGitRepo();
       let settle: (v: boolean) => void = () => {};
 
@@ -211,21 +210,240 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
         settle = resolve;
       }));
       value.spec.clientSecretName = 'git-creds';
-      value.dryRunCreate = jest.fn();
 
       value.metadata.namespace = 'team-a';
       await wrapper.vm.$nextTick();
 
-      const next = wrapper.vm.beforeNext({ name: 'stepMetadata' });
+      const [first] = sortBy((wrapper.vm as any)[BEFORE_SAVE_HOOKS], ['priority', 'name']);
+
+      expect(first.name).toBe('workspaceChange');
+
+      const waiting = first.fn();
 
       await Promise.resolve();
-      expect(value.dryRunCreate).not.toHaveBeenCalled();
+      expect(value.spec.clientSecretName).toBe('git-creds');
 
       settle(false);
-      await next;
+      await waiting;
 
-      expect(value.dryRunCreate).toHaveBeenCalledWith(expect.objectContaining({ metadata: { name: 'repo', namespace: 'team-a' } }));
+      expect(value.spec.clientSecretName).toBeUndefined();
     });
+
+    it('finishes one change before starting the next, so a slow first one does not undo the second', async() => {
+      const { wrapper, value } = mountGitRepo({ spec: { helmSecretName: 'helm-creds' } });
+      let release: () => void = () => {};
+
+      mockExists.mockImplementation((store, type, workspace) => Promise.resolve(workspace === 'team-a'));
+      mockRetarget.mockImplementationOnce((store, targets) => new Promise((resolve) => {
+        release = () => resolve({
+          targets, removedClusters: [], removedClusterGroups: []
+        });
+      }));
+
+      value.metadata.namespace = 'fleet-local';
+      await wrapper.vm.$nextTick();
+      await flushPromises();
+      value.metadata.namespace = 'team-a';
+      await wrapper.vm.$nextTick();
+      await flushPromises();
+      release();
+      await (wrapper.vm as any).workspaceChange;
+      await flushPromises();
+
+      expect(value.spec.helmSecretName).toBe('helm-creds');
+      expect((wrapper.vm as any).workspaceNotice).toBe('');
+    });
+
+    it('skips a change whose workspace was changed again before its turn', async() => {
+      const { wrapper, value } = mountGitRepo();
+      let release: () => void = () => {};
+
+      mockRetarget.mockImplementationOnce((store, targets) => new Promise((resolve) => {
+        release = () => resolve({
+          targets, removedClusters: [], removedClusterGroups: []
+        });
+      }));
+
+      for (const workspace of ['fleet-local', 'team-a', 'team-b']) {
+        value.metadata.namespace = workspace;
+        await wrapper.vm.$nextTick();
+        await flushPromises();
+      }
+      release();
+      await (wrapper.vm as any).workspaceChange;
+      await flushPromises();
+
+      expect(mockRetarget.mock.calls.map(([, , workspace]) => workspace)).toStrictEqual(['fleet-local', 'team-b']);
+      expect((wrapper.vm as any).movingWorkspace).toBe(false);
+    });
+
+    it('takes the sections off the page until the move is done, then mounts them on its result', async() => {
+      const { wrapper, value } = mountGitRepo({ spec: { clientSecretName: 'git-creds' } });
+      let settle: (v: boolean) => void = () => {};
+
+      mockExists.mockReturnValue(new Promise((resolve) => {
+        settle = resolve;
+      }));
+
+      value.metadata.namespace = 'team-a';
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('[data-testid="gitrepo-moving-workspace"]').exists()).toBe(true);
+      expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(false);
+
+      settle(true);
+      await (wrapper.vm as any).workspaceChange;
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="gitrepo-moving-workspace"]').exists()).toBe(false);
+      expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(true);
+    });
+
+    // On load the Helm picker sends an empty secret name for a secret still to be created, which must not hide the regex
+    it('keeps the Helm repo URL regex of a secret created in the form when the sections come back', async() => {
+      const regex = 'https://charts.example.com/.*';
+      const store = createStore();
+      const { wrapper, value } = mountGitRepo({
+        spec:  { helmRepoURLRegex: regex },
+        store: { ...store, getters: { ...store.getters, 'management/schemaFor': () => undefined } },
+        stubs: {
+          GitRepoSourceSection: true, FleetTargetSection: true, RcSection: { template: '<div><slot /></div>' }
+        },
+      });
+
+      wrapper.vm.updateCachedAuthVal({
+        selected: AUTH_TYPE._BASIC, publicKey: 'user', privateKey: 'pass'
+      }, 'helmSecretName');
+      await move(wrapper, value, 'team-a');
+      await flushPromises();
+
+      const picker = wrapper.findAllComponents({ name: 'SelectOrCreateAuthSecret' }).find((c) => c.attributes('data-testid') === 'gitrepo-helm-auth')!;
+
+      await (picker.vm.$options as { fetch: () => Promise<void> }).fetch.call(picker.vm);
+      await flushPromises();
+
+      expect(value.spec.helmRepoURLRegex).toBe(regex);
+      expect(wrapper.find('[data-testid="gitrepo-helm-repo-url-regex"]').exists()).toBe(true);
+    });
+
+    it('keeps the Advanced section open when the sections come back', async() => {
+      const { wrapper, value } = mountGitRepo();
+
+      wrapper.findComponent(GitRepoAdvancedSection).vm.$emit('update:expanded', true);
+      await move(wrapper, value, 'team-a');
+      await flushPromises();
+
+      expect(wrapper.findComponent(GitRepoAdvancedSection).props('expanded')).toBe(true);
+    });
+
+    // The pickers reset themselves on a namespace change; mounted during the move, they undid it
+    it('shows the targets the move kept, and a change to them keeps a removed cluster out', async() => {
+      mockRetarget.mockImplementation((store, targets) => Promise.resolve({
+        targets: (targets || []).filter((target: any) => !target.clusterName), removedClusters: ['c-1'], removedClusterGroups: []
+      }));
+      const { wrapper, value } = mountGitRepo({
+        mode:     _CREATE,
+        realMode: _CLONE,
+        spec:     { targets: [{ clusterName: 'c-1' }, { clusterSelector: { matchLabels: { env: 'dev' } } }] },
+        stubs:    {
+          GitRepoSourceSection:   true,
+          GitRepoAdvancedSection: true,
+          RadioGroup:             true,
+          ClusterSelectionFields: true,
+          TargetsList:            true,
+          RcSection:              { template: '<div><slot /></div>' },
+        },
+      });
+
+      await flushPromises();
+      expect((wrapper.findComponent({ name: 'FleetClusterTargets' }).vm as any).selectedClusters).toStrictEqual(['c-1']);
+
+      await move(wrapper, value, 'team-a');
+      await flushPromises();
+
+      const picker = wrapper.findComponent({ name: 'FleetClusterTargets' }).vm as any;
+
+      expect(value.spec.targets).toStrictEqual([{ clusterSelector: { matchLabels: { env: 'dev' } } }]);
+      expect(picker.selectedClusters).toStrictEqual([]);
+
+      picker.selectClusterGroups(['g-1']);
+      await flushPromises();
+
+      expect(value.spec.targets.some((target: any) => target.clusterName === 'c-1')).toBe(false);
+    });
+  });
+
+  it('keeps Save off while the sections are off the page', async() => {
+    const { wrapper, value } = mountGitRepo({ spec: { branch: 'main' } });
+    let settle: (v: boolean) => void = () => {};
+
+    await flushPromises();
+    mockExists.mockReturnValue(new Promise((resolve) => {
+      settle = resolve;
+    }));
+    value.spec.clientSecretName = 'git-creds';
+
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+    expect((wrapper.vm as any).validationPassed).toBe(false);
+
+    settle(true);
+    await (wrapper.vm as any).workspaceChange;
+    await flushPromises();
+    expect((wrapper.vm as any).validationPassed).toBe(true);
+  });
+
+  it('brings the sections back when the move fails, and the save fails with it', async() => {
+    const { wrapper, value } = mountGitRepo();
+
+    mockRetarget.mockRejectedValue(new Error('no clusters'));
+    value.metadata.namespace = 'team-a';
+    await wrapper.vm.$nextTick();
+    await flushPromises();
+
+    expect(wrapper.findComponent(FleetTargetSection).exists()).toBe(true);
+
+    const [first] = sortBy((wrapper.vm as any)[BEFORE_SAVE_HOOKS], ['priority', 'name']);
+
+    await expect(first.fn()).rejects.toThrow('no clusters');
+  });
+
+  describe('default OCI storage secret', () => {
+    it('drops the one the old workspace filled in without listing it', async() => {
+      const { wrapper, value } = mountGitRepo();
+
+      wrapper.findComponent(GitRepoAdvancedSection).vm.$emit('oci-default', 'oci-default');
+      value.spec.ociRegistrySecret = 'oci-default';
+      mockExists.mockResolvedValue(false);
+
+      await move(wrapper, value, 'team-a');
+
+      expect(value.spec.ociRegistrySecret).toBeUndefined();
+      expect((wrapper.vm as any).workspaceNotice).toBe('');
+    });
+
+    it('lists one the user picked when the new workspace lacks it', async() => {
+      const { wrapper, value } = mountGitRepo({ spec: { ociRegistrySecret: 'my-oci' } });
+
+      mockExists.mockResolvedValue(false);
+
+      await move(wrapper, value, 'team-a');
+
+      expect(value.spec.ociRegistrySecret).toBeUndefined();
+      expect((wrapper.vm as any).workspaceNotice).toContain('my-oci');
+    });
+  });
+
+  it('keeps Save off without a workspace', async() => {
+    const { wrapper, value } = mountGitRepo({ spec: { branch: 'main' } });
+
+    await flushPromises();
+    expect((wrapper.vm as any).validationPassed).toBe(true);
+
+    value.metadata.namespace = '';
+    await wrapper.vm.$nextTick();
+
+    expect((wrapper.vm as any).validationPassed).toBe(false);
   });
 
   describe('when going back to a workspace', () => {

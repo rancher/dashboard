@@ -6,10 +6,11 @@ import { RcIcon } from '@components/RcIcon';
 import { getBundleDeploymentOptionsDocsUrl } from '@shell/utils/fleet-docs';
 
 withDefaults(defineProps<{
-  value: { spec: { serviceAccount?: string; namespace?: string } };
+  value: { spec: { serviceAccount?: string; namespace?: string; targetNamespace?: string } };
   mode: string;
-  compact?: boolean;
-}>(), { compact: false });
+  // HelmOps keep the target namespace in spec.namespace, GitRepos in spec.targetNamespace
+  namespaceField?: 'namespace' | 'targetNamespace';
+}>(), { namespaceField: 'namespace' });
 
 const store = useStore();
 const { t } = useI18n(store);
@@ -19,10 +20,10 @@ const DOCS_URL = getBundleDeploymentOptionsDocsUrl();
 
 <template>
   <div
-    :class="{ row: !compact, 'col gap-md': compact }"
-    data-testid="helmop-target-options-section"
+    class="col gap-md"
+    data-testid="fleet-target-options-section"
   >
-    <p v-if="compact">
+    <p>
       {{ t('fleet.helmOp.target.clusterDeploymentDescription') }}<br>
       {{ t('generic.learnMoreAbout') }}
       <a
@@ -34,7 +35,7 @@ const DOCS_URL = getBundleDeploymentOptionsDocsUrl();
         <RcIcon
           type="external-link"
           size="small"
-          aria-hidden="true"
+          :aria-hidden="true"
         />
       </a>
     </p>
@@ -43,28 +44,22 @@ const DOCS_URL = getBundleDeploymentOptionsDocsUrl();
         v-model:value="value.spec.serviceAccount"
         :mode="mode"
         label-key="fleet.helmOp.serviceAccount.label"
-        :placeholder-key="compact ? 'fleet.helmOp.serviceAccount.compactPlaceholder' : 'fleet.helmOp.serviceAccount.placeholder'"
-        data-testid="helmop-target-options-service-account"
+        placeholder-key="fleet.helmOp.serviceAccount.compactPlaceholder"
+        data-testid="fleet-target-options-service-account"
       />
-      <p
-        v-if="compact"
-        class="sub-description"
-      >
+      <p class="sub-description">
         {{ t('fleet.helmOp.serviceAccount.compactDescription') }}
       </p>
     </div>
     <div class="col span-6 cluster-deployment-settings-input">
       <LabeledInput
-        v-model:value="value.spec.namespace"
+        v-model:value="value.spec[namespaceField]"
         :mode="mode"
         label-key="fleet.helmOp.targetNamespace.label"
-        :placeholder-key="compact ? 'fleet.helmOp.targetNamespace.compactPlaceholder' : 'fleet.helmOp.targetNamespace.placeholder'"
-        data-testid="helmop-target-options-namespace"
+        placeholder-key="fleet.helmOp.targetNamespace.compactPlaceholder"
+        data-testid="fleet-target-options-namespace"
       />
-      <p
-        v-if="compact"
-        class="sub-description"
-      >
+      <p class="sub-description">
         {{ t('fleet.helmOp.targetNamespace.compactDescription') }}
       </p>
     </div>

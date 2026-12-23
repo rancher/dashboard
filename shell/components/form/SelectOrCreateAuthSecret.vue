@@ -147,6 +147,14 @@ export default {
     },
 
     /**
+     * Space above the picker. Off where the parent spaces its fields itself, like a section.
+     */
+    topMargin: {
+      type:    Boolean,
+      default: true,
+    },
+
+    /**
      * This component is used in MultiStep Process
      * So when user click through to final step and submit the form
      * This component get recreated therefore register `doCreate` as a hook each time
@@ -284,6 +292,9 @@ export default {
       this.publicKey = this.preSelect?.publicKey || '';
       this.privateKey = this.preSelect?.privateKey || '';
       this.sshKnownHosts = this.preSelect?.sshKnownHosts || '';
+      this.githubAppId = this.preSelect?.githubAppId || '';
+      this.githubAppInstallationId = this.preSelect?.githubAppInstallationId || '';
+      this.githubAppPrivateKey = this.preSelect?.githubAppPrivateKey || '';
     }
 
     this.updateSelectedFromValue();
@@ -801,10 +812,7 @@ export default {
   <div
     class="select-or-create-auth-secret"
   >
-    <div
-      class="mt-20"
-      :class="{'row': !vertical}"
-    >
+    <div :class="{ row: !vertical, 'mt-20': topMargin }">
       <div :class="firstCol">
         <LabeledSelect
           v-model:value="selected"

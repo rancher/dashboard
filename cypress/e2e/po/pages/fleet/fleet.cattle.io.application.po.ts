@@ -11,6 +11,7 @@ import ResourceTablePo from '@/cypress/e2e/po/components/resource-table.po';
 import RadioGroupInputPo from '@/cypress/e2e/po/components/radio-group-input.po';
 import CheckboxInputPo from '@/cypress/e2e/po/components/checkbox-input.po';
 import KeyValuePo from '@/cypress/e2e/po/components/key-value.po';
+import RcSectionPo from '@/cypress/e2e/po/components/rc-section.po';
 
 export class FleetApplicationListPagePo extends BaseListPagePo {
   static url = `/c/_/fleet/application`;
@@ -76,6 +77,13 @@ export class FleetGitRepoCreateEditPo extends BaseDetailPagePo {
 
   constructor(fleetWorkspace?: string, gitRepoName?: string) {
     super(FleetGitRepoCreateEditPo.createPath(fleetWorkspace, gitRepoName));
+  }
+
+  /**
+   * The Advanced section starts collapsed in create and edit; expand it before using its fields
+   */
+  advancedSection(): RcSectionPo {
+    return RcSectionPo.byTitle(() => this.self(), 'Advanced');
   }
 
   setBranchName(branch = 'dashboard-e2e-basic') {
@@ -156,7 +164,7 @@ export class FleetGitRepoCreateEditPo extends BaseDetailPagePo {
   }
 
   /**
-   * OCI Registry storage secret selector (Advanced step).
+   * OCI Registry storage secret selector (Advanced section).
    * testing: https://github.com/rancher/dashboard/pull/14414
    */
   ociStorageSecret(): LabeledSelectPo {

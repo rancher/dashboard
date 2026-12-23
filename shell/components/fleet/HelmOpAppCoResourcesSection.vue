@@ -42,6 +42,7 @@ const { updateCorrectDrift, updateSecrets, updateDownstreamResources } = useHelm
       :title="t('fleet.helmOp.appCoResources.helmChartSettings')"
       mode="with-header"
       type="secondary"
+      :heading-level="4"
       expandable
       :expanded="true"
       data-testid="helmop-appco-resources-chart-settings"
@@ -74,6 +75,7 @@ const { updateCorrectDrift, updateSecrets, updateDownstreamResources } = useHelm
       :title="t('fleet.helmOp.appCoResources.additionalResources')"
       mode="with-header"
       type="secondary"
+      :heading-level="4"
       expandable
       :expanded="true"
       data-testid="helmop-appco-resources-additional"
@@ -90,7 +92,7 @@ const { updateCorrectDrift, updateSecrets, updateDownstreamResources } = useHelm
           <RcIcon
             type="external-link"
             size="small"
-            aria-hidden="true"
+            :aria-hidden="true"
           /></a>
       </p>
 

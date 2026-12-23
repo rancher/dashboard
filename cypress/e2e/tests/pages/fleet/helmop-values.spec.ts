@@ -54,7 +54,7 @@ describe('Fleet HelmOp values', { testIsolation: false, tags: ['@fleet', '@admin
     }).as('chartInfo');
   };
 
-  const goToValuesStep = (name: string, repository: string) => {
+  const fillChartAndOpenValues = (name: string, repository: string) => {
     createPage.goTo();
     createPage.waitForPage();
     createPage.createHelmOp();
@@ -63,12 +63,12 @@ describe('Fleet HelmOp values', { testIsolation: false, tags: ['@fleet', '@admin
     helmOpPage.resourceDetail().createEditView().nameNsDescription()
       .name()
       .set(name);
-    helmOpPage.resourceDetail().createEditView().nextPage();
-
     helmOpPage.setRepository(repository);
     helmOpPage.setChart(chart.name);
     helmOpPage.setVersion(chart.version);
-    helmOpPage.resourceDetail().createEditView().nextPage();
+
+    // The values are in the Advanced section, collapsed until opened
+    helmOpPage.advancedSection().expand();
   };
 
   before(() => {
@@ -81,11 +81,11 @@ describe('Fleet HelmOp values', { testIsolation: false, tags: ['@fleet', '@admin
       req.reply(201, { ...req.body, id: `${ workspace }/${ req.body.metadata.name }` });
     }).as('createHelmOp');
 
-    goToValuesStep('e2e-helmop-values', repoUrl);
+    fillChartAndOpenValues('e2e-helmop-values', repoUrl);
     cy.wait('@chartInfo', MEDIUM_TIMEOUT_OPT).its('request.query.version').should('eq', chart.version);
 
-    helmOpPage.valuesDefaultsPane().should('be.visible').and('contain.text', 'Chart values');
-    helmOpPage.valuesOverridesPane().should('be.visible').and('contain.text', 'Your values');
+    helmOpPage.valuesDefaultsPane().scrollIntoView().should('be.visible').and('contain.text', 'Chart values');
+    helmOpPage.valuesOverridesPane().scrollIntoView().should('be.visible').and('contain.text', 'Your values');
     editorText(helmOpPage.valuesDefaultsEditor()).should('contain', 'replicaCount: 1').and('contain', 'tag: v1');
 
     helmOpPage.valuesOverridesEditor().set('replicaCount: 3\n');
@@ -97,9 +97,7 @@ describe('Fleet HelmOp values', { testIsolation: false, tags: ['@fleet', '@admin
       expect(text).to.contain('tag: v1');
     });
 
-    helmOpPage.resourceDetail().createEditView().nextPage();
     helmOpPage.setTargetNamespace('default');
-    helmOpPage.resourceDetail().createEditView().nextPage();
     helmOpPage.resourceDetail().createEditView().create();
 
     cy.wait('@createHelmOp').then(({ request }) => {
@@ -110,9 +108,9 @@ describe('Fleet HelmOp values', { testIsolation: false, tags: ['@fleet', '@admin
   it('keeps the single values editor when no ClusterRepo serves the chart', () => {
     interceptClusterRepo();
 
-    goToValuesStep('e2e-helmop-values-fallback', 'https://charts.example.com/not-a-cluster-repo');
+    fillChartAndOpenValues('e2e-helmop-values-fallback', 'https://charts.example.com/not-a-cluster-repo');
 
-    helmOpPage.valuesEditor().self().should('be.visible');
+    helmOpPage.valuesEditor().self().scrollIntoView().should('be.visible');
     cy.get('[data-testid="helmop-values-loading"]').should('not.exist');
     helmOpPage.valuesDefaultsPane().should('not.exist');
     cy.get('@chartInfo.all').should('have.length', 0);
@@ -139,18 +137,13 @@ describe('Fleet HelmOp values', { testIsolation: false, tags: ['@fleet', '@admin
     editPage.goTo('mode=edit');
     editPage.waitForPage('mode=edit');
     cy.wait('@chartInfo', MEDIUM_TIMEOUT_OPT).its('request.query.version').should('eq', chart.version);
-    editPage.resourceDetail().createEditView().nextPage();
-    editPage.resourceDetail().createEditView().nextPage();
+    editPage.advancedSection().expand();
 
     editorText(editPage.valuesOverridesEditor()).should('contain', 'tag: v2');
     editorText(editPage.valuesDefaultsEditor()).should('contain', 'replicaCount: 1').and('contain', 'tag: v2');
 
-    editPage.resourceDetail().createEditView().self().find('.cru-resource-footer')
-      .contains('button', 'Previous')
-      .click();
     editPage.setVersion('1.1.0');
     cy.wait('@chartInfo', MEDIUM_TIMEOUT_OPT).its('request.query.version').should('eq', '1.1.0');
-    editPage.resourceDetail().createEditView().nextPage();
 
     editorText(editPage.valuesOverridesEditor()).should('contain', 'tag: v2');
     editorText(editPage.valuesDefaultsEditor()).should('contain', 'replicaCount: 2').and('contain', 'tag: v2');

@@ -4,6 +4,7 @@ import LabeledSelectPo from '@/cypress/e2e/po/components/labeled-select.po';
 import SelectOrCreateAuthPo from '@/cypress/e2e/po/components/select-or-create-auth.po';
 import RadioGroupInputPo from '@/cypress/e2e/po/components/radio-group-input.po';
 import CodeMirrorPo from '@/cypress/e2e/po/components/code-mirror.po';
+import RcSectionPo from '@/cypress/e2e/po/components/rc-section.po';
 
 export class FleetHelmOpCreateEditPo extends BaseDetailPagePo {
   private static createPath(fleetWorkspace?: string, helmOpName?: string) {
@@ -20,6 +21,13 @@ export class FleetHelmOpCreateEditPo extends BaseDetailPagePo {
     super(FleetHelmOpCreateEditPo.createPath(fleetWorkspace, helmOpName));
   }
 
+  /**
+   * The Advanced section starts collapsed in create and edit; expand it before using its fields
+   */
+  advancedSection(): RcSectionPo {
+    return RcSectionPo.byTitle(() => this.self(), 'Advanced');
+  }
+
   setChart(chart: string) {
     return LabeledInputPo.byLabel(this.self(), 'Chart').set(chart);
   }
@@ -29,7 +37,7 @@ export class FleetHelmOpCreateEditPo extends BaseDetailPagePo {
   }
 
   sourceType(): LabeledSelectPo {
-    return LabeledSelectPo.byLabel(this.self().find('[data-testid="helmop-chart-tab"]'), 'Type');
+    return new LabeledSelectPo('[data-testid="helmop-source-type"]');
   }
 
   setOciRegistryUrl(url: string) {
