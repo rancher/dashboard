@@ -241,7 +241,6 @@ function nameSession(keepTabs: boolean) {
       :add-label="t('internalApiUi.tabs.new', {}, true)"
       add-testid="api-ui-tab-new"
       tab-menu
-      :menu-hint="t('internalApiUi.tabs.menuHint', {}, true)"
       close-key
       :panel-id="panelId"
       @select="select"

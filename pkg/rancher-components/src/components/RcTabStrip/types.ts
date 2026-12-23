@@ -72,9 +72,6 @@ export interface RcTabStripProps<T extends RcTabStripTab = RcTabStripTab> {
    */
   tabMenu?: boolean;
 
-  /** With `tabMenu`: the chevron's tooltip, e.g. saying the down arrow opens it */
-  menuHint?: string;
-
   /** Delete or Backspace on a tab asks for it to close (`close-key`). Tells assistive technology so */
   closeKey?: boolean;
 

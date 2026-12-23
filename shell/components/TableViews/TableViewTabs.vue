@@ -904,7 +904,6 @@ onBeforeUnmount(() => {
       :rename-aria-label="t('tableViews.tab.rename')"
       :rename-testid="`table-views-rename-input-${ renamingId }`"
       tab-menu
-      :menu-hint="t('tableViews.tab.menuHint')"
       @select="selectTab"
       @add="addView"
       @reorder="persistOrder"

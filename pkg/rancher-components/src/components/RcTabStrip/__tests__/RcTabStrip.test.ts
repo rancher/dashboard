@@ -503,7 +503,7 @@ describe('component: RcTabStrip', () => {
     const mountMenus = (options: MountOptions = {}) => mountStrip({
       ...options,
       props: {
-        tabs: MENU_TABS, tabMenu: true, menuHint: 'Down arrow opens this', ...options.props
+        tabs: MENU_TABS, tabMenu: true, ...options.props
       },
       slots: { 'tab-menu': ({ tab: slotTab }: { tab: RcTabStripTab }) => h('button', { 'data-testid': `item-${ slotTab.id }` }, 'Item'), ...options.slots },
     });

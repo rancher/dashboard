@@ -35,7 +35,6 @@ const props = withDefaults(defineProps<RcTabStripProps<T>>(), {
   renameAriaLabel: undefined,
   renameTestid:    undefined,
   tabMenu:         false,
-  menuHint:        undefined,
   closeKey:        false,
   panelId:         undefined,
 });
@@ -567,7 +566,6 @@ defineExpose(api);
             <!-- Out of the tab sequence: the down arrow on the tab opens this -->
             <RcDropdownTrigger
               :ref="(el) => keepCaret(tab.id, el)"
-              v-clean-tooltip="menuHint"
               variant="link"
               class="view-tab-caret"
               tabindex="-1"

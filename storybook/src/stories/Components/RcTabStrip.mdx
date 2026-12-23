@@ -27,7 +27,7 @@ The tabs name the keys they answer in `aria-keyshortcuts`, and with `tabMenu` sa
 
 ## Tab menus
 
-With `tabMenu`, each tab gets a chevron that opens a menu of the `tab-menu` slot's items, positioned against the whole tab. The down arrow on a tab opens it too. It closes when the strip scrolls or a tab is dragged, and focus goes back to the tab. Give each tab a `menuLabel` for the chevron's `aria-label`, and the strip a `menuHint` for its tooltip.
+With `tabMenu`, each tab gets a chevron that opens a menu of the `tab-menu` slot's items, positioned against the whole tab. The down arrow on a tab opens it too. It closes when the strip scrolls or a tab is dragged, and focus goes back to the tab. Give each tab a `menuLabel` for the chevron's `aria-label`. The chevron is out of the tab sequence; the tabs tell assistive technology they have a menu and that the down arrow opens it.
 
 The slot gets the tab and `shortcuts`: the keys the tab answers, labelled for the platform, to show beside the items that do the same. Style them with the `rc-tab-strip-menu-shortcut` mixin from `_rc-tab-strip.scss`, as the slot's content is the consumer's.
 

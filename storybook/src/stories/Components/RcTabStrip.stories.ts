@@ -11,7 +11,6 @@ const meta: Meta<typeof RcTabStrip> = {
     lockedCount:  { control: 'number', description: 'How many tabs at the front can\'t be moved, nor anything moved before them.' },
     addLabel:     { control: 'text', description: 'The add button\'s text, stuck to the strip\'s end. Without it there is no add button.' },
     tabMenu:      { control: 'boolean', description: 'Each tab gets a menu (a chevron, or the down arrow on the tab) holding the `tab-menu` slot\'s items.' },
-    menuHint:     { control: 'text', description: 'With `tabMenu`: the chevron\'s tooltip.' },
     closeKey:     { control: 'boolean', description: 'Delete or Backspace on a tab emits `close-key`.' },
     tabs:         { control: false },
     activeId:     { control: false },
@@ -22,7 +21,6 @@ const meta: Meta<typeof RcTabStrip> = {
     lockedCount:  0,
     addLabel:     'New tab',
     tabMenu:      true,
-    menuHint:     'Down arrow opens this menu',
     closeKey:     true,
   },
 };
