@@ -11,25 +11,22 @@ describe('Searchable LabeledSelect Escape behavior', { tags: ['@components', '@a
     createPage.goTo();
     createPage.waitForPage();
 
-    const namespaceSelect = createPage.resourceDetail().createEditView().nameNsDescription().namespace()
+    const namespaceSelect = () => createPage.resourceDetail().createEditView().nameNsDescription().namespace()
       .select();
 
-    namespaceSelect.toggle();
-    namespaceSelect.searchInput().should('be.focused');
-    namespaceSelect.searchInput().type('kube');
-    namespaceSelect.isOpened();
+    namespaceSelect().toggle();
+    namespaceSelect().searchInput().should('be.focused').type('kube');
+    namespaceSelect().isOpened();
 
     cy.realPress('Escape');
 
-    namespaceSelect.isClosed();
-    namespaceSelect.searchInput().should('be.focused');
-    namespaceSelect.searchInput().should('have.value', '');
+    namespaceSelect().isClosed();
+    namespaceSelect().searchInput().should('be.focused').and('have.value', '');
 
     cy.realType('sys');
 
-    namespaceSelect.isOpened();
-    namespaceSelect.searchInput().should('be.focused');
-    namespaceSelect.searchInput().should('have.value', 'sys');
-    namespaceSelect.selectableOptions().should('have.length.at.least', 1);
+    namespaceSelect().isOpened();
+    namespaceSelect().searchInput().should('be.focused').and('have.value', 'sys');
+    namespaceSelect().selectableOptions().should('have.length.at.least', 1);
   });
 });
