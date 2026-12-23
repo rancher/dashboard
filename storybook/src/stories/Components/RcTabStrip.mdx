@@ -1,0 +1,44 @@
+import { Meta, Canvas, Controls } from '@storybook/addon-docs/blocks';
+import * as RcTabStripStories from './RcTabStrip.stories';
+
+<Meta of={RcTabStripStories} />
+
+# RcTabStrip
+
+A row of tabs that scrolls sideways, with an optional add button stuck to its end. The table views and the API page use it. Selection, closing, naming and the menu's items are the consumer's: the strip emits `select`, `add`, `reorder`, `close-key` and the rename events, and marks whatever `activeId` says.
+
+<Canvas of={RcTabStripStories.Default} />
+
+<Controls of={RcTabStripStories.Default} />
+
+## Keyboard
+
+The strip is one tab stop. On a tab:
+
+| Key | Does |
+| --- | --- |
+| Left / Right | Focus and select the previous / next tab |
+| Home / End | Focus and select the first / last tab |
+| Alt+Shift+Left / Right | Move the tab one place, with `reorderable` |
+| Down | Open the tab's menu, with `tabMenu` |
+| Delete / Backspace | Emit `close-key`, with `closeKey` |
+
+The tabs name the keys they answer in `aria-keyshortcuts`, and with `tabMenu` say they have a menu and whether it's open.
+
+## Tab menus
+
+With `tabMenu`, each tab gets a chevron that opens a menu of the `tab-menu` slot's items, positioned against the whole tab. The down arrow on a tab opens it too. It closes when the strip scrolls or a tab is dragged, and focus goes back to the tab. Give each tab a `menuLabel` for the chevron's `aria-label`, and the strip a `menuHint` for its tooltip.
+
+The slot gets the tab and `shortcuts`: the keys the tab answers, labelled for the platform, to show beside the items that do the same. Style them with the `rc-tab-strip-menu-shortcut` mixin from `_rc-tab-strip.scss`, as the slot's content is the consumer's.
+
+## Moving tabs
+
+With `reorderable`, tabs can be dragged into a new order. So the order can be changed without a pointer, Alt+Shift+Left / Right on a tab moves it one place, and the exposed `canMoveTab` / `moveTab` let a menu offer Move left / Move right. `lockedCount` keeps tabs at the front where they are.
+
+<Canvas of={RcTabStripStories.LockedFirstTab} />
+
+## Plain
+
+Without the add button, menus, close key or reordering, it's a row of tabs.
+
+<Canvas of={RcTabStripStories.Plain} />
