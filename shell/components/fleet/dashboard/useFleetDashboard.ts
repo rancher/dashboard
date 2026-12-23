@@ -63,8 +63,7 @@ const DEFAULT_COLUMNS = ['state', 'name', 'source', 'clustersready', 'resources'
 const CORE_COLUMNS = ['state', 'name'];
 
 const LIST_HEADERS: TableViewColumn[] = [
-  // Wide enough for "Waiting for Dependency", which the design shows whole
-  { ...STATE, width: 170 },
+  STATE,
   NAME,
   { ...FLEET_APPLICATION_TYPE, name: 'type' },
   { ...FLEET_APPLICATION_SOURCE, name: 'source' },

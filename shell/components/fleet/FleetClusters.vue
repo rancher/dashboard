@@ -217,13 +217,14 @@ export default {
       #sub-row="{fullColspan, row, onRowMouseEnter, onRowMouseLeave}"
     >
       <tr
-        v-if="appBundleStates[row.id]?.message"
         class="sub-row state-description"
         :data-testid="`fleet-clusters-app-bundle-message-${ row.id }`"
         @mouseenter="onRowMouseEnter"
         @mouseleave="onRowMouseLeave"
       >
+        <!-- Kept with no message too: the table leaves the line under a row to its sub-row -->
         <td
+          v-if="appBundleStates[row.id]?.message"
           :colspan="fullColspan"
           class="text-deemphasized"
         >
