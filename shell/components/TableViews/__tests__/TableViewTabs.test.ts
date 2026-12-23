@@ -418,15 +418,14 @@ describe('TableViewTabs', () => {
         expect(wrapper.emitted('update:view')).toBeUndefined();
       });
 
-      it.each(['scroll', 'drag-start'])('should close the open tab menus when the strip emits %s', async(event) => {
-        const { wrapper, vm } = createWrapper();
-        const menus = vm as unknown as { openTabMenuId: string | null };
+      it('should give each tab\'s menu trigger its label and a test id of its own', () => {
+        const { vm } = createWrapper();
 
-        menus.openTabMenuId = 'aaa';
-        wrapper.findComponent({ name: 'RcTabStrip' }).vm.$emit(event);
-        await wrapper.vm.$nextTick();
-
-        expect(menus.openTabMenuId).toBeNull();
+        expect((vm as unknown as { stripTabs: { menuLabel: string, menuTestid: string }[] }).stripTabs.map(({ menuLabel, menuTestid }) => ({ menuLabel, menuTestid }))).toStrictEqual([
+          { menuLabel: 'tableViews.tab.menu', menuTestid: 'table-views-tab-menu-all' },
+          { menuLabel: 'tableViews.tab.menu', menuTestid: 'table-views-tab-menu-aaa' },
+          { menuLabel: 'tableViews.tab.menu', menuTestid: 'table-views-tab-menu-bbb' },
+        ]);
       });
     });
 

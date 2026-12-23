@@ -1,15 +1,19 @@
 <script setup lang="ts" generic="T extends RcTabStripTab">
 /**
  * A row of tabs that scrolls sideways, with an optional add button stuck to its end. Arrows move focus
- * and select, the down arrow asks for the tab's menu (`menu-key`), Delete or Backspace for it to close
- * (`close-key`), and tabs can be dragged into a new
- * order. Selection, menus, closing and naming are the consumer's: through events and per tab slots
+ * and select, the down arrow opens the tab's menu (`tabMenu`), Delete or Backspace asks for it to close
+ * (`close-key`), and tabs can be dragged into a new order. Selection, the menu's items, closing and
+ * naming are the consumer's: through events and per tab slots
  */
 import {
-  computed, nextTick, onBeforeUnmount, ref, useId, watch
+  computed, nextTick, onBeforeUnmount, ref, useId, watch, type ComponentPublicInstance
 } from 'vue';
+import { RcDropdown, RcDropdownTrigger } from '@components/RcDropdown';
 import { useDragReorder } from '@shell/composables/useDragReorder';
-import type { RcTabStripApi, RcTabStripFocusOptions, RcTabStripProps, RcTabStripTab } from './types';
+import { isMac, shortcutLabel } from '@shell/utils/platform';
+import type {
+  RcTabStripApi, RcTabStripFocusOptions, RcTabStripProps, RcTabStripShortcuts, RcTabStripTab
+} from './types';
 
 /** How close to an end of the strip a held tab has to be before the strip scrolls that way */
 const TAB_SCROLL_EDGE = 56;
@@ -31,7 +35,7 @@ const props = withDefaults(defineProps<RcTabStripProps<T>>(), {
   renameAriaLabel: undefined,
   renameTestid:    undefined,
   tabMenu:         false,
-  openMenuId:      null,
+  menuHint:        undefined,
   closeKey:        false,
   panelId:         undefined,
 });
@@ -42,7 +46,6 @@ const emit = defineEmits<{
   reorder: [order: string[]];
   'rename-commit': [id: string, value: string];
   'rename-cancel': [];
-  'menu-key': [id: string];
   'close-key': [id: string];
   scroll: [];
   'drag-start': [];
@@ -55,6 +58,8 @@ defineSlots<{
   'tab-after'?:(props: { tab: T, active: boolean }) => unknown;
   /** Beside the tab's button, e.g. a menu or close button. `returnFocus` hands focus back to the tab from it */
   'tab-trailing'?:(props: { tab: T, active: boolean, focusTab: () => void, returnFocus: () => void }) => unknown;
+  /** With `tabMenu`: the items of the tab's menu, with the keys the tab answers labelled to show beside theirs */
+  'tab-menu'?:(props: { tab: T, active: boolean, shortcuts: RcTabStripShortcuts }) => unknown;
   /** After the scroller, at the end of the row */
   'row-end'?:() => unknown;
 }>();
@@ -88,6 +93,21 @@ const uid = useId();
 const elementIdOf = (id: string) => `${ uid }-${ id }`;
 
 const tabElementId = (tab: T) => elementIdOf(tab.id);
+
+/** The tab whose menu is open */
+const openMenuId = ref<string | null>(null);
+
+/** Each tab's menu trigger: a component, so its element is one step down */
+const carets = new Map<string, HTMLElement>();
+
+const keepCaret = (id: string, el: unknown) => keepRef(carets, id, (el as ComponentPublicInstance | null)?.$el ?? el);
+
+/** The keys a tab answers, labelled as the tab's menu shows them beside the items that do the same */
+const shortcuts: RcTabStripShortcuts = {
+  moveLeft:  shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '←']),
+  moveRight: shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '→']),
+  close:     isMac ? '⌫' : 'Delete',
+};
 
 /** The keys a tab answers beyond moving between tabs, for assistive technology */
 const tabKeyShortcuts = computed(() => [
@@ -213,6 +233,8 @@ const {
   indexAt,
   firstMovable: () => props.lockedCount,
   onBegin:      () => {
+    // The menu is positioned against its tab, which is moving
+    openMenuId.value = null;
     emit('drag-start');
     // Otherwise the pointer selects the tab names it crosses
     window.getSelection()?.removeAllRanges();
@@ -347,6 +369,32 @@ const returnFocus = (id: string) => {
   });
 };
 
+/**
+ * The trigger is out of the tab sequence, so the down arrow on the tab opens the menu. Flagged as a key press first, so
+ * the menu focuses its first item
+ */
+const openMenu = (id: string) => {
+  const caret = carets.get(id);
+
+  caret?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  caret?.click();
+};
+
+/** The trigger answers no arrows, so focus goes back to the tab when the menu closes */
+const onMenuToggle = (id: string, open: boolean) => {
+  openMenuId.value = open ? id : null;
+
+  if (!open) {
+    returnFocus(id);
+  }
+};
+
+/** The menu is positioned against its tab, which is moving */
+const onScroll = () => {
+  openMenuId.value = null;
+  emit('scroll');
+};
+
 /** Waits for the scroll to finish rather than a fixed delay; the cap covers one that never does */
 const flash = (id: string) => {
   const strip = scroller.value;
@@ -427,7 +475,7 @@ defineExpose(api);
       ref="scroller"
       class="view-tabs"
       :style="addButtonWidth ? { '--rc-tab-strip-add-width': `${ addButtonWidth }px` } : undefined"
-      @scroll="emit('scroll')"
+      @scroll="onScroll"
     >
       <!-- One tab stop for the strip: arrows walk it, Tab leaves for the add button -->
       <TransitionGroup
@@ -483,7 +531,7 @@ defineExpose(api);
             @keydown.right.prevent="onArrow(tab, 1, $event)"
             @keydown.home.prevent="edgeTab('first')"
             @keydown.end.prevent="edgeTab('last')"
-            @keydown.down.prevent="emit('menu-key', tab.id)"
+            @keydown.down.prevent="tabMenu && openMenu(tab.id)"
             @keydown.delete="emit('close-key', tab.id)"
           >
             <slot
@@ -506,6 +554,40 @@ defineExpose(api);
             :focus-tab="() => focusTab(tab.id)"
             :return-focus="() => returnFocus(tab.id)"
           />
+
+          <!-- Positioned against the whole tab, not the chevron -->
+          <RcDropdown
+            v-if="tabMenu"
+            :open="openMenuId === tab.id"
+            placement="bottom-start"
+            :distance="9"
+            :reference-node="() => wraps.get(tab.id)"
+            @update:open="onMenuToggle(tab.id, $event)"
+          >
+            <!-- Out of the tab sequence: the down arrow on the tab opens this -->
+            <RcDropdownTrigger
+              :ref="(el) => keepCaret(tab.id, el)"
+              v-clean-tooltip="menuHint"
+              variant="link"
+              class="view-tab-caret"
+              tabindex="-1"
+              :aria-label="tab.menuLabel"
+              :data-testid="tab.menuTestid"
+            >
+              <i
+                class="icon icon-chevron-down"
+                aria-hidden="true"
+              />
+            </RcDropdownTrigger>
+            <template #dropdownCollection>
+              <slot
+                name="tab-menu"
+                :tab="tab"
+                :active="activeId === tab.id"
+                :shortcuts="shortcuts"
+              />
+            </template>
+          </RcDropdown>
         </div>
       </TransitionGroup>
 
@@ -533,6 +615,11 @@ defineExpose(api);
 </template>
 
 <style lang="scss" scoped>
+@import './_rc-tab-strip.scss';
+
+// Each tab's menu trigger
+@include rc-tab-strip-action('.view-tab-caret');
+
 // The same curve the side nav's pinned shelf uses
 $drag-displace-curve: cubic-bezier(0.2, 0, 0, 1);
 

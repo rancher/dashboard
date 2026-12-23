@@ -1,7 +1,28 @@
-import { h, nextTick } from 'vue';
+import {
+  defineComponent, h, inject, nextTick, provide
+} from 'vue';
 import { mount } from '@vue/test-utils';
+import { shortcutLabel } from '@shell/utils/platform';
 import RcTabStrip from '../RcTabStrip.vue';
 import type { RcTabStripApi, RcTabStripTab } from '../types';
+
+// The menus render their content in place, always: opened or not is the dropdown's own
+const RcDropdownStub = defineComponent({
+  name:  'RcDropdown',
+  props: { open: { type: Boolean, default: false } },
+  emits: ['update:open'],
+  setup(props, { emit }) {
+    // What a click on the trigger does: ask for the opposite
+    provide('toggleDropdown', () => emit('update:open', !props.open));
+  },
+  template: '<div class="dropdown-stub"><slot /><slot name="dropdownCollection" /></div>',
+});
+
+const RcDropdownTriggerStub = {
+  name:     'RcDropdownTrigger',
+  setup:    () => ({ toggle: inject<() => void>('toggleDropdown') }),
+  template: '<button type="button" @click="toggle"><slot /></button>',
+};
 
 const TABS: RcTabStripTab[] = [
   {
@@ -27,6 +48,7 @@ const mountStrip = ({ props = {}, slots = {}, attach = false }: MountOptions = {
   },
   slots,
   attachTo: attach ? document.body : undefined,
+  global:   { stubs: { RcDropdown: RcDropdownStub, RcDropdownTrigger: RcDropdownTriggerStub } },
 });
 
 type Wrapper = ReturnType<typeof mountStrip>;
@@ -165,14 +187,6 @@ describe('component: RcTabStrip', () => {
       await tab(wrapper, 'a').trigger('keydown', { key: 'ArrowRight' });
 
       expect(wrapper.emitted('select')).toBeUndefined();
-    });
-
-    it('should emit menu-key on the down arrow, for the consumer to open the tab\'s menu', async() => {
-      const wrapper = mountStrip();
-
-      await tab(wrapper, 'a').trigger('keydown', { key: 'ArrowDown' });
-
-      expect(wrapper.emitted('menu-key')).toStrictEqual([['a']]);
     });
 
     it.each([
@@ -482,6 +496,140 @@ describe('component: RcTabStrip', () => {
     });
   });
 
+  describe('a tab\'s menu', () => {
+    const MENU_TABS: RcTabStripTab[] = TABS.map((t) => ({
+      ...t, menuLabel: `${ t.label } menu`, menuTestid: `menu-${ t.id }`
+    }));
+    const mountMenus = (options: MountOptions = {}) => mountStrip({
+      ...options,
+      props: {
+        tabs: MENU_TABS, tabMenu: true, menuHint: 'Down arrow opens this', ...options.props
+      },
+      slots: { 'tab-menu': ({ tab: slotTab }: { tab: RcTabStripTab }) => h('button', { 'data-testid': `item-${ slotTab.id }` }, 'Item'), ...options.slots },
+    });
+    const menus = (wrapper: Wrapper) => wrapper.findAllComponents(RcDropdownStub);
+    const openMenus = (wrapper: Wrapper) => menus(wrapper).map((menu) => menu.props('open'));
+    const trigger = (wrapper: Wrapper, id: string) => wrapper.find(`[data-testid="menu-${ id }"]`);
+
+    it('should have none without tabMenu', () => {
+      const wrapper = mountStrip();
+
+      expect(menus(wrapper)).toHaveLength(0);
+    });
+
+    it('should give each tab a trigger beside its button, out of the tab sequence, with its label', () => {
+      const wrapper = mountMenus();
+
+      expect(wrapper.findAll('.view-tab-wrap > .dropdown-stub [data-testid^="menu-"]')).toHaveLength(3);
+      expect(wrapper.findAll('[role="tab"] [data-testid^="menu-"]')).toHaveLength(0);
+      expect(['a', 'b', 'c'].map((id) => trigger(wrapper, id).attributes('aria-label'))).toStrictEqual(['Alpha menu', 'Beta menu', 'Gamma menu']);
+      expect(trigger(wrapper, 'a').attributes('tabindex')).toStrictEqual('-1');
+    });
+
+    it('should hand the tab-menu slot its tab, so each menu holds its own tab\'s items', () => {
+      const wrapper = mountMenus();
+
+      expect(menus(wrapper).map((menu) => menu.find('[data-testid^="item-"]').attributes('data-testid'))).toStrictEqual(['item-a', 'item-b', 'item-c']);
+    });
+
+    it('should hand the tab-menu slot the keys a tab answers, labelled', () => {
+      let given: unknown;
+
+      mountMenus({
+        slots: {
+          'tab-menu': ({ shortcuts }: { shortcuts: unknown }) => {
+            given = shortcuts;
+
+            return h('span');
+          }
+        }
+      });
+
+      expect(given).toStrictEqual({
+        moveLeft:  shortcutLabel(['Alt', 'Shift', '←']),
+        moveRight: shortcutLabel(['Alt', 'Shift', '→']),
+        close:     'Delete',
+      });
+    });
+
+    it('should open with the down arrow on its tab, and no other', async() => {
+      const wrapper = mountMenus();
+
+      expect(openMenus(wrapper)).toStrictEqual([false, false, false]);
+
+      await tab(wrapper, 'b').trigger('keydown', { key: 'ArrowDown' });
+
+      expect(openMenus(wrapper)).toStrictEqual([false, true, false]);
+    });
+
+    it('should open with a click on its trigger', async() => {
+      const wrapper = mountMenus();
+
+      await trigger(wrapper, 'c').trigger('click');
+
+      expect(openMenus(wrapper)).toStrictEqual([false, false, true]);
+    });
+
+    it('should close when the dropdown asks to', async() => {
+      const wrapper = mountMenus();
+
+      await tab(wrapper, 'b').trigger('keydown', { key: 'ArrowDown' });
+      menus(wrapper)[1].vm.$emit('update:open', false);
+      await nextTick();
+
+      expect(openMenus(wrapper)).toStrictEqual([false, false, false]);
+    });
+
+    it('should hand focus back to its tab when it closes', async() => {
+      const wrapper = mountMenus({ attach: true });
+
+      await tab(wrapper, 'b').trigger('keydown', { key: 'ArrowDown' });
+      (trigger(wrapper, 'b').element as HTMLElement).focus();
+      menus(wrapper)[1].vm.$emit('update:open', false);
+      await nextTick();
+      await nextTick();
+      const focused = focusedTestid();
+
+      wrapper.unmount();
+
+      expect(focused).toStrictEqual('tab-b');
+    });
+
+    it('should close when the strip scrolls, still emitting scroll', async() => {
+      const wrapper = mountMenus();
+
+      await tab(wrapper, 'b').trigger('keydown', { key: 'ArrowDown' });
+      await wrapper.find('.view-tabs').trigger('scroll');
+
+      expect(openMenus(wrapper)).toStrictEqual([false, false, false]);
+      expect(wrapper.emitted('scroll')).toStrictEqual([[]]);
+    });
+
+    it('should close when a tab is picked up to be dragged', async() => {
+      const wrapper = mountMenus({ props: { reorderable: true } });
+
+      await tab(wrapper, 'b').trigger('keydown', { key: 'ArrowDown' });
+      await wrapper.findAll('.view-tab-wrap')[0].trigger('mousedown', { button: 0, clientX: 0 });
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: 20 }));
+      await nextTick();
+      window.dispatchEvent(new MouseEvent('mouseup'));
+      await nextTick();
+      // A drop swallows the click that follows it until a timer has run
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(openMenus(wrapper)).toStrictEqual([false, false, false]);
+    });
+
+    it('should do nothing on the down arrow without tabMenu', async() => {
+      const wrapper = mountStrip();
+
+      await tab(wrapper, 'a').trigger('keydown', { key: 'ArrowDown' });
+
+      expect(wrapper.emitted('select')).toBeUndefined();
+      expect(menus(wrapper)).toHaveLength(0);
+    });
+  });
+
   describe('for assistive tech', () => {
     const tabs = (wrapper: Wrapper) => ['a', 'b', 'c'].map((id) => tab(wrapper, id));
 
@@ -491,8 +639,10 @@ describe('component: RcTabStrip', () => {
       expect([attributes['aria-haspopup'], attributes['aria-expanded'], attributes['aria-keyshortcuts'], attributes['aria-controls']]).toStrictEqual([undefined, undefined, undefined, undefined]);
     });
 
-    it('should say each tab has a menu, and which one is open, with tabMenu', () => {
-      const wrapper = mountStrip({ props: { tabMenu: true, openMenuId: 'c' } });
+    it('should say each tab has a menu, and which one is open, with tabMenu', async() => {
+      const wrapper = mountStrip({ props: { tabMenu: true } });
+
+      await tab(wrapper, 'c').trigger('keydown', { key: 'ArrowDown' });
 
       expect(tabs(wrapper).map((t) => t.attributes('aria-haspopup'))).toStrictEqual(['menu', 'menu', 'menu']);
       expect(tabs(wrapper).map((t) => t.attributes('aria-expanded'))).toStrictEqual(['false', 'false', 'true']);

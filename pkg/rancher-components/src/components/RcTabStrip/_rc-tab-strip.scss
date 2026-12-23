@@ -1,6 +1,6 @@
-// The look of a tab's trailing control (a menu trigger, a close button). The consumer renders it in
-// RcTabStrip's `tab-trailing` slot, so only the consumer's scoped styles reach it: include this at the root
-// of them with the control's selector, e.g. `@include rc-tab-strip-action('.view-tab-caret');`.
+// The look of a tab's trailing control (a close button, and the strip's own menu trigger). A consumer renders
+// its control in RcTabStrip's `tab-trailing` slot, so only the consumer's scoped styles reach it: include this
+// at the root of them with the control's selector, e.g. `@include rc-tab-strip-action('.close-tab');`.
 // Three classes deep, plus the scope's attribute, beats RcButton's own `.btn-medium` padding
 @mixin rc-tab-strip-action($selector) {
   .view-tabs-list .view-tab-wrap #{$selector} {
@@ -31,5 +31,17 @@
 
   .view-tabs-list.is-reordering #{$selector} {
     cursor: grabbing;
+  }
+}
+
+// A key shown at the end of a tab menu's item, e.g. the `tab-menu` slot's `shortcuts`. The items are the
+// consumer's, so include this in its scoped styles: `@include rc-tab-strip-menu-shortcut('.menu-shortcut');`
+@mixin rc-tab-strip-menu-shortcut($selector) {
+  #{$selector} {
+    margin-left: auto;
+    padding-left: 24px;
+    color: var(--dropdown-secondary-text);
+    font-size: 12px;
+    white-space: nowrap;
   }
 }

@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import {
-  computed, ref, useId, watch, type ComponentPublicInstance
-} from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import {
@@ -11,7 +9,6 @@ import { RcIcon } from '@components/RcIcon';
 import { RcTabStrip, type RcTabStripApi, type RcTabStripTab } from '@components/RcTabStrip';
 import { useShell } from '@shell/apis';
 import { useI18n } from '@shell/composables/useI18n';
-import { isMac, shortcutLabel } from '@shell/utils/platform';
 import { ApiTab, useApiTabs } from '../composables/useApiTabs';
 import { apiUrlOf } from '../utils/api-url';
 import ApiUi from './ApiUi.vue';
@@ -23,7 +20,7 @@ const shell = useShell();
 const { t } = useI18n(useStore());
 
 const {
-  tabs, active, urlOf, titleOf, add, duplicate, select, close, closeAll, reorder, navigate, replace, setTitle, canGoBack, canGoForward, back, forward, goTo,
+  tabs, active, urlOf, titleOf, add, duplicate, select, close, closeAll, reorder, navigate, replace, shows, setTitle, canGoBack, canGoForward, back, forward, goTo,
   sessions, session, saveSession, loadSession, deleteSession
 } = useApiTabs();
 
@@ -37,7 +34,12 @@ const sessionName = computed(() => session.value?.name || t('internalApiUi.sessi
 const label = (tab: ApiTab) => titleOf(tab) || urlOf(tab) || t('internalApiUi.intro.title', {}, true);
 
 const stripTabs = computed<RcTabStripTab[]>(() => tabs.value.map((tab) => ({
-  id: tab.id, label: label(tab), title: label(tab), testid: 'api-ui-tab'
+  id:         tab.id,
+  label:      label(tab),
+  title:      label(tab),
+  testid:     'api-ui-tab',
+  menuLabel:  t('internalApiUi.tabs.menu', { name: label(tab) }, true),
+  menuTestid: 'api-ui-tab-menu',
 })));
 
 // The page's `api` query param (the first, if it's repeated)
@@ -47,13 +49,21 @@ const queryUrl = () => {
   return (Array.isArray(api) ? api[0] : api) || '';
 };
 
-// A url arriving in the page's own url (View in API, a shared link) opens a tab for it, unless it's the active tab's
-// own: a reload, or the page keeping the url in step below. One the page can't show isn't requested, and is replaced
-// by the active tab's
+// A url arriving in the page's own url (View in API, a shared link) opens a tab for it, unless the active tab shows it
+// already (as asked for, or as the page reworded it): a reload, the same link again, or the page keeping the url in
+// step below. One the page can't show isn't requested, and is replaced by the active tab's
 watch(() => route.query.api, () => {
   const url = queryUrl();
 
-  if (!url || url === urlOf(active.value)) {
+  if (!url) {
+    return;
+  }
+
+  if (shows(url)) {
+    if (url !== urlOf(active.value)) {
+      router.replace({ query: { api: urlOf(active.value) } });
+    }
+
     return;
   }
 
@@ -86,47 +96,6 @@ function closeTab(id: string) {
 function duplicateTab(id: string) {
   duplicate(id);
   strip.value?.focusTab(active.value.id);
-}
-
-// Each tab's menu trigger, to open the menu from the keyboard
-const tabCarets = new Map<string, HTMLElement>();
-const keepCaret = (id: string, el: unknown) => {
-  const node = el instanceof Element ? el : (el as ComponentPublicInstance | null)?.$el;
-
-  if (node instanceof HTMLElement) {
-    tabCarets.set(id, node);
-  } else {
-    tabCarets.delete(id);
-  }
-};
-
-const openTabMenuId = ref<string | null>(null);
-
-// The keys on the focused tab that do what the menu's items do, so they can be found
-const shortcuts = {
-  moveLeft:  shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '←']),
-  moveRight: shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '→']),
-  close:     isMac ? '⌫' : 'Delete',
-};
-
-/**
- * The trigger is out of the tab sequence, so the down arrow on the tab opens the menu. Flagged as a key press first, so
- * the menu focuses its first item
- */
-function openTabMenu(id: string) {
-  const caret = tabCarets.get(id);
-
-  caret?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-  caret?.click();
-}
-
-// The trigger answers no arrows, so focus goes back to the tab when the menu closes
-function onTabMenuToggle(id: string, open: boolean, returnFocus: () => void) {
-  openTabMenuId.value = open ? id : null;
-
-  if (!open) {
-    returnFocus();
-  }
 }
 
 /**
@@ -272,103 +241,74 @@ function nameSession(keepTabs: boolean) {
       :add-label="t('internalApiUi.tabs.new', {}, true)"
       add-testid="api-ui-tab-new"
       tab-menu
-      :open-menu-id="openTabMenuId"
+      :menu-hint="t('internalApiUi.tabs.menuHint', {}, true)"
       close-key
       :panel-id="panelId"
       @select="select"
       @add="addTab"
       @reorder="reorder"
       @close-key="closeTab"
-      @menu-key="openTabMenu"
-      @scroll="openTabMenuId = null"
-      @drag-start="openTabMenuId = null"
     >
-      <template #tab-trailing="{ tab, returnFocus }">
-        <!-- Positioned against the whole tab, not the chevron -->
-        <RcDropdown
-          :open="openTabMenuId === tab.id"
-          placement="bottom-start"
-          :distance="9"
-          :reference-node="() => strip?.wrapEl(tab.id)"
-          @update:open="onTabMenuToggle(tab.id, $event, returnFocus)"
+      <template #tab-menu="{ tab, shortcuts }">
+        <RcDropdownItem
+          data-testid="api-ui-tab-duplicate"
+          @click="duplicateTab(tab.id)"
         >
-          <!-- Out of the tab sequence: the down arrow on the tab opens this, Delete on it closes the tab -->
-          <RcDropdownTrigger
-            :ref="(el) => keepCaret(tab.id, el)"
-            v-clean-tooltip="t('internalApiUi.tabs.menuHint', {}, true)"
-            variant="link"
-            class="view-tab-caret"
-            tabindex="-1"
-            :aria-label="t('internalApiUi.tabs.menu', { name: tab.label }, true)"
-            data-testid="api-ui-tab-menu"
-          >
-            <i
-              class="icon icon-chevron-down"
-              aria-hidden="true"
+          <template #before>
+            <RcIcon
+              type="copy"
+              size="inherit"
             />
-          </RcDropdownTrigger>
-          <template #dropdownCollection>
-            <RcDropdownItem
-              data-testid="api-ui-tab-duplicate"
-              @click="duplicateTab(tab.id)"
-            >
-              <template #before>
-                <RcIcon
-                  type="copy"
-                  size="inherit"
-                />
-              </template>
-              {{ t('internalApiUi.tabs.duplicate', {}, true) }}
-            </RcDropdownItem>
-            <RcDropdownItem
-              :disabled="!strip?.canMoveTab(tab.id, -1)"
-              data-testid="api-ui-tab-move-left"
-              @click="strip?.moveTab(tab.id, -1)"
-            >
-              <template #before>
-                <RcIcon
-                  type="chevron-left"
-                  size="inherit"
-                />
-              </template>
-              {{ t('internalApiUi.tabs.moveLeft', {}, true) }}
-              <template #after>
-                <span class="menu-shortcut">{{ shortcuts.moveLeft }}</span>
-              </template>
-            </RcDropdownItem>
-            <RcDropdownItem
-              :disabled="!strip?.canMoveTab(tab.id, 1)"
-              data-testid="api-ui-tab-move-right"
-              @click="strip?.moveTab(tab.id, 1)"
-            >
-              <template #before>
-                <RcIcon
-                  type="chevron-right"
-                  size="inherit"
-                />
-              </template>
-              {{ t('internalApiUi.tabs.moveRight', {}, true) }}
-              <template #after>
-                <span class="menu-shortcut">{{ shortcuts.moveRight }}</span>
-              </template>
-            </RcDropdownItem>
-            <RcDropdownItem
-              data-testid="api-ui-tab-close"
-              @click="closeTab(tab.id)"
-            >
-              <template #before>
-                <RcIcon
-                  type="close"
-                  size="inherit"
-                />
-              </template>
-              {{ t('internalApiUi.tabs.closeTab', {}, true) }}
-              <template #after>
-                <span class="menu-shortcut">{{ shortcuts.close }}</span>
-              </template>
-            </RcDropdownItem>
           </template>
-        </RcDropdown>
+          {{ t('internalApiUi.tabs.duplicate', {}, true) }}
+        </RcDropdownItem>
+        <RcDropdownItem
+          :disabled="!strip?.canMoveTab(tab.id, -1)"
+          data-testid="api-ui-tab-move-left"
+          @click="strip?.moveTab(tab.id, -1)"
+        >
+          <template #before>
+            <RcIcon
+              type="chevron-left"
+              size="inherit"
+            />
+          </template>
+          {{ t('internalApiUi.tabs.moveLeft', {}, true) }}
+          <template #after>
+            <span class="menu-shortcut">{{ shortcuts.moveLeft }}</span>
+          </template>
+        </RcDropdownItem>
+        <RcDropdownItem
+          :disabled="!strip?.canMoveTab(tab.id, 1)"
+          data-testid="api-ui-tab-move-right"
+          @click="strip?.moveTab(tab.id, 1)"
+        >
+          <template #before>
+            <RcIcon
+              type="chevron-right"
+              size="inherit"
+            />
+          </template>
+          {{ t('internalApiUi.tabs.moveRight', {}, true) }}
+          <template #after>
+            <span class="menu-shortcut">{{ shortcuts.moveRight }}</span>
+          </template>
+        </RcDropdownItem>
+        <RcDropdownItem
+          data-testid="api-ui-tab-close"
+          @click="closeTab(tab.id)"
+        >
+          <template #before>
+            <RcIcon
+              type="close"
+              size="inherit"
+            />
+          </template>
+          {{ t('internalApiUi.tabs.closeTab', {}, true) }}
+          <template #after>
+            <span class="menu-shortcut">{{ shortcuts.close }}</span>
+          </template>
+        </RcDropdownItem>
       </template>
     </RcTabStrip>
 
@@ -396,8 +336,7 @@ function nameSession(keepTabs: boolean) {
 <style lang="scss" scoped>
 @import '@components/RcTabStrip/_rc-tab-strip.scss';
 
-// Each tab's menu trigger, as the table views' tabs have
-@include rc-tab-strip-action('.view-tab-caret');
+@include rc-tab-strip-menu-shortcut('.menu-shortcut');
 
 .api-tabs {
   display: flex;
@@ -419,14 +358,5 @@ function nameSession(keepTabs: boolean) {
 .api-tabs-bar {
   display: flex;
   align-items: center;
-}
-
-// As the table views' tab menus show theirs
-.menu-shortcut {
-  margin-left: auto;
-  padding-left: 24px;
-  color: var(--dropdown-secondary-text);
-  font-size: 12px;
-  white-space: nowrap;
 }
 </style>

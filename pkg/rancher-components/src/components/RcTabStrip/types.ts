@@ -10,6 +10,24 @@ export interface RcTabStripTab {
 
   /** The tab button's `data-testid` */
   testid?: string;
+
+  /** With `tabMenu`: the menu trigger's `aria-label`, e.g. naming the tab */
+  menuLabel?: string;
+
+  /** With `tabMenu`: the menu trigger's `data-testid` */
+  menuTestid?: string;
+}
+
+/** The keys a tab answers, labelled for the platform, for a tab's menu to show beside the items that do the same */
+export interface RcTabStripShortcuts {
+  /** Alt+Shift+Left (⌥ on macOS) */
+  moveLeft: string;
+
+  /** Alt+Shift+Right (⌥ on macOS) */
+  moveRight: string;
+
+  /** Delete (⌫ on macOS) */
+  close: string;
 }
 
 export interface RcTabStripProps<T extends RcTabStripTab = RcTabStripTab> {
@@ -47,11 +65,15 @@ export interface RcTabStripProps<T extends RcTabStripTab = RcTabStripTab> {
 
   renameTestid?: string;
 
-  /** Each tab has a menu, which the down arrow asks for (`menu-key`). Tells assistive technology so */
+  /**
+   * Each tab has a menu: a chevron beside it, also opened by the down arrow on the tab, holding the `tab-menu` slot's
+   * items. Positioned against the whole tab, closed when the strip scrolls or a tab is dragged, and focus goes back to
+   * the tab when it closes. Tells assistive technology so
+   */
   tabMenu?: boolean;
 
-  /** The tab whose menu is open, with `tabMenu` */
-  openMenuId?: string | null;
+  /** With `tabMenu`: the chevron's tooltip, e.g. saying the down arrow opens it */
+  menuHint?: string;
 
   /** Delete or Backspace on a tab asks for it to close (`close-key`). Tells assistive technology so */
   closeKey?: boolean;

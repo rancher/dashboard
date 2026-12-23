@@ -200,6 +200,19 @@ describe('component: ApiTabs', () => {
       expect(apiUi().props('url')).toStrictEqual('/v3/users');
     });
 
+    it('should select the active tab, adding none, for the url it was asked for before the page reworded it', async() => {
+      await mountTabs('/v1/a');
+
+      apiUi().vm.$emit('replace', '/v1/a?pagesize=100');
+      await nextTick();
+      await router.push({ path: GLOBAL_PATH, query: { api: '/v1/a' } });
+      await nextTick();
+
+      expect(tabButtons()).toHaveLength(1);
+      expect(apiUi().props('url')).toStrictEqual('/v1/a?pagesize=100');
+      expect(replace).toHaveBeenLastCalledWith({ query: { api: '/v1/a?pagesize=100' } });
+    });
+
     it('should put an empty query back for a refused url on the root tab', async() => {
       await mountTabs('/foo', [tab('a', '')]);
 
@@ -489,11 +502,11 @@ describe('component: ApiTabs', () => {
       expect(tabButtons().map((b) => b.attributes('aria-selected'))).toStrictEqual(['false', 'true']);
     });
 
-    it('should label each tab\'s menu trigger, and keep it out of the tab sequence', async() => {
+    it('should label each tab\'s menu trigger with the tab\'s name, and keep it out of the tab sequence', async() => {
       await mountTabs('/v1/a', [tab('a', '/v1/a'), tab('b', '/v1/b')]);
 
-      // Templates get a `t` that translates a key to `%key%`, dropping its arguments (the tab's name)
-      expect(tabMenus().map((menu) => menu.attributes('aria-label'))).toStrictEqual(['%internalApiUi.tabs.menu%', '%internalApiUi.tabs.menu%']);
+      // The script's raw `t` gives the key and its arguments
+      expect(tabMenus().map((menu) => menu.attributes('aria-label'))).toStrictEqual(['internalApiUi.tabs.menu-{"name":"/v1/a"}', 'internalApiUi.tabs.menu-{"name":"/v1/b"}']);
       expect(tabMenus().map((menu) => menu.attributes('tabindex'))).toStrictEqual(['-1', '-1']);
     });
 

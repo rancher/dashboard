@@ -6,7 +6,6 @@
 import {
   computed, nextTick, onBeforeUnmount, onMounted, ref, watch
 } from 'vue';
-import type { ComponentPublicInstance } from 'vue';
 import { useStore } from 'vuex';
 
 import TableViewExportModal from '@shell/components/TableViews/TableViewExportModal.vue';
@@ -26,7 +25,7 @@ import { isViewDirty, isViewModified, persistenceIdOf, selectedViewIdFor } from 
 import { TABLE_VIEWS } from '@shell/store/prefs';
 import { ALL_TAB_KEY, defaultViewIdFor, tabOrderFor } from '@shell/utils/table-views/global';
 import type { TableViewSaved, TableViewState } from '@shell/types/table-views';
-import { RcDropdown, RcDropdownItem, RcDropdownSeparator, RcDropdownTrigger } from '@components/RcDropdown';
+import { RcDropdownItem, RcDropdownSeparator } from '@components/RcDropdown';
 import { RcTabStrip } from '@components/RcTabStrip';
 import type { RcTabStripApi } from '@components/RcTabStrip';
 
@@ -100,17 +99,6 @@ const root = ref<HTMLElement | null>(null);
 
 const strip = ref<RcTabStripApi | null>(null);
 
-/** A function ref, as there is one per tab */
-const tabCarets = new Map<string, Element | ComponentPublicInstance>();
-
-const keepRef = <T, >(map: Map<string, T>, key: string, el: T | null) => {
-  if (el) {
-    map.set(key, el);
-  } else {
-    map.delete(key);
-  }
-};
-
 /**
  * `undefined` if nothing is picked yet, `null` for the table's own tab, else a saved view's id. The
  * first two must differ, or a saved view holding the same config would be matched instead
@@ -137,8 +125,7 @@ const renamingId = ref<string | null>(null);
 
 const renameDraft = ref('');
 
-const openTabMenuId = ref<string | null>(null);
-
+/** The page's shortcuts; the strip labels the ones on the focused tab */
 const shortcuts = computed(() => {
   const modifier = isMac ? '⌘' : 'Ctrl';
 
@@ -146,9 +133,6 @@ const shortcuts = computed(() => {
     save:      shortcutLabel([modifier, 'S']),
     saveAsNew: shortcutLabel([modifier, 'Shift', 'S']),
     duplicate: shortcutLabel([modifier, 'D']),
-    // On the focused tab, not the page
-    moveLeft:  shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '←']),
-    moveRight: shortcutLabel([isMac ? '⌥' : 'Alt', 'Shift', '→']),
   };
 });
 
@@ -244,23 +228,13 @@ const ownsTarget = (target: EventTarget | null) => {
 
 /** The strip names a tab by its key; its slots get the tab back as `source` */
 const stripTabs = computed(() => tabs.value.map((tab) => ({
-  id:     tabKey(tab),
-  label:  tabLabel(tab),
-  testid: tab.isDefaultTab ? 'table-views-tab-all' : `table-views-tab-${ tab.id }`,
-  source: tab,
+  id:         tabKey(tab),
+  label:      tabLabel(tab),
+  testid:     tab.isDefaultTab ? 'table-views-tab-all' : `table-views-tab-${ tab.id }`,
+  menuLabel:  t('tableViews.tab.menu'),
+  menuTestid: tab.isDefaultTab ? 'table-views-tab-menu-all' : `table-views-tab-menu-${ tab.id }`,
+  source:     tab,
 })));
-
-/** A component, so its element is one step down */
-const tabCaret = (key: string) => {
-  const cmp = tabCarets.get(key);
-
-  return cmp instanceof Element ? cmp : cmp?.$el;
-};
-
-/** The menu is positioned against its tab, so it closes when the tab moves */
-const closeTabMenus = () => {
-  openTabMenuId.value = null;
-};
 
 /**
  * The user's order, as their views' order and the table's own tab's place among them; and, once
@@ -516,33 +490,6 @@ const selectTab = (key: string) => {
 
   if (tab) {
     applyView(tab.view || null);
-  }
-};
-
-/**
- * The chevron is out of the tab sequence, so the down arrow opens the menu. Flagged as a key press
- * first, so the menu focuses its first row
- */
-const openTabMenu = (key: string) => {
-  const caret = tabCaret(key);
-
-  if (!caret) {
-    return;
-  }
-
-  caret.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-  caret.click();
-};
-
-/**
- * The chevron takes focus back on close, but it answers no arrows - return it to the tab, unless a
- * click has moved focus elsewhere
- */
-const onTabMenuToggle = (tab: Tab, open: boolean, returnFocus: () => void) => {
-  openTabMenuId.value = open ? tabKey(tab) : null;
-
-  if (!open) {
-    returnFocus();
   }
 };
 
@@ -957,15 +904,12 @@ onBeforeUnmount(() => {
       :rename-aria-label="t('tableViews.tab.rename')"
       :rename-testid="`table-views-rename-input-${ renamingId }`"
       tab-menu
-      :open-menu-id="openTabMenuId"
+      :menu-hint="t('tableViews.tab.menuHint')"
       @select="selectTab"
       @add="addView"
       @reorder="persistOrder"
       @rename-commit="commitRename"
       @rename-cancel="cancelRename"
-      @menu-key="openTabMenu"
-      @scroll="closeTabMenus"
-      @drag-start="closeTabMenus"
     >
       <template #tab-before="{ tab: { source: tab } }">
         <i
@@ -985,218 +929,195 @@ onBeforeUnmount(() => {
           data-testid="table-views-unsaved"
         />
       </template>
-      <template #tab-trailing="{ tab: { id: key, source: tab }, returnFocus }">
-        <!-- Positioned against the whole tab, not the chevron -->
-        <rc-dropdown
-          :open="openTabMenuId === key"
-          :placement="'bottom-start'"
-          :distance="9"
-          :reference-node="() => strip?.wrapEl(key)"
-          @update:open="onTabMenuToggle(tab, $event, returnFocus)"
-        >
-          <!-- Out of the tab sequence: the down arrow on the tab opens this -->
-          <rc-dropdown-trigger
-            :ref="(el) => keepRef(tabCarets, key, el)"
-            v-clean-tooltip="t('tableViews.tab.menuHint')"
-            variant="link"
-            class="view-tab-caret"
-            tabindex="-1"
-            :aria-label="t('tableViews.tab.menu')"
-            :data-testid="tab.isDefaultTab ? 'table-views-tab-menu-all' : `table-views-tab-menu-${ tab.id }`"
-          >
-            <i class="icon icon-chevron-down" />
-          </rc-dropdown-trigger>
-          <template #dropdownCollection>
-            <div :class="['menu-panel', { 'has-notice': isTabDirty(tab) }]">
-              <template v-if="isTabDirty(tab)">
-                <div class="menu-notice">
-                  <span class="unsaved-dot" />
-                  {{ t('tableViews.view.unsaved') }}
-                </div>
-                <rc-dropdown-item
-                  v-if="!tab.isDefaultTab && (!tab.shared || canEditShared(tab.id))"
-                  data-testid="table-views-save-changes"
-                  @click="saveChanges(tab)"
-                >
-                  <template #before>
-                    <i class="icon icon-download" />
-                  </template>
-                  {{ t('tableViews.view.saveChanges') }}
-                  <template #after>
-                    <span class="menu-shortcut">{{ shortcuts.save }}</span>
-                  </template>
-                </rc-dropdown-item>
-                <rc-dropdown-item
-                  data-testid="table-views-save-as-new"
-                  @click="openSaveAsNew(tab)"
-                >
-                  <template #before>
-                    <i class="menu-gutter" />
-                  </template>
-                  {{ t('tableViews.view.saveAsNew') }}
-                  <template #after>
-                    <span class="menu-shortcut">{{ shortcuts.saveAsNew }}</span>
-                  </template>
-                </rc-dropdown-item>
-                <rc-dropdown-item
-                  data-testid="table-views-discard"
-                  @click="discardChanges(tab)"
-                >
-                  <template #before>
-                    <i class="menu-gutter" />
-                  </template>
-                  {{ t('tableViews.view.discard') }}
-                </rc-dropdown-item>
-                <rc-dropdown-separator />
-              </template>
-
-              <!-- The table's own tab can't be renamed, saved over or deleted, nor can a shared view by most -->
-              <rc-dropdown-item
-                v-if="!tab.isDefaultTab && (!tab.shared || canEditShared(tab.id))"
-                :data-testid="`table-views-rename-${ tab.id }`"
-                @click="openRename(tab.view)"
-              >
-                <template #before>
-                  <i class="icon icon-edit" />
-                </template>
-                {{ t('tableViews.tab.rename') }}
-              </rc-dropdown-item>
-              <rc-dropdown-item
-                :data-testid="tab.isDefaultTab ? 'table-views-duplicate-all' : `table-views-duplicate-${ tab.id }`"
-                @click="duplicateTab(tab)"
-              >
-                <template #before>
-                  <i class="icon icon-copy" />
-                </template>
-                {{ t('tableViews.tab.duplicate') }}
-                <template #after>
-                  <span class="menu-shortcut">{{ shortcuts.duplicate }}</span>
-                </template>
-              </rc-dropdown-item>
-              <!-- Dragging's alternative, so a tab can be moved without a pointer. Not on the locked first tab -->
-              <template v-if="strip?.canMoveTab(key, -1) || strip?.canMoveTab(key, 1)">
-                <rc-dropdown-item
-                  :disabled="!strip?.canMoveTab(key, -1)"
-                  :data-testid="`table-views-move-left-${ tab.id }`"
-                  @click="strip?.moveTab(key, -1)"
-                >
-                  <template #before>
-                    <i class="icon icon-chevron-left" />
-                  </template>
-                  {{ t('tableViews.tab.moveLeft') }}
-                  <template #after>
-                    <span class="menu-shortcut">{{ shortcuts.moveLeft }}</span>
-                  </template>
-                </rc-dropdown-item>
-                <rc-dropdown-item
-                  :disabled="!strip?.canMoveTab(key, 1)"
-                  :data-testid="`table-views-move-right-${ tab.id }`"
-                  @click="strip?.moveTab(key, 1)"
-                >
-                  <template #before>
-                    <i class="icon icon-chevron-right" />
-                  </template>
-                  {{ t('tableViews.tab.moveRight') }}
-                  <template #after>
-                    <span class="menu-shortcut">{{ shortcuts.moveRight }}</span>
-                  </template>
-                </rc-dropdown-item>
-              </template>
-              <rc-dropdown-item
-                v-if="!tab.isDefaultTab"
-                :disabled="!isViewModified(tabState(tab))"
-                :data-testid="`table-views-reset-${ tab.id }`"
-                @click="resetTab(tab)"
-              >
-                <template #before>
-                  <i class="menu-gutter" />
-                </template>
-                {{ t('tableViews.view.reset') }}
-              </rc-dropdown-item>
-
-              <rc-dropdown-item
-                :data-testid="tab.isDefaultTab ? 'table-views-export-all' : `table-views-export-${ tab.id }`"
-                @click="openExport(tab)"
-              >
-                <template #before>
-                  <i class="menu-gutter" />
-                </template>
-                {{ t('tableViews.export.label') }}
-              </rc-dropdown-item>
-
-              <rc-dropdown-item
-                :class="{ selected: isDefaultTab(tab) }"
-                :data-testid="tab.isDefaultTab ? 'table-views-set-default-all' : `table-views-set-default-${ tab.id }`"
-                @click="setDefaultView(tab)"
-              >
-                <template #before>
-                  <i class="menu-gutter" />
-                </template>
-                {{ t('tableViews.tab.setDefault') }}
-                <template
-                  v-if="isDefaultTab(tab)"
-                  #after
-                >
-                  <i class="icon icon-checkmark" />
-                </template>
-              </rc-dropdown-item>
-
-              <rc-dropdown-item
-                v-if="!tab.isDefaultTab && !tab.shared && canShare"
-                :data-testid="`table-views-publish-${ tab.id }`"
-                @click="shareView(tab)"
-              >
-                <template #before>
-                  <i class="icon icon-groups" />
-                </template>
-                {{ t('tableViews.tab.share') }}
-              </rc-dropdown-item>
-              <rc-dropdown-item
-                v-if="tab.shared && canRemoveShared(tab.id)"
-                :data-testid="`table-views-unpublish-${ tab.id }`"
-                @click="unshareView(tab)"
-              >
-                <template #before>
-                  <i class="menu-gutter" />
-                </template>
-                {{ t('tableViews.tab.unshare') }}
-              </rc-dropdown-item>
-
-              <rc-dropdown-separator />
-              <rc-dropdown-item
-                :data-testid="tab.isDefaultTab ? 'table-views-share-all' : `table-views-share-${ tab.id }`"
-                @click="openShare(tab)"
-              >
-                <template #before>
-                  <i class="menu-gutter" />
-                </template>
-                {{ t('tableViews.tab.shareView') }}
-              </rc-dropdown-item>
-              <rc-dropdown-item
-                :data-testid="tab.isDefaultTab ? 'table-views-import-all' : `table-views-import-${ tab.id }`"
-                @click="openImport(tab)"
-              >
-                <template #before>
-                  <i class="menu-gutter" />
-                </template>
-                {{ t('tableViews.tab.importView') }}
-              </rc-dropdown-item>
-
-              <template v-if="!tab.isDefaultTab && (!tab.shared || canRemoveShared(tab.id))">
-                <rc-dropdown-separator />
-                <rc-dropdown-item
-                  :data-testid="`table-views-delete-${ tab.id }`"
-                  @click="deleteView(tab.view)"
-                >
-                  <template #before>
-                    <i class="icon icon-trash" />
-                  </template>
-                  {{ t('tableViews.tab.delete') }}
-                </rc-dropdown-item>
-              </template>
+      <template #tab-menu="{ tab: { id: key, source: tab }, shortcuts: tabShortcuts }">
+        <div :class="['menu-panel', { 'has-notice': isTabDirty(tab) }]">
+          <template v-if="isTabDirty(tab)">
+            <div class="menu-notice">
+              <span class="unsaved-dot" />
+              {{ t('tableViews.view.unsaved') }}
             </div>
+            <rc-dropdown-item
+              v-if="!tab.isDefaultTab && (!tab.shared || canEditShared(tab.id))"
+              data-testid="table-views-save-changes"
+              @click="saveChanges(tab)"
+            >
+              <template #before>
+                <i class="icon icon-download" />
+              </template>
+              {{ t('tableViews.view.saveChanges') }}
+              <template #after>
+                <span class="menu-shortcut">{{ shortcuts.save }}</span>
+              </template>
+            </rc-dropdown-item>
+            <rc-dropdown-item
+              data-testid="table-views-save-as-new"
+              @click="openSaveAsNew(tab)"
+            >
+              <template #before>
+                <i class="menu-gutter" />
+              </template>
+              {{ t('tableViews.view.saveAsNew') }}
+              <template #after>
+                <span class="menu-shortcut">{{ shortcuts.saveAsNew }}</span>
+              </template>
+            </rc-dropdown-item>
+            <rc-dropdown-item
+              data-testid="table-views-discard"
+              @click="discardChanges(tab)"
+            >
+              <template #before>
+                <i class="menu-gutter" />
+              </template>
+              {{ t('tableViews.view.discard') }}
+            </rc-dropdown-item>
+            <rc-dropdown-separator />
           </template>
-        </rc-dropdown>
+
+          <!-- The table's own tab can't be renamed, saved over or deleted, nor can a shared view by most -->
+          <rc-dropdown-item
+            v-if="!tab.isDefaultTab && (!tab.shared || canEditShared(tab.id))"
+            :data-testid="`table-views-rename-${ tab.id }`"
+            @click="openRename(tab.view)"
+          >
+            <template #before>
+              <i class="icon icon-edit" />
+            </template>
+            {{ t('tableViews.tab.rename') }}
+          </rc-dropdown-item>
+          <rc-dropdown-item
+            :data-testid="tab.isDefaultTab ? 'table-views-duplicate-all' : `table-views-duplicate-${ tab.id }`"
+            @click="duplicateTab(tab)"
+          >
+            <template #before>
+              <i class="icon icon-copy" />
+            </template>
+            {{ t('tableViews.tab.duplicate') }}
+            <template #after>
+              <span class="menu-shortcut">{{ shortcuts.duplicate }}</span>
+            </template>
+          </rc-dropdown-item>
+          <!-- Dragging's alternative, so a tab can be moved without a pointer. Not on the locked first tab -->
+          <template v-if="strip?.canMoveTab(key, -1) || strip?.canMoveTab(key, 1)">
+            <rc-dropdown-item
+              :disabled="!strip?.canMoveTab(key, -1)"
+              :data-testid="`table-views-move-left-${ tab.id }`"
+              @click="strip?.moveTab(key, -1)"
+            >
+              <template #before>
+                <i class="icon icon-chevron-left" />
+              </template>
+              {{ t('tableViews.tab.moveLeft') }}
+              <template #after>
+                <span class="menu-shortcut">{{ tabShortcuts.moveLeft }}</span>
+              </template>
+            </rc-dropdown-item>
+            <rc-dropdown-item
+              :disabled="!strip?.canMoveTab(key, 1)"
+              :data-testid="`table-views-move-right-${ tab.id }`"
+              @click="strip?.moveTab(key, 1)"
+            >
+              <template #before>
+                <i class="icon icon-chevron-right" />
+              </template>
+              {{ t('tableViews.tab.moveRight') }}
+              <template #after>
+                <span class="menu-shortcut">{{ tabShortcuts.moveRight }}</span>
+              </template>
+            </rc-dropdown-item>
+          </template>
+          <rc-dropdown-item
+            v-if="!tab.isDefaultTab"
+            :disabled="!isViewModified(tabState(tab))"
+            :data-testid="`table-views-reset-${ tab.id }`"
+            @click="resetTab(tab)"
+          >
+            <template #before>
+              <i class="menu-gutter" />
+            </template>
+            {{ t('tableViews.view.reset') }}
+          </rc-dropdown-item>
+
+          <rc-dropdown-item
+            :data-testid="tab.isDefaultTab ? 'table-views-export-all' : `table-views-export-${ tab.id }`"
+            @click="openExport(tab)"
+          >
+            <template #before>
+              <i class="menu-gutter" />
+            </template>
+            {{ t('tableViews.export.label') }}
+          </rc-dropdown-item>
+
+          <rc-dropdown-item
+            :class="{ selected: isDefaultTab(tab) }"
+            :data-testid="tab.isDefaultTab ? 'table-views-set-default-all' : `table-views-set-default-${ tab.id }`"
+            @click="setDefaultView(tab)"
+          >
+            <template #before>
+              <i class="menu-gutter" />
+            </template>
+            {{ t('tableViews.tab.setDefault') }}
+            <template
+              v-if="isDefaultTab(tab)"
+              #after
+            >
+              <i class="icon icon-checkmark" />
+            </template>
+          </rc-dropdown-item>
+
+          <rc-dropdown-item
+            v-if="!tab.isDefaultTab && !tab.shared && canShare"
+            :data-testid="`table-views-publish-${ tab.id }`"
+            @click="shareView(tab)"
+          >
+            <template #before>
+              <i class="icon icon-groups" />
+            </template>
+            {{ t('tableViews.tab.share') }}
+          </rc-dropdown-item>
+          <rc-dropdown-item
+            v-if="tab.shared && canRemoveShared(tab.id)"
+            :data-testid="`table-views-unpublish-${ tab.id }`"
+            @click="unshareView(tab)"
+          >
+            <template #before>
+              <i class="menu-gutter" />
+            </template>
+            {{ t('tableViews.tab.unshare') }}
+          </rc-dropdown-item>
+
+          <rc-dropdown-separator />
+          <rc-dropdown-item
+            :data-testid="tab.isDefaultTab ? 'table-views-share-all' : `table-views-share-${ tab.id }`"
+            @click="openShare(tab)"
+          >
+            <template #before>
+              <i class="menu-gutter" />
+            </template>
+            {{ t('tableViews.tab.shareView') }}
+          </rc-dropdown-item>
+          <rc-dropdown-item
+            :data-testid="tab.isDefaultTab ? 'table-views-import-all' : `table-views-import-${ tab.id }`"
+            @click="openImport(tab)"
+          >
+            <template #before>
+              <i class="menu-gutter" />
+            </template>
+            {{ t('tableViews.tab.importView') }}
+          </rc-dropdown-item>
+
+          <template v-if="!tab.isDefaultTab && (!tab.shared || canRemoveShared(tab.id))">
+            <rc-dropdown-separator />
+            <rc-dropdown-item
+              :data-testid="`table-views-delete-${ tab.id }`"
+              @click="deleteView(tab.view)"
+            >
+              <template #before>
+                <i class="icon icon-trash" />
+              </template>
+              {{ t('tableViews.tab.delete') }}
+            </rc-dropdown-item>
+          </template>
+        </div>
       </template>
     </RcTabStrip>
   </div>
@@ -1231,8 +1152,7 @@ onBeforeUnmount(() => {
 @import '@shell/components/TableViews/_table-views.scss';
 @import '@components/RcTabStrip/_rc-tab-strip.scss';
 
-// Each tab's menu trigger
-@include rc-tab-strip-action('.view-tab-caret');
+@include rc-tab-strip-menu-shortcut('.menu-panel .menu-shortcut');
 
 // The strip's own look is RcTabStrip's; these are for what this puts in its tabs
 .table-views .view-tab {
@@ -1285,14 +1205,6 @@ onBeforeUnmount(() => {
       border: 5px solid transparent;
       background-clip: content-box;
     }
-  }
-
-  .menu-shortcut {
-    margin-left: auto;
-    padding-left: 24px;
-    color: var(--dropdown-secondary-text);
-    font-size: 12px;
-    white-space: nowrap;
   }
 }
 </style>
