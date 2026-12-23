@@ -176,8 +176,8 @@ export type TableRowAction = BaseAction & {
   multiple?: boolean;
   /**
    * Identifies the action, so the shell can run it for a resource outside the action menu. A model that keeps only
-   * some of its actions by name doesn't keep it: that name is `action`, which extension actions don't have.
-   * See `TABLE_ROW_ACTION_ID`
+   * some of its actions by name doesn't keep it: that name is `action`, which the shell generates for extension
+   * actions (`custom-table-action-<random>`). See `TABLE_ROW_ACTION_ID`
    */
   id?: string;
 };

@@ -123,7 +123,7 @@ An entry in the Header's three dot menu, listed with the entries the current pag
 |`label`| String | v2.17 | Entry label |
 |`labelKey`| String | v2.17 | Same as "label" but allows for translation. Will superseed "label" |
 |`icon`| String | v2.17 | icon name (based on [rancher icons](https://rancher.github.io/icons/)) |
-|`svg`| Function | v2.17 | icon based on a SVG file which can be included using `@require` |
+|`svg`| String | v2.17 | URL of an SVG icon, as returned by importing the SVG file (ex: `import icon from './icon.svg'`) |
 |`weight`| Number | v2.17 | Order in the menu, highest first. The page's own entries have weight 0. Defaults to 0; entries with the same weight keep the order they were added in, the page's own first |
 |`enabled`| Function \| Boolean | v2.17 | Whether the entry is shown. A function returning a boolean is checked again whenever the reactive state it reads changes. An entry that isn't enabled is left out of the menu |
 |`invoke`| Function | v2.17 | function executed when the entry is clicked |
@@ -173,6 +173,7 @@ _BULKABLE/GLOBAL TABLE ACTION_
 |`multiple`| Boolean | Whether the action/button is bulkable (can be performed on multiple list items) |
 |`enabled`| Function | Whether the action/button is enabled or not |
 |`invoke`| Function | function executed when action/button is clicked |
+|`id`| String | Identifies the action, so the shell can run it for a resource outside the action menu (from v2.17). The ids the shell runs are in `TABLE_ROW_ACTION_ID` (`@shell/core/types`): `TABLE_ROW_ACTION_ID.VIEW_IN_API` is run by a resource's `viewInApi()` |
 
 
 Usage example for `'ActionLocation.TABLE'`:
