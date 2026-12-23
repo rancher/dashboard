@@ -70,25 +70,27 @@ export class FleetDashboardListPagePo extends BaseListPagePo {
     return cy.get('[data-testid="fleet-dashboard"] [data-testid="table-views-view-menu"]');
   }
 
-  /**
-   * Picks an entry of one of the View menu's lists, eg `('table-views-view-layout', 'table-views-layout-list')`.
-   * Forced: the list is drawn beside the View menu but sits inside its popper, so Cypress can think the popper covers it
-   */
-  pickInViewMenu(submenu: string, option: string) {
+  /** Picks Cards or List under "View as" in the View menu. The menu stays open on a pick, so it is closed after */
+  setLayout(layout: 'cards' | 'list') {
     this.viewMenuButton().click();
-    cy.get(`[data-testid="${ submenu }"]`).click();
-    cy.get(`[data-testid="${ option }"]`).click({ force: true });
+    cy.get(`[data-testid="table-views-layout-${ layout }"]`).click();
 
     return this.viewMenuButton().click();
-  }
-
-  setLayout(layout: 'cards' | 'list') {
-    return this.pickInViewMenu('table-views-view-layout', `table-views-layout-${ layout }`);
   }
 
   /** The app bundle's details, in the slide-in panel */
   details() {
     return cy.get('[data-testid="fleet-dashboard-details"]');
+  }
+
+  /** Opens an app bundle's details from its name, then takes the pointer off the name so its tooltip closes */
+  openDetails(workspace: string, appBundleId: string) {
+    this.workspace(workspace).cardTitle(appBundleId).click();
+    this.details().should('be.visible');
+    this.workspace(workspace).cardTitle(appBundleId).trigger('mouseleave', { force: true });
+    cy.get('.v-popper--theme-tooltip.v-popper__popper--shown').should('not.exist');
+
+    return this.details();
   }
 
   /** Closes the details. Opening the dashboard again doesn't, as the route stays the same */

@@ -186,8 +186,7 @@ describe('Shell a11y testing', { tags: ['@adminUser', '@accessibility'], viewpor
         FleetDashboardListPagePo.navTo();
         fleetDashboardPage.waitForPage();
         // The app bundle fails on purpose, so its workspace opens with it under Needs attention
-        fleetDashboardPage.workspace(gitRepoWorkspace).cardTitle(`${ gitRepoWorkspace }/${ gitRepoName }`).click();
-        fleetDashboardPage.details().should('be.visible');
+        fleetDashboardPage.openDetails(gitRepoWorkspace, `${ gitRepoWorkspace }/${ gitRepoName }`);
         cy.injectAxe();
 
         cy.checkPageAccessibility();
