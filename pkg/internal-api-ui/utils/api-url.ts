@@ -1,4 +1,5 @@
 import { LOCAL_CLUSTER } from '@shell/config/types';
+import type { ApiBody } from '../types/api-request';
 
 const API_ROOT = /^(\/v1|\/v3|\/k8s\/clusters\/[^/]+\/v1)(\/|$)/;
 // The websocket isn't a resource the page can show. The raw kube api passthrough (`/apis`) never matches API_ROOT
@@ -66,4 +67,18 @@ export function apiUrlOf(url: string, origins: string[] = []): string | undefine
   }
 
   return `${ parsed.pathname }${ parsed.search }`;
+}
+
+/**
+ * The hosts a response's links are on, for `apiUrlOf`: its own self link's
+ *
+ * @param body a response body
+ * @returns the self link's origin, or none when it has no self link that's a url
+ */
+export function originsOf(body: ApiBody): string[] {
+  try {
+    return [new URL(body?.links?.self).origin];
+  } catch (e) {
+    return [];
+  }
 }

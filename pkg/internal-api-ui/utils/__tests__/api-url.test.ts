@@ -1,4 +1,6 @@
-import { apiPathOf, apiRootOf, apiUrlOf, clusterOfRoot } from '../api-url';
+import {
+  apiPathOf, apiRootOf, apiUrlOf, clusterOfRoot, originsOf
+} from '../api-url';
 
 describe('api-url', () => {
   const origin = window.location.origin;
@@ -73,6 +75,20 @@ describe('api-url', () => {
 
     it('should not rewrite /v1 to a local cluster url', () => {
       expect(apiPathOf('https://host.example/v1/pods')).toStrictEqual('/v1/pods');
+    });
+  });
+
+  describe('originsOf', () => {
+    it('should give the host of the body\'s self link', () => {
+      expect(originsOf({ links: { self: 'https://api.example:8443/v1/pods/x' } })).toStrictEqual(['https://api.example:8443']);
+    });
+
+    it.each([
+      ['no body', undefined],
+      ['no links', {}],
+      ['a self link that isn\'t a url', { links: { self: 'not a url' } }],
+    ])('should give none for %s', (_, body) => {
+      expect(originsOf(body)).toStrictEqual([]);
     });
   });
 

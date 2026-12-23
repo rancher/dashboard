@@ -5,7 +5,7 @@ import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
 import { useI18n } from '@shell/composables/useI18n';
 import { ApiBody, ApiRequest, ApiResponse, HTTP_METHOD } from '../types/api-request';
-import { apiRootOf, apiUrlOf } from '../utils/api-url';
+import { apiRootOf, apiUrlOf, originsOf } from '../utils/api-url';
 import JsonView from './JsonView.vue';
 
 const props = defineProps<{
@@ -52,13 +52,7 @@ const failed = computed(() => !reached.value || (props.response.status as number
 const body = computed<ApiBody>(() => props.response.body);
 const hasJsonBody = computed(() => body.value !== null && typeof body.value === 'object');
 
-const origins = computed(() => {
-  try {
-    return [new URL(body.value?.links?.self).origin];
-  } catch (e) {
-    return [];
-  }
-});
+const origins = computed(() => originsOf(body.value));
 
 const page = (url?: string) => (url ? apiUrlOf(url, origins.value) : undefined);
 

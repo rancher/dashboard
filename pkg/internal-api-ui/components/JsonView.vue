@@ -10,7 +10,7 @@ import { Decoration, EditorView, keymap, type DecorationSet } from '@codemirror/
 import { RcCodeMirror, type RcCodeMirrorFoldActions } from '@components/RcCodeMirror';
 import { useI18n } from '@shell/composables/useI18n';
 import { randomStr } from '@shell/utils/string';
-import { apiUrlOf } from '../utils/api-url';
+import { apiUrlOf, originsOf } from '../utils/api-url';
 import { ApiBody } from '../types/api-request';
 
 const props = defineProps<{
@@ -49,13 +49,7 @@ interface Link {
 
 const { t } = useI18n(useStore());
 
-const origins = computed(() => {
-  try {
-    return [new URL(props.data?.links?.self).origin];
-  } catch (e) {
-    return [];
-  }
-});
+const origins = computed(() => originsOf(props.data));
 
 const page = (url: string) => apiUrlOf(url, origins.value);
 
