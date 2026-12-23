@@ -258,7 +258,19 @@ const baseConfig = defineConfig({
       config.expose.hasRetryLogging = true;
       websocketTasks(on, config);
 
-      require('cypress-terminal-report/src/installLogsPrinter')(on, {
+      // Cypress only runs the last listener registered for each event other than `task`, so the
+      // `after:run` listeners of cypress-terminal-report, the accessibility plugin and the
+      // mochawesome reporter would replace each other. Collect them and run them all from one.
+      const afterRunHandlers: ((results: unknown) => unknown)[] = [];
+      const onCollectingAfterRun: typeof on = (event: any, handler: any) => {
+        if (event === 'after:run') {
+          afterRunHandlers.push(handler);
+        } else {
+          on(event, handler);
+        }
+      };
+
+      require('cypress-terminal-report/src/installLogsPrinter')(onCollectingAfterRun, {
         outputRoot:           `${ config.projectRoot }/browser-logs/`,
         outputTarget:         { 'out.html': 'html' },
         logToFilesOnAfterRun: true,
@@ -270,22 +282,28 @@ const baseConfig = defineConfig({
       // as per https://github.com/rancher/dashboard/pull/15865 load order matters
       // this need to go after "cypress-terminal-report" always
       if (process.env.TEST_A11Y) {
-        require('./support/plugins/accessibility').default(on, config);
-      } else {
-        // Add in the cypress-mochawesome-reporter reporter hooks
-        on('before:run', async(details) => {
-          await beforeRunHook(details);
-        });
+        require('./support/plugins/accessibility').default(onCollectingAfterRun, config);
+      }
 
-        // Done this way to catch errors when there are no tests run
-        on('after:run', async() => {
+      // Add in the cypress-mochawesome-reporter reporter hooks
+      on('before:run', async(details) => {
+        await beforeRunHook(details);
+      });
+
+      afterRunHandlers.push(() => afterRunHook());
+
+      // Each handler is caught so one failing (e.g. mochawesome when no tests ran) doesn't stop the rest
+      on('after:run', async(results) => {
+        for (const handler of afterRunHandlers) {
           try {
-            await afterRunHook();
+            await handler(results);
           } catch (error) {
             console.error(error); // eslint-disable-line no-console
           }
-        });
+        }
+      });
 
+      if (!process.env.TEST_A11Y) {
         on('after:spec', (spec, results) => {
           if (!noPassedVideos || !results?.video) {
             return;
