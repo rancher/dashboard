@@ -40,27 +40,30 @@ describe('Modal dismissal', { tags: ['@components', '@adminUser'] }, () => {
 
     const promptRemove = new PromptRemove();
 
-    promptRemove.checkVisible();
+    promptRemove.checkVisible(undefined, { scrollIntoView: false });
     promptRemove.confirm('partial');
 
     promptRemove.confirmText().realMouseDown();
     promptRemove.overlay().realMouseUp({ position: 'topLeft' });
 
-    promptRemove.checkVisible();
+    promptRemove.checkVisible(undefined, { scrollIntoView: false });
     promptRemove.confirmField().value().should('eq', 'partial');
 
     promptRemove.overlay().realMouseDown({ position: 'topLeft' });
     promptRemove.confirmText().realMouseUp();
 
-    promptRemove.checkVisible();
+    promptRemove.checkVisible(undefined, { scrollIntoView: false });
 
     promptRemove.overlay().realClick({ position: 'topLeft' });
     promptRemove.checkNotExists();
 
     projectsNamespacesPage.list().actionMenu(namespaceName).getMenuItem('Delete').click();
-    promptRemove.checkVisible();
+
+    const reopenedPromptRemove = new PromptRemove();
+
+    reopenedPromptRemove.checkVisible(undefined, { scrollIntoView: false });
     cy.realPress('Escape');
-    promptRemove.checkNotExists();
+    reopenedPromptRemove.checkNotExists();
   });
 
   it('keeps RcModal (Import YAML) open when a press inside is released on the background', () => {
