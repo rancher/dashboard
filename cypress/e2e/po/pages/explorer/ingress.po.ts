@@ -82,7 +82,7 @@ export class IngressCreateEditPo extends BaseDetailPagePo {
   }
 
   pathValidationTooltip(arrayListIndex: number) {
-    return this.rulesList().arrayListItem(arrayListIndex).find('.rule-path .col:nth-of-type(1) .labeled-tooltip.error');
+    return this.rulesList().arrayListItem(arrayListIndex).find('.rule-path .col:nth-of-type(1) .labeled-tooltip.error [data-testid="labeledTooltip-info-icon"]');
   }
 
   setTargetServiceValueByLabel(arrayListIndex: number, value: string) {
