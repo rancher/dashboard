@@ -106,12 +106,14 @@ describe('class Namespace', () => {
       ['c-abc', true],
       ['p-abc', true],
       ['local-p-abc', true],
+      ['local-team-a', true],
       ['user-abc', true],
       ['u-abc', true],
       ['m-abc', true],
       ['local', true],
       ['localtest', false],
-      ['local-path-storage', false],
+      // A system namespace named `local-...` can't be told apart from a project's own namespace
+      ['local-path-storage', true],
       ['abc-u-', false],
     ])('given system namespace %p, should return %p', (name, expectation) => {
       const namespace = new Namespace({ metadata: { name, annotations: { [SYSTEM_NAMESPACE]: 'true' } } });
@@ -169,13 +171,14 @@ describe('class Namespace', () => {
       ['u-test1', true, true, systemAnnotation('true'), {}],
       ['u-test2', false, false, {}, {}],
       ['local-path-storage', false, false, {}, {}],
-      // The comment's table has this as obscure: only a namespace named exactly `local` is obscure now
+      // The comment's table has this as obscure: `local` is now an exact name or a `local-` prefix, not a plain `local` prefix
       ['localtest', true, false, inProject(SYSTEM_PROJECT_ID), {}],
       ['test-c-ns', true, false, systemAnnotation('true'), {}],
       // Not in the comment's table
       ['local', true, true, systemAnnotation('true'), {}],
-      // A newer project's namespace in the local cluster, as Rancher creates it
+      // A project's namespace in the local cluster, as Rancher creates it, for a generated and a custom project name
       ['local-p-test1', true, true, systemAnnotation('true'), {}],
+      ['local-team-a', true, true, systemAnnotation('true'), {}],
       ['m-test1', true, true, systemAnnotation('true'), {}],
       ['test-label-true', true, false, {}, { [SYSTEM_PROJECT]: 'true' }],
       ['test-label-false', false, false, inProject(SYSTEM_PROJECT_ID), { [SYSTEM_PROJECT]: 'false' }],

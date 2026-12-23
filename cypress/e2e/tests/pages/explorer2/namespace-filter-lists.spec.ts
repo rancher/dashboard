@@ -80,9 +80,10 @@ const PREF_ON_CASES: FilterCase[] = [
   },
 ];
 
-// A newer project's own namespace in the local cluster is named `local-p-<project id>`, and is obscure. Older projects' are `p-<project
-// id>`. Steve doesn't treat `local-p-` as obscure yet (https://github.com/rancher/rancher/issues/52858#issuecomment-7915179660), so
-// with dynamic namespaces hidden these fail against the backend's steve until it does
+// A project's own namespace in the local cluster is named `local-<project name>` (`local-p-<id>` for this test's project), and is
+// obscure. Older projects' are `p-<project id>`. Steve doesn't treat `local-` as obscure yet
+// (https://github.com/rancher/rancher/issues/52858#issuecomment-7999247881), so with dynamic namespaces hidden these fail against the
+// backend's steve until it does
 const BACKING_CASES: Record<'hidden' | 'shown', FilterCase[]> = {
   hidden: [
     {
@@ -137,8 +138,8 @@ describe('Namespace filter: list rows', { tags: ['@explorer2', '@adminUser'] }, 
       // Obscure: an obscure prefix and system
       ns.obscureC = `c-${ root }`;
       ns.obscureU = `u-${ root }`;
-      // System but not obscure: only a namespace named exactly `local` is
-      ns.localPrefix = `local-${ root }`;
+      // System but not obscure: a `local` prefix without the `-` (only exactly `local`, or `local-`, is obscure)
+      ns.localPrefix = `local${ root }`;
       ns.projectNs = `${ root }-proj-ns`;
     });
 
@@ -147,7 +148,7 @@ describe('Namespace filter: list rows', { tags: ['@explorer2', '@adminUser'] }, 
         projectId = projectResp.body.id.trim();
         cy.createNamespaceInProject(ns.projectNs, projectId);
 
-        // In the local cluster a project has a namespace of its own (`local-p-<id>` for newer projects, `p-<id>` for older ones)
+        // In the local cluster a project has a namespace of its own (`local-<project name>` for newer projects, `p-<id>` for older ones)
         cy.waitForRancherResource('v3', 'projects', projectId, (resp: any) => !!resp?.body?.backingNamespace, 30, { returnResource: true })
           .then((resp: any) => {
             ns.projectBacking = resp.body.backingNamespace;

@@ -498,7 +498,7 @@ export class PaginationParamSystemNamespaces extends PaginationParam {
  * Filters resources by whether they are in an obscure namespace (the `obscurenamespaces` param).
  *
  * Obscure namespaces are system namespaces that Rancher creates to manage its own records of clusters, projects and users. Their names
- * start with `c-`, `p-`, `local-p-`, `u-`, `user-` or `m-`, or are exactly `local`, for example `p-x7k2m`. The UI hides them unless the user turns on the
+ * start with `c-`, `p-`, `local-`, `u-`, `user-` or `m-`, or are exactly `local`, for example `p-x7k2m`. The UI hides them unless the user turns on the
  * "Show dynamic Namespaces managed by Rancher" preference. Every obscure namespace is also a system namespace
  * (see {@link PaginationParamSystemNamespaces}).
  *

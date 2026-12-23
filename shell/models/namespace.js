@@ -31,8 +31,9 @@ const OBSCURE_NAMESPACE_PREFIX = [
   // backup. Therefore we hide these namespaces unless the developer setting
   // is turned on from the user preferences.
   'p-',
-  // Newer projects' namespaces in the local cluster are named `local-p-<project id>`
-  'local-p-',
+  // A project's namespace in the local cluster is named `local-<project name>`: `local-p-<id>` for newer projects, any name for ones
+  // created outside the UI (kubectl, GitOps)
+  'local-',
 
   'user-', // user namespace
   'u-', // user namespace
