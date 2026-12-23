@@ -178,7 +178,7 @@ onBeforeUnmount(() => {
       >
         <h2>{{ t('fleet.dashboard.noMatches.title') }}</h2>
         <p class="text-deemphasized">
-          {{ onlyCluster ? t('fleet.dashboard.noMatches.cluster', { name: onlyCluster }) : t('fleet.dashboard.noMatches.message') }}
+          {{ onlyCluster ? t('fleet.dashboard.noMatches.cluster', { name: onlyCluster }, true) : t('fleet.dashboard.noMatches.message') }}
         </p>
         <RcButton
           variant="link"

@@ -63,7 +63,8 @@ const DEFAULT_COLUMNS = ['state', 'name', 'source', 'clustersready', 'resources'
 const CORE_COLUMNS = ['state', 'name'];
 
 const LIST_HEADERS: TableViewColumn[] = [
-  STATE,
+  // Wide enough for "Waiting for Dependency", which the design shows whole
+  { ...STATE, width: 170 },
   NAME,
   { ...FLEET_APPLICATION_TYPE, name: 'type' },
   { ...FLEET_APPLICATION_SOURCE, name: 'source' },
@@ -78,7 +79,7 @@ const LIST_HEADERS: TableViewColumn[] = [
     sort:          ['lastUpdateTime'],
     search:        false,
     formatter:     'LiveDate',
-    formatterOpts: { addSuffix: true },
+    formatterOpts: { addSuffix: true, wholeUnits: true },
     width:         140,
   },
 ];
@@ -292,6 +293,9 @@ export function useFleetDashboard() {
 
   const parsedQuery = computed(() => expandQuery(parseQueryExpression(view.value.query, fields.value), fields.value));
 
+  const asksForReady = computed(() => parseQueryExpression(view.value.query, fields.value).clauses
+    .some((clause) => clause.groups.some((group) => group.some((term) => term.field === STATE.name && !term.negated && isReady(term)))));
+
   const queriesClusters = computed(() => parsedQuery.value.clauses.some((clause) => clause.groups.some((group) => group.some((term) => term.field === 'cluster'))));
 
   const filteredAppBundles = computed(() => applyQueryExpression(appBundles.value, parsedQuery.value, matchFields.value));
@@ -442,11 +446,20 @@ export function useFleetDashboard() {
     };
   }
 
-  /** A workspace's groups. A filter that leaves nothing needing attention opens them all: they are all there is to show */
+  /**
+   * A workspace's groups. A filter that leaves nothing needing attention opens them all: they are all there is to show.
+   * One that asks for Ready opens the Ready group, which a filter otherwise leaves closed
+   */
   function buckets(workspace: string, bundles: FleetDashboardAppBundle[]): FleetDashboardBucket[] {
     const groups = groupsOf(workspace, bundles);
 
-    return view.value.query.trim() && !bundles.some((b) => b.needsAttention) ? groups.map((g) => ({ ...g, openByDefault: true })) : groups;
+    if (!view.value.query.trim()) {
+      return groups;
+    }
+
+    const openAll = !bundles.some((b) => b.needsAttention);
+
+    return groups.map((g) => (openAll || (g.id === 'ready' && asksForReady.value) ? { ...g, openByDefault: true } : g));
   }
 
   function groupsOf(workspace: string, bundles: FleetDashboardAppBundle[]): FleetDashboardBucket[] {
@@ -535,7 +548,6 @@ export function useFleetDashboard() {
         lastSeen:    c.status?.agent?.lastSeen || '',
       }))
       .filter((n) => n.appBundles > 0)
-      // The one that stopped last first
       .sort((a, b) => (Date.parse(b.lastSeen) || 0) - (Date.parse(a.lastSeen) || 0));
   }
 

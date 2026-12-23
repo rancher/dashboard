@@ -875,6 +875,18 @@ describe('composable: useFleetDashboard', () => {
       expect(shown(dashboard)).toStrictEqual(expected);
     });
 
+    it.each([
+      [`state:${ READY } or state:Modified`, true],
+      ['state:Modified or name:web', false],
+      [`-state:${ READY } or name:web`, false],
+    ])('should open the Ready group under %p only when the filter asks for Ready', async(text, open) => {
+      const { dashboard } = await run({ appBundles });
+
+      await query(dashboard, text);
+
+      expect(workspaceOf(dashboard).buckets.map((b) => [b.id, b.openByDefault])).toStrictEqual([['attention', true], ['ready', open]]);
+    });
+
     it('should tell a GitRepo and a HelmOp of the same name apart', async() => {
       const { dashboard } = await run({
         appBundles:  [appBundle('shop'), appBundle('shop', { color: 'error', type: FLEET.HELM_OP })],
@@ -1128,6 +1140,12 @@ describe('composable: useFleetDashboard', () => {
 
       expect(dashboard.layout.value).toBe('cards');
       expect(dashboard.listHeaders.value.map((h) => h.name)).toStrictEqual(['state', 'name', 'source', 'clustersReady', 'resources', 'lastUpdate']);
+    });
+
+    it('should count whole units in the last update, as the cards do', async() => {
+      const { dashboard } = await run({});
+
+      expect(dashboard.listHeaders.value.find((h) => h.name === 'lastUpdate')?.formatterOpts).toStrictEqual({ addSuffix: true, wholeUnits: true });
     });
 
     it.each([

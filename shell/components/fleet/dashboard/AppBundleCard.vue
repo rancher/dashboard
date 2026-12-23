@@ -115,6 +115,7 @@ const summary = computed(() => [
     <template #item-card-footer>
       <AppBundleSourceLink
         class="card-footer"
+        :class="{ 'after-message': !!appBundle.stateDescription }"
         :app-bundle="appBundle"
       />
     </template>
@@ -176,7 +177,7 @@ const summary = computed(() => [
     }
   }
 
-  // RcItemCard spaces its parts 8px apart; the design has 12px above the bar and 16px above the source
+  // RcItemCard spaces its parts 8px apart; the design has 12px above the bar and above the source, 16px under a message
   .card-content {
     width: 100%;
     display: flex;
@@ -186,7 +187,11 @@ const summary = computed(() => [
   }
 
   .card-footer {
-    margin-top: 8px;
+    margin-top: 4px;
+
+    &.after-message {
+      margin-top: 8px;
+    }
   }
 
   .card-message {

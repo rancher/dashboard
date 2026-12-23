@@ -3469,6 +3469,7 @@ fleet:
       affecting: "affecting <clusters>{clusters} of {clustersTotal} {clustersTotal, plural, =1 {cluster} other {clusters}}</clusters> in <groups>{groups} of {groupsTotal} {groupsTotal, plural, =1 {cluster group} other {cluster groups}}</groups>"
       affectingClusters: "affecting <clusters>{clusters} of {clustersTotal} {clustersTotal, plural, =1 {cluster} other {clusters}}</clusters>"
       deployedOn: "on <clusters>{clusters} {clusters, plural, =1 {cluster} other {clusters}}</clusters>"
+      deployedOnNone: on no clusters
       onCluster: "on {count, plural, =0 {no cluster} =1 {cluster} other {clusters}} {names}"
       empty: No app bundles in this workspace.
     notice:
@@ -3482,7 +3483,7 @@ fleet:
       resourceState:
         ready: Ready
         notReady: Not ready
-        waitApplied: Wait applied
+        waitApplied: Wait Applied
         modified: Modified
         orphaned: Orphaned
         missing: Missing
@@ -3507,7 +3508,6 @@ fleet:
         notReadyInGroups: "Not ready on {count} of {total} {total, plural, =1 {cluster} other {clusters}}, in <groups></groups>."
         failing: "Failing on {count} of {total} {total, plural, =1 {cluster} other {clusters}}."
         failingInGroups: "Failing on {count} of {total} {total, plural, =1 {cluster} other {clusters}}, in <groups></groups>."
-        and: and
   cluster:
     label: Cluster
     summary: Resource Summary

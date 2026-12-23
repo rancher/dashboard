@@ -95,7 +95,8 @@ export default {
           sort:          'status.agent.lastSeen',
           search:        false,
           formatter:     'LiveDate',
-          formatterOpts: { addSuffix: true },
+          // The dashboard counts whole units, as its cards do
+          formatterOpts: this.appBundleStates ? { addSuffix: true, wholeUnits: true } : { addSuffix: true },
           width:         120,
         },
         // One app bundle's clusters: how long ago they joined says nothing about it
@@ -216,15 +217,15 @@ export default {
       #sub-row="{fullColspan, row, onRowMouseEnter, onRowMouseLeave}"
     >
       <tr
+        v-if="appBundleStates[row.id]?.message"
         class="sub-row state-description"
         :data-testid="`fleet-clusters-app-bundle-message-${ row.id }`"
         @mouseenter="onRowMouseEnter"
         @mouseleave="onRowMouseLeave"
       >
         <td
-          v-if="appBundleStates[row.id]?.message"
           :colspan="fullColspan"
-          :class="{ 'text-error': appBundleStates[row.id].error }"
+          class="text-deemphasized"
         >
           {{ appBundleStates[row.id].message }}
         </td>

@@ -50,7 +50,7 @@ const countsKey = computed(() => {
     return props.workspace.clusterGroups.total ? 'fleet.dashboard.workspace.affecting' : 'fleet.dashboard.workspace.affectingClusters';
   }
 
-  return 'fleet.dashboard.workspace.deployedOn';
+  return props.workspace.clusters.count ? 'fleet.dashboard.workspace.deployedOn' : 'fleet.dashboard.workspace.deployedOnNone';
 });
 
 const countArgs = computed(() => ({
@@ -92,7 +92,7 @@ const open = (count: FleetDashboardCount) => {
           :class="expanded ? 'icon-chevron-down' : 'icon-chevron-right'"
           aria-hidden="true"
         />
-        {{ t('fleet.dashboard.workspace.title', { name: workspace.label }) }}
+        {{ t('fleet.dashboard.workspace.title', { name: workspace.label }, true) }}
       </button>
     </h2>
 
@@ -126,7 +126,7 @@ const open = (count: FleetDashboardCount) => {
             v-if="workspace.onClusters"
             class="sentence"
             :data-testid="`fleet-dashboard-counts-${ workspace.id }`"
-          >{{ t('fleet.dashboard.workspace.onCluster', { count: workspace.onClusters.length, names: workspace.onClusters.join(', ') }) }}</span>
+          >{{ t('fleet.dashboard.workspace.onCluster', { count: workspace.onClusters.length, names: workspace.onClusters.join(', ') }, true) }}</span>
           <RichTranslation
             v-else-if="workspace.appBundles.length"
             :k="countsKey"
@@ -357,7 +357,7 @@ const open = (count: FleetDashboardCount) => {
 
       &.error {
         background: var(--rc-error);
-        color: var(--error-text);
+        color: var(--error-active-text);
       }
 
       &.warning {
