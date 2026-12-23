@@ -42,7 +42,8 @@ watch(() => props.url, (url) => {
 const listId = `api-ui-url-history-${ useId() }`;
 const optionId = (i: number) => `${ listId }-${ i }`;
 
-// Each url the tab has shown once, newest first, at its latest place in the history
+// Each url the tab has shown once, newest first, at its latest place in the history. The url shown now is at its
+// current place, so going back onto an earlier copy of it still marks it current
 const entries = computed(() => {
   const history = props.history || [];
   const seen = new Set<string>();
@@ -51,7 +52,7 @@ const entries = computed(() => {
   for (let i = history.length - 1; i >= 0; i--) {
     if (!seen.has(history[i])) {
       seen.add(history[i]);
-      out.push({ url: history[i], index: i });
+      out.push({ url: history[i], index: history[i] === history[props.at ?? -1] ? props.at as number : i });
     }
   }
 

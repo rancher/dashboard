@@ -362,10 +362,19 @@ describe('component: UrlBar', () => {
         expect(entries(wrapper).map((entry) => entry.find('.sr-only').exists() ? entry.find('.sr-only').text() : null)).toStrictEqual(['%internalApiUi.urlBar.current%', null, null]);
       });
 
-      it('should mark no entry as current when the place is not the latest one of its url', () => {
+      it('should mark the url shown as current when the place is an earlier copy of it', () => {
         const wrapper = mountWithHistory({ url: '/v1/b', at: 1 });
 
-        expect(entries(wrapper).map((entry) => entry.classes('current'))).toStrictEqual([false, false, false]);
+        expect(entries(wrapper).map((entry) => entry.classes('current'))).toStrictEqual([true, false, false]);
+      });
+
+      it('should go nowhere for the url shown when the place is an earlier copy of it', async() => {
+        const wrapper = mountWithHistory({ url: '/v1/b', at: 1 });
+
+        await input(wrapper).trigger('click');
+        await entries(wrapper)[0].trigger('click');
+
+        expect(wrapper.emitted('goTo')).toBeUndefined();
       });
     });
 
