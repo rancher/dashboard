@@ -759,10 +759,11 @@ describe('component: FleetClusters', () => {
       expect(cell.classes()).toStrictEqual(['text-deemphasized']);
     });
 
-    it('should add no message row when there is none', () => {
+    it('should leave the message row empty when there is none, keeping the line under the row', () => {
       const row = rowOf(shallowWith({ appBundleStates: states, rows: rowsOf('fleet-default/c-3') }), 'fleet-default/c-3');
 
-      expect(row.find('[data-testid="fleet-clusters-app-bundle-message-fleet-default/c-3"]').exists()).toBe(false);
+      expect(row.find('[data-testid="fleet-clusters-app-bundle-message-fleet-default/c-3"]').exists()).toBe(true);
+      expect(row.find('[data-testid="fleet-clusters-app-bundle-message-fleet-default/c-3"] td').exists()).toBe(false);
     });
 
     it('should show the message rather than the labels', () => {
