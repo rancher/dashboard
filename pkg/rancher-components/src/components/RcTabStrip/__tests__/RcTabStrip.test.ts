@@ -590,7 +590,7 @@ describe('component: RcTabStrip', () => {
 
       disconnect = jest.fn();
 
-      constructor(callback: ResizeObserverCallback) {
+      constructor(callback: ConstructorParameters<typeof ResizeObserver>[0]) {
         observed = () => callback([], this);
       }
     }
