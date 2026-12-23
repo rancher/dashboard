@@ -39,8 +39,8 @@ export default {
     },
 
     /**
-     * One app bundle's state on each cluster, by cluster id: `{ stateDisplay, stateBackground, sort, error, message }`.
-     * Adds a column for it, first and sorted on, and its message under the row
+     * One app bundle's state on each cluster, by id: `{ stateDisplay, stateBackground, sort, error, message }`.
+     * Every row then gets a message row, empty without one: the table leaves the line under a row to its sub-row
      */
     appBundleStates: {
       type:    Object,
@@ -95,11 +95,9 @@ export default {
           sort:          'status.agent.lastSeen',
           search:        false,
           formatter:     'LiveDate',
-          // The dashboard counts whole units, as its cards do
           formatterOpts: this.appBundleStates ? { addSuffix: true, wholeUnits: true } : { addSuffix: true },
           width:         120,
         },
-        // One app bundle's clusters: how long ago they joined says nothing about it
         ...(this.appBundleStates ? [] : [AGE]),
       ];
 
@@ -222,7 +220,6 @@ export default {
         @mouseenter="onRowMouseEnter"
         @mouseleave="onRowMouseLeave"
       >
-        <!-- Kept with no message too: the table leaves the line under a row to its sub-row -->
         <td
           v-if="appBundleStates[row.id]?.message"
           :colspan="fullColspan"

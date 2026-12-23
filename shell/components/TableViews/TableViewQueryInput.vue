@@ -64,7 +64,6 @@ const props = withDefaults(defineProps<{
   loadingValues?: string[],
   /** Changes as another view is put on the table: its query starts the undo history afresh */
   historyKey?: number,
-  /** What the empty box says, when a page has better words than the generic ones */
   placeholder?: string,
 }>(), {
   historyKey:    0,

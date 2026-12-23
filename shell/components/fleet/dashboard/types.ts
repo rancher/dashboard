@@ -65,7 +65,6 @@ export interface FleetDashboardClusterGroup {
 
 export interface FleetDashboardBucket {
   id: string;
-  /** None when the page isn't grouped: the app bundles then sit straight under the workspace */
   label: string | null;
   color?: FleetDashboardColor;
   appBundles: FleetDashboardAppBundle[];
@@ -77,7 +76,6 @@ export interface FleetDashboardBadge {
   count: number;
   /** The query picking it gives the page: the rest of the query with this workspace and these states, or, when pressed, without them */
   query: string;
-  /** The query already picks this workspace and these states */
   pressed: boolean;
 }
 
@@ -88,7 +86,6 @@ export interface FleetDashboardCount {
   clusterIds?: string[];
 }
 
-/** A cluster that has stopped reporting while app bundles wait on it */
 export interface FleetDashboardNotice {
   clusterId: string;
   clusterName: string;
@@ -108,7 +105,6 @@ export interface FleetDashboardWorkspace {
   /** The clusters the app bundles that need attention are not ready on; when none do, the clusters they are on */
   clusters: FleetDashboardCount;
   clusterGroups: FleetDashboardCount;
-  /** The names of the clusters a cluster filter matches, or null without one */
   onClusters: string[] | null;
   buckets: FleetDashboardBucket[];
   notices: FleetDashboardNotice[];

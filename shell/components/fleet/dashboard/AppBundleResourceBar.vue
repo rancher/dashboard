@@ -8,9 +8,7 @@ import { useI18n } from '@shell/composables/useI18n';
 import { stateDisplay } from '@shell/plugins/dashboard-store/resource-class';
 
 const props = withDefaults(defineProps<{
-  /** An app bundle's `status.resourceCounts` */
   counts: Record<string, number>;
-  /** Just the bar, as a row in the list draws it */
   compact?: boolean;
 }>(), { compact: false });
 
@@ -31,7 +29,6 @@ const COLORS: Record<string, RcSegmentStatusColor> = {
   ready:       'success',
 };
 
-/** Worst first, as the bar and its legend read left to right */
 const ORDER: RcSegmentStatusColor[] = ['error', 'warning', 'unknown', 'info', 'success'];
 
 const label = (key: string) => {
@@ -58,7 +55,6 @@ const parts = computed(() => Object.entries(props.counts)
     :class="{ compact }"
     :data-testid="parts.length ? 'fleet-dashboard-resource-bar' : 'fleet-dashboard-resource-bar-empty'"
   >
-    <!-- The legend says it in words -->
     <div
       class="bar"
       :aria-hidden="!compact && parts.length ? 'true' : undefined"
@@ -97,7 +93,6 @@ const parts = computed(() => Object.entries(props.counts)
   flex-direction: column;
   gap: 8px;
 
-  // The design gives the 4px bar a line of its own
   .bar {
     display: flex;
     align-items: center;

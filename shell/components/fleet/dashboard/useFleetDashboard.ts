@@ -57,7 +57,6 @@ type Counts = Record<string, { namespaces?: Record<string, { count?: number }> }
 /** A filter over this many names answers 500, so the names are asked for in batches */
 const NAMES_PER_REQUEST = 50;
 
-/** The columns the List layout shows until the user picks; Type is offered under Columns */
 const DEFAULT_COLUMNS = ['state', 'name', 'source', 'clustersready', 'resources', 'lastupdate'];
 
 const CORE_COLUMNS = ['state', 'name'];
@@ -100,14 +99,12 @@ const byName = (a: FleetDashboardAppBundle, b: FleetDashboardAppBundle) => a.nam
 
 const bySeverity = (a: FleetDashboardAppBundle, b: FleetDashboardAppBundle) => a.stateSort.localeCompare(b.stateSort) || byName(a, b);
 
-/** `fleet-default/c-abcde` is the cluster `c-abcde` in the workspace `fleet-default` */
 function splitClusterId(id: string): { namespace: string, name: string } {
   const at = id.indexOf('/');
 
   return at < 0 ? { namespace: '', name: id } : { namespace: id.substring(0, at), name: id.substring(at + 1) };
 }
 
-/** Fleet clusters by id, read without storing them, a workspace and a batch of names at a time */
 export async function readFleetClustersByName(store: Store<unknown>, ids: string[]): Promise<FleetDashboardCluster[]> {
   const byNamespace: Record<string, string[]> = {};
 
@@ -154,7 +151,6 @@ export function useFleetDashboard() {
 
   /** Fleet clusters that are not active, which include the ones not reporting */
   const unhealthyClusters = ref<FleetDashboardCluster[]>([]);
-  /** Display names of Fleet clusters, by id, as far as they have been read */
   const clusterNames = ref<Record<string, string>>({});
   const askedForNames = new Set<string>();
   const unhealthyRead = ref(false);
@@ -261,13 +257,11 @@ export function useFleetDashboard() {
       queryOnly: true,
       header:    {
         name:  'cluster',
-        // The display names where they are known, and the names Fleet gives them, each a value the box can suggest
         value: (row) => Array.from(new Set((row as FleetDashboardAppBundle).targetClusterIds.flatMap((id) => [clusterName(id), splitClusterId(id).name]))),
       },
     },
   ]);
 
-  /** What the filter matches on: the fields, and the ids `state:Ready` turns into */
   const matchFields = computed(() => [...fields.value, APP_BUNDLE_ID]);
 
   const groupFields = computed<TableViewField[]>(() => [
@@ -299,7 +293,6 @@ export function useFleetDashboard() {
 
   const filteredAppBundles = computed(() => applyQueryExpression(appBundles.value, parsedQuery.value, matchFields.value));
 
-  /** The cluster a query asks for when that is all it asks, so a page with no results can say which */
   const onlyCluster = computed(() => {
     const terms = parsedQuery.value.clauses.flatMap((clause) => clause.groups.flat());
 
@@ -364,10 +357,8 @@ export function useFleetDashboard() {
     }))
   }, fields.value));
 
-  /** The values the query box suggests where the rows can't tell it, eg Ready */
   const fieldValues = computed(() => ({ [STATE.name]: stateValues.value }));
 
-  /** What a badge leaves of each clause: everything but the workspaces and states it picks */
   const keptClauses = computed(() => queryClauses.value.map((groups) => groups
     .map((group) => group
       .filter((t) => !isPick('workspace')(t) && !isPick('state')(t))
@@ -379,7 +370,6 @@ export function useFleetDashboard() {
   /** The clauses to join by `or`: none when one is empty, as that one lets everything through */
   const orClauses = (clauses: string[]) => (clauses.some((c) => !c) ? [] : Array.from(new Set(clauses)));
 
-  /** Whether every clause picks just this workspace and these states */
   const picks = (workspace: string, states: string[]) => {
     const wanted = states.map((s) => s.toLowerCase()).sort().join(',');
 
@@ -410,7 +400,6 @@ export function useFleetDashboard() {
 
   const matchesClusterTerms = (id: string) => clusterTerms.value.some((value) => clusterName(id).toLowerCase().includes(value) || splitClusterId(id).name.toLowerCase().includes(value));
 
-  /** The clusters the app bundles that need attention are not ready on */
   const affectedClusterIds = computed(() => Array.from(new Set(appBundles.value.filter((b) => b.needsAttention).flatMap((b) => b.notReadyClusterIds))));
 
   const listHeaders = computed(() => {
@@ -421,7 +410,6 @@ export function useFleetDashboard() {
     return shown.sort((a, b) => order.indexOf((a.name || '').toLowerCase()) - order.indexOf((b.name || '').toLowerCase()));
   });
 
-  /** The list of what a number counts; without names, or when they are all of them, the workspace's whole list */
   function countLink(resource: string, names: string[] | null, count: number, total: number): FleetDashboardCount {
     if (!count) {
       return {
@@ -558,7 +546,6 @@ export function useFleetDashboard() {
         const own = appBundles.value.filter((b) => b.metadata.namespace === id);
         const shown = filtering ? filteredAppBundles.value.filter((b) => b.metadata.namespace === id) : own;
         const facet = filtering ? applyQueryExpression(own, facetQuery.value, matchFields.value) : own;
-        // The workspaces a clause picks decide it for all of this one's app bundles alike
         const letsThrough = facetQuery.value.clauses.map((clause) => {
           const picked = clause.groups.map((group) => group.filter((term) => term.field === 'workspace' && !term.negated));
 
@@ -575,7 +562,6 @@ export function useFleetDashboard() {
             return {
               color,
               count: facet.filter((b) => b.dashboardColor === color).length,
-              // Picked again, it gives back what it took away
               query: pressed ? orClauses(keptClauses.value).join(' or ') : badgeQuery(id, states, letsThrough),
               pressed,
             };
@@ -664,7 +650,6 @@ export function useFleetDashboard() {
     await loadClusterNames(affectedClusterIds.value);
   }
 
-  /** Display names for these clusters, read once each */
   async function loadClusterNames(ids: string[]) {
     if (!store.getters['management/schemaFor'](FLEET.CLUSTER)) {
       return;
@@ -679,7 +664,6 @@ export function useFleetDashboard() {
     }
   }
 
-  // Grouping or filtering by cluster needs every cluster's display name
   watch(() => [groupBy.value === FLEET_DASHBOARD_GROUP.CLUSTER || queriesClusters.value, appBundles.value.length], ([wanted]) => {
     if (wanted && !loading.value) {
       loadClusterNames(appBundles.value.flatMap((b) => b.targetClusterIds));
