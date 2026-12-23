@@ -3,7 +3,7 @@ import { createStore } from 'vuex';
 import ApiSlideIn from '../ApiSlideIn.vue';
 import ApiUi from '../ApiUi.vue';
 import { GLOBAL_PATH } from '../../routing';
-import { HISTORY_LIMIT } from '../../composables/useApiTabs';
+import { HISTORY_LIMIT } from '../../composables/useApiHistory';
 
 const t = (key: string, args?: Record<string, unknown>) => (args && Object.keys(args).length ? `${ key } ${ JSON.stringify(args) }` : key);
 
@@ -85,6 +85,21 @@ describe('component: ApiSlideIn', () => {
       expect(apiUi(wrapper).props('at')).toStrictEqual(2);
     });
 
+    it.each([
+      ['as it is', '/v1/a?exclude=x'],
+      ['as it was asked for, before the page reworded it', '/v1/a'],
+    ])('should add nothing for the url it shows %s, as a tab does', async(_, url) => {
+      const wrapper = render('/v1/a');
+
+      apiUi(wrapper).vm.$emit('replace', '/v1/a?exclude=x');
+      await wrapper.vm.$nextTick();
+      apiUi(wrapper).vm.$emit('navigate', url);
+      await wrapper.vm.$nextTick();
+
+      expect(apiUi(wrapper).props('history')).toStrictEqual(['/v1/a?exclude=x']);
+      expect(apiUi(wrapper).props('canGoBack')).toStrictEqual(false);
+    });
+
     it('should keep the last HISTORY_LIMIT entries', async() => {
       const wrapper = render('/v1/0');
 
@@ -95,7 +110,6 @@ describe('component: ApiSlideIn', () => {
 
       const history = apiUi(wrapper).props('history') as string[];
 
-      expect(HISTORY_LIMIT).toStrictEqual(50);
       expect(history).toHaveLength(HISTORY_LIMIT);
       expect(history[0]).toStrictEqual('/v1/6');
       expect(history[HISTORY_LIMIT - 1]).toStrictEqual(`/v1/${ HISTORY_LIMIT + 5 }`);

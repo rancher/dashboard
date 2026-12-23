@@ -1,14 +1,13 @@
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { randomStr } from '@shell/utils/string';
+import { ApiHistory, useApiHistory } from './useApiHistory';
 
 /**
- * One api view: the urls it has shown, newest last, and which of them it shows now. The title each url showed is kept,
- * so a tab's label doesn't fall back to its url while its view loads again (switching tabs, back / forward)
+ * One api view and where it has been. The title each url showed is kept, so a tab's label doesn't fall back to its url
+ * while its view loads again (switching tabs, back / forward)
  */
-export interface ApiTab {
+export interface ApiTab extends ApiHistory {
   id: string,
-  history: string[],
-  at: number,
   titles?: Record<string, string>,
 }
 
@@ -32,7 +31,6 @@ export interface ApiSession {
 
 export const TABS_STORAGE_KEY = 'internal-api-ui-tabs';
 export const SESSIONS_STORAGE_KEY = 'internal-api-ui-sessions';
-export const HISTORY_LIMIT = 50;
 
 const newTab = (url = ''): ApiTab => ({
   id: randomStr(8), history: [url], at: 0
@@ -248,44 +246,14 @@ export function useApiTabs() {
     state.value.tabs = [...ordered, ...state.value.tabs.filter((tab) => !order.includes(tab.id))];
   }
 
-  // The active tab goes somewhere new: anything it had gone forward to is dropped, the oldest past HISTORY_LIMIT too
+  const history = useApiHistory(active);
+
+  // The active tab goes somewhere new. Only the urls still in its history keep a title
   function navigate(url: string) {
     const tab = active.value;
 
-    if (url === urlOf(tab)) {
-      return;
-    }
-
-    tab.history = [...tab.history.slice(0, tab.at + 1), url].slice(-HISTORY_LIMIT);
-    tab.at = tab.history.length - 1;
-    // Only the urls still in its history keep a title
-    tab.titles = Object.fromEntries(Object.entries(tab.titles || {}).filter(([titled]) => tab.history.includes(titled)));
-  }
-
-  // The active tab's url reworded (e.g. the default page size added), with no history entry
-  function replace(url: string) {
-    active.value.history[active.value.at] = url;
-  }
-
-  const canGoBack = computed(() => active.value.at > 0);
-  const canGoForward = computed(() => active.value.at < active.value.history.length - 1);
-
-  function back() {
-    if (canGoBack.value) {
-      active.value.at--;
-    }
-  }
-
-  function forward() {
-    if (canGoForward.value) {
-      active.value.at++;
-    }
-  }
-
-  // Straight to an entry of the active tab's history, which stays as it is
-  function goTo(index: number) {
-    if (Number.isInteger(index) && index >= 0 && index < active.value.history.length) {
-      active.value.at = index;
+    if (history.navigate(url)) {
+      tab.titles = Object.fromEntries(Object.entries(tab.titles || {}).filter(([titled]) => tab.history.includes(titled)));
     }
   }
 
@@ -310,12 +278,14 @@ export function useApiTabs() {
     closeAll,
     reorder,
     navigate,
-    replace,
-    canGoBack,
-    canGoForward,
-    back,
-    forward,
-    goTo,
+    replace:      history.replace,
+    /** Whether the active tab shows the url, as it was asked for or as the page reworded it */
+    shows:        history.shows,
+    canGoBack:    history.canGoBack,
+    canGoForward: history.canGoForward,
+    back:         history.back,
+    forward:      history.forward,
+    goTo:         history.goTo,
     setTitle,
     sessions,
     session,

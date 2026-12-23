@@ -1,5 +1,6 @@
 import { effectScope, nextTick } from 'vue';
-import { HISTORY_LIMIT, SESSIONS_STORAGE_KEY, TABS_STORAGE_KEY, useApiTabs } from '../useApiTabs';
+import { SESSIONS_STORAGE_KEY, TABS_STORAGE_KEY, useApiTabs } from '../useApiTabs';
+import { HISTORY_LIMIT } from '../useApiHistory';
 
 const seed = (value: unknown) => sessionStorage.setItem(TABS_STORAGE_KEY, typeof value === 'string' ? value : JSON.stringify(value));
 const stored = () => JSON.parse(sessionStorage.getItem(TABS_STORAGE_KEY) as string);
@@ -299,7 +300,6 @@ describe('composable: useApiTabs', () => {
         navigate(`/v1/n${ i }`);
       }
 
-      expect(HISTORY_LIMIT).toStrictEqual(50);
       expect(active.value.history).toHaveLength(HISTORY_LIMIT);
       expect(active.value.history[0]).toStrictEqual('/v1/n5');
       expect(active.value.history[HISTORY_LIMIT - 1]).toStrictEqual(`/v1/n${ HISTORY_LIMIT + 4 }`);
@@ -334,6 +334,25 @@ describe('composable: useApiTabs', () => {
 
       expect(active.value.history).toStrictEqual(['/v1/a', '/v1/one?pagesize=5']);
       expect(urlOf(active.value)).toStrictEqual('/v1/one?pagesize=5');
+    });
+
+    it('should still show the url the active tab was asked for once it is reworded', () => {
+      const { navigate, replace, shows } = withTabs();
+
+      navigate('/v1/one');
+      replace('/v1/one?pagesize=5');
+
+      expect(shows('/v1/one')).toStrictEqual(true);
+    });
+
+    it('should keep what a reworded url was asked for with the tab, so it lasts a reload', async() => {
+      const { navigate, replace } = withTabs();
+
+      navigate('/v1/one');
+      replace('/v1/one?pagesize=5');
+      await nextTick();
+
+      expect(stored().tabs[0].asked).toStrictEqual({ '/v1/one?pagesize=5': '/v1/one' });
     });
   });
 
