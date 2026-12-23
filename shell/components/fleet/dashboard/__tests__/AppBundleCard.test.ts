@@ -19,6 +19,9 @@ const RcItemCard = {
   </div>`,
 };
 
+/** RcItemCard's wrapper for its action menu, which draws the menu's button as the design does */
+const RcItemCardAction = { name: 'RcItemCardAction', template: '<div class="card-action"><slot /></div>' };
+
 function appBundle(more: Partial<FleetDashboardAppBundle> = {}): FleetDashboardAppBundle {
   return {
     id:                 'fleet-default/web',
@@ -51,7 +54,7 @@ describe('component: AppBundleCard', () => {
 
   const mountWith = (more: Partial<FleetDashboardAppBundle> = {}) => shallowMount(AppBundleCard, {
     props:  { appBundle: appBundle(more) },
-    global: { plugins: [store], stubs: { RcItemCard } },
+    global: { plugins: [store], stubs: { RcItemCard, RcItemCardAction } },
   });
 
   const summary = (wrapper: ReturnType<typeof mountWith>) => wrapper.find('[data-testid="fleet-dashboard-card-summary"] span').text();
@@ -92,7 +95,7 @@ describe('component: AppBundleCard', () => {
     const wrapper = mountWith({ lastUpdateTime: '2026-12-01T10:00:00Z' });
 
     expect(wrapper.findComponent(LiveDate).props()).toStrictEqual(expect.objectContaining({
-      value: '2026-12-01T10:00:00Z', addSuffix: true, showTooltip: true
+      value: '2026-12-01T10:00:00Z', addSuffix: true, showTooltip: true, wholeUnits: true
     }));
   });
 
@@ -118,19 +121,21 @@ describe('component: AppBundleCard', () => {
   });
 
   it.each([
-    ['its state\'s colour', {}, 'warning'],
-    ['green when Active on clusters', { dashboardColor: 'success' }, 'success'],
-    ['no colour when Active on no clusters, as it has deployed nothing', {
-      dashboardColor: 'success', targetClusterIds: [], status: { desiredReadyClusters: 0 }
-    }, undefined],
-  ])('should give the bar %s, for when no resources are counted', (_, more, color) => {
-    expect(mountWith(more as Partial<FleetDashboardAppBundle>).findComponent(AppBundleResourceBar).props('color')).toBe(color);
+    ['warning', 'warning'],
+    ['error', 'error'],
+    ['success', 'success'],
+    ['disabled', 'unknown'],
+  ])('should put a dot of its state\'s colour, %s, before the state, as the bar counts its resources\' states', (color, bar) => {
+    const dot = mountWith({ dashboardColor: color } as Partial<FleetDashboardAppBundle>).find('[data-testid="fleet-dashboard-card-summary"] .state .dot');
+
+    expect(dot.attributes('style')).toBe(`background-color: var(--rc-bar-status-${ bar });`);
+    expect(dot.attributes('aria-hidden')).toBe('true');
   });
 
-  it('should offer its actions and its source', () => {
+  it('should offer its actions in the card\'s own action wrapper, and its source', () => {
     const wrapper = mountWith();
 
-    expect(wrapper.findComponent(ActionMenu).props('resource')).toStrictEqual(wrapper.props('appBundle'));
+    expect(wrapper.find('.card-action').findComponent(ActionMenu).props('resource')).toStrictEqual(wrapper.props('appBundle'));
     expect(wrapper.findComponent(AppBundleSourceLink).props('appBundle')).toStrictEqual(wrapper.props('appBundle'));
   });
 });

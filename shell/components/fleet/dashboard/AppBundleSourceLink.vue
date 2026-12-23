@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from '@shell/composables/useI18n';
-import { SUSE_APPCO_DISPLAY_NAME } from '@shell/utils/fleet-appco';
 import { requireAsset } from '@shell/utils/require-asset';
 import type { FleetDashboardAppBundle } from '@shell/components/fleet/dashboard/types';
 
@@ -24,7 +23,7 @@ const appCoLogo = computed(() => {
   }
 });
 
-const label = computed(() => (isAppCo.value ? SUSE_APPCO_DISPLAY_NAME : props.appBundle.source?.display || props.appBundle.source?.value));
+const label = computed(() => (isAppCo.value ? t('fleet.application.subTypes.suse-application-collection.label') : props.appBundle.source?.display || props.appBundle.source?.value));
 </script>
 
 <template>
@@ -81,10 +80,20 @@ const label = computed(() => (isAppCo.value ? SUSE_APPCO_DISPLAY_NAME : props.ap
     object-fit: contain;
   }
 
+  // As the design draws it: the page's secondary text, a link only by its underline
   .source-label {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    color: var(--deemphasized);
+  }
+
+  a.source-label {
+    text-decoration: underline;
+
+    &:hover, &:focus-visible {
+      color: var(--link);
+    }
   }
 }
 </style>

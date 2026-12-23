@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { useStore } from 'vuex';
 import SortableTable from '@shell/components/SortableTable';
-import ProgressBarMulti from '@shell/components/ProgressBarMulti.vue';
+import AppBundleResourceBar from '@shell/components/fleet/dashboard/AppBundleResourceBar.vue';
 import { useI18n } from '@shell/composables/useI18n';
-import { colorForState } from '@shell/plugins/dashboard-store/resource-class';
 import type { FleetDashboardAppBundle } from '@shell/components/fleet/dashboard/types';
 import type { TableViewColumn } from '@shell/types/table-views';
 
@@ -19,10 +18,6 @@ const emit = defineEmits<{
 
 const store = useStore();
 const { t } = useI18n(store);
-
-const resourceParts = (row: FleetDashboardAppBundle) => Object.entries(row.status?.resourceCounts || {})
-  .filter(([key, value]) => !key.startsWith('desired') && value > 0)
-  .map(([key, value]) => ({ value, color: colorForState(key).replace('text-', 'bg-') }));
 </script>
 
 <template>
@@ -71,9 +66,9 @@ const resourceParts = (row: FleetDashboardAppBundle) => Object.entries(row.statu
         v-if="row.status?.resourceCounts?.desiredReady"
         class="resources"
       >
-        <ProgressBarMulti
-          :values="resourceParts(row)"
-          aria-hidden="true"
+        <AppBundleResourceBar
+          :counts="row.status.resourceCounts"
+          :compact="true"
         />
         <span>{{ t('fleet.dashboard.list.resourcesReady', { ready: row.status.resourceCounts.ready || 0, total: row.status.resourceCounts.desiredReady }) }}</span>
       </div>

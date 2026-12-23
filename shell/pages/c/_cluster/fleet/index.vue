@@ -181,23 +181,28 @@ onBeforeUnmount(() => {
         </RcButton>
       </div>
 
-      <WorkspaceSection
-        v-for="ws in workspaceSummaries"
-        :key="ws.id"
-        :workspace="ws"
-        :layout="layout"
-        :list-headers="listHeaders"
-        :expanded="isExpanded(ws)"
-        :open-buckets="openBuckets[ws.id] || {}"
-        :can-create="canCreate"
-        @toggle="toggleWorkspace(ws)"
-        @toggle-bucket="(bucketId, open) => toggleBucket(ws, bucketId, open)"
-        @filter="(query) => filter(ws, query)"
-        @open="openDetails"
-        @open-count="(count) => openCount(ws.id, count)"
-        @create="createAppBundle(ws.id)"
-        @dismiss="dismissNotice"
-      />
+      <div
+        v-if="workspaceSummaries.length"
+        class="workspaces"
+      >
+        <WorkspaceSection
+          v-for="ws in workspaceSummaries"
+          :key="ws.id"
+          :workspace="ws"
+          :layout="layout"
+          :list-headers="listHeaders"
+          :expanded="isExpanded(ws)"
+          :open-buckets="openBuckets[ws.id] || {}"
+          :can-create="canCreate"
+          @toggle="toggleWorkspace(ws)"
+          @toggle-bucket="(bucketId, open) => toggleBucket(ws, bucketId, open)"
+          @filter="(query) => filter(ws, query)"
+          @open="openDetails"
+          @open-count="(count) => openCount(ws.id, count)"
+          @create="createAppBundle(ws.id)"
+          @dismiss="dismissNotice"
+        />
+      </div>
     </template>
   </div>
 </template>
@@ -207,6 +212,13 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 24px;
+
+  // The design's workspaces sit closer to each other than to the controls
+  .workspaces {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
 
   .empty-state {
     display: flex;
