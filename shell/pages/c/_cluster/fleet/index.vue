@@ -4,7 +4,6 @@ import { useStore } from 'vuex';
 import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
 import { useShell } from '@shell/apis';
-import Loading from '@shell/components/Loading.vue';
 import TableViewControls from '@shell/components/TableViews/TableViewControls.vue';
 import NoWorkspaces from '@shell/components/fleet/FleetNoWorkspaces.vue';
 import AppBundleDetails from '@shell/components/fleet/dashboard/AppBundleDetails.vue';
@@ -29,6 +28,7 @@ const {
   workspaceSummaries,
   hasAppBundles,
   isFiltering,
+  onlyCluster,
   layout,
   view,
   fields,
@@ -101,9 +101,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Loading v-if="loading" />
   <NoWorkspaces
-    v-else-if="!fetchError && !workspaces.length"
+    v-if="!loading && !fetchError && !workspaces.length"
     :can-view="permissions.workspaces"
   />
   <div
@@ -134,8 +133,17 @@ onBeforeUnmount(() => {
       @reset="resetView"
     />
 
+    <div
+      v-if="loading"
+      class="state-message"
+      role="status"
+      data-testid="fleet-dashboard-loading"
+    >
+      <h2>{{ t('fleet.dashboard.loading') }}</h2>
+    </div>
+
     <Banner
-      v-if="fetchError"
+      v-else-if="fetchError"
       color="error"
       class="m-0"
       data-testid="fleet-dashboard-error"
@@ -145,7 +153,7 @@ onBeforeUnmount(() => {
 
     <div
       v-else-if="!hasAppBundles"
-      class="empty-state"
+      class="state-message empty"
       data-testid="fleet-dashboard-empty"
     >
       <h2>{{ t('fleet.dashboard.empty.title') }}</h2>
@@ -165,15 +173,16 @@ onBeforeUnmount(() => {
     <template v-else>
       <div
         v-if="!workspaceSummaries.length"
-        class="empty-state"
+        class="state-message"
         data-testid="fleet-dashboard-no-matches"
       >
         <h2>{{ t('fleet.dashboard.noMatches.title') }}</h2>
         <p class="text-deemphasized">
-          {{ t('fleet.dashboard.noMatches.message') }}
+          {{ onlyCluster ? t('fleet.dashboard.noMatches.cluster', { name: onlyCluster }) : t('fleet.dashboard.noMatches.message') }}
         </p>
         <RcButton
           variant="link"
+          size="inherit"
           data-testid="fleet-dashboard-clear-filter"
           @click="setQuery('')"
         >
@@ -220,16 +229,33 @@ onBeforeUnmount(() => {
     gap: 8px;
   }
 
-  .empty-state {
+  .state-message {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    padding: 48px 24px;
+    padding: 64px 24px;
     text-align: center;
 
-    h2, p {
+    // Its two sentences break where the design breaks them
+    &.empty {
+      gap: 12px;
+
+      p {
+        max-width: 440px;
+      }
+    }
+
+    h2 {
       margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      line-height: 22px;
+    }
+
+    p {
+      margin: 0;
+      line-height: 17px;
     }
   }
 }

@@ -5,9 +5,11 @@ import { useI18n } from '@shell/composables/useI18n';
 import { requireAsset } from '@shell/utils/require-asset';
 import type { FleetDashboardAppBundle } from '@shell/components/fleet/dashboard/types';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   appBundle: FleetDashboardAppBundle;
-}>();
+  /** Its name alone, on one line, as a table cell shows it */
+  plain?: boolean;
+}>(), { plain: false });
 
 const store = useStore();
 const { t } = useI18n(store);
@@ -27,8 +29,14 @@ const label = computed(() => (isAppCo.value ? t('fleet.application.subTypes.suse
 </script>
 
 <template>
+  <span
+    v-if="plain && label"
+    v-clean-tooltip="label"
+    class="source-text"
+    data-testid="fleet-dashboard-source"
+  >{{ label }}</span>
   <div
-    v-if="label"
+    v-else-if="label"
     class="source"
     data-testid="fleet-dashboard-source"
   >
@@ -63,11 +71,19 @@ const label = computed(() => (isAppCo.value ? t('fleet.application.subTypes.suse
 </template>
 
 <style lang="scss" scoped>
+.source-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .source {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  line-height: 20px;
 
   .icon {
     font-size: 16px;

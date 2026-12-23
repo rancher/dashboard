@@ -3,7 +3,6 @@ import { shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
-import Loading from '@shell/components/Loading.vue';
 import TableViewControls from '@shell/components/TableViews/TableViewControls.vue';
 import NoWorkspaces from '@shell/components/fleet/FleetNoWorkspaces.vue';
 import AppBundleDetails from '@shell/components/fleet/dashboard/AppBundleDetails.vue';
@@ -59,6 +58,7 @@ function dashboardState() {
     workspaceSummaries: ref([workspace('fleet-default', { needsAttention: true }), workspace('fleet-local')]),
     hasAppBundles:      ref(true),
     isFiltering:        ref(false),
+    onlyCluster:        ref<string | null>(null),
     layout:             ref('cards'),
     view:               ref(VIEW),
     fields:             ref([{
@@ -117,14 +117,18 @@ describe('page: Continuous Delivery dashboard', () => {
       expect(dispatch).toHaveBeenLastCalledWith('showWorkspaceSwitcher', true);
     });
 
-    it('should show it is loading, and nothing else', () => {
+    it('should say it is loading under the title and the filter, before it knows there are no workspaces', () => {
       state.loading.value = true;
+      state.workspaces.value = [];
 
       const { wrapper } = mountPage();
+      const message = wrapper.find('[data-testid="fleet-dashboard-loading"]');
 
-      expect(wrapper.findComponent(Loading).exists()).toBe(true);
+      expect(message.attributes('role')).toBe('status');
+      expect(message.text()).toBe('%fleet.dashboard.loading%');
+      expect(wrapper.findComponent(TableViewControls).exists()).toBe(true);
       expect(wrapper.findComponent(NoWorkspaces).exists()).toBe(false);
-      expect(wrapper.find('[data-testid="fleet-dashboard"]').exists()).toBe(false);
+      expect(wrapper.findComponent(WorkspaceSection).exists()).toBe(false);
     });
 
     it.each([true, false])('should say there are no workspaces, offering them when the user can see them (%p)', (canView) => {
@@ -194,8 +198,19 @@ describe('page: Continuous Delivery dashboard', () => {
       button(wrapper, 'fleet-dashboard-clear-filter').vm.$emit('click');
 
       expect(wrapper.find('[data-testid="fleet-dashboard-no-matches"]').text()).toContain('fleet.dashboard.noMatches.title');
+      expect(wrapper.find('[data-testid="fleet-dashboard-no-matches"]').text()).toContain('fleet.dashboard.noMatches.message');
       expect(state.setQuery).toHaveBeenCalledWith('');
       expect(wrapper.findComponent(TableViewControls).exists()).toBe(true);
+    });
+
+    it('should name the cluster when that is all the filter asks for', () => {
+      state.workspaceSummaries.value = [];
+      state.isFiltering.value = true;
+      state.onlyCluster.value = 'prod-eu-north';
+
+      const { wrapper } = mountPage();
+
+      expect(wrapper.find('[data-testid="fleet-dashboard-no-matches"] p').text()).toBe('%fleet.dashboard.noMatches.cluster%');
     });
   });
 

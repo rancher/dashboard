@@ -6,6 +6,8 @@ import { FLEET_DASHBOARD_VIEW } from '@shell/store/prefs';
 import { checkPermissions, checkSchemasForFindAllHash } from '@shell/utils/auth';
 import { stateDisplay, stateSort } from '@shell/plugins/dashboard-store/resource-class';
 import { NO_GROUPING } from '@shell/utils/table-views/views';
+import { valuesInUse } from '@shell/utils/table-views/fields';
+import type { TableViewField } from '@shell/types/table-views';
 import { FilterArgs, PaginationFilterField, PaginationParamFilter, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
 import { useFleetDashboard } from '@shell/components/fleet/dashboard/useFleetDashboard';
 import type {
@@ -789,6 +791,35 @@ describe('composable: useFleetDashboard', () => {
       await query(dashboard, 'cluster:prod');
 
       expect(workspaceOf(dashboard).onClusters).toStrictEqual(['prod-1', 'prod-2']);
+    });
+
+    it('should suggest each cluster on its own, by both its names', async() => {
+      const { dashboard } = await run({
+        clusters:   [cluster('c-1', { display: 'prod-1' }), cluster('c-2', { display: 'staging' })],
+        appBundles: [appBundle('wide', { clusters: ['fleet-default/c-1', 'fleet-default/c-2'] }), appBundle('narrow', { clusters: ['fleet-default/c-1'] })],
+      });
+
+      await query(dashboard, 'cluster:prod');
+
+      const field = dashboard.fields.value.find((f) => f.id === 'cluster');
+
+      expect(valuesInUse(dashboard.appBundles.value, field as TableViewField)).toStrictEqual([
+        { value: 'c-1', count: 2 }, { value: 'prod-1', count: 2 }, { value: 'c-2', count: 1 }, { value: 'staging', count: 1 },
+      ]);
+    });
+
+    it.each([
+      ['', null],
+      ['cluster:prod-eu', 'prod-eu'],
+      ['-cluster:prod-eu', null],
+      ['cluster:prod-eu state:Active', null],
+      ['cluster:prod-eu or cluster:staging', null],
+    ])('should know the one cluster the query %p asks for', async(text, expected) => {
+      const { dashboard } = await run({ appBundles: [appBundle('web')] });
+
+      await query(dashboard, text);
+
+      expect(dashboard.onlyCluster.value).toBe(expected);
     });
 
     it('should not ask for the cluster names again', async() => {

@@ -1,6 +1,7 @@
 import { shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import AppBundleResourceBar from '@shell/components/fleet/dashboard/AppBundleResourceBar.vue';
+import AppBundleSourceLink from '@shell/components/fleet/dashboard/AppBundleSourceLink.vue';
 import AppBundleTable from '@shell/components/fleet/dashboard/AppBundleTable.vue';
 import type { FleetDashboardAppBundle } from '@shell/components/fleet/dashboard/types';
 
@@ -11,6 +12,7 @@ const SortableTable = {
   template: `<div>
     <div v-for="row in rows" :key="row.id" class="row">
       <div class="name"><slot name="cell:name" :row="row" /></div>
+      <div class="source"><slot name="cell:source" :row="row" /></div>
       <div class="clusters"><slot name="cell:clustersReady" :row="row" /></div>
       <div class="resources"><slot name="cell:resources" :row="row" /></div>
     </div>
@@ -62,6 +64,16 @@ describe('component: AppBundleTable', () => {
     expect(table.props()).toStrictEqual(expect.objectContaining({
       rows, headers, keyField: '_key', paging: false, defaultSortBy: 'state', search: false, componentTestid: 'fleet-dashboard-list-fleet-default-attention'
     }));
+  });
+
+  it('should leave out the selection the design has no place for', () => {
+    expect(mountWith([appBundle('web')]).findComponent(SortableTable).props('tableActions')).toBe(false);
+  });
+
+  it('should name the source on one line, as the cards do', () => {
+    const row = appBundle('web');
+
+    expect(mountWith([row]).findComponent(AppBundleSourceLink).props()).toStrictEqual({ appBundle: row, plain: true });
   });
 
   it('should page a long list', () => {

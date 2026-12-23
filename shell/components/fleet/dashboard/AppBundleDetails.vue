@@ -147,8 +147,21 @@ const summaryKey = computed(() => {
     return 'fleet.dashboard.details.summary.attention';
   }
 
-  return groups.value.length ? 'fleet.dashboard.details.summary.notReadyInGroups' : 'fleet.dashboard.details.summary.notReady';
+  const key = props.value.dashboardColor === 'error' ? 'failing' : 'notReady';
+
+  return `fleet.dashboard.details.summary.${ key }${ groups.value.length ? 'InGroups' : '' }`;
 });
+
+/** What comes after each group's name: "a, b and c" */
+const separator = (i: number) => {
+  const left = groupLinks.value.length - 1 - i;
+
+  if (left > 1) {
+    return ', ';
+  }
+
+  return left === 1 ? ` ${ t('fleet.dashboard.details.summary.and') } ` : '';
+};
 
 const groupLinks = computed(() => groups.value.map((g) => ({
   id:   g.id,
@@ -220,7 +233,7 @@ onMounted(async() => {
         >
           {{ value.id }}
         </router-link>
-        <span class="kind">&nbsp;-&nbsp;{{ value.kind }}</span>
+        <span class="kind"><span>-</span><span>{{ value.kind }}</span></span>
       </RcDrawerHeader>
     </template>
     <Tabbed
@@ -255,7 +268,7 @@ onMounted(async() => {
                 >
                   <router-link :to="group.to">
                     {{ group.name }}
-                  </router-link><span v-if="i < groupLinks.length - 1">, </span>
+                  </router-link><span v-if="separator(i)">{{ separator(i) }}</span>
                 </template>
               </template>
             </RichTranslation>
@@ -324,6 +337,7 @@ onMounted(async() => {
       <div class="footer">
         <RcButton
           variant="secondary"
+          size="large"
           data-testid="fleet-dashboard-details-edit"
           @click="editConfig"
         >
@@ -335,8 +349,15 @@ onMounted(async() => {
 </template>
 
 <style lang="scss" scoped>
+.label, .kind {
+  font-weight: 600;
+  line-height: 22px;
+}
+
 .kind {
-  font-weight: normal;
+  display: inline-flex;
+  gap: 8px;
+  margin-left: 8px;
 }
 
 .summary {
@@ -345,6 +366,7 @@ onMounted(async() => {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 16px;
+  line-height: 17px;
 }
 
 .footer {

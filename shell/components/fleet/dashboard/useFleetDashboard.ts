@@ -261,8 +261,8 @@ export function useFleetDashboard() {
       queryOnly: true,
       header:    {
         name:  'cluster',
-        // The display names where they are known, and the names Fleet gives them
-        value: (row) => (row as FleetDashboardAppBundle).targetClusterIds.flatMap((id) => [clusterName(id), splitClusterId(id).name]).join(' '),
+        // The display names where they are known, and the names Fleet gives them, each a value the box can suggest
+        value: (row) => Array.from(new Set((row as FleetDashboardAppBundle).targetClusterIds.flatMap((id) => [clusterName(id), splitClusterId(id).name]))),
       },
     },
   ]);
@@ -295,6 +295,13 @@ export function useFleetDashboard() {
   const queriesClusters = computed(() => parsedQuery.value.clauses.some((clause) => clause.groups.some((group) => group.some((term) => term.field === 'cluster'))));
 
   const filteredAppBundles = computed(() => applyQueryExpression(appBundles.value, parsedQuery.value, matchFields.value));
+
+  /** The cluster a query asks for when that is all it asks, so a page with no results can say which */
+  const onlyCluster = computed(() => {
+    const terms = parsedQuery.value.clauses.flatMap((clause) => clause.groups.flat());
+
+    return terms.length === 1 && terms[0].field === 'cluster' && !terms[0].negated ? terms[0].value : null;
+  });
 
   const isPick = (field: string) => (t: TableViewQueryTerm) => !t.negated && t.field?.id === field;
 
@@ -769,6 +776,7 @@ export function useFleetDashboard() {
     workspaceSummaries,
     hasAppBundles,
     isFiltering,
+    onlyCluster,
     layout,
     view,
     fields,

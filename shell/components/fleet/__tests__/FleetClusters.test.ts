@@ -667,13 +667,13 @@ describe('component: FleetClusters', () => {
   describe('one app bundle\'s state on each cluster', () => {
     const states = {
       'fleet-default/c-1': {
-        stateDisplay: 'Err Applied', stateBackground: 'bg-error', error: true, message: 'image not found'
+        stateDisplay: 'Err Applied', stateBackground: 'bg-error', sort: '1 errapplied', error: true, message: 'image not found'
       },
       'fleet-default/c-2': {
-        stateDisplay: 'Modified', stateBackground: 'bg-warning', error: false, message: 'still applying'
+        stateDisplay: 'Modified', stateBackground: 'bg-warning', sort: '2 modified', error: false, message: 'still applying'
       },
       'fleet-default/c-3': {
-        stateDisplay: 'Ready', stateBackground: 'bg-success', error: false, message: ''
+        stateDisplay: 'Ready', stateBackground: 'bg-success', sort: '4 ready', error: false, message: ''
       },
     };
     const rowsOf = (...ids: string[]) => ids.map((id) => ({
@@ -702,25 +702,39 @@ describe('component: FleetClusters', () => {
 
     const rowOf = (wrapper: ReturnType<typeof shallowWith>, id: string) => wrapper.find(`[data-row="${ id }"]`);
 
-    it('should add a first column for it, read from the states by cluster id', () => {
+    it('should add a first column for it, read from the states by cluster id, and sort by it', () => {
       const wrapper = shallowWith({ appBundleStates: states });
       const headers = wrapper.vm.headers as { name: string, value: unknown, sort?: unknown, search?: unknown }[];
       const column = headers[0];
 
-      expect(headers.map((h) => h.name).slice(0, 3)).toStrictEqual(['appBundleState', 'state', 'name']);
+      expect(headers.map((h) => h.name)).toStrictEqual(['appBundleState', 'name', 'state', 'reposReady', 'helmOpsReady', 'bundlesReady', 'summary', 'lastSeen']);
       expect(column).toStrictEqual(expect.objectContaining({
-        labelKey: 'fleet.dashboard.details.appBundleState', sort: false, search: false
+        labelKey: 'fleet.dashboard.details.appBundleState', sort: ['appBundleStateSort', 'nameSort'], defaultSort: true, search: false
       }));
       expect((column.value as (row: { id: string }) => string)({ id: 'fleet-default/c-2' })).toBe('Modified');
       expect((column.value as (row: { id: string }) => string)({ id: 'fleet-default/c-9' })).toBeUndefined();
-      expect(headers[1]).toStrictEqual(expect.objectContaining({ name: 'state', labelKey: 'fleet.dashboard.details.clusterState' }));
+      expect(headers[2]).toStrictEqual(expect.objectContaining({ name: 'state', labelKey: 'fleet.dashboard.details.clusterState' }));
     });
 
-    it('should add no column without them', () => {
-      const wrapper = shallowWith({});
+    it('should give each row the order of its state, to sort it by, as the states change', async() => {
+      const rows = rowsOf('fleet-default/c-2', 'fleet-default/c-9');
+      const wrapper = shallowWith({ appBundleStates: states, rows });
 
-      expect((wrapper.vm.headers as { name: string }[]).some((h) => h.name === 'appBundleState')).toBe(false);
-      expect((wrapper.vm.headers as { name: string, labelKey?: string }[]).find((h) => h.name === 'state')?.labelKey).toBe('tableHeaders.state');
+      expect(rows.map((r) => (r as { appBundleStateSort?: string }).appBundleStateSort)).toStrictEqual(['2 modified', '']);
+
+      await wrapper.setProps({ appBundleStates: { ...states, 'fleet-default/c-2': { ...states['fleet-default/c-2'], sort: '4 ready' } } });
+
+      expect((rows[0] as { appBundleStateSort?: string }).appBundleStateSort).toBe('4 ready');
+    });
+
+    it('should add no column without them, and keep the clusters\' age', () => {
+      const wrapper = shallowWith({});
+      const headers = wrapper.vm.headers as { name: string, labelKey?: string }[];
+
+      expect(headers.some((h) => h.name === 'appBundleState')).toBe(false);
+      expect(headers.map((h) => h.name).slice(0, 2)).toStrictEqual(['state', 'name']);
+      expect(headers.find((h) => h.name === 'state')?.labelKey).toBe('tableHeaders.state');
+      expect(headers[headers.length - 1].name).toBe('age');
     });
 
     it('should show the state as a badge, and a dash on a cluster it has none for', () => {

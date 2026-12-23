@@ -15,6 +15,7 @@ import { isMac } from '@shell/utils/platform';
 import type { TableViewField, TableViewQueryProblem, TableViewRow, TableViewState } from '@shell/types/table-views';
 import {
   RcDropdown,
+  RcDropdownGroup,
   RcDropdownItem,
   RcDropdownItemCheckbox,
   RcDropdownItemRadio,
@@ -52,7 +53,7 @@ const props = withDefaults(defineProps<{
   historyKey?: number,
   /** Off for a page with no table to pick columns for, eg cards */
   showColumns?: boolean,
-  /** Ways the page can lay out its rows, eg cards or a list: offered under Layout when given */
+  /** Ways the page can lay out its rows, eg cards or a list: offered as a group of their own when given */
   layoutOptions?: { value: string, label: string }[],
   layout?: string | null,
   /** What the empty filter box says, when the page has better words than the generic ones */
@@ -205,8 +206,6 @@ const groupOptions = computed(() => {
 
 /** The grouping in force: the view's, else the table's default */
 const appliedGroupBy = computed(() => (props.view.groupBy === NO_GROUPING ? null : props.view.groupBy || props.defaultGroupBy || null));
-
-const layoutLabel = computed(() => props.layoutOptions.find((o) => o.value === props.layout)?.label || '');
 
 const groupLabel = computed(() => groupOptions.value.find((o) => o.id === appliedGroupBy.value)?.label || t('tableViews.group.none'));
 
@@ -442,34 +441,6 @@ watch(groupPanel, (panel) => {
           <!-- The lists open to the left: the button sits at the page's right edge -->
           <div class="view-menu">
             <rc-dropdown-submenu
-              v-if="layoutOptions.length"
-              side="left"
-              data-testid="table-views-view-layout"
-            >
-              {{ t('tableViews.view.layout') }}
-              <template #after>
-                <span class="menu-nav-value">{{ layoutLabel }}</span>
-              </template>
-              <template #submenu>
-                <div class="menu-panel">
-                  <div
-                    role="group"
-                    :aria-label="t('tableViews.view.layout')"
-                  >
-                    <rc-dropdown-item-radio
-                      v-for="option in layoutOptions"
-                      :key="option.value"
-                      :checked="option.value === layout"
-                      :data-testid="`table-views-layout-${ option.value }`"
-                      @click="emit('update:layout', option.value)"
-                    >
-                      {{ option.label }}
-                    </rc-dropdown-item-radio>
-                  </div>
-                </div>
-              </template>
-            </rc-dropdown-submenu>
-            <rc-dropdown-submenu
               side="left"
               data-testid="table-views-view-group"
             >
@@ -590,6 +561,24 @@ watch(groupPanel, (panel) => {
                 </div>
               </template>
             </rc-dropdown-submenu>
+
+            <template v-if="layoutOptions.length">
+              <rc-dropdown-separator />
+              <rc-dropdown-group
+                :label="t('tableViews.view.layout')"
+                data-testid="table-views-view-layout"
+              >
+                <rc-dropdown-item-radio
+                  v-for="option in layoutOptions"
+                  :key="option.value"
+                  :checked="option.value === layout"
+                  :data-testid="`table-views-layout-${ option.value }`"
+                  @click="emit('update:layout', option.value)"
+                >
+                  {{ option.label }}
+                </rc-dropdown-item-radio>
+              </rc-dropdown-group>
+            </template>
 
             <rc-dropdown-separator />
             <rc-dropdown-item

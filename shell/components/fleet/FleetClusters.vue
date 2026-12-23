@@ -39,8 +39,8 @@ export default {
     },
 
     /**
-     * One app bundle's state on each cluster, by cluster id: `{ stateDisplay, stateBackground, error, message }`.
-     * Adds a column for it, and its message under the row
+     * One app bundle's state on each cluster, by cluster id: `{ stateDisplay, stateBackground, sort, error, message }`.
+     * Adds a column for it, first and sorted on, and its message under the row
      */
     appBundleStates: {
       type:    Object,
@@ -54,18 +54,18 @@ export default {
     },
 
     headers() {
-      const appBundleState = this.appBundleStates ? [{
-        name:     'appBundleState',
-        labelKey: 'fleet.dashboard.details.appBundleState',
-        value:    (row) => this.appBundleStates[row.id]?.stateDisplay,
-        sort:     false,
-        search:   false,
-      }] : [];
+      const states = this.appBundleStates ? [{
+        name:        'appBundleState',
+        labelKey:    'fleet.dashboard.details.appBundleState',
+        value:       (row) => this.appBundleStates[row.id]?.stateDisplay,
+        // Set on each row by the watcher below
+        sort:        ['appBundleStateSort', 'nameSort'],
+        defaultSort: true,
+        search:      false,
+      }, NAME, { ...STATE, labelKey: 'fleet.dashboard.details.clusterState' }] : [STATE, NAME];
 
       const out = [
-        ...appBundleState,
-        this.appBundleStates ? { ...STATE, labelKey: 'fleet.dashboard.details.clusterState' } : STATE,
-        NAME,
+        ...states,
         {
           name:     'reposReady',
           labelKey: 'tableHeaders.reposReady',
@@ -98,7 +98,8 @@ export default {
           formatterOpts: { addSuffix: true },
           width:         120,
         },
-        AGE,
+        // One app bundle's clusters: how long ago they joined says nothing about it
+        ...(this.appBundleStates ? [] : [AGE]),
       ];
 
       return out;
@@ -114,7 +115,23 @@ export default {
     },
   },
 
+  watch: {
+    rows:            { handler: 'sortByAppBundleState', immediate: true },
+    appBundleStates: 'sortByAppBundleState',
+  },
+
   methods: {
+    /** The table sorts by a field of the row, so each cluster carries the order of the app bundle's state on it */
+    sortByAppBundleState() {
+      if (!this.appBundleStates) {
+        return;
+      }
+
+      this.rows.forEach((row) => {
+        row.appBundleStateSort = this.appBundleStates[row.id]?.sort || '';
+      });
+    },
+
     toggleCustomLabels(row) {
       row['displayCustomLabels'] = !row.displayCustomLabels;
     }
