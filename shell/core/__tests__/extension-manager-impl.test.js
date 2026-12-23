@@ -21,9 +21,10 @@ jest.mock('@shell/plugins/clean-html', () => ({
 // Mock the Plugin class
 jest.mock('@shell/core/plugin', () => {
   return {
-    Plugin: jest.fn().mockImplementation((id) => ({
+    Plugin: jest.fn().mockImplementation((id, packageName) => ({
       id,
       name:            id,
+      packageName:     packageName || id,
       builtin:         false,
       types:           {},
       uiConfig:        {},
@@ -219,7 +220,7 @@ describe('extension Manager', () => {
 
       await manager.loadPluginAsync(pluginData);
 
-      expect(manager.loadAsync).toHaveBeenCalledWith(expectedId, expectedUrl);
+      expect(manager.loadAsync).toHaveBeenCalledWith(expectedId, expectedUrl, 'elemental');
     });
 
     it('handles custom main file from metadata', async() => {
@@ -232,7 +233,7 @@ describe('extension Manager', () => {
 
       await manager.loadPluginAsync(pluginData);
 
-      expect(manager.loadAsync).toHaveBeenCalledWith('custom-plugin-2.0.0', expectedUrl);
+      expect(manager.loadAsync).toHaveBeenCalledWith('custom-plugin-2.0.0', expectedUrl, 'custom-plugin');
     });
 
     it('handles "direct" metadata plugins', async() => {
@@ -245,7 +246,7 @@ describe('extension Manager', () => {
 
       await manager.loadPluginAsync(pluginData);
 
-      expect(manager.loadAsync).toHaveBeenCalledWith('direct-plugin-1.0.0', 'http://localhost:8000/plugin.js');
+      expect(manager.loadAsync).toHaveBeenCalledWith('direct-plugin-1.0.0', 'http://localhost:8000/plugin.js', 'direct-plugin');
     });
 
     it('removes developer suffix from ID', async() => {
@@ -260,7 +261,8 @@ describe('extension Manager', () => {
 
       expect(manager.loadAsync).toHaveBeenCalledWith(
         expectedIdWithoutSuffix,
-        expect.any(String)
+        expect.any(String),
+        'my-plugin'
       );
     });
   });
@@ -305,7 +307,7 @@ describe('extension Manager', () => {
 
       // Assertions
       expect(mockPluginInit).toHaveBeenCalledWith(
-        expect.objectContaining({ id: pluginId }),
+        expect.objectContaining({ id: pluginId, packageName: pluginId }),
         expect.objectContaining({
           app:      mockApp,
           store:    mockStore,
@@ -317,6 +319,27 @@ describe('extension Manager', () => {
       expect(mockStore.dispatch).toHaveBeenCalledWith('uiplugins/addPlugin', expect.objectContaining({ id: pluginId }));
 
       // Cleanup
+      delete window[pluginId];
+    });
+
+    it('passes the package name without version to the Plugin constructor', async() => {
+      const pluginId = 'vulnerability-scanner-0.9.2';
+      const packageName = 'vulnerability-scanner';
+      const mockPluginInit = jest.fn();
+
+      window[pluginId] = { default: mockPluginInit };
+
+      const loadPromise = manager.loadAsync(pluginId, 'http://test.com/vuln.js', packageName);
+      const script = document.head.querySelector(`script[id="${ pluginId }"]`);
+
+      script.onload();
+      await loadPromise;
+
+      expect(mockPluginInit).toHaveBeenCalledWith(
+        expect.objectContaining({ id: pluginId, packageName }),
+        expect.anything()
+      );
+
       delete window[pluginId];
     });
 

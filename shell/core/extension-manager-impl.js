@@ -87,16 +87,9 @@ export const createExtensionManager = (context) => {
     // Load a plugin from a UI package
     loadPluginAsync(plugin) {
       const { name, version } = plugin;
-      let id = `${ name }-${ version }`;
+      const packageName = name.replace(DEVELOPER_LOAD_NAME_SUFFIX, '');
+      const id = `${ packageName }-${ version }`;
       let url;
-
-      // for a developer load, we need to remove the suffix applied
-      // otherwise the extension won't load correctly
-      // but with this at least we won't hit developer loaded cards find charts
-      // when they aren't supposed to
-      if (id.includes(DEVELOPER_LOAD_NAME_SUFFIX)) {
-        id = id.replace(DEVELOPER_LOAD_NAME_SUFFIX, '');
-      }
 
       // this is where a developer load hits (direct=true, developer=true)
       if (plugin?.metadata?.direct === 'true') {
@@ -108,11 +101,11 @@ export const createExtensionManager = (context) => {
         url = `${ UI_PLUGIN_BASE_URL }/${ name }/${ version }/plugin/${ main }`;
       }
 
-      return this.loadAsync(id, url);
+      return this.loadAsync(id, url, packageName);
     },
 
     // Load a plugin from a UI package
-    loadAsync(id, mainFile) {
+    loadAsync(id, mainFile, packageName) {
       return new Promise((resolve, reject) => {
       // The plugin is already loaded so we should avoid loading it again.
       // This will primarily affect plugins that load prior to authentication and we attempt to load again after authentication.
@@ -138,7 +131,7 @@ export const createExtensionManager = (context) => {
           _lastLoaded = new Date().getTime();
 
           // name is the name of the plugin, including the version number
-          const plugin = new Plugin(id);
+          const plugin = new Plugin(id, packageName);
 
           plugins[id] = plugin;
 

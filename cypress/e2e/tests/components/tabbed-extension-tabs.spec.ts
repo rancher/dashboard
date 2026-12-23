@@ -66,6 +66,16 @@ describe('Tabbed extension tabs', { tags: ['@components', '@adminUser'] }, () =>
           });
         },
       });
+
+      ext.initBuiltinExtension('e2e-probe-ext-d', {
+        default(plugin: any) {
+          plugin.addTab('tab', { resource: ['pod'] }, {
+            name:      'ext-c-shared-tab',
+            label:     'Ext D Clashing Legacy',
+            component: () => Promise.resolve({ render: () => 'Ext D Clashing Content' }),
+          });
+        },
+      });
     });
 
     podsListPage.list().rowWithName(podName).column(2).contains(podName)
@@ -79,9 +89,18 @@ describe('Tabbed extension tabs', { tags: ['@components', '@adminUser'] }, () =>
       .and('contain.text', 'Ext C Detail Page');
     tabbed.tabPanel('ext-c-shared-tab').should('have.length', 1);
 
+    tabbed.getTab('e2e-probe-ext-d-ext-c-shared-tab').self()
+      .should('have.length', 1)
+      .and('contain.text', 'Ext D Clashing Legacy');
+
     tabbed.clickTabWithName('ext-b-legacy-tab');
     tabbed.tabPanel('ext-b-legacy-tab')
       .should('be.visible')
       .and('contain.text', 'Ext B Legacy Content');
+
+    tabbed.clickTabWithName('e2e-probe-ext-d-ext-c-shared-tab');
+    tabbed.tabPanel('e2e-probe-ext-d-ext-c-shared-tab')
+      .should('be.visible')
+      .and('contain.text', 'Ext D Clashing Content');
   });
 });

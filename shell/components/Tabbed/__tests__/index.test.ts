@@ -6,6 +6,7 @@ import { ExtensionPoint, TabLocation } from '@shell/core/types';
 import { getApplicableExtensionEnhancements } from '@shell/core/plugin-helpers';
 import { useResourceDetailPageProvider } from '@shell/composables/resourceDetail';
 import { useResourceDetailDrawerProvider } from '@shell/components/Drawer/ResourceDetailDrawer/composables';
+import { useResourceCreatePageProvider, useResourceEditPageProvider } from '@shell/composables/cruResource';
 
 jest.mock('@shell/components/form/ResourceTabs/composable', () => ({ useTabCountWatcher: () => ({}) }));
 jest.mock('@shell/core/plugin-helpers', () => ({ getApplicableExtensionEnhancements: jest.fn(() => []) }));
@@ -588,12 +589,13 @@ describe('component: Tabbed, extension tabs', () => {
     expect(wrapper.find('[data-testid="ext-legacy-content"]').exists()).toBe(true);
   });
 
-  it('should deduplicate extension tabs with the same name and prefer RESOURCE_DETAIL_PAGE', async() => {
+  it('should deduplicate extension tabs with the same name and extension and prefer RESOURCE_DETAIL_PAGE', async() => {
     mockGetApplicableExtensionEnhancements.mockImplementation((_ctx, _type, location) => {
       if (location === TabLocation.RESOURCE_DETAIL_PAGE) {
         return [{
           name:      'shared-tab',
           label:     'Detail Page Label',
+          extension: 'security-ui-exts',
           component: DetailPageComponent,
         }];
       }
@@ -602,6 +604,7 @@ describe('component: Tabbed, extension tabs', () => {
         return [{
           name:      'shared-tab',
           label:     'Legacy Label',
+          extension: 'security-ui-exts',
           component: LegacyComponent,
         }];
       }
@@ -619,6 +622,160 @@ describe('component: Tabbed, extension tabs', () => {
     expect(sharedTabPanels).toHaveLength(1);
     expect(wrapper.find('[data-testid="ext-detail-page-content"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ext-legacy-content"]').exists()).toBe(false);
+  });
+
+  it('should keep both tabs when different extensions share a name across current and legacy locations, preferring current location for the base name', async() => {
+    mockGetApplicableExtensionEnhancements.mockImplementation((_ctx, _type, location) => {
+      if (location === TabLocation.RESOURCE_DETAIL_PAGE) {
+        return [{
+          name:      'vulnerabilities',
+          label:     'Vulnerabilities',
+          extension: 'vulnerability-scanner',
+          component: DetailPageComponent,
+        }];
+      }
+
+      if (location === TabLocation.RESOURCE_DETAIL) {
+        return [
+          {
+            name:      'vulnerabilities',
+            label:     'Vulnerabilities',
+            extension: 'vulnerability-scanner',
+            component: DetailPageComponent,
+          },
+          {
+            name:      'vulnerabilities',
+            label:     'Vulnerabilities',
+            extension: 'neuvector',
+            component: LegacyComponent,
+          },
+        ];
+      }
+
+      return [];
+    });
+
+    const wrapper = await mountWithProvider(useResourceDetailPageProvider);
+
+    expect(wrapper.find('[data-testid="btn-vulnerabilities"]').text()).toBe('Vulnerabilities');
+    expect(wrapper.find('[data-testid="btn-neuvector-vulnerabilities"]').text()).toBe('Vulnerabilities');
+    expect(wrapper.find('[data-testid="tab-panel-vulnerabilities"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tab-panel-neuvector-vulnerabilities"]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-testid="ext-detail-page-content"]')).toHaveLength(1);
+    expect(wrapper.findAll('[data-testid="ext-legacy-content"]')).toHaveLength(1);
+
+    await wrapper.find('[data-testid="btn-neuvector-vulnerabilities"]').trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('[data-testid="btn-neuvector-vulnerabilities"]').attributes('aria-selected')).toBe('true');
+    expect(wrapper.find('[data-testid="btn-vulnerabilities"]').attributes('aria-selected')).toBe('false');
+  });
+
+  it.each([
+    ['A before Z', ['ext-a', 'ext-z']],
+    ['Z before A', ['ext-z', 'ext-a']],
+  ])('should deterministically disambiguate clashing tab names in the same location regardless of load order (%s)', async(_, order) => {
+    const compByExt: Record<string, ReturnType<typeof defineComponent>> = {
+      'ext-a': DetailPageComponent,
+      'ext-z': LegacyComponent,
+    };
+
+    mockGetApplicableExtensionEnhancements.mockImplementation((_ctx, _type, location) => {
+      if (location === TabLocation.RESOURCE_DETAIL_PAGE) {
+        return order.map((ext) => ({
+          name:      'security',
+          label:     'Security',
+          extension: ext,
+          component: compByExt[ext],
+        }));
+      }
+
+      return [];
+    });
+
+    const wrapper = await mountWithProvider(useResourceDetailPageProvider);
+    const tabbed = wrapper.findComponent(Tabbed);
+    const tabByExt = Object.fromEntries(tabbed.vm.extensionTabs.map((t: any) => [t.extension, t.name]));
+
+    expect(tabByExt).toStrictEqual({
+      'ext-a': 'security',
+      'ext-z': 'ext-z-security',
+    });
+    expect(wrapper.find('[data-testid="btn-security"]').text()).toBe('Security');
+    expect(wrapper.find('[data-testid="btn-ext-z-security"]').text()).toBe('Security');
+  });
+
+  it.each([
+    ['RESOURCE_CREATE_PAGE', useResourceCreatePageProvider, TabLocation.RESOURCE_CREATE_PAGE],
+    ['RESOURCE_EDIT_PAGE', useResourceEditPageProvider, TabLocation.RESOURCE_EDIT_PAGE],
+  ])('should not merge legacy RESOURCE_DETAIL tabs into %s when current-location tabs exist', async(_, provider, expectedLocation) => {
+    mockGetApplicableExtensionEnhancements.mockImplementation((_ctx, _type, location) => {
+      if (location === expectedLocation) {
+        return [
+          {
+            name:      'form-tab',
+            label:     'Form Tab Z',
+            extension: 'ext-z',
+            component: DetailPageComponent,
+          },
+          {
+            name:      'form-tab',
+            label:     'Form Tab A',
+            extension: 'ext-a',
+            component: OtherComponent,
+          },
+        ];
+      }
+
+      if (location === TabLocation.RESOURCE_DETAIL) {
+        return [{
+          name:      'legacy-detail-tab',
+          label:     'Legacy Detail Tab',
+          extension: 'legacy-ext',
+          component: LegacyComponent,
+        }];
+      }
+
+      return [];
+    });
+
+    const wrapper = await mountWithProvider(provider);
+
+    expect(mockGetApplicableExtensionEnhancements).toHaveBeenCalledTimes(1);
+    expect(mockGetApplicableExtensionEnhancements).toHaveBeenCalledWith(
+      expect.anything(),
+      ExtensionPoint.TAB,
+      expectedLocation,
+      defaultGlobalMountOptions.mocks.$route,
+      expect.anything(),
+      null
+    );
+    expect(wrapper.find('[data-testid="btn-form-tab"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="btn-ext-z-form-tab"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="btn-legacy-detail-tab"]').exists()).toBe(false);
+  });
+
+  it.each([
+    ['RESOURCE_CREATE_PAGE', useResourceCreatePageProvider, TabLocation.RESOURCE_CREATE_PAGE],
+    ['RESOURCE_EDIT_PAGE', useResourceEditPageProvider, TabLocation.RESOURCE_EDIT_PAGE],
+  ])('should fall back to legacy RESOURCE_DETAIL tabs on %s when no current-location tabs exist', async(_, provider) => {
+    mockGetApplicableExtensionEnhancements.mockImplementation((_ctx, _type, location) => {
+      if (location === TabLocation.RESOURCE_DETAIL) {
+        return [{
+          name:      'legacy-form-tab',
+          label:     'Legacy Form Tab',
+          extension: 'legacy-ext',
+          component: LegacyComponent,
+        }];
+      }
+
+      return [];
+    });
+
+    const wrapper = await mountWithProvider(provider);
+
+    expect(wrapper.find('[data-testid="btn-legacy-form-tab"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ext-legacy-content"]').exists()).toBe(true);
   });
 
   it('should not collapse extension tabs that have an empty name', async() => {
@@ -803,6 +960,33 @@ describe('component: Tabbed, extension tabs', () => {
     expect(wrapper.find('[data-testid="btn-ext-a-tab"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="btn-ext-b-tab"]').exists()).toBe(false);
     expect(tabbed.vm.extensionTabs).toStrictEqual([]);
+  });
+
+  it('should keep the base name on an entry without extension metadata when it clashes with a named extension', async() => {
+    mockGetApplicableExtensionEnhancements.mockImplementation((_ctx, _type, location) => {
+      if (location === TabLocation.RESOURCE_DETAIL_PAGE) {
+        return [
+          {
+            name:      'shared',
+            label:     'No Ext',
+            component: DetailPageComponent,
+          },
+          {
+            name:      'shared',
+            label:     'Named Ext',
+            extension: 'ext-a',
+            component: LegacyComponent,
+          },
+        ];
+      }
+
+      return [];
+    });
+
+    const wrapper = await mountWithProvider(useResourceDetailPageProvider);
+
+    expect(wrapper.find('[data-testid="btn-shared"]').text()).toBe('No Ext');
+    expect(wrapper.find('[data-testid="btn-ext-a-shared"]').text()).toBe('Named Ext');
   });
 
   it('should handle undefined return values from getApplicableExtensionEnhancements', async() => {
