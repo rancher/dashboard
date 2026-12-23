@@ -26,7 +26,6 @@ const resourceCounts = computed(() => props.appBundle.status?.resourceCounts || 
 
 const clusters = computed(() => props.appBundle.status?.desiredReadyClusters ?? props.appBundle.targetClusterIds.length);
 
-/** The app bundle's own state, as the bar counts its resources' states */
 const stateColor = computed(() => {
   const color = props.appBundle.dashboardColor;
 
@@ -126,7 +125,6 @@ const summary = computed(() => [
 .app-bundle-card {
   height: 100%;
 
-  // RcItemCard's own title, on one line, as a button that opens the details
   .card-title {
     max-width: 100%;
     padding: 0;

@@ -7,7 +7,6 @@ import type { FleetDashboardAppBundle } from '@shell/components/fleet/dashboard/
 
 const props = withDefaults(defineProps<{
   appBundle: FleetDashboardAppBundle;
-  /** Its name alone, on one line, as a table cell shows it */
   plain?: boolean;
 }>(), { plain: false });
 
@@ -96,7 +95,6 @@ const label = computed(() => (isAppCo.value ? t('fleet.application.subTypes.suse
     object-fit: contain;
   }
 
-  // As the design draws it: the page's secondary text, a link only by its underline
   .source-label {
     overflow: hidden;
     text-overflow: ellipsis;

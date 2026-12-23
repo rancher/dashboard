@@ -47,7 +47,6 @@ const {
   createAppBundle,
 } = useFleetDashboard();
 
-/** Workspaces the user opened or closed; the rest open when they need attention or match a filter */
 const expanded = ref<Record<string, boolean>>({});
 
 const openBuckets = ref<Record<string, Record<string, boolean>>>({});
@@ -222,7 +221,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 24px;
 
-  // The design's workspaces sit closer to each other than to the controls
   .workspaces {
     display: flex;
     flex-direction: column;

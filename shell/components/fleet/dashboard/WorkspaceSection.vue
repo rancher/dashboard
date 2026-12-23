@@ -20,7 +20,6 @@ const props = defineProps<{
   layout: FleetDashboardLayout;
   listHeaders: TableViewColumn[];
   expanded: boolean;
-  /** Buckets the user opened or closed, by id; the rest are as they come */
   openBuckets: Record<string, boolean>;
   canCreate: boolean;
 }>();
@@ -270,13 +269,11 @@ const open = (count: FleetDashboardCount) => {
 </template>
 
 <style lang="scss" scoped>
-// Laid out as the design's sections: a 56px header, then content indented under the title, past the chevron
 .workspace {
   display: flex;
   flex-direction: column;
   gap: 8px;
 
-  // Collapsed, its summary sits right under the header
   &.collapsed {
     gap: 0;
   }
@@ -342,7 +339,6 @@ const open = (count: FleetDashboardCount) => {
       gap: 8px;
     }
 
-    // As the design's status badges: an error badge is solid, the others pale
     .state-badge {
       box-sizing: border-box;
       min-width: 23px;
@@ -379,14 +375,12 @@ const open = (count: FleetDashboardCount) => {
         @include focus-outline;
       }
 
-      // The ring in the page's text colour, around a gap, reads on every badge colour in both themes
       &.pressed {
         box-shadow: 0 0 0 2px var(--body-bg), 0 0 0 4px var(--body-text);
       }
     }
   }
 
-  // Each line is a sentence of its own, so it reads without bullets
   .notices {
     display: flex;
     flex-direction: column;
@@ -396,7 +390,6 @@ const open = (count: FleetDashboardCount) => {
     padding: 0;
   }
 
-  // As a secondary section: its own background, and a header in it
   .bucket {
     display: flex;
     flex-direction: column;

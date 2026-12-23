@@ -287,7 +287,6 @@ export default class FleetApplication extends SteveModel {
     return this.dashboardColor !== 'success';
   }
 
-  /** The Fleet clusters it is deployed to, by id (`<workspace>/<name>`), read from its status rather than the clusters */
   get targetClusterIds() {
     return Object.keys(this.status?.perClusterResourceCounts || {});
   }
@@ -324,7 +323,6 @@ export default class FleetApplication extends SteveModel {
     return this.resourcesStatusesFor(this.targetClusters || []);
   }
 
-  /** Its resources on each of these clusters, for a page that read the clusters itself */
   resourcesStatusesFor(targetClusters) {
     if (isEmpty(this.status?.resources)) {
       return [];

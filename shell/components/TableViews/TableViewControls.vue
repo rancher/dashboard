@@ -53,10 +53,8 @@ const props = withDefaults(defineProps<{
   historyKey?: number,
   /** Off for a page with no table to pick columns for, eg cards */
   showColumns?: boolean,
-  /** Ways the page can lay out its rows, eg cards or a list: offered as a group of their own when given */
   layoutOptions?: { value: string, label: string }[],
   layout?: string | null,
-  /** What the empty filter box says, when the page has better words than the generic ones */
   queryPlaceholder?: string,
   /** The page holds settings of its own in the menu, which Reset to Default puts back too */
   pageModified?: boolean,

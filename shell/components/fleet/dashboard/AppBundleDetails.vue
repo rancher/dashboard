@@ -68,7 +68,6 @@ const clusterSchema = computed(() => store.getters['management/schemaFor'](FLEET
 
 const workspace = computed(() => props.value.metadata.namespace);
 
-/** Where a cluster has no BundleDeployment yet, its resource counts say what they can */
 const fromCounts = (clusterId: string): ClusterState => {
   const state = primaryDisplayStatusFromCount(props.value.status?.perClusterResourceCounts?.[clusterId] || {});
   const color = colorForState(state);
@@ -120,14 +119,12 @@ const clusterStates = computed<Record<string, ClusterState>>(() => {
   return out;
 });
 
-/** Not ready first, so the clusters to look at come first */
 const rows = computed(() => [...clusters.value].sort((a, b) => (clusterStates.value[a.id]?.sort || '').localeCompare(clusterStates.value[b.id]?.sort || '')));
 
 const resources = computed(() => props.value.resourcesStatusesFor(clusters.value));
 
 const notReady = computed(() => props.value.notReadyClusterIds);
 
-/** The workspace's cluster groups that hold a cluster it is not ready on */
 const groups = computed(() => {
   const names = notReady.value.map((id) => id.substring(id.indexOf('/') + 1));
   const all: FleetDashboardClusterGroup[] = store.getters['management/all'](FLEET.CLUSTER_GROUP) || [];
@@ -155,7 +152,6 @@ const summaryKey = computed(() => {
   return `fleet.dashboard.details.summary.${ key }${ groups.value.length ? 'InGroups' : '' }`;
 });
 
-/** What comes after each group's name: "a, b and c" */
 const separator = (i: number) => {
   const left = groupLinks.value.length - 1 - i;
 
