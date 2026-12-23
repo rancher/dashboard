@@ -25,6 +25,7 @@ describe('Tabbed extension tabs', { tags: ['@components', '@adminUser'] }, () =>
   it('renders legacy RESOURCE_DETAIL tabs alongside RESOURCE_DETAIL_PAGE tabs and deduplicates shared names', () => {
     podsListPage.goTo();
     podsListPage.waitForPage();
+    podsListPage.list().rowWithName(podName).self().should('be.visible');
 
     cy.window().then((win: any) => {
       const ext = win.document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$extension;
