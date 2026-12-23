@@ -1,6 +1,5 @@
 import { ActionLocation, HeaderMenuAction, IExtension } from '@shell/core/types';
 import { addHeaderMenu } from '../header-menu';
-import { GLOBAL_PATH } from '../routing';
 
 jest.doMock('@rancher/auto-import', () => ({ importTypes: jest.fn() }), { virtual: true });
 
@@ -49,10 +48,6 @@ describe('extension: internal-api-ui header menu', () => {
     action.invoke.call({ $router: { push } }, {} as any, [], {} as any);
 
     expect(push).toHaveBeenCalledWith('/internal-api-global');
-  });
-
-  it('should push the path GLOBAL_PATH names', () => {
-    expect(GLOBAL_PATH).toStrictEqual('/internal-api-global');
   });
 
   it('should be added by the extension\'s index', async() => {

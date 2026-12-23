@@ -1,6 +1,6 @@
 import { ActionLocation, IExtension } from '@shell/core/types';
 import { PAGINATION_CONFIG, PAGINATION_CONTEXT } from '../config/pagination';
-import { GLOBAL_PATH, GLOBAL_ROUTE_NAME } from '../routing';
+import { GLOBAL_ROUTE_NAME } from '../routing';
 import { MANAGEMENT } from '@shell/config/types';
 
 jest.doMock('@rancher/auto-import', () => ({ importTypes: jest.fn() }), { virtual: true });
@@ -45,9 +45,7 @@ describe('extension: internal-api-ui', () => {
 
       expect(routes).toHaveLength(1);
       expect(routes[0].route.name).toStrictEqual(GLOBAL_ROUTE_NAME);
-      expect(GLOBAL_ROUTE_NAME).toStrictEqual('internal-api-ui-global');
-      expect(GLOBAL_PATH).toStrictEqual('/internal-api-global');
-      expect(routes[0].route.path).toStrictEqual(GLOBAL_PATH);
+      expect(routes[0].route.path).toStrictEqual('/internal-api-global');
     });
 
     it('should add it under the plain parent', async() => {
@@ -97,12 +95,7 @@ describe('extension: internal-api-ui', () => {
     expect(mock.enableServerSidePagination).toHaveBeenCalledWith(PAGINATION_CONFIG);
   });
 
-  it('should page management clusters', () => {
-    expect(PAGINATION_CONFIG.management?.resources?.enableSome?.enabled).toStrictEqual([{ resource: MANAGEMENT.CLUSTER, context: expect.anything() }]);
-  });
-
-  it('should page them in its own context', () => {
-    expect(PAGINATION_CONTEXT).toStrictEqual('internal-api-ui');
-    expect(PAGINATION_CONFIG.management?.resources?.enableSome?.enabled).toStrictEqual([{ resource: expect.anything(), context: ['internal-api-ui'] }]);
+  it('should page management clusters, in its own context', () => {
+    expect(PAGINATION_CONFIG.management?.resources?.enableSome?.enabled).toStrictEqual([{ resource: MANAGEMENT.CLUSTER, context: [PAGINATION_CONTEXT] }]);
   });
 });

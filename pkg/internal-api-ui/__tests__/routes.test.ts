@@ -74,10 +74,6 @@ describe('extension: internal-api-ui routes', () => {
     expect(resolved.name).not.toStrictEqual('c-cluster-product-resource');
   });
 
-  it('should have a global path of /internal-api-global', () => {
-    expect(GLOBAL_PATH).toStrictEqual('/internal-api-global');
-  });
-
   it.each([
     ['/c/_/internal-api-global'],
     ['/c/_/internal-api-global?api=/v3/clusters'],

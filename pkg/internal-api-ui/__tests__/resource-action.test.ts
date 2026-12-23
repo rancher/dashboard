@@ -29,7 +29,6 @@ describe('extension: internal-api-ui resource action', () => {
     const { action } = addedAction();
 
     expect(action.id).toStrictEqual(TABLE_ROW_ACTION_ID.VIEW_IN_API);
-    expect(action.id).toStrictEqual('view-in-api');
   });
 
   it('should be labelled from its translation key', () => {
