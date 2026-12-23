@@ -78,7 +78,7 @@ export class IngressCreateEditPo extends BaseDetailPagePo {
   setPathValue(arrayListIndex: number, value: string) {
     const item = this.rulesList().arrayListItem(arrayListIndex);
 
-    new LabeledInputPo(item.find('.rule-path .col:nth-of-type(1) .input-string')).set(value);
+    LabeledInputPo.bySelector(item, '.rule-path .col:nth-of-type(1) .input-string').set(value);
   }
 
   pathValidationTooltip(arrayListIndex: number) {
