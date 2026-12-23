@@ -102,12 +102,26 @@ describe('component: ClusterSwitcher', () => {
       expect(select(wrapper).attributes().value).toStrictEqual('local');
     });
 
-    it('should show no value when the user can\'t see it', async() => {
-      const wrapper = mountWithFind('/v1/pods', jest.fn().mockRejectedValue({ _status: 404 }));
+    it.each([403, 404])('should show no value when the user can\'t see it (%i)', async(status) => {
+      const wrapper = mountWithFind('/v1/pods', jest.fn().mockRejectedValue({ _status: status }));
 
       await flushPromises();
 
       expect(select(wrapper).attributes().value).toBeUndefined();
+    });
+
+    it.each([
+      ['a 5xx', { _status: 500 }],
+      ['a dropped connection', new Error('Network Error')],
+    ])('should keep the value, and log, when the check fails with %s', async(_, error) => {
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const wrapper = mountWithFind('/v1/pods', jest.fn().mockRejectedValue(error));
+
+      await flushPromises();
+
+      expect(select(wrapper).attributes().value).toStrictEqual('local');
+      expect(log).toHaveBeenCalledWith('internal-api-ui: couldn\'t check cluster local', error);
+      log.mockRestore();
     });
 
     it('should ask again for a new url\'s cluster, and not blank it for the old one\'s late answer', async() => {

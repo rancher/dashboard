@@ -44,8 +44,13 @@ watch(cluster, async(id) => {
     await store.dispatch(`${ STORE.MANAGEMENT }/find`, {
       type: MANAGEMENT.CLUSTER, id, opt: { transient: true, watch: false }
     });
-  } catch {
-    seen = false;
+  } catch (e: any) {
+    // Only an answer that the user can't see it hides it. Anything else (a dropped connection, a 5xx) keeps the value
+    if (e?._status === 403 || e?._status === 404) {
+      seen = false;
+    } else {
+      console.error(`internal-api-ui: couldn't check cluster ${ id }`, e); // eslint-disable-line no-console
+    }
   }
 
   if (cluster.value === id) {
