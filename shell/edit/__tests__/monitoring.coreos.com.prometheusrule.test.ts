@@ -10,6 +10,7 @@ describe('edit: management.cattle.io.setting should', () => {
   const store = createStore({
     getters: {
       namespaces:                () => () => ({}),
+      productNamespaces:         () => () => ({}),
       currentStore:              () => () => 'current_store',
       'current_store/schemaFor': () => jest.fn()
     }
@@ -73,6 +74,7 @@ describe('edit: monitoring.coreos.com.prometheusrule created hook', () => {
   const store = createStore({
     getters: {
       namespaces:                () => () => ({}),
+      productNamespaces:         () => () => ({}),
       currentStore:              () => () => 'current_store',
       'current_store/schemaFor': () => jest.fn()
     }

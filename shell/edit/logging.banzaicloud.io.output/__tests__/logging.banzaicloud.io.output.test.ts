@@ -114,6 +114,7 @@ describe('view: logging.banzaicloud.io.output', () => {
     const store = createStore({
       getters: {
         namespaces:          () => () => ({}),
+        productNamespaces:   () => () => ({}),
         currentStore:        () => () => 'cluster',
         'cluster/schemaFor': () => jest.fn()
       }
@@ -164,6 +165,7 @@ describe('view: logging.banzaicloud.io.output', () => {
     const store = createStore({
       getters: {
         namespaces:          () => () => ({}),
+        productNamespaces:   () => () => ({}),
         currentStore:        () => () => 'cluster',
         'cluster/schemaFor': () => jest.fn()
       }
@@ -255,6 +257,7 @@ describe('view: logging.banzaicloud.io.output', () => {
     const store = createStore({
       getters: {
         namespaces:          () => () => ({}),
+        productNamespaces:   () => () => ({}),
         currentStore:        () => () => 'cluster',
         'cluster/schemaFor': () => jest.fn()
       }

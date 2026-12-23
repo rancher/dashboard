@@ -14,6 +14,8 @@ import type { Validator } from '@shell/utils/validators/formRules/index';
  * A self-contained namespace selector that:
  *  - Reads namespaces from the Vuex store (or accepts overrides)
  *  - Prepends a "Create new namespace" option when the user has permission
+ *  - Lists namespaces outside the header's namespace filter in their own group, behind a "Show N other namespaces" /
+ *    "Hide other namespaces" option
  *  - Delegates the create/select UI to LabeledSelectWithCreate
  *  - Emits `update:value` (the namespace string) and `isNamespaceNew`
  */
@@ -32,6 +34,9 @@ interface NormalizedNamespace extends RawNamespace {
 }
 
 type Mapper = (ns: NormalizedNamespace) => SelectOption;
+
+const SHOW_OTHER = '__show_other__';
+const HIDE_OTHER = '__hide_other__';
 
 interface Props {
   value?: string | null;
@@ -92,6 +97,7 @@ const { t } = useI18n(store);
 const isCreate = computed(() => props.mode === _CREATE);
 
 const storeNamespaces = computed(() => store.getters.namespaces());
+const productNamespaces = computed(() => store.getters.productNamespaces());
 const currentCluster = computed(() => store.getters.currentCluster);
 const inStore = computed(() => store.getters['currentStore']());
 const nsSchema = computed(() => store.getters[`${ inStore.value }/schemaFor`](NAMESPACE));
@@ -117,20 +123,13 @@ const namespace = ref<string | null>(
     (!props.noDefaultNamespace ? store.getters['defaultNamespace'] : null)
 );
 
-const realNamespaceOptions = computed<SelectOption[]>(() => {
-  let namespaces: (string | RawNamespace)[];
+const allowingCreate = (ids: string[]) => {
+  const allowed = namespacesAllowingCreate.value;
 
-  if (props.override) {
-    namespaces = props.override;
-  } else if (props.options) {
-    namespaces = props.options.map((ns) => (typeof ns === 'string' ? ns : (ns.name || ns.id))).filter(Boolean).sort() as string[];
-  } else {
-    const ids = Object.keys(storeNamespaces.value);
-    const allowed = namespacesAllowingCreate.value;
+  return allowed ? ids.filter((id) => allowed.has(id)) : ids;
+};
 
-    namespaces = allowed ? ids.filter((id) => allowed.has(id)) : ids;
-  }
-
+const toSortedOptions = (namespaces: (string | RawNamespace)[]): SelectOption[] => {
   const normalized: NormalizedNamespace[] = namespaces
     .map((ns) => {
       if (typeof ns === 'string') {
@@ -154,7 +153,21 @@ const realNamespaceOptions = computed<SelectOption[]>(() => {
       value: obj.id,
     })));
 
-  const sorted = sortBy(mapped, 'label');
+  return sortBy(mapped, 'label');
+};
+
+const realNamespaceOptions = computed<SelectOption[]>(() => {
+  let namespaces: (string | RawNamespace)[];
+
+  if (props.override) {
+    namespaces = props.override;
+  } else if (props.options) {
+    namespaces = props.options.map((ns) => (typeof ns === 'string' ? ns : (ns.name || ns.id))).filter(Boolean).sort() as string[];
+  } else {
+    namespaces = allowingCreate(Object.keys(storeNamespaces.value));
+  }
+
+  const sorted = toSortedOptions(namespaces);
 
   if (props.forceNamespace) {
     sorted.unshift({ label: props.forceNamespace, value: props.forceNamespace });
@@ -163,18 +176,77 @@ const realNamespaceOptions = computed<SelectOption[]>(() => {
   return sorted;
 });
 
+/**
+ * Namespaces the product shows that the header's namespace filter leaves out
+ */
+const otherNamespaceOptions = computed<SelectOption[]>(() => {
+  if (props.override || props.options || props.forceNamespace) {
+    return [];
+  }
+
+  const filtered = storeNamespaces.value;
+
+  return toSortedOptions(allowingCreate(Object.keys(productNamespaces.value).filter((id) => !filtered[id])));
+});
+
+const showOther = ref(false);
+const otherShownMessage = computed(() => (showOther.value ? t('namespace.select.otherShown', { count: otherNamespaceOptions.value.length }) : ''));
+const search = ref('');
+
 const namespaceSelectOptions = computed<SelectOption[]>(() => {
   const sorted = [...realNamespaceOptions.value];
+  const other = otherNamespaceOptions.value;
 
   // A namespace the user just created via the "create new" flow doesn't
   // exist in the store's namespace list yet - it isn't actually created
   // until save. Without a matching option, the underlying select has
   // nothing to display for the current value and falls back to blank.
-  if (namespace.value && !sorted.some((o) => o.value === namespace.value)) {
+  if (namespace.value && !sorted.some((o) => o.value === namespace.value) && !other.some((o) => o.value === namespace.value)) {
     sorted.unshift({ label: namespace.value, value: namespace.value });
   }
 
-  return sorted;
+  if (!other.length) {
+    return sorted;
+  }
+
+  const otherGroup: SelectOption[] = [
+    {
+      label: t('namespace.select.other'), kind: 'group', disabled: true
+    },
+    ...other
+  ];
+
+  if (!realNamespaceOptions.value.length) {
+    return [...sorted, ...otherGroup];
+  }
+
+  // Also shown while searching, so a search finds a namespace outside the filter, and when the value is one, so it's in view
+  const otherForced = !!search.value || other.some((o) => o.value === namespace.value);
+  let otherPart: SelectOption[];
+
+  if (otherForced) {
+    otherPart = otherGroup;
+  } else if (showOther.value) {
+    otherPart = [{
+      label: t('namespace.select.hideOther'), value: HIDE_OTHER, kind: 'highlighted'
+    }, ...otherGroup];
+  } else {
+    otherPart = [{
+      label: t('namespace.select.showOther', { count: other.length }), value: SHOW_OTHER, kind: 'highlighted'
+    }];
+  }
+
+  return [
+    {
+      label: t('namespace.select.inFilter'), kind: 'group', disabled: true
+    },
+    ...sorted,
+    {
+      // LabeledSelect keys options by label, and LabeledSelectWithCreate adds its own 'divider'
+      label: 'namespace-select-other-divider', kind: 'divider', disabled: true
+    },
+    ...otherPart
+  ];
 });
 
 const lastIsNamespaceNew = ref<boolean | null>(null);
@@ -184,7 +256,7 @@ watch(() => props.value, (val) => {
   if (val !== namespace.value) namespace.value = val ?? null;
 });
 
-const isNew = (val: string) => !val || !realNamespaceOptions.value.find((o) => o.value === val);
+const isNew = (val: string) => !val || ![...realNamespaceOptions.value, ...otherNamespaceOptions.value].find((o) => o.value === val);
 
 function emitNamespaceNewIfChanged(nextIsNew: boolean) {
   if (lastIsNamespaceNew.value !== nextIsNew) {
@@ -203,8 +275,26 @@ function dispatchCreateNamespace(creating: boolean) {
   store.dispatch('cru-resource/setCreateNamespace', creating);
 }
 const isCreatingNamespace = ref(false);
+const selectRef = ref<InstanceType<typeof LabeledSelectWithCreate> | null>(null);
 
 function onUpdate(val: string) {
+  if (val === SHOW_OTHER || val === HIDE_OTHER) {
+    // Picking an option closes the dropdown, so open it again with the other namespaces shown or hidden. Wait for the
+    // key event to finish: focus back in the search before Enter's keypress would submit the form the select is in
+    showOther.value = val === SHOW_OTHER;
+    const highlight = showOther.value ? otherNamespaceOptions.value[0]?.value : SHOW_OTHER;
+
+    setTimeout(() => {
+      selectRef.value?.forceOpen();
+      selectRef.value?.focusSearch();
+      if (highlight) {
+        selectRef.value?.highlightOption(highlight);
+      }
+    });
+
+    return;
+  }
+
   if (!isCreatingNamespace.value) {
     dispatchCreateNamespace(false);
   }
@@ -212,9 +302,20 @@ function onUpdate(val: string) {
 }
 
 function onCreating() {
+  // The select is swapped for the create input, so it won't tell us its search was cleared
+  search.value = '';
   isCreatingNamespace.value = true;
   dispatchCreateNamespace(true);
   emitNamespaceNewIfChanged(true);
+}
+
+// The select doesn't bring a selected option into view when it opens, and an other namespace can be far down the list
+function onOpen() {
+  const current = namespace.value;
+
+  if (current && otherNamespaceOptions.value.some((o) => o.value === current)) {
+    selectRef.value?.highlightOption(current);
+  }
 }
 
 function onCancel() {
@@ -291,26 +392,38 @@ const isReallyDisabled = computed(() => !!props.forceNamespace || props.disabled
 </script>
 
 <template>
-  <LabeledSelectWithCreate
-    :value="namespace"
-    :name="name"
-    :clearable="createAllowedHere"
-    :options="namespaceSelectOptions"
-    :disabled="isReallyDisabled"
-    :mode="mode"
-    :label="label"
-    :label-key="labelKey"
-    :placeholder="t(placeholder)"
-    :create-label="t('namespace.createNamespace')"
-    :create-placeholder="t(createPlaceholder)"
-    :create-allowed="createAllowedHere"
-    :loading="loadingNamespacesAllowingCreate"
-    :rules="rules"
-    :append-to-body="appendToBody"
-    :require-dirty="requireDirty"
-    :required="required"
-    @update:value="onUpdate"
-    @creating="onCreating"
-    @cancel="onCancel"
-  />
+  <div>
+    <LabeledSelectWithCreate
+      ref="selectRef"
+      :value="namespace"
+      :name="name"
+      :clearable="createAllowedHere"
+      :options="namespaceSelectOptions"
+      :disabled="isReallyDisabled"
+      :mode="mode"
+      :label="label"
+      :label-key="labelKey"
+      :placeholder="t(placeholder)"
+      :create-label="t('namespace.createNamespace')"
+      :create-placeholder="t(createPlaceholder)"
+      :create-allowed="createAllowedHere"
+      :loading="loadingNamespacesAllowingCreate"
+      :rules="rules"
+      :append-to-body="appendToBody"
+      :require-dirty="requireDirty"
+      :required="required"
+      @update:value="onUpdate"
+      @creating="onCreating"
+      @cancel="onCancel"
+      @search="search = $event"
+      @open="onOpen"
+    />
+    <div
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+    >
+      {{ otherShownMessage }}
+    </div>
+  </div>
 </template>

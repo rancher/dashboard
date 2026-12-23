@@ -157,6 +157,20 @@ const getReadOnlyActiveNamespaces = (namespaces, activeNamespaces) => {
 };
 
 /**
+ * Namespaces in the current cluster that the product shows, whatever the namespace filter
+ * @returns namespace models
+ */
+const getProductVisibleNamespaces = (state, getters, product) => {
+  // Use default "All Namespaces" category if no namespaces is found
+  const hasNamespaces = Array.isArray(state.allNamespaces) && state.allNamespaces.length > 0;
+  const allNamespaces = hasNamespaces ? state.allNamespaces : getters[`${ product.inStore }/all`](NAMESPACE);
+
+  return allNamespaces
+    .filter((ns) => state.prefs.data['all-namespaces'] ? true : !ns.isObscure) // Filter out Rancher system namespaces
+    .filter((ns) => product.hideSystemResources ? !ns.isSystem : true); // Filter out Fleet system namespaces
+};
+
+/**
  * Collect all the namespaces for the current cluster grouped by category, project or single pick
  * @returns Record<string, true>
  */
@@ -186,13 +200,7 @@ const getActiveNamespaces = (state, getters, readonly = false) => {
     return {};
   }
 
-  // Use default "All Namespaces" category if no namespaces is found
-  const hasNamespaces = Array.isArray(state.allNamespaces) && state.allNamespaces.length > 0;
-  const allNamespaces = hasNamespaces ? state.allNamespaces : getters[`${ inStore }/all`](NAMESPACE);
-
-  const allowedNamespaces = allNamespaces
-    .filter((ns) => state.prefs.data['all-namespaces'] ? true : !ns.isObscure) // Filter out Rancher system namespaces
-    .filter((ns) => product.hideSystemResources ? !ns.isSystem : true); // Filter out Fleet system namespaces
+  const allowedNamespaces = getProductVisibleNamespaces(state, getters, product);
 
   // Retrieve all the filters selected by the user
   const filters = state.namespaceFilters.filter((filter) => !!filter);
@@ -470,6 +478,35 @@ export const getters = {
     // which returns the same object but is only recomputed when the updateNamespaces
     // mutation is called.
     return () => getActiveNamespaces(state, getters);
+  },
+
+  /**
+   * Every namespace in the current cluster the product shows, ignoring the namespace filter. The same set `namespaces()`
+   * gives when the filter is "All Namespaces". Products with a workspace switcher (Fleet) only show the current workspace
+   * @returns Record<string, true>
+   */
+  productNamespaces(state, getters) {
+    return () => {
+      const product = getters['currentProduct'];
+
+      if ( !product ) {
+        return {};
+      }
+
+      if ( product.showWorkspaceSwitcher ) {
+        return { [state.workspace]: true };
+      }
+
+      if ( !getters['currentCluster']?.id || !product.inStore ) {
+        return {};
+      }
+
+      return getProductVisibleNamespaces(state, getters, product).reduce((acc, ns) => {
+        acc[ns.id] = true;
+
+        return acc;
+      }, {});
+    };
   },
 
   /**

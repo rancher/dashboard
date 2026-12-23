@@ -1,6 +1,10 @@
 import { mount, VueWrapper } from '@vue/test-utils';
 import LabeledSelectWithCreate from '@shell/components/form/LabeledSelectWithCreate.vue';
 
+const mockForceOpen = jest.fn();
+const mockFocusSearch = jest.fn();
+const mockHighlightOption = jest.fn();
+
 const LabeledSelectStub = {
   name:  'LabeledSelect',
   props: [
@@ -8,7 +12,12 @@ const LabeledSelectStub = {
     'disabled', 'clearable', 'rules', 'appendToBody', 'requireDirty',
     'required', 'searchable',
   ],
-  emits:    ['selecting', 'update:value'],
+  emits:   ['selecting', 'update:value', 'search', 'on-open'],
+  methods: {
+    forceOpen:       mockForceOpen,
+    focusSearch:     mockFocusSearch,
+    highlightOption: mockHighlightOption,
+  },
   template: '<div class="labeled-select-stub" />',
 };
 
@@ -308,6 +317,56 @@ describe('component: LabeledSelectWithCreate', () => {
       const wrapper = await mountInCreateMode({ name: 'my-field' });
 
       expect(findInput(wrapper).props('name')).toBe('my-field');
+    });
+  });
+
+  describe('exposed select controls', () => {
+    beforeEach(() => {
+      mockForceOpen.mockClear();
+      mockFocusSearch.mockClear();
+      mockHighlightOption.mockClear();
+    });
+
+    it('forceOpen calls the select forceOpen', () => {
+      const wrapper = mountComponent();
+
+      wrapper.vm.forceOpen();
+
+      expect(mockForceOpen.mock.calls).toStrictEqual([[]]);
+    });
+
+    it('focusSearch calls the select focusSearch', () => {
+      const wrapper = mountComponent();
+
+      wrapper.vm.focusSearch();
+
+      expect(mockFocusSearch.mock.calls).toStrictEqual([[]]);
+    });
+
+    it('highlightOption calls the select highlightOption with the value', () => {
+      const wrapper = mountComponent();
+
+      wrapper.vm.highlightOption('b');
+
+      expect(mockHighlightOption.mock.calls).toStrictEqual([['b']]);
+    });
+  });
+
+  describe('select events', () => {
+    it('re-emits the select search event as search with the text', async() => {
+      const wrapper = mountComponent();
+
+      await findSelect(wrapper).vm.$emit('search', 'kube');
+
+      expect(wrapper.emitted('search')).toStrictEqual([['kube']]);
+    });
+
+    it('re-emits the select on-open event as open', async() => {
+      const wrapper = mountComponent();
+
+      await findSelect(wrapper).vm.$emit('on-open');
+
+      expect(wrapper.emitted('open')).toStrictEqual([[]]);
     });
   });
 });

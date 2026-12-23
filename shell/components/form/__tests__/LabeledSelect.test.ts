@@ -625,6 +625,73 @@ describe('component: LabeledSelect', () => {
     });
   });
 
+  describe('function: highlightOption', () => {
+    const options = [
+      { label: 'Alpha', value: 'a' },
+      { label: 'Beta', value: 'b' },
+      { label: 'Bravo', value: 'c' },
+    ];
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('should move the pointer to the option whose reduced value matches, after the next tick', async() => {
+      const wrapper = mount(LabeledSelect, { props: { options } });
+      const select = wrapper.vm.$refs['select-input'] as any;
+
+      jest.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
+      wrapper.vm.highlightOption('c');
+      await wrapper.vm.$nextTick();
+
+      expect(select.typeAheadPointer).toStrictEqual(2);
+    });
+
+    it('should leave the pointer where it was when no visible option has the value', async() => {
+      const wrapper = mount(LabeledSelect, { props: { options } });
+      const select = wrapper.vm.$refs['select-input'] as any;
+
+      select.typeAheadPointer = 1;
+      wrapper.vm.highlightOption('missing');
+      await wrapper.vm.$nextTick();
+
+      expect(select.typeAheadPointer).toStrictEqual(1);
+    });
+
+    it('should use the visible options, so the index is right while a search is typed', async() => {
+      const wrapper = mount(LabeledSelect, { props: { options } });
+      const select = wrapper.vm.$refs['select-input'] as any;
+
+      jest.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
+      select.search = 'b';
+      await wrapper.vm.$nextTick();
+      wrapper.vm.highlightOption('c');
+      await wrapper.vm.$nextTick();
+
+      expect(select.typeAheadPointer).toStrictEqual(1);
+    });
+
+    it('should scroll the option into view on the next animation frame after moving the pointer', async() => {
+      const wrapper = mount(LabeledSelect, { props: { options } });
+      const select = wrapper.vm.$refs['select-input'] as any;
+      const frames: Parameters<typeof window.requestAnimationFrame>[0][] = [];
+
+      jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        frames.push(cb);
+
+        return 0;
+      });
+      const maybeAdjustScroll = jest.spyOn(select, 'maybeAdjustScroll').mockImplementation(() => {});
+
+      wrapper.vm.highlightOption('b');
+      await wrapper.vm.$nextTick();
+      maybeAdjustScroll.mockClear();
+      frames.forEach((cb) => cb(0));
+
+      expect(maybeAdjustScroll.mock.calls).toStrictEqual([[]]);
+    });
+  });
+
   describe('keepSearchOnBlur prop', () => {
     const createWrapper = (keepSearchOnBlur = true, { attachTo, ...props }: { attachTo?: HTMLElement } & Record<string, any> = {}) => mount(LabeledSelect, {
       props: {

@@ -575,6 +575,25 @@ export default {
       }
     },
 
+    /**
+     * Move the keyboard pointer to the visible option with this value, scrolling it into view. Runs after vue-select's
+     * own pointer moves (on open and on options changing), so call it after `forceOpen`
+     *
+     * @param value the option's value, as `reduce` gives it
+     */
+    highlightOption(value) {
+      this.$nextTick(() => {
+        const select = this.$refs['select-input'];
+        const index = select?.filteredOptions.findIndex((opt) => this.reduce(opt) === value) ?? -1;
+
+        if (index >= 0) {
+          select.typeAheadPointer = index;
+          // vue-select scrolls to the pointer when it moves, but a dropdown that has just opened isn't laid out yet
+          requestAnimationFrame(() => select.maybeAdjustScroll());
+        }
+      });
+    },
+
     onClose() {
       this.$emit('on-close');
       this.focusWrapper();
