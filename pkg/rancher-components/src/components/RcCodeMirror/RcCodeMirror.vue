@@ -62,6 +62,7 @@ import {
 import { closeBrackets, autocompletion } from '@codemirror/autocomplete';
 import { linter as cmLinter, lintGutter, type LintSource } from '@codemirror/lint';
 import RcButton from '@components/RcButton/RcButton.vue';
+import RcIcon from '@components/RcIcon/RcIcon.vue';
 import { isMac, shortcutLabel } from '@shell/utils/platform';
 import { getLanguageExtension } from './extensions/syntax';
 import { getKeymapExtension } from './extensions/keymaps';
@@ -567,9 +568,9 @@ defineExpose({ view });
         :aria-label="collapseAllLabel"
         @click="runFoldAction('collapseAll')"
       >
-        <i
-          class="icon icon-chevron-up"
-          aria-hidden="true"
+        <RcIcon
+          type="chevron-up"
+          size="medium"
         />
       </RcButton>
       <RcButton
@@ -581,9 +582,9 @@ defineExpose({ view });
         :aria-label="expandAllLabel"
         @click="runFoldAction('expandAll')"
       >
-        <i
-          class="icon icon-chevron-down"
-          aria-hidden="true"
+        <RcIcon
+          type="chevron-down"
+          size="medium"
         />
       </RcButton>
     </div>
@@ -707,10 +708,6 @@ defineExpose({ view });
 
       &:hover, &:focus-visible {
         border-color: var(--primary);
-      }
-
-      .icon {
-        font-size: 16px;
       }
     }
   }
