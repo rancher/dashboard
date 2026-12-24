@@ -508,8 +508,6 @@ accountAndKeys:
   apiKeys:
     title: API Keys
     notAllowed: You do not have permission to manage API Keys
-    apiEndpoint: "API Endpoint:"
-    copyApiEnpoint: Copy API Endpoint to clipboard
     add:
       description:
         label: Description
@@ -3167,6 +3165,8 @@ codeMirror:
   leaveEditor: Press Escape, then Tab to leave the editor
   foldLine: Fold line
   unfoldLine: Unfold line
+  collapseAll: Collapse all
+  expandAll: Expand all
   search:
     find: Find
     next: Next
@@ -6331,6 +6331,7 @@ prefs:
   advFeatures:
     title: Advanced Features
     viewInApi: Enable "View in API"
+    viewInApiDescription: This is helpful for Rancher and Extension developers to understand and debug internal Rancher APIs
     allNamespaces: Show dynamic Namespaces managed by Rancher (not intended for editing or deletion)
     themeShortcut: Enable Dark/Light Theme keyboard shortcut toggle (shift+T)
     pluginDeveloper: Enable Extension developer features
@@ -7592,6 +7593,8 @@ tableViews:
     reset: Reset to Default
   tab:
     menu: View options
+    moveLeft: Move Left
+    moveRight: Move Right
     rename: Rename View
     duplicate: Duplicate View
     shareView: Share View
@@ -9673,7 +9676,6 @@ action:
   refresh: Refresh
   remove: Delete
   view: View Config
-  viewInApi: View in API
   viewYaml: View YAML
   activate: Activate
   deactivate: Deactivate

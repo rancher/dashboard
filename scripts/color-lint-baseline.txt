@@ -40,6 +40,10 @@ pkg/rancher-components/src/components/RcCodeMirror/extensions/theme.ts:191: #3D9
 pkg/rancher-components/src/components/RcCodeMirror/extensions/theme.ts:197: #3D98D3
 pkg/rancher-components/src/components/RcDropdown/RcDropdown.vue:275: rgba(0, 0, 0, 0.15)
 pkg/rancher-components/src/components/RcDropdown/RcDropdown.vue:275: rgba(0, 0, 0, 0.25)
+pkg/rancher-components/src/components/RcTabStrip/RcTabStrip.vue:566: color-mix(in srgb, var(--primary) 14%, transparent)
+pkg/rancher-components/src/components/RcTabStrip/RcTabStrip.vue:567: rgba(0, 0, 0, 0.28)
+pkg/rancher-components/src/components/RcTabStrip/RcTabStrip.vue:579: color-mix(in srgb, var(--primary) 15%, transparent)
+pkg/rancher-components/src/components/RcTabStrip/RcTabStrip.vue:707: color-mix(in srgb, var(--body-text) 8%, transparent)
 shell/assets/styles/base/_color-classic.scss:5: #141419
 shell/assets/styles/base/_color-classic.scss:8: #6C6C76
 shell/assets/styles/base/_color-classic.scss:11: #B6B6C2
@@ -452,10 +456,6 @@ shell/components/TableViews/TableViewControls.vue:692: color-mix(in srgb, var(--
 shell/components/TableViews/TableViewControls.vue:702: color-mix(in srgb, var(--primary) 14%, transparent)
 shell/components/TableViews/TableViewControls.vue:704: rgba(0, 0, 0, 0.28)
 shell/components/TableViews/TableViewQueryInput.vue:1235: color-mix(in srgb, var(--active, var(--primary)) 12%, transparent)
-shell/components/TableViews/TableViewTabs.vue:1581: color-mix(in srgb, var(--primary) 14%, transparent)
-shell/components/TableViews/TableViewTabs.vue:1582: rgba(0, 0, 0, 0.28)
-shell/components/TableViews/TableViewTabs.vue:1594: color-mix(in srgb, var(--primary) 15%, transparent)
-shell/components/TableViews/TableViewTabs.vue:1740: color-mix(in srgb, var(--body-text) 8%, transparent)
 shell/components/fleet/dashboard/ResourceCard.vue:56: #DAC342
 shell/components/form/FileImageSelector.vue:116: white
 shell/components/form/GitPicker.vue:572: rgba(112, 128, 144, 0.1)

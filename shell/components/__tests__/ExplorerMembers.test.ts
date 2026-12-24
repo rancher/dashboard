@@ -154,4 +154,92 @@ describe('component: ExplorerMembers', () => {
       expect(finishedBeforeAnswer).toBe(false);
     });
   });
+
+  describe('project role values', () => {
+    const roleOne = { id: 'role-1', nameDisplay: 'Role One' };
+    const roleTwo = { id: 'role-2', nameDisplay: 'Role Two' };
+    const binding = (role: any, canViewInApi: boolean) => ({
+      projectId: `${ CLUSTER_ID }:p-1`, userId: 'u-1', roleTemplateId: role.id, canViewInApi, viewInApi: jest.fn()
+    });
+    const roleValue = (wrapper: any, index: number) => wrapper.find(`[data-testid="role-value-${ index }"] .role-value`);
+
+    // The project table is stubbed to render the role cell for the given row
+    const mountRoleCells = async(row: any, bindings: any[]) => {
+      const wrapper = shallowMount(ExplorerMembers, {
+        global: {
+          mocks: {
+            $store: {
+              getters: {
+                'management/schemaFor': () => null,
+                'rancher/schemaFor':    () => null,
+                currentCluster:         { id: CLUSTER_ID, isLocal: false },
+                currentProduct:         { inStore: 'management' },
+              },
+              dispatch: jest.fn(() => Promise.resolve([])),
+            },
+            $fetchState: { pending: false },
+          },
+          stubs: {
+            Tabbed:        { template: '<div><slot /></div>' },
+            Tab:           { template: '<div><slot /></div>' },
+            SortableTable: { setup: () => ({ row }), template: '<div><slot name="cell:role" :row="row" /></div>' },
+          },
+          directives: { 'trim-whitespace': (id: any) => id },
+        },
+      });
+
+      await wrapper.setData({
+        projects:                    [{ id: `${ CLUSTER_ID }/p-1`, spec: { clusterName: CLUSTER_ID } }],
+        projectRoleTemplateBindings: bindings,
+      });
+
+      return wrapper;
+    };
+    const rowFor = (first: any, roles: any[]) => ({ ...first, allRoles: roles });
+
+    it.each([
+      ['its own binding can be viewed', true, true],
+      ['its own binding can not be viewed', false, false],
+    ])('has text-link-enabled for a role when %s', async(_, canViewInApi, expected) => {
+      const bindings = [binding(roleOne, canViewInApi)];
+      const wrapper = await mountRoleCells(rowFor(bindings[0], [roleOne]), bindings);
+
+      expect(roleValue(wrapper, 0).classes('text-link-enabled')).toStrictEqual(expected);
+    });
+
+    it('does not have text-link-enabled when only the row can be viewed, not the role binding', async() => {
+      const bindings = [binding(roleOne, true), binding(roleTwo, false)];
+      const wrapper = await mountRoleCells(rowFor(bindings[0], [roleOne, roleTwo]), bindings);
+
+      expect(roleValue(wrapper, 0).classes('text-link-enabled')).toStrictEqual(true);
+      expect(roleValue(wrapper, 1).classes('text-link-enabled')).toStrictEqual(false);
+    });
+
+    it('does not have text-link-enabled when the role has no binding, even if the row can be viewed', async() => {
+      const bindings = [binding(roleOne, true)];
+      const wrapper = await mountRoleCells(rowFor(bindings[0], [roleOne, roleTwo]), bindings);
+
+      expect(roleValue(wrapper, 1).classes('text-link-enabled')).toStrictEqual(false);
+    });
+
+    it('views the binding of the clicked role in the api when it can be viewed', async() => {
+      const bindings = [binding(roleOne, true), binding(roleTwo, true)];
+      const wrapper = await mountRoleCells(rowFor(bindings[0], [roleOne, roleTwo]), bindings);
+
+      await roleValue(wrapper, 1).trigger('click');
+
+      expect(bindings[1].viewInApi).toHaveBeenCalledWith();
+      expect(bindings[0].viewInApi).not.toHaveBeenCalled();
+    });
+
+    it('does not view in the api when the clicked role binding can not be viewed', async() => {
+      const bindings = [binding(roleOne, true), binding(roleTwo, false)];
+      const wrapper = await mountRoleCells(rowFor(bindings[0], [roleOne, roleTwo]), bindings);
+
+      await roleValue(wrapper, 1).trigger('click');
+
+      expect(bindings[1].viewInApi).not.toHaveBeenCalled();
+      expect(bindings[0].viewInApi).not.toHaveBeenCalled();
+    });
+  });
 });

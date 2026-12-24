@@ -119,7 +119,7 @@ describe('TableViewTabs', () => {
         props: {
           view: { ...EMPTY }, resourceType: 'test', initialViewId
         },
-        global:  { plugins: [store] },
+        global:  { plugins: [store], stubs: { RcTabStrip: false } },
         shallow: true,
       });
     }
@@ -152,7 +152,7 @@ describe('TableViewTabs', () => {
           matchCount:    7,
           viewCounts:    { 'state:Running': 7, 'name:foo': 51 },
         },
-        global:  { plugins: [store] },
+        global:  { plugins: [store], stubs: { RcTabStrip: false } },
         shallow: true,
       });
     }
@@ -233,7 +233,7 @@ describe('TableViewTabs', () => {
         props: {
           view, resourceType: 'test', initialViewId
         },
-        global:  { plugins: [store] },
+        global:  { plugins: [store], stubs: { RcTabStrip: false } },
         shallow: true,
       });
 
@@ -372,6 +372,60 @@ describe('TableViewTabs', () => {
         vm.resetTab(tabFor(plain));
 
         expect(vm.drafts.ccc).toBeUndefined();
+      });
+    });
+
+    describe('the strip it feeds', () => {
+      it('should key each tab by its id, with the table\'s own tab as `all` and a test id of its own', () => {
+        const { vm } = createWrapper();
+
+        expect((vm as unknown as { stripTabs: { id: string, label: string, testid: string }[] }).stripTabs.map(({ id, label, testid }) => ({
+          id, label, testid
+        }))).toStrictEqual([
+          {
+            id: 'all', label: 'tableViews.tabs.all', testid: 'table-views-tab-all'
+          },
+          {
+            id: 'aaa', label: 'Need attention', testid: 'table-views-tab-aaa'
+          },
+          {
+            id: 'bbb', label: 'test', testid: 'table-views-tab-bbb'
+          },
+        ]);
+      });
+
+      it('should hand each slot the tab it was made from, so the unsaved dot is on the tab with changes only', () => {
+        const { wrapper } = createWrapper({ view: { ...EMPTY, query: 'state:Running name:x' }, initialViewId: 'aaa' });
+
+        expect(wrapper.findAll('[data-testid="table-views-unsaved"]')).toHaveLength(1);
+        expect(wrapper.find('[data-testid="table-views-tab-aaa"] [data-testid="table-views-unsaved"]').exists()).toBe(true);
+      });
+
+      it('should leave the unsaved dot off every tab when nothing has changed', () => {
+        const { wrapper } = createWrapper({ view: { ...EMPTY, query: 'state:Running' }, initialViewId: 'aaa' });
+
+        expect(wrapper.find('[data-testid="table-views-unsaved"]').exists()).toBe(false);
+      });
+
+      it.each(['Delete', 'Backspace'])('should do nothing when %s is pressed on a view tab', async(key) => {
+        const { wrapper, stored, growl } = createWrapper({ view: { ...EMPTY, query: 'state:Running' }, initialViewId: 'aaa' });
+        const before = stored();
+
+        await wrapper.find('[data-testid="table-views-tab-bbb"]').trigger('keydown', { key });
+
+        expect(stored()).toStrictEqual(before);
+        expect(growl).not.toHaveBeenCalled();
+        expect(wrapper.emitted('update:view')).toBeUndefined();
+      });
+
+      it('should give each tab\'s menu trigger its label and a test id of its own', () => {
+        const { vm } = createWrapper();
+
+        expect((vm as unknown as { stripTabs: { menuLabel: string, menuTestid: string }[] }).stripTabs.map(({ menuLabel, menuTestid }) => ({ menuLabel, menuTestid }))).toStrictEqual([
+          { menuLabel: 'tableViews.tab.menu', menuTestid: 'table-views-tab-menu-all' },
+          { menuLabel: 'tableViews.tab.menu', menuTestid: 'table-views-tab-menu-aaa' },
+          { menuLabel: 'tableViews.tab.menu', menuTestid: 'table-views-tab-menu-bbb' },
+        ]);
       });
     });
 
@@ -660,6 +714,7 @@ describe('TableViewTabs', () => {
         global: {
           plugins: [store],
           stubs:   {
+            RcTabStrip:        false,
             RcDropdown:        { template: '<div><slot /></div>' },
             RcDropdownTrigger: { template: '<button><slot /></button>' },
           },
@@ -683,6 +738,80 @@ describe('TableViewTabs', () => {
       const tabIds = wrapper.findAll('[role="tab"]').map((tab) => tab.attributes('id'));
 
       expect(owned).toStrictEqual(tabIds);
+    });
+  });
+
+  describe('moving a tab from its menu', () => {
+    const first = makeView('aaa', 'Need attention');
+    const second = makeView('bbb', 'test');
+
+    beforeAll(() => {
+      Element.prototype.scrollIntoView = jest.fn();
+    });
+
+    // The table's own tab leads, locked, then the two views. The move items need the strip's ref, set once mounted
+    async function createWrapper() {
+      const store = createStore({
+        state: {
+          stored: {
+            test: {
+              views: [first, second], defaultViewId: null, allIndex: 0
+            }
+          } as Record<string, unknown>
+        },
+        getters:   { 'prefs/get': (state) => (key: string) => (key === TABLE_VIEWS ? state.stored : undefined) },
+        mutations: { write: (state, value) => (state.stored = value) },
+        actions:   { 'prefs/set': ({ commit }, { value }) => commit('write', value) },
+      });
+      const wrapper = mount(TableViewTabs, {
+        props:  { view: { ...EMPTY }, resourceType: 'test' },
+        global: {
+          plugins: [store],
+          stubs:   {
+            RcTabStrip:          false,
+            // The menus' content rendered in place, opened or not
+            RcDropdown:          { template: '<div><slot /><slot name="dropdownCollection" /></div>' },
+            RcDropdownTrigger:   { template: '<button><slot /></button>' },
+            RcDropdownItem:      { template: '<button type="button"><slot /><slot name="after" /></button>' },
+            RcDropdownSeparator: { template: '<hr>' },
+          },
+        },
+        shallow: true,
+      });
+      const storedIds = () => savedViewsByType<{ views: TableViewSaved[] }>(store.state.stored).test.views.map((view) => view.id);
+
+      await wrapper.vm.$nextTick();
+
+      return { wrapper, storedIds };
+    }
+
+    const item = (wrapper: Awaited<ReturnType<typeof createWrapper>>['wrapper'], direction: 'left' | 'right', id: string) => wrapper.find(`[data-testid="table-views-move-${ direction }-${ id }"]`);
+
+    it('should offer no move on the table\'s own tab, which is locked in front', async() => {
+      const { wrapper } = await createWrapper();
+
+      expect(wrapper.findAll('[data-testid^="table-views-move-left-"]').map((el) => el.attributes('data-testid'))).toStrictEqual(['table-views-move-left-aaa', 'table-views-move-left-bbb']);
+    });
+
+    it('should disable a move onto the locked tab or off the end', async() => {
+      const { wrapper } = await createWrapper();
+      const disabled = (direction: 'left' | 'right', id: string) => item(wrapper, direction, id).attributes('disabled') !== undefined;
+
+      expect([disabled('left', 'aaa'), disabled('right', 'aaa'), disabled('left', 'bbb'), disabled('right', 'bbb')]).toStrictEqual([true, false, false, true]);
+    });
+
+    it('should save the new order with Move Right', async() => {
+      const { wrapper, storedIds } = await createWrapper();
+
+      await item(wrapper, 'right', 'aaa').trigger('click');
+
+      expect(storedIds()).toStrictEqual(['bbb', 'aaa']);
+    });
+
+    it('should show the keys on the tab that do the same as Move Left and Move Right', async() => {
+      const { wrapper } = await createWrapper();
+
+      expect([item(wrapper, 'left', 'aaa').find('.menu-shortcut').text(), item(wrapper, 'right', 'aaa').find('.menu-shortcut').text()]).toStrictEqual(['Alt-Shift-←', 'Alt-Shift-→']);
     });
   });
 
@@ -790,7 +919,7 @@ describe('TableViewTabs', () => {
         props: {
           view, resourceType: 'test', initialViewId
         },
-        global:  { plugins: [store] },
+        global:  { plugins: [store], stubs: { RcTabStrip: false } },
         shallow: true,
         attachTo,
       });
@@ -811,6 +940,14 @@ describe('TableViewTabs', () => {
       const { vm } = createWrapper({ defaultViewId: 'all' });
 
       expect(vm.tabs.map((tab) => [tab.id, !!tab.shared])).toStrictEqual([[null, false], ['pv', true], ['sv', true], ['own', false]]);
+    });
+
+    it('should mark only the shared views\' tabs, each by its own id', () => {
+      const { wrapper } = createWrapper();
+
+      expect(wrapper.findAll('[data-testid^="table-views-shared-"]').map((mark) => mark.attributes('data-testid'))).toStrictEqual([
+        'table-views-shared-pv', 'table-views-shared-sv'
+      ]);
     });
 
     it('should lead with the page\'s shared default when the user has none', () => {

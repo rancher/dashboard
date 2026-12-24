@@ -1,9 +1,10 @@
 import day from 'dayjs';
+import { TABLE_ROW_ACTION_ID } from '@shell/core/types';
 import NormanModel from '@shell/plugins/steve/norman-class';
 
 export default class extends NormanModel {
   get _availableActions() {
-    return super._availableActions.filter((a) => ['viewInApi', 'promptRemove'].includes(a.action));
+    return super._availableActions.filter((a) => a.action === 'promptRemove' || a.id === TABLE_ROW_ACTION_ID.VIEW_IN_API);
   }
 
   get state() {

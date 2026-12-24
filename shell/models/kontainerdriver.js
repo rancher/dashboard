@@ -33,13 +33,6 @@ export default class KontainerDriver extends Driver {
       },
       { divider: true },
       {
-        action:  'viewInApi',
-        enabled: true,
-        icon:    'icon icon-external-link',
-        label:   this.t('action.viewInApi'),
-      },
-      { divider: true },
-      {
         action:   'goToEdit',
         label:    this.t('action.edit'),
         icon:     'icon icon-edit',
@@ -55,7 +48,8 @@ export default class KontainerDriver extends Driver {
         icon:       'icon icon-delete',
         enabled:    !!this.links.remove,
         weight:     -10,
-      }
+      },
+      ...this.extensionTableActions,
     ];
 
     return out;
