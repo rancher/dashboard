@@ -228,4 +228,45 @@ describe('component: PromptRemove', () => {
       });
     });
   });
+
+  describe('removing a resource whose name has to be typed to confirm', () => {
+    const name = 'confirm-me';
+    const resource = {
+      id:            name,
+      type:          'namespace',
+      nameDisplay:   name,
+      confirmRemove: true,
+      metadata:      { name },
+      currentRoute:  () => ({ name: 'c-cluster-product-resource', params: {} }),
+      currentRouter: () => ({ currentRoute: { value: { name: 'c-cluster-product-resource' } } }),
+    };
+
+    it('should show the name to type', async() => {
+      const store = createStore({
+        modules: { 'action-menu': { namespaced: true, ...actionMenu } },
+        getters: {
+          'i18n/t':                            () => (key: string, args?: { nameToMatch?: string }) => `${ key } ${ args?.nameToMatch || '' }`,
+          'type-map/hasCustomPromptRemove':    () => () => false,
+          'type-map/importCustomPromptRemove': () => () => undefined,
+        }
+      });
+      const wrapper = shallowMount(PromptRemove, {
+        global: {
+          mocks:      { $store: store, $route: { params: {} } },
+          directives: { focus: {} },
+          stubs:      {
+            AppModal: { template: '<div><slot /></div>' },
+            Card:     { template: '<div><slot name="body" /><slot name="actions" /></div>' },
+          }
+        }
+      });
+
+      store.commit('action-menu/togglePromptRemove', resource);
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="prompt-remove-confirm-text"]').text()).toStrictEqual(`promptRemove.confirmName ${ name }`);
+
+      wrapper.unmount();
+    });
+  });
 });
