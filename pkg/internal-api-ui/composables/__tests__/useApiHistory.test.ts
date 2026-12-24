@@ -34,13 +34,26 @@ describe('composable: useApiHistory', () => {
       expect(target.value.history).toStrictEqual(['/v1/a']);
     });
 
-    it('should add nothing for the url shown as it was asked for, before the page reworded it', () => {
+    it('should add nothing for the url shown exactly, and change nothing', () => {
       const { target, navigate, replace } = withHistory();
 
       replace('/v1/a?pagesize=100');
 
-      expect(navigate('/v1/a')).toStrictEqual(false);
+      expect(navigate('/v1/a?pagesize=100')).toStrictEqual(false);
       expect(target.value.history).toStrictEqual(['/v1/a?pagesize=100']);
+      expect(target.value.at).toStrictEqual(0);
+      expect(target.value.asked).toStrictEqual({ '/v1/a?pagesize=100': '/v1/a' });
+    });
+
+    it('should put the url shown as it was asked for in the entry\'s place, adding no entry', () => {
+      const { target, navigate, replace } = withHistory({ history: ['/v1/z', '/v1/a'], at: 1 });
+
+      replace('/v1/a?pagesize=100');
+
+      expect(navigate('/v1/a')).toStrictEqual(true);
+      expect(target.value.history).toStrictEqual(['/v1/z', '/v1/a']);
+      expect(target.value.at).toStrictEqual(1);
+      expect(target.value.asked).toStrictEqual({});
     });
 
     it('should keep the last HISTORY_LIMIT urls', () => {

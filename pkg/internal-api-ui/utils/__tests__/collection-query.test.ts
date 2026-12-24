@@ -104,6 +104,9 @@ describe('collection-query', () => {
       ['a quoted value with an escaped quote', 'a="say \\"hi\\""', {
         field: 'a', operator: '=', value: 'say "hi"'
       }],
+      ['a quoted value with an escaped quote and an escaped backslash', 'a="a\\"b\\\\c"', {
+        field: 'a', operator: '=', value: 'a"b\\c'
+      }],
       ['a quoted value with a comma', 'a="x,y"', {
         field: 'a', operator: '=', value: 'x,y'
       }],
@@ -113,6 +116,7 @@ describe('collection-query', () => {
 
     it.each([
       ['an unquoted comma list', 'a=x,b=y'],
+      ['an OR of quoted values', 'metadata.name="x y",metadata.namespace="z w"'],
       ['no field', '=x'],
       ['junk', 'a b c'],
       ['an empty param', ''],
@@ -150,6 +154,7 @@ describe('collection-query', () => {
       ['a space', 'x y', 'a="x y"'],
       ['a comma', 'x,y', 'a="x,y"'],
       ['a quote, escaped', 'say "hi"', 'a="say \\"hi\\""'],
+      ['a quote and a backslash, both escaped', 'a"b\\c', 'a="a\\"b\\\\c"'],
       ['nothing', '', 'a='],
     ])('should write a value with %s', (_name, value, expected) => {
       expect(buildVaiFilter({
@@ -172,6 +177,9 @@ describe('collection-query', () => {
       },
       {
         field: 'a', operator: '~', value: 'say "hi"'
+      },
+      {
+        field: 'a', operator: '=', value: 'a"b\\c'
       },
       {
         field: 'a', operator: 'in', value: 'x,y'

@@ -5,6 +5,7 @@ import { foldable, foldedRanges, foldEffect, indentUnit } from '@codemirror/lang
 import { diagnosticCount, forceLinting, type LintSource } from '@codemirror/lint';
 import { closeSearchPanel, openSearchPanel } from '@codemirror/search';
 import { foldByLineMatch, foldMatchingLines } from './extensions/fold';
+import RcIcon from '@components/RcIcon/RcIcon.vue';
 import RcCodeMirror from './RcCodeMirror.vue';
 
 type Wrapper = VueWrapper<InstanceType<typeof RcCodeMirror>>;
@@ -792,10 +793,19 @@ describe('component: RcCodeMirror', () => {
 
       expect(collapse.attributes('type')).toStrictEqual('button');
       expect(collapse.attributes('aria-label')).toStrictEqual('Collapse all');
-      expect(collapse.find('i').classes()).toContain('icon-chevron-up');
       expect(expand.attributes('type')).toStrictEqual('button');
       expect(expand.attributes('aria-label')).toStrictEqual('Expand all');
-      expect(expand.find('i').classes()).toContain('icon-chevron-down');
+    });
+
+    it('should show an RcIcon in each button', async() => {
+      await mountWithActions({ foldActions: true });
+      const collapseIcon = wrapper.find(COLLAPSE).findComponent(RcIcon);
+      const expandIcon = wrapper.find(EXPAND).findComponent(RcIcon);
+
+      expect(collapseIcon.props('type')).toStrictEqual('chevron-up');
+      expect(collapseIcon.props('size')).toStrictEqual('medium');
+      expect(expandIcon.props('type')).toStrictEqual('chevron-down');
+      expect(expandIcon.props('size')).toStrictEqual('medium');
     });
 
     it('should translate the button labels through CodeMirror phrases', async() => {

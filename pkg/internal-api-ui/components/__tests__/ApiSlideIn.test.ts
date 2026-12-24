@@ -85,18 +85,30 @@ describe('component: ApiSlideIn', () => {
       expect(apiUi(wrapper).props('at')).toStrictEqual(2);
     });
 
-    it.each([
-      ['as it is', '/v1/a?exclude=x'],
-      ['as it was asked for, before the page reworded it', '/v1/a'],
-    ])('should add nothing for the url it shows %s, as a tab does', async(_, url) => {
+    it('should add nothing for the url it shows as it is, as a tab does', async() => {
       const wrapper = render('/v1/a');
 
       apiUi(wrapper).vm.$emit('replace', '/v1/a?exclude=x');
       await wrapper.vm.$nextTick();
-      apiUi(wrapper).vm.$emit('navigate', url);
+      apiUi(wrapper).vm.$emit('navigate', '/v1/a?exclude=x');
       await wrapper.vm.$nextTick();
 
       expect(apiUi(wrapper).props('history')).toStrictEqual(['/v1/a?exclude=x']);
+      expect(apiUi(wrapper).props('url')).toStrictEqual('/v1/a?exclude=x');
+      expect(apiUi(wrapper).props('canGoBack')).toStrictEqual(false);
+    });
+
+    it('should show the url as it was asked for in the same entry, adding none', async() => {
+      const wrapper = render('/v1/a');
+
+      apiUi(wrapper).vm.$emit('replace', '/v1/a?exclude=x');
+      await wrapper.vm.$nextTick();
+      apiUi(wrapper).vm.$emit('navigate', '/v1/a');
+      await wrapper.vm.$nextTick();
+
+      expect(apiUi(wrapper).props('history')).toStrictEqual(['/v1/a']);
+      expect(apiUi(wrapper).props('at')).toStrictEqual(0);
+      expect(apiUi(wrapper).props('url')).toStrictEqual('/v1/a');
       expect(apiUi(wrapper).props('canGoBack')).toStrictEqual(false);
     });
 

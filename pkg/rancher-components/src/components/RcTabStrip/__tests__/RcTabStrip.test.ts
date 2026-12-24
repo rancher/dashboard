@@ -325,6 +325,60 @@ describe('component: RcTabStrip', () => {
       expect(wrapper.emitted('rename-cancel')).toStrictEqual([[]]);
     });
 
+    describe('where focus goes when it ends', () => {
+      // As the parent does: ends the rename when it hears of the end, so the input is removed after the emit
+      const mountRenaming = async(event: 'onRename-commit' | 'onRename-cancel') => {
+        const wrapper: Wrapper = mountStrip({ attach: true, props: { [event]: () => wrapper.setProps({ renamingId: null }) } });
+
+        await wrapper.setProps(renaming);
+        await nextTick();
+
+        return wrapper;
+      };
+
+      it('should focus the tab once the input is gone, after Enter', async() => {
+        const wrapper = await mountRenaming('onRename-commit');
+
+        wrapper.find('[data-testid="rename"]').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+        await nextTick();
+        const focused = focusedTestid();
+        const emitted = wrapper.emitted('rename-commit');
+
+        wrapper.unmount();
+
+        expect([emitted, focused]).toStrictEqual([[['b', 'Beta']], 'tab-b']);
+      });
+
+      it('should focus the tab after Escape', async() => {
+        const wrapper = await mountRenaming('onRename-cancel');
+
+        wrapper.find('[data-testid="rename"]').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await nextTick();
+        await nextTick();
+        const focused = focusedTestid();
+        const emitted = wrapper.emitted('rename-cancel');
+
+        wrapper.unmount();
+
+        expect([emitted, focused]).toStrictEqual([[[]], 'tab-b']);
+      });
+
+      it('should not move focus to the tab on blur', async() => {
+        const wrapper = await mountRenaming('onRename-commit');
+
+        wrapper.find('[data-testid="rename"]').element.dispatchEvent(new FocusEvent('blur'));
+        await nextTick();
+        await nextTick();
+        const focused = focusedTestid();
+        const emitted = wrapper.emitted('rename-commit');
+
+        wrapper.unmount();
+
+        expect([emitted, focused]).toStrictEqual([[['b', 'Beta']], undefined]);
+      });
+    });
+
     it.each([
       ['', '4'],
       ['A much longer name', '18'],

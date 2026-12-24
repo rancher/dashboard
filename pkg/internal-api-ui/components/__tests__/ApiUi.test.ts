@@ -1278,10 +1278,10 @@ describe('component: ApiUi', () => {
       });
 
       describe('Refresh', () => {
-        it('is a multiAction, medium RcButton labelled internalApiUi.header.refresh with the refresh icon', async() => {
+        it('is a secondary, medium RcButton labelled internalApiUi.header.refresh with the refresh icon', async() => {
           const wrapper = await mountResource();
 
-          expect(refreshButton(wrapper).props('variant')).toBe('multiAction');
+          expect(refreshButton(wrapper).props('variant')).toBe('secondary');
           expect(refreshButton(wrapper).props('size')).toBe('medium');
           expect(refreshButton(wrapper).props('ariaLabel')).toBe('Refresh');
           expect(refreshButton(wrapper).props('leftIcon')).toBe('refresh');
@@ -2408,6 +2408,47 @@ describe('component: ApiUi', () => {
 
       expect(wrapper.find('[data-testid="api-ui-error"]').text()).toBe('The API responded 403 Forbidden');
       expect(writeFlow(wrapper).exists()).toBe(false);
+    });
+
+    describe('when the url changes before the whole resource arrives', () => {
+      const NEXT_URL = '/v1/configmaps/default/y';
+
+      const chooseThenMove = async() => {
+        const wrapper = await mountExcluding(URL_WITH_EXCLUDE);
+        const whole = defer(SELF);
+
+        respond(NEXT_URL, configMap({ metadata: { name: 'y', namespace: 'default' } }));
+        actions(wrapper).vm.$emit('operation', { operation: 'edit' });
+        await flushPromises();
+        await wrapper.setProps({ url: NEXT_URL });
+        await flushPromises();
+
+        return { wrapper, whole };
+      };
+
+      it('shows no operation once it does', async() => {
+        const { wrapper, whole } = await chooseThenMove();
+
+        whole.resolve(configMap({
+          metadata: {
+            name: 'x', namespace: 'default', resourceVersion: 'full'
+          }
+        }));
+        await flushPromises();
+
+        expect(writeFlow(wrapper).exists()).toBe(false);
+      });
+
+      it('shows no error when the fetch fails', async() => {
+        const { wrapper, whole } = await chooseThenMove();
+
+        whole.reject({
+          _status: 403, _statusText: 'Forbidden', _headers: JSON_HEADERS
+        });
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="api-ui-error"]').exists()).toBe(false);
+      });
     });
   });
 
