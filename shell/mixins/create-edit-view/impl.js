@@ -1,5 +1,5 @@
 import { _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
-import { LAST_NAMESPACE } from '@shell/store/prefs';
+import { LAST_NAMESPACE, LAST_WORKSPACE } from '@shell/store/prefs';
 import { exceptionToErrorsArray, isDoNotLogError } from '@shell/utils/error';
 import ChildHook, { BEFORE_SAVE_HOOKS, AFTER_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import { clear } from '@shell/utils/array';
@@ -149,6 +149,11 @@ export default {
 
         if ( this.isCreate ) {
           const ns = this.value?.metadata?.namespace;
+
+          // Continuous Delivery picks its next workspace from every one used, fleet-default included, in a preference of its own
+          if ( ns && this.$store.getters['currentProduct']?.showWorkspaceSwitcher ) {
+            this.value.$dispatch('prefs/set', { key: LAST_WORKSPACE, value: ns }, { root: true });
+          }
 
           // Don't remember fleet-default as a target since the user isn't usually picking it explicitly
           if ( ns && ns !== DEFAULT_WORKSPACE ) {

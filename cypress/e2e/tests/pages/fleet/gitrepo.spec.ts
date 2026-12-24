@@ -533,8 +533,7 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
       gitRepoEditPage.waitForPage('mode=clone');
 
       // The header switcher stays put: the workspace is picked in the form
-      headerPo.workspaceSwitcher().self().find('.vs--disabled')
-        .should('exist');
+      headerPo.workspaceSwitcher().checkDisabled();
       form().nameNsDescription().namespace().select()
         .checkOptionSelected(workspace);
       form().nameNsDescription().selectNamespace(targetWorkspace);
