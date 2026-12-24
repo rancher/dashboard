@@ -84,6 +84,9 @@ export default {
           path: 'spec.rules.host', rules: ['wildcardHostname'], translationKey: 'ingress.rules.requestHost.label'
         },
         {
+          path: 'spec.rules.http.paths', rules: ['pathRequired'], translationKey: 'ingress.rules.path.label'
+        },
+        {
           path: 'spec.rules.http.paths.path', rules: ['absolutePath'], translationKey: 'ingress.rules.path.label'
         },
         {
@@ -101,7 +104,7 @@ export default {
         },
         { path: 'spec.tls.hosts', rules: ['required', 'wildcardHostname'] }
       ],
-      fvReportedValidationPaths: ['spec.rules.http.paths.backend.service.port', 'spec.rules.http.paths.path', 'spec.rules.http.paths.backend.service.name']
+      fvReportedValidationPaths: ['spec.rules.http.paths', 'spec.rules.http.paths.backend.service.port', 'spec.rules.http.paths.path', 'spec.rules.http.paths.backend.service.name']
     };
   },
 
@@ -122,6 +125,13 @@ export default {
 
         if (!validRules && !validDefaultBackend) {
           return this.t('ingress.rulesOrBackendSpecified');
+        }
+      };
+
+      const pathLabel = this.t('ingress.rules.path.label');
+      const pathRequired = (pathObj) => {
+        if (this.value?.showPathType && (pathObj?.pathType === 'Prefix' || pathObj?.pathType === 'Exact') && !pathObj?.path) {
+          return this.t('validation.required', { key: pathLabel });
         }
       };
 
@@ -182,6 +192,7 @@ export default {
 
       return {
         backEndOrRules,
+        pathRequired,
         portRequired,
         portRange,
         defaultBackendNameRequired,
@@ -190,7 +201,7 @@ export default {
     },
     tabErrors() {
       return {
-        rules:          this.fvGetPathErrors(['spec.rules.host', 'spec.rules.http.paths.path', 'spec.rules.http.paths.backend.service.port', 'spec.rules.http.paths.backend.service.name'])?.length > 0,
+        rules:          this.fvGetPathErrors(['spec.rules.host', 'spec.rules.http.paths', 'spec.rules.http.paths.path', 'spec.rules.http.paths.backend.service.port', 'spec.rules.http.paths.backend.service.name'])?.length > 0,
         defaultBackend: this.fvGetPathErrors(['spec.defaultBackend.service.name', 'spec.defaultBackend.service.port'])?.length > 0
       };
     },

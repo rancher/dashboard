@@ -75,4 +75,75 @@ describe('component: networking.k8s.io.ingress/Rule', () => {
     expect(wrapper.findAll('.rule-path')).toHaveLength(1);
     expect(lastEmittedPaths()).toStrictEqual([{ id: 'b', path: '/b' }]);
   });
+
+  it('drops http when the single Prefix path row has no path, service name, or port', async() => {
+    wrapper = createWrapper({
+      host: 'example.com',
+      http: {
+        paths: [{
+          id: 'a', path: '', pathType: 'Prefix', backend: { service: { name: '', port: { name: '' } } }
+        }]
+      }
+    });
+
+    wrapper.findComponent(RulePathStub).vm.$emit('update:value', {
+      id: 'a', path: '', pathType: 'Prefix', backend: { service: { name: '', port: { name: '' } } }
+    });
+    await flushPromises();
+
+    const emitted = wrapper.emitted('update:value') as any[][];
+
+    expect(emitted[emitted.length - 1][0]).toStrictEqual({ host: 'example.com' });
+  });
+
+  it.each([
+    ['nested service name', ingress, {
+      id: 'a', path: '', pathType: 'Prefix', backend: { service: { name: 'web', port: {} } }
+    }],
+    ['nested numeric port', ingress, {
+      id: 'a', path: '', pathType: 'Prefix', backend: { service: { name: '', port: { number: 80 } } }
+    }],
+    ['nested numeric port 0', ingress, {
+      id: 'a', path: '', pathType: 'Prefix', backend: { service: { name: '', port: { number: 0 } } }
+    }],
+    ['nested named port', ingress, {
+      id: 'a', path: '', pathType: 'Prefix', backend: { service: { name: '', port: { name: 'http' } } }
+    }],
+    ['flat legacy service name', {
+      showPathType:        true,
+      serviceNamePath:     'serviceName',
+      servicePortPath:     'servicePort',
+      servicePortNamePath: 'servicePort',
+    }, {
+      id: 'a', path: '', pathType: 'Prefix', backend: { serviceName: 'web', servicePort: '' }
+    }],
+    ['flat legacy service port', {
+      showPathType:        true,
+      serviceNamePath:     'serviceName',
+      servicePortPath:     'servicePort',
+      servicePortNamePath: 'servicePort',
+    }, {
+      id: 'a', path: '', pathType: 'Prefix', backend: { serviceName: '', servicePort: 443 }
+    }],
+    ['non-empty path with empty backend', ingress, {
+      id: 'a', path: '/foo', pathType: 'Prefix', backend: { service: { name: '', port: {} } }
+    }],
+    ['Exact pathType with empty path and backend', ingress, {
+      id: 'a', path: '', pathType: 'Exact', backend: { service: { name: '', port: {} } }
+    }],
+    ['ImplementationSpecific pathType with empty path and backend', ingress, {
+      id: 'a', path: '', pathType: 'ImplementationSpecific', backend: { service: { name: '', port: {} } }
+    }],
+  ])('preserves http when the single path row has %s', async(_, ingressProp, pathObj) => {
+    wrapper = shallowMount(Rule, {
+      props:    { ingress: ingressProp, value: { host: 'example.com', http: { paths: [pathObj] } } },
+      attachTo: form,
+      global:   { stubs: { RulePath: RulePathStub } },
+    });
+
+    wrapper.findComponent(RulePathStub).vm.$emit('update:value', pathObj);
+    await flushPromises();
+
+    expect(lastEmittedPaths()).toStrictEqual([pathObj]);
+  });
 });

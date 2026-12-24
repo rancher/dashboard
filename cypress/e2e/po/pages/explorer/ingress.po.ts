@@ -75,6 +75,16 @@ export class IngressCreateEditPo extends BaseDetailPagePo {
     select.clickOptionWithLabel(value);
   }
 
+  setPathValue(arrayListIndex: number, value: string) {
+    const item = this.rulesList().arrayListItem(arrayListIndex);
+
+    LabeledInputPo.bySelector(item, '.rule-path .col:nth-of-type(1) .input-string').set(value);
+  }
+
+  pathValidationTooltip(arrayListIndex: number) {
+    return this.rulesList().arrayListItem(arrayListIndex).find('.rule-path .col:nth-of-type(1) .labeled-tooltip.error [data-testid="labeledTooltip-info-icon"]');
+  }
+
   setTargetServiceValueByLabel(arrayListIndex: number, value: string) {
     const select = new LabeledSelectPo(() => this.rulesList().arrayListItem(arrayListIndex).find('.col:nth-of-type(2) .unlabeled-select'));
 

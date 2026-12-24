@@ -369,6 +369,65 @@ describe('Ingresses', { testIsolation: false, tags: ['@explorer', '@adminUser'] 
         .should('contain.text', 'Active');
     });
 
+    it('requires a path for Prefix rules and persists the rule path when provided', () => {
+      cy.viewport(1440, 900);
+      const prefixIngressName = Cypress._.uniqueId(`ingress-prefix-${ Date.now().toString() }`);
+
+      ingressListPagePo.goTo();
+      ingressListPagePo.waitForPage();
+      ingressListPagePo.baseResourceList().masthead().create();
+
+      const ingressCreatePagePo = new IngressCreateEditPo();
+
+      cy.intercept('GET', `/v1/services/${ namespace }?*`).as('getsServices');
+      ingressCreatePagePo.waitForPage(null, 'rules');
+
+      ingressCreatePagePo.resourceDetail().createEditView().nameNsDescription().name()
+        .set(prefixIngressName);
+      ingressCreatePagePo.resourceDetail().createEditView().nameNsDescription().namespace()
+        .select()
+        .toggle();
+      ingressCreatePagePo.resourceDetail().createEditView().nameNsDescription().namespace()
+        .select()
+        .clickOptionWithLabel(namespace);
+
+      cy.wait('@getsServices').its('response.statusCode').should('eq', 200);
+
+      ingressCreatePagePo.setRuleRequestHostValue(0, 'prefix-example.com');
+      ingressCreatePagePo.setTargetServiceValueByLabel(0, servicesNamesList[0]);
+      ingressCreatePagePo.setPortValueByLabel(0, '8080');
+
+      ingressCreatePagePo.pathValidationTooltip(0).should('be.visible');
+      ingressCreatePagePo.resourceDetail().createEditView().createButton().expectToBeDisabled();
+
+      ingressCreatePagePo.setPathValue(0, '/app');
+      ingressCreatePagePo.pathValidationTooltip(0).should('not.exist');
+      ingressCreatePagePo.resourceDetail().createEditView().createButton().expectToBeEnabled();
+
+      ingressCreatePagePo.resourceDetail().createEditView().saveAndWaitForRequests('POST', '/v1/networking.k8s.io.ingresses')
+        .then(({ request, response }) => {
+          expect(response?.statusCode).to.eq(201);
+
+          const rule = request?.body?.spec?.rules?.[0];
+
+          expect(rule).to.have.property('host', 'prefix-example.com');
+          expect(rule).to.have.property('http');
+          expect(rule.http.paths).to.have.length(1);
+          expect(rule.http.paths[0]).to.deep.include({
+            path:     '/app',
+            pathType: 'Prefix',
+          });
+          expect(rule.http.paths[0].backend.service).to.deep.include({
+            name: servicesNamesList[0],
+            port: { number: 8080 }
+          });
+        });
+
+      ingressListPagePo.waitForPage();
+      ingressListPagePo.list().resourceTable().sortableTable().rowWithName(prefixIngressName, true)
+        .checkVisible();
+    });
+
     after('clean up namespaced resources', () => {
       if (namespace) {
         cy.deleteNamespace([namespace]);
