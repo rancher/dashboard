@@ -93,4 +93,18 @@ describe('component: LiveDate', () => {
 
     expect(element.text()).toContain(displayValue);
   });
+
+  it.each([
+    [false, '1.8 %unit.day%'],
+    [true, '1 %unit.day%'],
+  ])('should count whole units below 5 of them only when wholeUnits is %p', async(wholeUnits, displayValue) => {
+    const wrapper = await mount(LiveDate, {
+      props:  { value: Date.now() - (1.8 * 86400000), wholeUnits },
+      global: { mocks: defaultMock }
+    });
+
+    const element = wrapper.find('span');
+
+    expect(element.text()).toBe(displayValue);
+  });
 });

@@ -104,6 +104,7 @@ export const RECENT_CLUSTERS = create('recent-clusters', [], { parseJSON });
 export const GROUP_RESOURCES = create('group-by', 'namespace');
 // Saved table views by resource type - see useSavedTableViews
 export const TABLE_VIEWS = create('table-views', {}, { parseJSON });
+export const FLEET_DASHBOARD_VIEW = create('fleet-dashboard-view', {}, { parseJSON });
 export const DIFF = create('diff', 'unified', { options: ['unified', 'split'] });
 export const THEME = create('theme', 'auto', {
   options:     ['light', 'auto', 'dark'],

@@ -182,6 +182,30 @@ describe('Shell a11y testing', { tags: ['@adminUser', '@accessibility'], viewpor
         cy.checkPageAccessibility();
       });
 
+      it('Fleet Dashboard app bundle details', () => {
+        FleetDashboardListPagePo.navTo();
+        fleetDashboardPage.waitForPage();
+        // The app bundle fails on purpose, so its workspace opens with it under Needs attention
+        fleetDashboardPage.openDetails(gitRepoWorkspace, `${ gitRepoWorkspace }/${ gitRepoName }`);
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+
+        fleetDashboardPage.closeDetails();
+      });
+
+      it('Fleet Dashboard page in the List layout', () => {
+        FleetDashboardListPagePo.navTo();
+        fleetDashboardPage.waitForPage();
+        fleetDashboardPage.setLayout('list');
+        fleetDashboardPage.workspace(gitRepoWorkspace).list('attention').should('be.visible');
+        cy.injectAxe();
+
+        cy.checkPageAccessibility();
+
+        fleetDashboardPage.setLayout('cards');
+      });
+
       it('Fleet App Bundles page', () => {
         appBundlesPage.navTo();
         appBundlesPage.waitForPage();

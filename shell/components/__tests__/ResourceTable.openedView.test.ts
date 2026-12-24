@@ -115,6 +115,48 @@ describe('ResourceTable', () => {
           });
         });
 
+        it('should leave the URL just the same when a link named the rows only', () => {
+          const ctx = table({
+            $route: {
+              path: '/c/local/fleet/fleet.cattle.io.cluster', query: { nameFilter: ['prod-1', 'prod-2'], other: 'kept' }, hash: ''
+            }
+          });
+
+          ctx.dropStateLink();
+
+          expect(ctx.$router.replace).toHaveBeenCalledWith({
+            path: '/c/local/fleet/fleet.cattle.io.cluster', query: { other: 'kept' }, hash: ''
+          });
+          expect(ctx.stateLinkPending).toBe(false);
+        });
+
+        it('should take the states and the names out together', () => {
+          const ctx = table({
+            $route: {
+              path: '/c/local/explorer/pod', query: { stateFilter: 'running', nameFilter: 'web' }, hash: ''
+            }
+          });
+
+          ctx.dropStateLink();
+
+          expect(ctx.$router.replace).toHaveBeenCalledWith({
+            path: '/c/local/explorer/pod', query: {}, hash: ''
+          });
+        });
+
+        it('should not touch the URL when it names neither any more', () => {
+          const ctx = table({
+            $route: {
+              path: '/c/local/explorer/pod', query: { other: 'kept' }, hash: ''
+            }
+          });
+
+          ctx.dropStateLink();
+
+          expect(ctx.$router.replace).not.toHaveBeenCalled();
+          expect(ctx.stateLinkPending).toBe(false);
+        });
+
         it.each([
           ['until the table shows its views', { showTableViews: false }],
           ['when no link named any states', { stateLinkPending: false }],

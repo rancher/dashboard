@@ -197,4 +197,22 @@ describe('TableViewQueryInput', () => {
       expect(refreshed()).toStrictEqual([]);
     });
   });
+
+  describe('placeholder', () => {
+    const box = () => wrapper.find('[data-testid="table-views-query"]');
+
+    it('should say the page\'s words when it has some', () => {
+      mountWith({ placeholder: 'Filter app bundles' });
+
+      expect(box().attributes('data-placeholder')).toBe('Filter app bundles');
+      expect(box().attributes('aria-label')).toBe('Filter app bundles');
+    });
+
+    it('should say the generic words otherwise', () => {
+      mountWith({ placeholder: '' });
+
+      expect(box().attributes('data-placeholder')).toContain('tableViews.query.placeholder');
+      expect(box().attributes('aria-label')).toContain('tableViews.query.placeholder');
+    });
+  });
 });

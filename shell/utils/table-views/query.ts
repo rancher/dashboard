@@ -95,9 +95,10 @@ export function quoteIfNeeded(value: string): string {
 
 /**
  * The query a list opens with when a link names some of its states, eg `running,active` from an
- * overview's counts: a term for each, so a row in either state matches. Empty when it names none
+ * overview's counts: a term for each, so a row in either state matches. Empty when it names none.
+ * A link can name several rows too, as a repeated parameter: a term for each
  */
-export function queryFor(states: unknown, name?: string): string {
+export function queryFor(states: unknown, name?: unknown): string {
   const named = (Array.isArray(states) ? states : [states])
     .flatMap((value) => (typeof value === 'string' ? value.split(',') : []))
     .map((state) => state.trim())
@@ -105,9 +106,9 @@ export function queryFor(states: unknown, name?: string): string {
 
   const terms = Array.from(new Set(named)).map((state) => `state:${ quoteIfNeeded(state) }`);
 
-  if (name) {
-    terms.push(`name:${ quoteIfNeeded(name) }`);
-  }
+  (Array.isArray(name) ? name : [name])
+    .filter((value): value is string => typeof value === 'string' && !!value)
+    .forEach((value) => terms.push(`name:${ quoteIfNeeded(value) }`));
 
   return terms.join(' ');
 }

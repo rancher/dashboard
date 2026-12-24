@@ -909,7 +909,9 @@ export default {
 
       this.stateLinkPending = false;
 
-      if (!(STATE_FILTER_QUERY in (this.$route?.query || {}))) {
+      const linked = this.$route?.query || {};
+
+      if (!(STATE_FILTER_QUERY in linked) && !(NAME_FILTER_QUERY in linked)) {
         return;
       }
 
