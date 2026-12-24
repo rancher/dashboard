@@ -39,6 +39,10 @@ export default class TabbedPo extends ComponentPo {
     return new ComponentPo(`[data-testid="${ name }"]`, this.self());
   }
 
+  tabPanel(name: string) {
+    return this.self().find(`[data-testid="tab-panel-${ name }"]`);
+  }
+
   /**
    * Get tab labels
    * @param tabLabelsSelector
