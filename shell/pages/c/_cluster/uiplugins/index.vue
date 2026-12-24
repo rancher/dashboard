@@ -1,47 +1,31 @@
 <script>
 import { mapGetters } from 'vuex';
-import day from 'dayjs';
 import { mapPref, PLUGIN_DEVELOPER } from '@shell/store/prefs';
 import { sortBy } from '@shell/utils/sort';
 import genericPluginSvg from '~shell/assets/images/generic-plugin.svg';
 import { allHash } from '@shell/utils/promise';
 import { CATALOG, UI_PLUGIN, MANAGEMENT } from '@shell/config/types';
-import { isMissingDate } from '@shell/utils/time';
 import { SETTING } from '@shell/config/settings';
 import { fetchOrCreateSetting } from '@shell/utils/settings';
 import { getVersionData, isRancherPrime } from '@shell/config/version';
-import { CATALOG as CATALOG_ANNOTATIONS } from '@shell/config/labels-annotations';
 import { NAME as APP_PRODUCT } from '@shell/config/product/apps';
 import ActionMenu from '@shell/components/ActionMenuShell';
 import Tabbed from '@shell/components/Tabbed/index.vue';
 import Tab from '@shell/components/Tabbed/Tab.vue';
-import IconMessage from '@shell/components/IconMessage.vue';
 import PluginInfoPanel from './PluginInfoPanel.vue';
 import SetupUIPlugins from './SetupUIPlugins.vue';
-import Banner from '@components/Banner/Banner.vue';
+import ExtensionRepoBanners from './ExtensionRepoBanners.vue';
+import ExtensionCardGrid from './ExtensionCardGrid.vue';
 import {
-  isUIPlugin,
-  uiPluginAnnotation,
-  uiPluginHasAnnotation,
-  isSupportedChartVersion,
-  isChartVersionHigher,
   UI_PLUGIN_NAMESPACE,
-  UI_PLUGIN_CHART_ANNOTATIONS,
   UI_PLUGIN_METADATA,
-  UI_PLUGIN_BUNDLE_MEMBERS_ANNOTATION,
   UI_PLUGINS_REPOS,
-  EXTENSIONS_INCOMPATIBILITY_TYPES
 } from '@shell/config/uiplugins';
 import TabTitle from '@shell/components/TabTitle';
-import { RcItemCard } from '@components/RcItemCard';
-import AppChartCardSubHeader from '@shell/pages/c/_cluster/apps/charts/AppChartCardSubHeader';
-import AppChartCardFooter from '@shell/pages/c/_cluster/apps/charts/AppChartCardFooter.vue';
 import versions from '@shell/utils/versions';
-import { compareChartVersions } from '@shell/utils/chart';
-import { getPluginChartVersionLabel } from '@shell/utils/uiplugins';
-import { isReportableExtensionRepo, repoDownloadState, repoIndexId } from '@shell/utils/uiplugins-repos';
-
-const MAX_DESCRIPTION_LENGTH = 200;
+import { repoIndexId } from '@shell/utils/uiplugins-repos';
+import { buildExtensionList } from './extension-list';
+import { getPluginActions, getSubHeaderItems, getFooterItems, getStatuses } from './extension-cards';
 
 const TABS_VALUES = {
   INSTALLED: 'installed',
@@ -53,19 +37,15 @@ const TABS_VALUES = {
 // the tab panel they control
 const EXTENSIONS_PANEL_ID = 'extensions-tab-panel';
 
-
 export default {
   components: {
     ActionMenu,
-    IconMessage,
-    Banner,
     Tab,
     Tabbed,
     SetupUIPlugins,
     TabTitle,
-    RcItemCard,
-    AppChartCardSubHeader,
-    AppChartCardFooter
+    ExtensionRepoBanners,
+    ExtensionCardGrid,
   },
 
   data() {
@@ -88,15 +68,18 @@ export default {
       helmOps:                        [], // Helm operations
       addExtensionReposBannerSetting: undefined,
       loading:                        true,
-      menuTargetElement:              null,
-      menuTargetEvent:                null,
-      menuOpen:                       false,
       hasFeatureFlag:                 true,
       defaultIcon:                    genericPluginSvg,
       reloadRequired:                 false,
       rancherVersion:                 null,
       deferredRepoKeys:               []
     };
+  },
+
+  created() {
+    // Card id -> whether the operation last started on it is a downgrade. Kept apart from
+    // `installing`, which the `plugins` watcher clears before Helm reports the operation done
+    this.downgradeRequested = {};
   },
 
   async fetch() {
@@ -149,7 +132,6 @@ export default {
 
     ...mapGetters({ uiplugins: 'uiplugins/plugins' }),
     ...mapGetters({ uiErrors: 'uiplugins/errors' }),
-    ...mapGetters({ theme: 'prefs/theme' }),
 
     // Computed to reactively update when new apps are installed
     apps() {
@@ -160,35 +142,6 @@ export default {
     // Computed to reactively update when repositories are added, removed or re-indexed
     repos() {
       return this.$store.getters['management/all'](CATALOG.CLUSTER_REPO);
-    },
-
-    /**
-     * Extension repositories with no index yet, which is the only state in which they can
-     * contribute nothing, split by whether Rancher is still working on them or has given up.
-     * Repositories that already have an index are left alone even if their latest refresh failed,
-     * since their extensions are still installable.
-     */
-    pendingRepos() {
-      return this.repos
-        .filter((r) => isReportableExtensionRepo(r))
-        .map((r) => ({
-          id:   r.id,
-          name: r.nameDisplay,
-          ...repoDownloadState(r)
-        }))
-        .filter((r) => r.state !== 'ready');
-    },
-
-    failedRepos() {
-      return this.pendingRepos.filter((r) => r.state === 'failed');
-    },
-
-    downloadingRepos() {
-      return this.pendingRepos.filter((r) => r.state === 'downloading');
-    },
-
-    downloadingRepoNames() {
-      return this.downloadingRepos.map((r) => r.name).join(', ');
     },
 
     // Identity of each repository's index. The backend writes `indexConfigMapName` and
@@ -208,57 +161,77 @@ export default {
       return null;
     },
 
+    /**
+     * Whether the admin still wants to be asked about adding the extension repositories.
+     *
+     * Several start values mean "yes" because of https://github.com/rancher/rancher/pull/45894.
+     */
+    addReposBannerEnabled() {
+      const value = this.addExtensionReposBannerSetting?.value;
+
+      return value === 'true' || value === '' || value === undefined;
+    },
+
     showAddReposBanner() {
-      // because of https://github.com/rancher/rancher/pull/45894 we need to consider other start values
-      const hasExtensionReposBannerSetting = this.addExtensionReposBannerSetting?.value === 'true' || this.addExtensionReposBannerSetting?.value === '' || this.addExtensionReposBannerSetting?.value === undefined;
       const uiPluginsRepoNotFound = isRancherPrime() && !this.repos?.find((r) => r.urlDisplay === UI_PLUGINS_REPOS.OFFICIAL.URL);
       const uiPluginsPartnersRepoNotFound = !this.repos?.find((r) => r.urlDisplay === UI_PLUGINS_REPOS.PARTNERS.URL);
 
-      return hasExtensionReposBannerSetting && (uiPluginsRepoNotFound || uiPluginsPartnersRepoNotFound);
-    },
-
-    applyDarkModeBg() {
-      if (this.theme === 'dark') {
-        return { 'dark-mode': true };
-      }
-
-      return {};
+      return this.addReposBannerEnabled && (uiPluginsRepoNotFound || uiPluginsPartnersRepoNotFound);
     },
 
     menuActions() {
-      const menuActions = [];
-
-      // Add link to go to the Repos view of the local cluster
-      menuActions.push({
-        action:  'manageRepos',
-        label:   this.t('plugins.manageRepos'),
-        enabled: true
-      });
-
-      // Add link to add extensions repositories (Official, Partners, etc)
-      menuActions.push({
-        action:  'addRancherRepos',
-        label:   this.t('plugins.addRancherRepos'),
-        enabled: true
-      });
-
-      menuActions.push({
-        action:  'manageExtensionView',
-        label:   this.t('plugins.manageCatalog.label'),
-        enabled: true
-      });
+      const menuActions = [
+        // Link to go to the Repos view of the local cluster
+        {
+          action: 'manageRepos', label: this.t('plugins.manageRepos'), enabled: true
+        },
+        // Link to add extensions repositories (Official, Partners, etc)
+        {
+          action: 'addRancherRepos', label: this.t('plugins.addRancherRepos'), enabled: true
+        },
+        {
+          action: 'manageExtensionView', label: this.t('plugins.manageCatalog.label'), enabled: true
+        },
+      ];
 
       // Only show Developer Load action if the user has this enabled in preferences
       if (this.pluginDeveloper) {
-        menuActions.push( { divider: true });
+        menuActions.push({ divider: true });
         menuActions.push({
-          action:  'devLoad',
-          label:   this.t('plugins.developer.label'),
-          enabled: true
+          action: 'devLoad', label: this.t('plugins.developer.label'), enabled: true
         });
       }
 
       return menuActions;
+    },
+
+    hasMenuActions() {
+      return this.menuActions?.length > 0;
+    },
+
+    /** Every extension the page knows about, whichever tab is showing. */
+    available() {
+      return buildExtensionList({
+        charts:            this.charts,
+        loadedPlugins:     this.uiplugins,
+        pluginCRs:         this.plugins,
+        apps:              this.apps,
+        installing:        this.installing,
+        helmErrors:        this.errors,
+        loadErrors:        this.uiErrors,
+        installedFromRepo: this.installedFromRepo,
+        rancherVersion:    this.rancherVersion,
+        kubeVersion:       this.kubeVersion,
+        bundleMembership:  this.bundleMembership,
+        seenBundleMembers: this.seenBundleMembers,
+        t:                 this.translate,
+        repoDisplayName:   (repoName) => this.$store.getters['i18n/withFallback'](`catalog.repo.name."${ repoName }"`, null, repoName),
+      });
+    },
+
+    // We never show built-in extensions as installed - installed are just the ones the user has installed
+    installed() {
+      return this.available.filter((p) => !p.builtin && (!!p.installed || !!p.installing));
     },
 
     list() {
@@ -267,8 +240,7 @@ export default {
 
       switch (this.activeTab) {
       case TABS_VALUES.INSTALLED:
-        // We never show built-in extensions as installed - installed are just the ones the user has installed
-        return all.filter((p) => !p.builtin && (!!p.installed || !!p.installing));
+        return this.installed;
       case TABS_VALUES.AVAILABLE:
         return all.filter((p) => !p.installed);
       case TABS_VALUES.BUILTIN:
@@ -278,18 +250,10 @@ export default {
       }
     },
 
-    hasMenuActions() {
-      return this.menuActions?.length > 0;
-    },
-
     // Message to display when the active tab is empty (depends on the tab)
     emptyMessage() {
       // i18n-uses plugins.empty.*
       return this.t(`plugins.empty.${ this.activeTab }`);
-    },
-
-    installed() {
-      return this.available.filter((p) => !p.builtin && (!!p.installed || !!p.installing));
     },
 
     pluginCards() {
@@ -297,16 +261,16 @@ export default {
         id:     plugin.id,
         header: {
           title:    { text: plugin.label },
-          statuses: this.getStatuses(plugin),
+          statuses: getStatuses(plugin, this.translate),
         },
         image: {
           src: plugin.icon || this.defaultIcon,
           alt: { text: '' },
         },
         content:        { text: plugin.description },
-        actions:        this.getPluginActions(plugin),
-        subHeaderItems: this.getSubHeaderItems(plugin),
-        footerItems:    this.getFooterItems(plugin),
+        actions:        getPluginActions(plugin, this.translate),
+        subHeaderItems: getSubHeaderItems(plugin, this.translate),
+        footerItems:    getFooterItems(plugin, this.translate),
         plugin
       }));
     },
@@ -330,93 +294,6 @@ export default {
       });
 
       return membership;
-    },
-
-    /**
-     * Every extension known to belong to a bundle, including ones whose CR has just
-     * been removed by an uninstall but whose code is still loaded. See
-     * `seenBundleMembers`.
-     */
-    /**
-     * Every extension currently installed, by the name it occupies in the backend
-     * index - whether it got there standalone or as part of a bundle.
-     */
-    installedExtensionNames() {
-      return new Set((this.plugins || []).map((cr) => cr.name));
-    },
-
-    bundledMemberNames() {
-      return new Set([
-        ...Object.keys(this.bundleMembership),
-        ...Object.keys(this.seenBundleMembers),
-      ]);
-    },
-
-    available() {
-      let all = this.charts
-        .filter((c) => isUIPlugin(c))
-        .filter((c) => !uiPluginHasAnnotation(c, CATALOG_ANNOTATIONS.HIDDEN, 'true'))
-        .map((chart) => this.mapChartToPluginItem(chart))
-        .filter((c) => c.versions.length > 0);
-
-      // Extensions installed as part of a bundle are represented by the bundle's own
-      // card, so they must not get one of their own. The marker lives on the CR's
-      // spec.plugin.metadata, which is why this is sourced from this.plugins rather than
-      // read off the loaded plugin - this.uiplugins entries carry the extension's own
-      // package.json, not CR data.
-      const bundledMemberNames = this.bundledMemberNames;
-
-      this.uiplugins.forEach((p) => {
-        if (bundledMemberNames.has(p.name)) {
-          return;
-        }
-
-        if (!all.find((c) => c.name === p.name)) {
-          const item = this.buildLoadedPluginItem(p);
-
-          if (item) {
-            all.push(item);
-          }
-        }
-      });
-
-      this.plugins.forEach((p) => this.wirePluginCRToChart(p, all));
-
-      this.mergePluginErrors(all);
-
-      // Remove duplicate installed plugins - keep only ones with uiplugin (correct CR data)
-      const installedByName = {};
-
-      all.forEach((plugin) => {
-        if (plugin.description && plugin.description.length > MAX_DESCRIPTION_LENGTH) {
-          plugin.description = `${ plugin.description.substr(0, MAX_DESCRIPTION_LENGTH) } ...`;
-        }
-
-        if (plugin.installed) {
-          const existing = installedByName[plugin.name];
-
-          if (!existing || plugin.uiplugin) {
-            installedByName[plugin.name] = plugin;
-          }
-        }
-      });
-
-      all = all.filter((plugin) => {
-        if (!plugin.installed) {
-          return true;
-        }
-
-        return installedByName[plugin.name] === plugin;
-      });
-
-      // Resolved last, because the message names the other card the admin has to deal
-      // with and that card's title is only known once the whole list exists. Stored on
-      // the item so the card's tooltip and the info panel's banner read the same answer.
-      all.forEach((plugin) => {
-        plugin.installConflictMessage = this.installConflictMessage(this.installConflict(plugin), all);
-      });
-
-      return sortBy(all, 'name', false);
     }
   },
 
@@ -514,8 +391,9 @@ export default {
             // Can use the status directly, apart from upgrade, which maps to update
               const status = op.status.action;
 
-              if (status === 'upgrade' && this.installing[plugin.id] === 'downgrade') {
-                // Helm op is an upgrade, but we initiated a downgrade, so keep the 'downgrade' status
+              if (status === 'upgrade' && (this.installing[plugin.id] === 'downgrade' || this.downgradeRequested[plugin.id])) {
+                // Helm runs a downgrade as an upgrade. The status may already have been cleared, so set it again
+                this.updatePluginInstallStatus(plugin.id, 'downgrade');
               } else {
                 this.updatePluginInstallStatus(plugin.id, status);
               }
@@ -565,7 +443,7 @@ export default {
         });
 
         if (changes > 0) {
-          this['reloadRequired'] = true;
+          this.reloadRequired = true;
         }
       },
       deep: true
@@ -581,6 +459,15 @@ export default {
   },
 
   methods: {
+    /**
+     * The global `t` helper is a plain function that reads `this.$store`, so a bare
+     * `this.t` reference loses its receiver once handed to a module outside the
+     * component. Options API methods are bound to the instance, so pass this instead.
+     */
+    translate(key, args, raw) {
+      return this.t(key, args, raw);
+    },
+
     handlePanelAction(button) {
       const { action, plugin, version } = button;
 
@@ -621,7 +508,7 @@ export default {
         await this.refreshCharts(forceChartsUpdate);
       }
 
-      this['hasFeatureFlag'] = hasFeatureFlag;
+      this.hasFeatureFlag = hasFeatureFlag;
 
       return hasFeatureFlag;
     },
@@ -761,7 +648,7 @@ export default {
     },
 
     showPluginDetail(plugin) {
-      const tags = this.getFooterItems(plugin);
+      const tags = getFooterItems(plugin, this.translate);
 
       this.$shell.slideIn.open(PluginInfoPanel, {
         props: {
@@ -776,17 +663,9 @@ export default {
 
     updatePluginInstallStatus(id, status) {
       this.installing[id] = status;
-    },
 
-    setMenu(event) {
-      this.menuOpen = !!event;
-
-      if (event) {
-        this.menuTargetElement = this.$refs.actions;
-        this.menuTargetEvent = event;
-      } else {
-        this.menuTargetElement = undefined;
-        this.menuTargetEvent = undefined;
+      if (status) {
+        this.downgradeRequested[id] = status === 'downgrade';
       }
     },
 
@@ -851,605 +730,10 @@ export default {
     },
 
     updateAddReposSetting() {
-      // because of https://github.com/rancher/rancher/pull/45894 we need to consider other start values
-      if (this.addExtensionReposBannerSetting?.value === 'true' || this.addExtensionReposBannerSetting?.value === '' || this.addExtensionReposBannerSetting?.value === undefined) {
+      if (this.addReposBannerEnabled) {
         this.addExtensionReposBannerSetting.value = 'false';
         this.addExtensionReposBannerSetting.save();
       }
-    },
-
-    /**
-     * Why this extension cannot be installed or upgraded right now, or null.
-     *
-     * An extension can only exist once on a cluster: the backend index is keyed by
-     * plugin name, and the loader resolves `window[<name>-<version>]`. So a bundle and
-     * a standalone copy of one of its members cannot both be installed - Helm would
-     * reject the second with an ownership error on the shared UIPlugin. Catch it here
-     * instead, while it can still be explained.
-     *
-     * Bundles are checked whether installed or not: a later bundle version can add a
-     * member the admin already runs standalone, and that upgrade fails the same way.
-     */
-    installConflict(plugin) {
-      if (plugin.builtin) {
-        return null;
-      }
-
-      // A bundle, installed or not, against the members it would bring in. Members this
-      // same bundle already owns are not a conflict - that is just the bundle being
-      // installed, or a second catalog copy of a bundle that is already installed.
-      if (plugin.bundleMemberNames?.length) {
-        const conflicting = plugin.bundleMemberNames.filter((name) => {
-          return this.installedExtensionNames.has(name) && this.bundleMembership[name] !== plugin.name;
-        });
-
-        if (conflicting.length) {
-          return { type: 'bundle', names: conflicting };
-        }
-
-        return null;
-      }
-
-      if (plugin.installed) {
-        return null;
-      }
-
-      // Installing an extension an installed bundle already provides
-      const owningBundle = this.bundleMembership[plugin.name];
-
-      if (owningBundle) {
-        return { type: 'member', names: [owningBundle] };
-      }
-
-      return null;
-    },
-
-    /**
-     * The card title an admin sees for a chart name, so a conflict message names the
-     * card they have to act on rather than its chart id. Whatever a conflict names is
-     * installed, and installed things always have a card, so the fallback is only a
-     * guard against the list changing under us.
-     */
-    pluginLabelForName(name, all) {
-      return (all || []).find((c) => c.name === name)?.label || name;
-    },
-
-    installConflictMessage(conflict, all) {
-      if (!conflict) {
-        return '';
-      }
-
-      const names = conflict.names.map((name) => this.pluginLabelForName(name, all)).join(', ');
-
-      return conflict.type === 'bundle' ? this.t('plugins.conflict.bundleBlocked', { names }, true) : this.t('plugins.conflict.memberBlocked', { name: names }, true);
-    },
-
-    getPluginActions(plugin) {
-      const actions = [];
-      const conflict = this.installConflict(plugin);
-
-      if (plugin.installed) {
-        // A bundle whose next version would collide with a standalone extension cannot
-        // be upgraded into - Helm rejects it - so offer uninstall but not the upgrade
-        const canUpdate = !!plugin.upgrade && !conflict;
-        const canDowngrade = plugin.installableVersions?.some((v) => compareChartVersions(plugin.installedVersion, v.version) > 0);
-        const canUninstall = !plugin.builtin;
-
-        if (canUpdate) {
-          actions.push({
-            label:  this.t('plugins.upgrade.label'),
-            action: 'upgrade',
-            icon:   'icon-upgrade-alt',
-          });
-        }
-
-        if (canDowngrade) {
-          actions.push({
-            label:  this.t('plugins.downgrade.label'),
-            action: 'downgrade',
-            icon:   'icon-downgrade-alt',
-          });
-        }
-
-        if (canUninstall) {
-          if (actions.length > 0) {
-            actions.push({ divider: true });
-          }
-          actions.push({
-            label:  this.t('plugins.uninstall.label'),
-            action: 'uninstall',
-            icon:   'icon-delete',
-          });
-        }
-      } else if (plugin.installableVersions?.length && !conflict) {
-        actions.push({
-          label:   this.t('plugins.install.label'),
-          action:  'install',
-          icon:    'icon-plus',
-          enabled: true,
-        });
-      }
-
-      return actions;
-    },
-
-    getSubHeaderItems(plugin) {
-      const items = [{
-        icon:        'icon-version-alt',
-        iconTooltip: { key: 'tableHeaders.version' },
-        label:       plugin.displayVersionLabel,
-      }];
-
-      if (!isMissingDate(plugin.created)) {
-        items.push({
-          icon:        'icon-refresh-alt',
-          iconTooltip: { key: 'tableHeaders.lastUpdated' },
-          label:       day(plugin.created).format('MMM D, YYYY')
-        });
-      }
-
-      if (plugin.installing) {
-        let label;
-
-        switch (plugin.installing) {
-        case 'install':
-          label = this.t('plugins.labels.installing');
-          break;
-        case 'uninstall':
-          label = this.t('plugins.labels.uninstalling');
-          break;
-        case 'upgrade':
-          label = this.t('plugins.labels.upgrading');
-          break;
-        case 'downgrade':
-          label = this.t('plugins.labels.downgrading');
-          break;
-        default:
-          label = this.t('plugins.labels.installing');
-          break;
-        }
-        items.push({
-          icon:        'icon-spinner icon-spin',
-          iconTooltip: { key: 'plugins.tooltips.installing' },
-          label,
-        });
-      }
-
-      return items;
-    },
-
-    getFooterItems(plugin) {
-      const footerItems = [];
-      const repoNameToDisplay = plugin?.chart?.repoNameDisplay || plugin?.originalRepoNameDisplay;
-
-      if (repoNameToDisplay) {
-        footerItems.push({
-          icon:        'repository-alt',
-          iconTooltip: { key: 'tableHeaders.repoName' },
-          labels:      [repoNameToDisplay]
-        });
-      }
-
-      const labels = [];
-
-      // "developer load" tag
-      if (plugin.isDeveloper) {
-        labels.push(this.t('plugins.labels.isDeveloper'));
-      }
-
-      if (plugin.primeOnly) {
-        labels.push(this.t('plugins.labels.primeOnly'));
-      }
-
-      if (plugin.builtin) {
-        labels.push(this.t('plugins.labels.builtin'));
-      }
-
-      if (!plugin.builtin && !plugin.certified && !plugin.isDeveloper) {
-        labels.push(this.t('plugins.labels.third-party'));
-      }
-
-      if (!plugin.builtin && plugin.experimental) {
-        labels.push(this.t('plugins.labels.experimental'));
-      }
-
-      if (labels.length) {
-        footerItems.push({
-          icon:        'tag-alt',
-          iconTooltip: { key: 'generic.tags' },
-          labels,
-        });
-      }
-
-      return footerItems;
-    },
-
-    getStatuses(plugin) {
-      const statuses = [];
-
-      const errorMsg = plugin.installedError || (plugin.helmError ? this.t('plugins.helmError') : null);
-      const incompatibilityMsg = plugin.incompatibilityMessage;
-      const isDeprecated = uiPluginHasAnnotation(plugin?.chart, CATALOG_ANNOTATIONS.DEPRECATED, 'true');
-
-      const tooltipMsgs = [];
-
-      if (isDeprecated) {
-        tooltipMsgs.push(this.t('generic.deprecated'));
-      }
-
-      if (errorMsg) {
-        tooltipMsgs.push(errorMsg);
-      } else if (incompatibilityMsg) {
-        tooltipMsgs.push(incompatibilityMsg);
-      }
-
-      if (plugin.installConflictMessage) {
-        tooltipMsgs.push(plugin.installConflictMessage);
-      }
-
-      if (tooltipMsgs.length) {
-        statuses.push({
-          icon:    'icon-alert-alt',
-          color:   'error',
-          tooltip: { text: tooltipMsgs.join('<br/>') }
-        });
-      }
-
-      if (plugin.upgrade) {
-        statuses.push({
-          icon: 'icon-upgrade-alt', color: 'info', tooltip: { text: this.t('plugins.upgradeableTo', { version: plugin.upgrade }) }
-        });
-      }
-
-      if (plugin.installed && !plugin.builtin && !plugin.installing) {
-        statuses.push({
-          icon: 'icon-confirmation-alt', color: 'success', tooltip: { text: `${ this.t('generic.installed') } (${ plugin.displayVersionLabel })` }
-        });
-      }
-
-      return statuses;
-    },
-
-    extractCertificationFlags(annotations) {
-      return {
-        primeOnly:    annotations?.[CATALOG_ANNOTATIONS.PRIME_ONLY] === 'true',
-        experimental: annotations?.[CATALOG_ANNOTATIONS.EXPERIMENTAL] === 'true',
-        certified:    annotations?.[CATALOG_ANNOTATIONS.CERTIFIED] === CATALOG_ANNOTATIONS._RANCHER,
-      };
-    },
-
-    buildIncompatibilityMessage(versionData) {
-      const { versionIncompatibilityData, version } = versionData;
-      const params = {
-        version,
-        required: versionIncompatibilityData?.required,
-      };
-
-      if (versionIncompatibilityData?.type === EXTENSIONS_INCOMPATIBILITY_TYPES.HOST) {
-        params.mainHost = versionIncompatibilityData?.mainHost;
-      }
-
-      return this.t(versionIncompatibilityData?.cardMessageKey, params, true);
-    },
-
-    mapChartToPluginItem(chart) {
-      const label = uiPluginAnnotation(chart, UI_PLUGIN_CHART_ANNOTATIONS.DISPLAY_NAME) || chart.chartNameDisplay;
-      const item = {
-        name:                   chart.chartName,
-        label,
-        description:            chart.chartDescription,
-        id:                     chart.id,
-        versions:               [...chart.versions],
-        installed:              false,
-        builtin:                false,
-        chart,
-        incompatibilityMessage: '',
-        // Members of a bundle, from the chart annotation rather than from any CR, so
-        // a conflict can be spotted before the bundle is installed. Empty for a
-        // regular extension.
-        bundleMemberNames:      (uiPluginAnnotation(chart, UI_PLUGIN_BUNDLE_MEMBERS_ANNOTATION) || '')
-          .split(',')
-          .map((n) => n.trim())
-          .filter((n) => !!n),
-      };
-
-      item.installableVersions = item.versions.filter((version) => isSupportedChartVersion({
-        version, rancherVersion: this.rancherVersion, kubeVersion: this.kubeVersion
-      }));
-
-      item.versions = item.versions.map((version) => isSupportedChartVersion({
-        version, rancherVersion: this.rancherVersion, kubeVersion: this.kubeVersion
-      }, true));
-
-      const latestCompatible = item.installableVersions?.[0];
-      const latestNotCompatible = item.versions.find((version) => !version.isVersionCompatible);
-
-      if (latestCompatible) {
-        Object.assign(item, {
-          ...this.extractCertificationFlags(latestCompatible?.annotations),
-          displayVersion:      latestCompatible.version,
-          displayVersionLabel: getPluginChartVersionLabel(latestCompatible),
-          icon:                latestCompatible.icon,
-          created:             latestCompatible.created,
-        });
-      } else {
-        Object.assign(item, {
-          primeOnly:           uiPluginHasAnnotation(chart, CATALOG_ANNOTATIONS.PRIME_ONLY, 'true'),
-          experimental:        uiPluginHasAnnotation(chart, CATALOG_ANNOTATIONS.EXPERIMENTAL, 'true'),
-          certified:           uiPluginHasAnnotation(chart, CATALOG_ANNOTATIONS.CERTIFIED, CATALOG_ANNOTATIONS._RANCHER),
-          displayVersion:      item.versions?.[0]?.version,
-          displayVersionLabel: getPluginChartVersionLabel(item.versions?.[0]),
-          icon:                chart.icon || latestCompatible?.annotations?.['catalog.cattle.io/ui-icon'],
-          created:             item.versions?.[0]?.created,
-        });
-      }
-
-      if (latestNotCompatible && item.installableVersions.length && isChartVersionHigher(latestNotCompatible.version, item.installableVersions?.[0].version)) {
-        item.incompatibilityMessage = this.buildIncompatibilityMessage(latestNotCompatible);
-      }
-
-      if (this.installing[item.id]) {
-        item.installing = this.installing[item.id];
-      }
-
-      return item;
-    },
-
-    buildLoadedPluginItem(plugin) {
-      const rancher = typeof plugin.metadata?.rancher === 'object' ? plugin.metadata.rancher : {};
-      const label = rancher.annotations?.[UI_PLUGIN_CHART_ANNOTATIONS.DISPLAY_NAME] || plugin.name;
-
-      if (plugin.builtin && rancher[UI_PLUGIN_CHART_ANNOTATIONS.HIDDEN_BUILTIN]) {
-        return null;
-      }
-
-      return {
-        name:                plugin.name,
-        label,
-        description:         plugin.metadata?.description,
-        icon:                plugin.metadata?.icon,
-        id:                  plugin.id,
-        versions:            [],
-        displayVersion:      plugin.metadata?.version,
-        displayVersionLabel: plugin.metadata?.version || '-',
-        installed:           true,
-        installedVersion:    plugin.metadata?.version,
-        builtin:             !!plugin.builtin,
-        ...this.extractCertificationFlags(rancher?.annotations),
-      };
-    },
-
-    /**
-     * Wire a member of a bundle onto the bundle's own card.
-     *
-     * A bundle is a single Helm release whose subcharts each create their own UIPlugin
-     * CR, so the CR name never matches the chart name and the standard lookup below
-     * would spawn one orphan card per member. Resolve against the bundle instead, and
-     * never push more than one card - the bundle has exactly one by definition.
-     */
-    wireBundledPluginCRToChart(pluginCR, bundleName, all) {
-      const app = this.apps.find((a) => a.metadata.name === bundleName && a.metadata.namespace === UI_PLUGIN_NAMESPACE);
-      const originalRepoName = app?.spec?.chart?.metadata?.annotations?.[CATALOG_ANNOTATIONS.SOURCE_REPO_NAME] || app?.metadata?.labels?.[CATALOG_ANNOTATIONS.CLUSTER_REPO_NAME];
-
-      let chart;
-
-      // Two repos can offer the same bundle - a repository's own gh-pages and
-      // ui-plugin-charts both carry it - so mark the copy it was actually installed
-      // from, otherwise Upgrade on the wrong card pulls from the wrong repo
-      if (originalRepoName) {
-        chart = all.find((c) => c.name === bundleName && c.chart?.repoName === originalRepoName);
-      }
-
-      if (!chart) {
-        chart = all.find((c) => c.name === bundleName);
-      }
-
-      if (!chart) {
-        // The bundle's chart isn't in the catalog - the repo was removed, or it was
-        // installed from somewhere we can't see. Fall back to the Helm release so the
-        // bundle can still be uninstalled, as a standalone extension does below.
-        return this.pushBundleFallbackCard(pluginCR, bundleName, app, all);
-      }
-
-      chart.installed = true;
-      chart.isBundle = true;
-      chart.uiplugin = chart.uiplugin || pluginCR;
-
-      // available() is a computed rebuilt from scratch, so this accumulates cleanly
-      // across the one call made per member CR.
-      chart.bundleMembers = [...(chart.bundleMembers || []), pluginCR];
-      chart.installing = this.installing[chart.id];
-
-      // A bundle's version is the umbrella chart's version, never a member's
-      const appChartVersion = app?.spec?.chart?.metadata?.version;
-      const installedVersion = chart.versions?.find((v) => v.version === appChartVersion);
-
-      chart.installedVersion = installedVersion?.version ?? appChartVersion ?? chart.installedVersion;
-      chart.displayVersion = chart.installedVersion;
-      chart.displayVersionLabel = installedVersion ? getPluginChartVersionLabel(installedVersion) : chart.installedVersion;
-
-      if (installedVersion) {
-        chart.created = installedVersion.created;
-        chart.icon = installedVersion.icon || chart.icon;
-
-        Object.assign(chart, this.extractCertificationFlags(installedVersion.annotations));
-      }
-
-      const latestInstallableVersion = chart.installableVersions?.[0];
-
-      if (latestInstallableVersion && chart.installedVersion &&
-          compareChartVersions(latestInstallableVersion.version, chart.installedVersion) > 0) {
-        chart.upgrade = getPluginChartVersionLabel(latestInstallableVersion);
-      }
-    },
-
-    /**
-     * A card for an installed bundle whose chart is no longer in the catalog, built
-     * from the Helm release the way the standalone fallback is. Without it the bundle
-     * vanishes from the page while its extensions stay loaded, leaving no way to
-     * uninstall it. Only the first member reaches here - the card it pushes is what
-     * the lookup above finds for the rest, so they wire onto it normally.
-     */
-    pushBundleFallbackCard(pluginCR, bundleName, app, all) {
-      // Nothing to describe the bundle with, and a card per member is what this whole
-      // path exists to avoid, so leave it out rather than guess
-      if (!app) {
-        return;
-      }
-
-      const appChartMeta = app.spec?.chart?.metadata;
-      const appAnnotations = appChartMeta?.annotations || {};
-      const originalRepoName = appAnnotations[CATALOG_ANNOTATIONS.SOURCE_REPO_NAME] || app.metadata?.labels?.[CATALOG_ANNOTATIONS.CLUSTER_REPO_NAME];
-      const version = appChartMeta?.version;
-      let originalRepoDisplayName = null;
-
-      if (originalRepoName) {
-        originalRepoDisplayName = this.$store.getters['i18n/withFallback'](`catalog.repo.name."${ originalRepoName }"`, null, originalRepoName);
-      }
-
-      all.push({
-        name:                    bundleName,
-        label:                   appAnnotations[UI_PLUGIN_CHART_ANNOTATIONS.DISPLAY_NAME] || appChartMeta?.name || bundleName,
-        description:             appChartMeta?.description || '-',
-        icon:                    appChartMeta?.icon || appAnnotations['catalog.cattle.io/ui-icon'],
-        id:                      `${ bundleName }-${ version }`,
-        versions:                [],
-        displayVersion:          version,
-        displayVersionLabel:     version || '-',
-        isDeveloper:             false,
-        installed:               true,
-        isBundle:                true,
-        bundleMembers:           [pluginCR],
-        installedVersion:        version,
-        installing:              false,
-        builtin:                 false,
-        uiplugin:                pluginCR,
-        originalRepoNameDisplay: originalRepoDisplayName,
-        ...this.extractCertificationFlags(appAnnotations),
-      });
-    },
-
-    wirePluginCRToChart(pluginCR, all) {
-      const bundleName = this.bundleMembership[pluginCR.name];
-
-      if (bundleName) {
-        return this.wireBundledPluginCRToChart(pluginCR, bundleName, all);
-      }
-
-      const app = this.apps.find((a) => a.metadata.name === pluginCR.name && a.metadata.namespace === UI_PLUGIN_NAMESPACE);
-      const originalRepoName = app?.spec?.chart?.metadata?.annotations?.[CATALOG_ANNOTATIONS.SOURCE_REPO_NAME] || app?.metadata?.labels?.[CATALOG_ANNOTATIONS.CLUSTER_REPO_NAME];
-
-      let chart;
-
-      if (originalRepoName) {
-        chart = all.find((c) => c.name === pluginCR.name && c.chart?.repoName === originalRepoName);
-      }
-
-      // fallback to try and prevent https://github.com/rancher/dashboard/issues/17956
-      // which we believe is due to a race condition
-      // we fall back to plugin name which should be present when going through the "installed plugins" (uiplugins) and should be enough to find the correct chart in the majority of cases, as long as there are not multiple charts with the same name across different repos
-      if (!chart) {
-        const fallbackRepoName = this.installedFromRepo?.[pluginCR.name];
-
-        if (fallbackRepoName) {
-          chart = all.find((c) => c.name === pluginCR.name && c.chart?.repoName === fallbackRepoName);
-        }
-      }
-
-      if (chart) {
-        chart.installed = true;
-        chart.uiplugin = pluginCR;
-        chart.installing = this.installing[chart.id];
-
-        // the UIPlugin CR reports the app version, while every version field here is a chart
-        // version. The installed app knows which chart version is actually running, so prefer that
-        // and only fall back to matching on app version when there is no app to read it from
-        const appChartVersion = app?.spec?.chart?.metadata?.version;
-        const installedVersion = chart.versions?.find((v) => v.version === appChartVersion) ||
-          chart.versions?.find((v) => (v.appVersion ?? v.version) === pluginCR.version);
-
-        chart.installedVersion = installedVersion?.version ?? appChartVersion ?? pluginCR.version;
-
-        // an installed extension is described by the version it is running, not the latest on offer
-        chart.displayVersion = chart.installedVersion;
-        chart.displayVersionLabel = installedVersion ? getPluginChartVersionLabel(installedVersion) : chart.installedVersion;
-
-        if (installedVersion) {
-          chart.created = installedVersion.created;
-          chart.icon = installedVersion.icon || chart.icon;
-
-          Object.assign(chart, this.extractCertificationFlags(installedVersion.annotations));
-        }
-
-        const latestInstallableVersion = chart.installableVersions?.[0];
-
-        if (latestInstallableVersion && compareChartVersions(latestInstallableVersion.version, chart.installedVersion) > 0) {
-          chart.upgrade = getPluginChartVersionLabel(latestInstallableVersion);
-        }
-      } else {
-        const appChartMeta = app?.spec?.chart?.metadata;
-        const appAnnotations = appChartMeta?.annotations || {};
-        let originalRepoDisplayName = null;
-
-        if (originalRepoName) {
-          originalRepoDisplayName = this.$store.getters['i18n/withFallback'](`catalog.repo.name."${ originalRepoName }"`, null, originalRepoName);
-        }
-
-        all.push({
-          name:                    pluginCR.name,
-          label:                   appAnnotations[UI_PLUGIN_CHART_ANNOTATIONS.DISPLAY_NAME] || appChartMeta?.name || pluginCR.name,
-          description:             appChartMeta?.description || pluginCR.description || '-',
-          icon:                    appChartMeta?.icon || appAnnotations['catalog.cattle.io/ui-icon'],
-          id:                      `${ pluginCR.name }-${ pluginCR.version }`,
-          versions:                [],
-          displayVersion:          pluginCR.version,
-          displayVersionLabel:     pluginCR.version || '-',
-          isDeveloper:             pluginCR.isDeveloper,
-          installed:               true,
-          installedVersion:        pluginCR.version,
-          installing:              false,
-          builtin:                 false,
-          uiplugin:                pluginCR,
-          originalRepoNameDisplay: originalRepoDisplayName,
-          ...this.extractCertificationFlags(appAnnotations),
-        });
-      }
-    },
-
-    mergePluginErrors(all) {
-      // A bundle member has no card of its own, so its load error has to land on the
-      // bundle's card - otherwise a broken member leaves no sign on the page at all.
-      // Several members can fail against the same card, so collect before assigning
-      // and name the member, since the card's own title says nothing about which broke.
-      const errorsByCard = {};
-
-      Object.keys(this.uiErrors).forEach((errorName) => {
-        const cardName = this.bundleMembership[errorName] || this.seenBundleMembers[errorName] || errorName;
-        const error = this.uiErrors[errorName];
-        const message = (error && typeof error === 'string') ? this.t(error, null, true) : '';
-
-        errorsByCard[cardName] = errorsByCard[cardName] || [];
-
-        if (message) {
-          errorsByCard[cardName].push(cardName === errorName ? message : `${ errorName }: ${ message }`);
-        }
-      });
-
-      Object.keys(errorsByCard).forEach((cardName) => {
-        const chart = all.find((c) => c.name === cardName);
-
-        if (chart) {
-          chart.installedError = errorsByCard[cardName].join(' ');
-        }
-      });
-
-      Object.keys(this.errors).forEach((errorId) => {
-        const chart = all.find((c) => c.id === errorId);
-
-        if (chart) {
-          chart.helmError = !!this.errors[errorId];
-        }
-      });
     }
   }
 };
@@ -1519,60 +803,12 @@ export default {
       />
     </div>
     <div v-else>
-      <Banner
-        v-if="!loading && showAddReposBanner"
-        color="warning"
-        role="status"
-        class="add-repos-banner mb-20"
-        data-testid="extensions-new-repos-banner"
-      >
-        <span>{{ t('plugins.addRepos.banner', {}, true) }}</span>
-        <button
-          class="ml-10 btn btn-sm role-primary"
-          data-testid="extensions-new-repos-banner-action-btn"
-          role="button"
-          :aria-label="t('plugins.addRepos.bannerBtn')"
-          @click="showAddExtensionReposDialog()"
-        >
-          {{ t('plugins.addRepos.bannerBtn') }}
-        </button>
-      </Banner>
-
-      <Banner
-        v-if="!loading && failedRepos.length"
-        color="error"
-        role="alert"
-        class="mb-20"
-        data-testid="extensions-failed-repos-banner"
-      >
-        <div class="pending-repos">
-          <span>{{ t('plugins.pendingRepos.failed') }}</span>
-          <ul class="pending-repos__list">
-            <li
-              v-for="repo in failedRepos"
-              :key="repo.id"
-            >
-              <span class="pending-repos__name">{{ repo.name }}</span>
-              <!-- Rancher appends ". Will retry after <duration>" to its own message when another
-                   attempt is coming, so the banner does not need to say it a second time -->
-              <span v-if="repo.message"> - {{ repo.message }}</span>
-            </li>
-          </ul>
-        </div>
-      </Banner>
-
-      <Banner
-        v-if="!loading && downloadingRepos.length"
-        color="info"
-        role="status"
-        class="mb-20"
-        data-testid="extensions-downloading-repos-banner"
-      >
-        <div class="pending-repos">
-          <div v-clean-html="t('plugins.pendingRepos.downloading', { names: downloadingRepoNames }, true)" />
-          <div v-clean-html="t('plugins.pendingRepos.continue', {}, true)" />
-        </div>
-      </Banner>
+      <ExtensionRepoBanners
+        :repos="repos"
+        :loading="loading"
+        :show-add-repos-banner="showAddReposBanner"
+        @add-repos="showAddExtensionReposDialog()"
+      />
 
       <Tabbed
         v-if="!loading"
@@ -1617,48 +853,15 @@ export default {
         The tabs above are `tabs-only`, so this is the panel they control. It has to be associated
         with them explicitly, otherwise the tab structure isn't programmatically complete.
       -->
-      <div
+      <ExtensionCardGrid
         v-else
-        :id="EXTENSIONS_PANEL_ID"
-        class="plugin-cards"
-        :class="{'v-margin': !list.length}"
-        role="tabpanel"
-        :aria-labelledby="activeTabButtonId || undefined"
-        tabindex="0"
-      >
-        <IconMessage
-          v-if="list.length === 0"
-          :vertical="true"
-          :subtle="true"
-          icon="icon-extension"
-          class="mmt-9"
-          :message="emptyMessage"
-        />
-        <template v-else>
-          <rc-item-card
-            v-for="card in pluginCards"
-            :id="card.id"
-            :key="card.id"
-            :class="{ 'single-card': pluginCards.length === 1 }"
-            :header="card.header"
-            :image="card.image"
-            :content="card.content"
-            :actions="card.actions"
-            :clickable="true"
-            @card-click="showPluginDetail(card.plugin)"
-            @action-invoked="(payload) => handlePluginCardAction(payload, card)"
-          >
-            <template #item-card-sub-header>
-              <AppChartCardSubHeader
-                :items="card.subHeaderItems"
-              />
-            </template>
-            <template #item-card-footer>
-              <AppChartCardFooter :items="card.footerItems" />
-            </template>
-          </rc-item-card>
-        </template>
-      </div>
+        :panel-id="EXTENSIONS_PANEL_ID"
+        :cards="pluginCards"
+        :labelled-by="activeTabButtonId"
+        :empty-message="emptyMessage"
+        @card-click="(card) => showPluginDetail(card.plugin)"
+        @action-invoked="handlePluginCardAction"
+      />
     </div>
   </div>
 </template>
@@ -1698,29 +901,15 @@ export default {
     }
   }
 
-  .plugin-complete {
-    font-size: 18px;
-  }
-
   .plugin-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin-bottom: 10px;
 
-    .catalog-title {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-    }
-
     > h2 {
       flex: 1;
       margin-bottom: 0;
-    }
-
-    .link {
-      cursor: pointer;
     }
 
     .actions-container {
@@ -1729,61 +918,5 @@ export default {
       align-items: center;
       justify-content: flex-end;
     }
-
-    .btn.actions {
-      line-height: 36px;
-      min-height: 36px;
-      padding: 0 10px;
-    }
   }
-
-  :deep() .checkbox-label {
-    font-weight: normal !important;
-  }
-
-  :deep() .add-repos-banner .banner__content {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  // `.banner__content` lays its children out in a row, so the message and the repository names
-  // need a single block child of their own to read as one paragraph
-  .pending-repos {
-    &__list {
-      margin: 5px 0 0 0;
-      padding-left: 20px;
-    }
-
-    &__name {
-      font-weight: 600;
-    }
-  }
-
-  .plugin-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-    grid-gap: var(--gap-md);
-    width: 100%;
-    height: max-content;
-    overflow: hidden;
-    padding-bottom: 48px;
-
-    .single-card {
-      max-width: 500px;
-    }
-  }
-
-</style>
-
-<!-- Not scoped: the emphasis in the downloading banner comes from a translated string rendered
-     with v-clean-html, which scoped styles cannot reach. `.pending-repos` is only used here. -->
-<style lang="scss">
-.pending-repos {
-  // Emphasis is carried by weight alone. The browser default for `b` is `bolder`, which lands on
-  // 700 and reads as though the text had also grown, so match the 600 used elsewhere here.
-  b {
-    font-weight: 600;
-  }
-}
 </style>
