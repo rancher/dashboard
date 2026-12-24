@@ -31,14 +31,24 @@ export function useApiHistory(target: Readonly<Ref<ApiHistory>>) {
 
   /**
    * Somewhere new: anything gone forward to is dropped, the oldest past HISTORY_LIMIT too. The url shown already adds
-   * nothing
+   * nothing. The url shown as it was asked for adds nothing either, but takes the entry's place, so the view shows it
+   * again from the start (reworded afresh, e.g. without paths no longer excluded)
    *
    * @param to the api url
    * @returns whether the history changed
    */
   function navigate(to: string): boolean {
-    if (shows(to)) {
+    if (to === url.value) {
       return false;
+    }
+
+    if (shows(to)) {
+      const { [url.value]: _, ...asked } = target.value.asked || {};
+
+      target.value.asked = asked;
+      target.value.history[target.value.at] = to;
+
+      return true;
     }
 
     const history = [...target.value.history.slice(0, target.value.at + 1), to].slice(-HISTORY_LIMIT);
