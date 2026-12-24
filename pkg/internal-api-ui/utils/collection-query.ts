@@ -146,7 +146,8 @@ export function parseVaiFilter(param: string): VaiFilter | undefined {
   }
 
   const raw = compare[3].trim();
-  const quoted = raw.match(/^"(.*)"$/);
+  // One quoted value only: `"a","b"` is an OR
+  const quoted = raw.match(/^"((?:[^"\\]|\\.)*)"$/);
 
   // An unquoted comma starts another requirement (OR)
   if (!quoted && raw.includes(',')) {
@@ -154,7 +155,7 @@ export function parseVaiFilter(param: string): VaiFilter | undefined {
   }
 
   return {
-    field: compare[1], operator: (compare[2] === '==' ? '=' : compare[2]) as VaiOperator, value: quoted ? quoted[1].replace(/\\"/g, '"') : raw
+    field: compare[1], operator: (compare[2] === '==' ? '=' : compare[2]) as VaiOperator, value: quoted ? quoted[1].replace(/\\(.)/g, '$1') : raw
   };
 }
 
@@ -174,7 +175,7 @@ export function buildVaiFilter({ field, operator, value }: VaiFilter): string {
   case 'notin':
     return `${ field } ${ operator } (${ value.split(',').map((one) => one.trim()).filter(Boolean).join(',') })`;
   default:
-    return `${ field }${ operator }${ VAI_PLAIN_VALUE.test(value) ? value : `"${ value.replace(/"/g, '\\"') }"` }`;
+    return `${ field }${ operator }${ VAI_PLAIN_VALUE.test(value) ? value : `"${ value.replace(/["\\]/g, '\\$&') }"` }`;
   }
 }
 
