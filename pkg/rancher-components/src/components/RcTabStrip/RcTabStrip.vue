@@ -429,6 +429,18 @@ const commitRename = (id: string) => {
   emit('rename-commit', id, renameValue.value);
 };
 
+// Ended from the keyboard, the input's removal would leave focus on the page: it goes back to the tab. A blur ends it
+// with focus already somewhere else
+const endRenameByKey = (id: string, commit: boolean) => {
+  if (commit) {
+    commitRename(id);
+  } else {
+    emit('rename-cancel');
+  }
+
+  focusTab(id);
+};
+
 watch(() => props.renamingId, (id) => {
   if (!id) {
     return;
@@ -505,8 +517,8 @@ defineExpose(api);
             :size="Math.max(renameValue.length, 4)"
             :aria-label="renameAriaLabel"
             :data-testid="renameTestid"
-            @keydown.enter.prevent="commitRename(tab.id)"
-            @keydown.esc.prevent="emit('rename-cancel')"
+            @keydown.enter.prevent="endRenameByKey(tab.id, true)"
+            @keydown.esc.prevent="endRenameByKey(tab.id, false)"
             @blur="commitRename(tab.id)"
             @click.stop
           >
