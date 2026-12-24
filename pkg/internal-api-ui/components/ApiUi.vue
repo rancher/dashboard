@@ -243,10 +243,18 @@ async function chooseOperation(chosen: OfferedOperation) {
     return;
   }
 
+  const requestId = latestRequest;
+
   try {
-    operation.value = { ...chosen, target: await request(apiPathOf(self)) };
+    const target = await request(apiPathOf(self));
+
+    if (requestId === latestRequest) {
+      operation.value = { ...chosen, target };
+    }
   } catch (e: any) {
-    error.value = e?._status ? { status: e._status, statusText: e._statusText } : { message: e?.message || String(e) };
+    if (requestId === latestRequest) {
+      error.value = e?._status ? { status: e._status, statusText: e._statusText } : { message: e?.message || String(e) };
+    }
   }
 }
 
