@@ -202,7 +202,7 @@ function reset() {
             {{ t('internalApiUi.urlBar.go', {}, true) }}
           </RcButton>
           <RcButton
-            variant="multiAction"
+            variant="secondary"
             size="small"
             left-icon="chevron-left"
             :disabled="!canGoBack"
@@ -211,7 +211,7 @@ function reset() {
             @click="emit('back')"
           />
           <RcButton
-            variant="multiAction"
+            variant="secondary"
             size="small"
             left-icon="chevron-right"
             :disabled="!canGoForward"

@@ -125,7 +125,7 @@ defineExpose({ changes });
     >
       <code class="grow">filter={{ param }}</code>
       <RcButton
-        variant="multiAction"
+        variant="secondary"
         size="small"
         left-icon="close"
         :aria-label="t('internalApiUi.collection.filter.remove', {}, true)"
@@ -178,7 +178,7 @@ defineExpose({ changes });
           class="grow"
         />
         <RcButton
-          variant="multiAction"
+          variant="secondary"
           size="small"
           left-icon="close"
           :aria-label="t('internalApiUi.collection.filter.remove', {}, true)"

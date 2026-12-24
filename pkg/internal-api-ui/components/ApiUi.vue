@@ -794,7 +794,7 @@ watch([apiUrl, enabled], async() => {
           <RcButton
             v-if="(body || error || rawText) && !operation"
             v-clean-tooltip="t('internalApiUi.header.refresh', {}, true)"
-            variant="multiAction"
+            variant="secondary"
             size="medium"
             data-testid="api-ui-refresh"
             :left-icon="loading ? undefined : 'refresh'"

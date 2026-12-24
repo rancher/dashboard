@@ -121,7 +121,7 @@ function setPageSize(size: number) {
           data-testid="api-ui-paging-position"
         >{{ position }}</span>
         <RcButton
-          variant="multiAction"
+          variant="secondary"
           size="small"
           :left-icon="button.icon"
           :disabled="!button.url"

@@ -87,7 +87,7 @@ defineExpose({ changes });
       />
       <RcButton
         v-if="normanSort?.reverse"
-        variant="multiAction"
+        variant="secondary"
         size="small"
         :left-icon="normanAscending ? 'sort-up' : 'sort-down'"
         :aria-label="direction(normanAscending)"
@@ -110,7 +110,7 @@ defineExpose({ changes });
           :aria-label="t('internalApiUi.collection.filter.path', {}, true)"
         />
         <RcButton
-          variant="multiAction"
+          variant="secondary"
           size="small"
           :left-icon="row.ascending ? 'sort-up' : 'sort-down'"
           :aria-label="direction(row.ascending)"
@@ -119,7 +119,7 @@ defineExpose({ changes });
           @click="row.ascending = !row.ascending"
         />
         <RcButton
-          variant="multiAction"
+          variant="secondary"
           size="small"
           left-icon="close"
           :aria-label="t('internalApiUi.collection.filter.remove', {}, true)"
