@@ -74,6 +74,10 @@ function contextMatches(configContext: any, context: any): boolean {
 }
 
 function checkExtensionRouteBinding($route: any, locationConfig: any, context: any) {
+  if (!isObject(locationConfig)) {
+    return false;
+  }
+
   // if no configuration is passed, consider it as global
   if (!Object.keys(locationConfig).length) {
     return true;
@@ -204,7 +208,7 @@ export function getApplicableExtensionEnhancements<T>(
     const actions = pluginCtx.$extension.getUIConfig(actionType, uiArea);
 
     actions.forEach((action: any, i: number) => {
-      if (checkExtensionRouteBinding(currRoute, action.locationConfig, context || {})) {
+      if (checkExtensionRouteBinding(currRoute, action?.locationConfig, context || {})) {
         // ADD CARD PLUGIN UI ENHANCEMENT
         if (actionType === ExtensionPoint.CARD) {
           // intercept to apply translation
