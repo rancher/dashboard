@@ -14,8 +14,9 @@ import { colorForState, stateDisplay, STATES_ENUM } from '@shell/plugins/dashboa
 import { diffFrom } from '@shell/utils/time';
 import day from 'dayjs';
 import { steveCleanForDownload } from '@shell/plugins/steve/resource-utils';
-import { STORE } from '@shell/store/store-types';
+import { BLANK_CLUSTER, STORE } from '@shell/store/store-types';
 import { escapeHtml } from '@shell/utils/string';
+import { NAME as FLEET_PRODUCT } from '@shell/config/product/fleet';
 
 export const TYPES = {
   OPAQUE:           'Opaque',
@@ -35,6 +36,22 @@ export const TYPES = {
 
 /** Class a cert as expiring if in eight days */
 const certExpiringPeriod = 1000 * 60 * 60 * 24 * 8;
+
+/**
+ * A secret's page in Continuous Delivery > Secrets
+ */
+export function fleetSecretLocation(namespace, name) {
+  return {
+    name:   `c-cluster-product-${ VIRTUAL_TYPES.FLEET_SECRETS }-namespace-id`,
+    params: {
+      product:  FLEET_PRODUCT,
+      cluster:  BLANK_CLUSTER,
+      namespace,
+      resource: VIRTUAL_TYPES.FLEET_SECRETS,
+      id:       name,
+    }
+  };
+}
 
 /**
  * Project Scoped Secret Information
@@ -224,6 +241,10 @@ export default class Secret extends SteveModel {
     // Deleting a copy / synced secret that was created in a namespace in a project that has a project scoped secret
     // will only be temporary (the parent project scoped secret will recreate it)
     return this.isProjectSecretCopy ? false : super.canDelete;
+  }
+
+  get isFleetScoped() {
+    return this.$rootGetters?.['productId'] === FLEET_PRODUCT;
   }
 
   get canCreate() {
@@ -660,6 +681,10 @@ export default class Secret extends SteveModel {
 
 
   get detailLocation() {
+    if (this.isFleetScoped) {
+      return fleetSecretLocation(this.metadata?.namespace, this.metadata?.name);
+    }
+
     if (this.isProjectScoped) {
       const id = this.id?.replace(/.*\//, '');
 
@@ -679,6 +704,17 @@ export default class Secret extends SteveModel {
   }
 
   get listLocation() {
+    if (this.isFleetScoped) {
+      return {
+        name:   'c-cluster-product-resource',
+        params: {
+          product:  FLEET_PRODUCT,
+          cluster:  BLANK_CLUSTER,
+          resource: VIRTUAL_TYPES.FLEET_SECRETS,
+        }
+      };
+    }
+
     if (this.hasProjectScopedUrlQueryParam || this.isProjectScoped) {
       return {
         name:   'c-cluster-product-resource',
@@ -698,6 +734,10 @@ export default class Secret extends SteveModel {
   }
 
   get parentNameOverride() {
+    if (this.isFleetScoped) {
+      return this.$rootGetters['i18n/t'](`typeLabel.${ VIRTUAL_TYPES.FLEET_SECRETS }`, { count: 2 })?.trim();
+    }
+
     if (this.hasProjectScopedUrlQueryParam || this.isProjectScoped) {
       return this.$rootGetters['i18n/t'](`typeLabel."${ VIRTUAL_TYPES.PROJECT_SECRETS }"`, { count: 1 })?.trim();
     }
@@ -706,11 +746,23 @@ export default class Secret extends SteveModel {
   }
 
   get parentLocationOverride() {
-    if (this.hasProjectScopedUrlQueryParam || this.isProjectScoped) {
+    if (this.isFleetScoped || this.hasProjectScopedUrlQueryParam || this.isProjectScoped) {
       return this.listLocation;
     }
 
     return super.parentLocationOverride;
+  }
+
+  /**
+   * In Fleet, back to the list from any page but the list itself, which keeps its query (the search) by staying put.
+   * The default would look for a list route named after Fleet's detail route, which doesn't exist
+   */
+  get doneOverride() {
+    if (!this.isFleetScoped || this.currentRoute()?.name === this.listLocation.name) {
+      return undefined;
+    }
+
+    return this.listLocation;
   }
 
   get groupByProject() {

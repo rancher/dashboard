@@ -4028,6 +4028,26 @@ fleet:
     label: Config Maps
   secrets:
     label: Secrets
+    reference:
+      helmForPaths: Helm Paths Authentication
+      webhook: Webhook Secret
+      synced: Synced to Clusters
+    create:
+      basic:
+        label: Username and password
+        description: For Git over HTTPS, a Helm repository, or SUSE Application Collection.
+      ssh:
+        label: SSH key
+        description: For Git over SSH.
+      githubApp:
+        label: GitHub App
+        description: For GitHub repositories, with a GitHub App instead of a personal token.
+      registry:
+        label: Registry
+        description: To pull images. App Bundles copy it to their clusters.
+      generic:
+        label: Other
+        description: Helm values, or files that App Bundles copy to their clusters.
 footer:
   docs: Docs
   download: Download CLI
@@ -9325,6 +9345,11 @@ typeLabel:
       other { PersistentVolumeClaims }
     }
   secret: |-
+    {count, plural,
+      one { Secret }
+      other { Secrets }
+    }
+  fleetsecret: |-
     {count, plural,
       one { Secret }
       other { Secrets }

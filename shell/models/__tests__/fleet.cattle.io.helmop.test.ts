@@ -1,6 +1,13 @@
 import HelmOp from '@shell/models/fleet.cattle.io.helmop.js';
 import { SUSE_APP_COLLECTION_REPO_URL } from '@shell/utils/fleet-appco';
 
+const secretLocation = (name: string) => ({
+  name:   'c-cluster-product-fleetsecret-namespace-id',
+  params: {
+    product: 'fleet', cluster: '_', namespace: 'fleet-default', resource: 'fleetsecret', id: name
+  }
+});
+
 const mockIsRancherPrime = jest.fn(() => true);
 
 jest.mock('@shell/config/version', () => ({ isRancherPrime: () => mockIsRancherPrime() }));
@@ -331,6 +338,77 @@ describe('class HelmOp', () => {
 
       expect(data.metadata.namespace).toBe('team-a');
       expect(data.spec.correctDrift).toStrictEqual(correctDrift);
+    });
+  });
+
+  describe('secret links', () => {
+    const helmOp = (spec: object, bundles: object[] = []) => new HelmOp({ metadata: { name: 'app', namespace: 'fleet-default' }, spec }, {
+      getters:     { matching: () => bundles },
+      rootGetters: {
+        'i18n/t':               (key: string) => key,
+        'management/schemaFor': () => ({}),
+      }
+    });
+
+    it('should list its own Helm credentials and the secrets it syncs to its clusters', () => {
+      const instance = helmOp({
+        helmSecretName:      'helm',
+        downstreamResources: [{ kind: 'Secret', name: 'pull' }, { kind: 'ConfigMap', name: 'config' }, { kind: 'Secret', name: 'pull' }]
+      });
+
+      expect(instance.secretReferences).toStrictEqual([
+        { labelKey: 'fleet.helmOp.auth.helm', name: 'helm' },
+        { labelKey: 'fleet.secrets.reference.synced', name: 'pull' },
+      ]);
+    });
+
+    it('should list the secrets of its workspace it reads Helm values from', () => {
+      const instance = helmOp({
+        helmSecretName: 'helm',
+        helm:           {
+          valuesFrom: [
+            { secretKeyRef: { name: 'values', key: 'values.yaml' } },
+            {
+              secretKeyRef: {
+                name: 'more-values', namespace: 'fleet-default', key: 'values.yaml'
+              }
+            },
+            { secretKeyRef: { name: 'values', key: 'other.yaml' } },
+            {
+              secretKeyRef: {
+                name: 'elsewhere', namespace: 'other', key: 'values.yaml'
+              }
+            },
+            { configMapKeyRef: { name: 'config', key: 'values.yaml' } },
+          ]
+        }
+      });
+
+      expect(instance.details).toStrictEqual([
+        {
+          label: 'fleet.helmOp.auth.helm', content: 'helm', to: secretLocation('helm')
+        },
+        {
+          label: 'fleet.helmOp.values.valuesFrom.selectLabel', content: 'values', to: secretLocation('values')
+        },
+        {
+          label: 'fleet.helmOp.values.valuesFrom.selectLabel', content: 'more-values', to: secretLocation('more-values')
+        },
+      ]);
+    });
+
+    it('should show the Policy default its Bundle records when it names none', () => {
+      const instance = helmOp({}, [{ spec: { helmOpOptions: { helmOpSecretName: 'default' } } }]);
+
+      expect(instance.details).toStrictEqual([
+        {
+          label: 'fleet.helmOp.auth.helm', content: 'default', to: secretLocation('default')
+        }
+      ]);
+    });
+
+    it('should name no secret when it uses none', () => {
+      expect(helmOp({}, [{ spec: { helmOpOptions: {} } }]).details).toStrictEqual([]);
     });
   });
 });

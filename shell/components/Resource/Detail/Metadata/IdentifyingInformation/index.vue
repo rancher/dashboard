@@ -127,11 +127,11 @@ const getRowValueId = (row:Row): string => `value-${ row.label }:${ row.value }`
         align-items: center;
         flex: 1;
 
-        & > div, & > span {
+        & > div, & > span, & > a {
           max-width: 100%;
         }
 
-        &, & > div, & > span {
+        &, & > div, & > span, & > a {
           @include clip;
         }
       }
