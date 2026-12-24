@@ -349,6 +349,10 @@ export default {
     }
   },
 
+  created() {
+    this.skipFocusWrapperOnClose = false;
+  },
+
   mounted() {
     this.selectInput = this.$refs['select-input'];
 
@@ -426,9 +430,14 @@ export default {
       this.onBlurLabeled();
       this.veeHandleBlur(undefined, false);
       this.veeValidate();
+
+      if (!this.isOpen) {
+        this.keepSearch();
+      }
     },
 
     onOpen() {
+      this.skipFocusWrapperOnClose = false;
       this.focusSearch();
       this.$emit('on-open');
       this.resizeHandler();
@@ -596,6 +605,13 @@ export default {
 
     onClose() {
       this.$emit('on-close');
+
+      if (this.skipFocusWrapperOnClose) {
+        this.skipFocusWrapperOnClose = false;
+
+        return;
+      }
+
       this.focusWrapper();
     },
 
@@ -650,13 +666,13 @@ export default {
     },
 
     onSearch(newSearchString, loading) {
+      if (newSearchString) {
+        this.forceOpen();
+      }
+
       if (this.canPaginate) {
         this.cancelNextPage();
         this.setPaginationFilter(newSearchString, this.paginationPageSize());
-      } else {
-        if (newSearchString) {
-          this.dropdownShouldOpen(this.$refs['select-input'], true);
-        }
       }
       this.$emit('search', newSearchString, loading);
     },
@@ -703,7 +719,7 @@ export default {
         [`ls-${size}`]: true
       }
     ]"
-    :tabindex="isView || disabled ? -1 : 0"
+    :tabindex="isView || disabled || focused ? -1 : 0"
     role="combobox"
     :aria-expanded="isOpen"
     :aria-label="$attrs['aria-label'] || undefined"
