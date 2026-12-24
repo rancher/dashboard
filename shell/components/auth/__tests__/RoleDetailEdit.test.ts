@@ -2,7 +2,7 @@ import { mount, shallowMount } from '@vue/test-utils';
 import RoleDetailEdit from '@shell/components/auth/RoleDetailEdit.vue';
 import { SUBTYPE_MAPPING } from '@shell/models/management.cattle.io.roletemplate';
 import { MANAGEMENT } from '@shell/config/types';
-import { _CREATE } from '@shell/config/query-params';
+import { _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
 import CruResource from '@shell/components/CruResource.vue';
 
 describe('component: RoleDetailEdit', () => {
@@ -388,6 +388,82 @@ describe('component: RoleDetailEdit', () => {
 
       expect(values).toContainEqual({ resourceName: 'policies', apiGroupValue: 'fleet.cattle.io' });
       expect(values).not.toContainEqual({ resourceName: 'gitreporestrictions', apiGroupValue: 'fleet.cattle.io' });
+    });
+  });
+
+  describe('grant resources column headers', () => {
+    const mountGrantResources = (mode: string, valueOverrides: Record<string, any> = {}) => mount(RoleDetailEdit, {
+      props: {
+        mode,
+        value: {
+          type:  MANAGEMENT.GLOBAL_ROLE,
+          rules: [{
+            verbs:     ['get'],
+            resources: ['pods'],
+            apiGroups: ['']
+          }],
+          subtype:  SUBTYPE_MAPPING.GLOBAL.id,
+          metadata: { name: 'test-role' },
+          builtin:  false,
+          ...valueOverrides,
+        },
+      },
+      global: {
+        mocks: {
+          $fetchState: { pending: false },
+          $route:      { name: 'anything' },
+          $store:      {
+            dispatch: jest.fn(),
+            getters:  {
+              currentStore:           () => 'store',
+              'i18n/t':               jest.fn((key: string) => key),
+              'store/schemaFor':      jest.fn(),
+              'store/customisation/': jest.fn()
+            }
+          }
+        },
+        stubs: {
+          CruResource:       { template: '<div><slot></slot></div>' },
+          Tab:               { template: '<div><slot></slot></div>' },
+          NameNsDescription: true,
+        },
+      },
+    });
+
+    it('wraps column headers in a dedicated grid container without hide-remove when editable', () => {
+      const wrapper = mountGrantResources(_CREATE);
+      const headers = wrapper.find('.column-headers');
+      const headerRow = headers.find(':scope > .row');
+
+      expect(headers.exists()).toBe(true);
+      expect(headers.classes()).not.toContain('row');
+      expect(headers.classes()).not.toContain('hide-remove');
+      expect(headerRow.exists()).toBe(true);
+      expect(headerRow.findAll(':scope > .col.span-3')).toHaveLength(4);
+    });
+
+    it('adds hide-remove to column headers when editing a built-in role', () => {
+      const wrapper = mountGrantResources(_EDIT, { builtin: true });
+      const headers = wrapper.find('.column-headers');
+
+      expect(headers.classes()).toContain('hide-remove');
+    });
+
+    it('adds hide-remove to column headers in view mode', () => {
+      const wrapper = mountGrantResources(_VIEW, { builtin: false });
+      const headers = wrapper.find('.column-headers');
+
+      expect(headers.classes()).toContain('hide-remove');
+    });
+
+    it('renders three span-4 column headers for namespaced RBAC roles', () => {
+      const wrapper = mountGrantResources(_CREATE, {
+        type:    SUBTYPE_MAPPING.RBAC_ROLE.type,
+        subtype: SUBTYPE_MAPPING.RBAC_ROLE.id,
+      });
+      const headerRow = wrapper.find('.column-headers > .row');
+
+      expect(headerRow.findAll(':scope > .col.span-4')).toHaveLength(3);
     });
   });
 });
