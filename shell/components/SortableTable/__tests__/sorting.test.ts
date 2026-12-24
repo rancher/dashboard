@@ -9,14 +9,41 @@ describe('sorting mixin', () => {
     function createContext({
       groupBy = null as string | ((row: { name: string }) => string) | null,
       groupSort = null as string | string[] | null,
+      groupSortFields = null as string[] | null,
       sortBy = '',
       headers = [] as { name: string, sort?: string[] }[],
       mandatorySort = ['nameSort', 'id'] as string[] | null,
     } = {}) {
       return {
-        groupBy, groupSort, sortBy, headers, mandatorySort, columns: null
+        groupBy, groupSort, groupSortFields, sortBy, headers, mandatorySort, columns: null
       };
     }
+
+    it('should sort by every groupSortFields path first, in place of groupSort, then the sorted column', () => {
+      const ctx = createContext({
+        groupBy:         (row: { name: string }) => row.name,
+        groupSort:       'a',
+        groupSortFields: ['a', 'b:desc'],
+        sortBy:          'Age',
+        headers:         [{ name: 'Age', sort: ['metadata.creationTimestamp'] }],
+      });
+
+      expect(sortFields.call(ctx)).toStrictEqual(['a', 'b:desc', 'metadata.creationTimestamp', 'nameSort', 'id']);
+    });
+
+    it.each([null, []])('should fall back to groupSort given groupSortFields %p', (groupSortFields) => {
+      const ctx = createContext({
+        groupBy: (row: { name: string }) => row.name, groupSort: 'metadata.state.name', groupSortFields
+      });
+
+      expect(sortFields.call(ctx)).toStrictEqual(['metadata.state.name', 'nameSort', 'id']);
+    });
+
+    it('should ignore groupSortFields when nothing is grouped', () => {
+      const ctx = createContext({ groupSortFields: ['a', 'b'] });
+
+      expect(sortFields.call(ctx)).toStrictEqual(['nameSort', 'id']);
+    });
 
     it('should not sort by a function groupBy, as it has no property path behind it', () => {
       const ctx = createContext({ groupBy: (row: { name: string }) => row.name });

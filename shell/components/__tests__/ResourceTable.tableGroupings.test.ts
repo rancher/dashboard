@@ -475,3 +475,49 @@ describe('grouping a date by month', () => {
     });
   });
 });
+
+describe('grouping by a column with its own group label', () => {
+  const { computedGroupBy } = ResourceTable.computed as unknown as Record<string, (this: object) => (row: object) => string>;
+  const t = (k: string) => (k === 'tableViews.group.empty' ? '(none)' : k);
+  const ticked = (groupLabel?: (value: unknown, t: (key: string) => string) => string): TableViewField => ({
+    id:      'worker',
+    label:   'Worker',
+    isLabel: false,
+    header:  {
+      name: 'worker', value: 'isWorker', sort: ['isWorker:desc'], formatter: 'Checked', groupLabel
+    }
+  });
+
+  it.each([
+    [true, 'yes'],
+    [false, 'no'],
+  ])('given %p should group the row under the label the column gives it, %p', (isWorker, expected) => {
+    const key = computedGroupBy.call({ viewGroupField: ticked((value, translate) => translate(value ? 'yes' : 'no')), t });
+
+    expect(key({ isWorker })).toBe(expected);
+  });
+
+  it('should give the column a translate function it can call on its own, as the component\'s needs the component', () => {
+    const ctx = {
+      viewGroupField: ticked((value, translate) => translate('yes')),
+      prefix:         'translated.',
+      t(this: { prefix: string }, key: string) {
+        return `${ this.prefix }${ key }`;
+      },
+    };
+
+    expect(computedGroupBy.call(ctx)({ isWorker: true })).toBe('translated.yes');
+  });
+
+  it('should group the row under "none" when the column gives it no label', () => {
+    const key = computedGroupBy.call({ viewGroupField: ticked(() => ''), t });
+
+    expect(key({ isWorker: true })).toBe('(none)');
+  });
+
+  it('should group by the value of a column without a group label, whatever its formatter', () => {
+    const key = computedGroupBy.call({ viewGroupField: ticked(), t });
+
+    expect(key({ isWorker: true })).toBe('true');
+  });
+});

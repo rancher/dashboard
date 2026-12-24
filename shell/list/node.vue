@@ -2,14 +2,15 @@
 import PaginatedResourceTable from '@shell/components/PaginatedResourceTable.vue';
 import Tag from '@shell/components/Tag.vue';
 import { Banner } from '@components/Banner';
-import { PODS } from '@shell/config/table-headers';
+import Loading from '@shell/components/Loading.vue';
+import { NODE_ETCD, NODE_WORKER, PODS } from '@shell/config/table-headers';
 import metricPoller from '@shell/mixins/metric-poller';
 
-import { CAPI as CAPI_ANNOTATIONS } from '@shell/config/labels-annotations.js';
+import { CAPI as CAPI_ANNOTATIONS, NODE_ROLES } from '@shell/config/labels-annotations.js';
 
 import { defineComponent } from 'vue';
 import { ActionFindPageArgs } from '@shell/types/store/dashboard-store.types';
-import { FilterArgs, PaginationFilterField, PaginationParamFilter } from '@shell/types/store/pagination.types';
+import { FilterArgs, PaginationArgs, PaginationFilterField, PaginationParamFilter } from '@shell/types/store/pagination.types';
 
 import {
   CAPI,
@@ -27,7 +28,8 @@ export default defineComponent({
   components: {
     PaginatedResourceTable,
     Tag,
-    Banner
+    Banner,
+    Loading
   },
 
   mixins: [metricPoller],
@@ -57,14 +59,39 @@ export default defineComponent({
   data() {
     return {
       // Norman node required for Drain/Cordon/Uncordon action
-      canViewNormanNodes: !!this.$store.getters[`rancher/schemaFor`](NORMAN.NODE),
+      canViewNormanNodes:   !!this.$store.getters[`rancher/schemaFor`](NORMAN.NODE),
       // Mgmt Node required to find Norman node
-      canViewMgmtNodes:   !!this.$store.getters[`management/schemaFor`](MANAGEMENT.NODE),
+      canViewMgmtNodes:     !!this.$store.getters[`management/schemaFor`](MANAGEMENT.NODE),
       // Required for ssh / download key actions
-      canViewMachines:    !!this.$store.getters[`management/schemaFor`](CAPI.MACHINE),
+      canViewMachines:      !!this.$store.getters[`management/schemaFor`](CAPI.MACHINE),
       // Required for CPU and RAM columns
-      canViewNodeMetrics: !!this.$store.getters['cluster/schemaFor'](METRIC.NODE),
+      canViewNodeMetrics:   !!this.$store.getters['cluster/schemaFor'](METRIC.NODE),
+      // Paginated lists only, see `showEtcdAndWorker`
+      anyEtcdOrWorkerLabel: true,
     };
+  },
+
+  /**
+   * A paginated list only has a page of nodes, so ask once whether any node has an etcd or worker label. Nodes that get one
+   * later don't bring the columns back until the next visit
+   */
+  async fetch() {
+    if (!this.canPaginate) {
+      return;
+    }
+
+    const opt: ActionFindPageArgs = {
+      transient:  true,
+      watch:      false,
+      pagination: new PaginationArgs({
+        page:     1,
+        pageSize: 1,
+        filters:  new PaginationParamFilter({ fields: [NODE_ROLES.ETCD, NODE_ROLES.WORKER].map((role) => new PaginationFilterField({ field: `metadata.labels[${ role }]`, exists: true })) }),
+      })
+    };
+    const { data } = await this.$store.dispatch('cluster/findPage', { type: NODE, opt });
+
+    this.anyEtcdOrWorkerLabel = !!data?.length;
   },
 
   beforeUnmount() {
@@ -94,9 +121,21 @@ export default defineComponent({
       return this.resource && this.$store.getters[`cluster/paginationEnabled`]?.(args);
     },
 
+    /**
+     * Etcd and worker are roles RKE2 and K3s label, Kubernetes itself only defines control plane. Without either label (e.g.
+     * kubeadm or hosted clusters) the columns would only say every node that isn't a control plane is a worker
+     */
+    showEtcdAndWorker() {
+      if (this.canPaginate) {
+        return this.anyEtcdOrWorkerLabel;
+      }
+
+      return !this.kubeNodes.length || this.kubeNodes.some((node: any) => NODE_ROLES.ETCD in node.labels || NODE_ROLES.WORKER in node.labels);
+    },
+
     headers() {
       // This is all about adding the pods column
-      const headers = [...this.$store.getters['type-map/headersFor'](this.schema, false)];
+      const headers = this.withRoleColumns(this.$store.getters['type-map/headersFor'](this.schema, false));
 
       headers.splice(headers.length - 1, 0, {
         ...PODS,
@@ -114,7 +153,7 @@ export default defineComponent({
         return [];
       }
 
-      const paginationHeaders = [...this.$store.getters['type-map/headersFor'](this.schema, true)];
+      const paginationHeaders = this.withRoleColumns(this.$store.getters['type-map/headersFor'](this.schema, true));
 
       if (paginationHeaders) {
         paginationHeaders.splice(paginationHeaders.length - 1, 0, {
@@ -135,6 +174,12 @@ export default defineComponent({
   },
 
   methods: {
+    withRoleColumns(headers: any[]) {
+      const hidden = this.showEtcdAndWorker ? [] : [NODE_ETCD.name, NODE_WORKER.name];
+
+      return headers.filter((header) => !hidden.includes(header.name));
+    },
+
     async loadMetrics() {
       if (!this.canViewNodeMetrics) {
         return;
@@ -271,7 +316,8 @@ export default defineComponent({
 </script>
 
 <template>
-  <div>
+  <Loading v-if="$fetchState.pending" />
+  <div v-else>
     <Banner
       v-if="hasWindowsNodes"
       color="info"

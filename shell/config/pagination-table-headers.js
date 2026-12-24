@@ -1,4 +1,5 @@
-import { DESCRIPTION, UI_PROJECT_SECRET_COPY } from '@shell/config/labels-annotations';
+import { DESCRIPTION, NODE_ROLES, UI_PROJECT_SECRET_COPY } from '@shell/config/labels-annotations';
+import { PaginationFilterField, PaginationParamFilter } from '@shell/types/store/pagination.types';
 import {
   STATE, NAME as NAME_COL, NAMESPACE as NAMESPACE_COL, AGE, OBJECT,
   EVENT_LAST_SEEN_TIME,
@@ -13,7 +14,10 @@ import {
   DESCRIPTION_ANNOTATION_COL,
   MGMT_CLUSTER_MEMORY,
   MGMT_CLUSTER_PODS,
-  AUTOSCALER_ENABLED
+  AUTOSCALER_ENABLED,
+  NODE_CONTROL_PLANE,
+  NODE_ETCD,
+  NODE_WORKER
 } from '@shell/config/table-headers';
 
 // This file contains table headers
@@ -150,4 +154,55 @@ export const STEVE_AUTOSCALER_ENABLED = {
 export const STEVE_MGMT_STATE_COL = {
   ...STEVE_STATE_COL,
   sort: ['metadata.state.name', 'spec.displayName']
+};
+
+// A node's roles come from its role labels, each counting whatever its value, as in the sort
+const roleLabel = (role, exists = true) => new PaginationFilterField({
+  field: `metadata.labels[${ role }]`, exists, notExists: !exists
+});
+const anyOf = (...fields) => new PaginationParamFilter({ fields });
+const roleFilter = (byValue) => ({ values: ['true', 'false'], filters: (value) => byValue[value] });
+
+// Steve sorts a missing label last ascending and first descending. Worker also covers nodes without a control plane or etcd
+// label, so those labels sort the other way to put such nodes next to the labelled workers
+const NODE_WORKER_SORT = [
+  `metadata.labels[${ NODE_ROLES.WORKER }]`,
+  `metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]:desc`,
+  `metadata.labels[${ NODE_ROLES.ETCD }]:desc`,
+];
+
+export const STEVE_NODE_CONTROL_PLANE = {
+  ...NODE_CONTROL_PLANE,
+  sort:             [`metadata.labels[${ NODE_ROLES.CONTROL_PLANE }]`],
+  tableViewsFilter: roleFilter({
+    true:  [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE))],
+    false: [anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE, false))],
+  }),
+};
+
+export const STEVE_NODE_ETCD = {
+  ...NODE_ETCD,
+  sort:             [`metadata.labels[${ NODE_ROLES.ETCD }]`],
+  tableViewsFilter: roleFilter({
+    true:  [anyOf(roleLabel(NODE_ROLES.ETCD))],
+    false: [anyOf(roleLabel(NODE_ROLES.ETCD, false))],
+  }),
+};
+
+export const STEVE_NODE_WORKER = {
+  ...NODE_WORKER,
+  sort:             NODE_WORKER_SORT,
+  // Every path decides whether a node is a worker, so all of them order the groups
+  groupSortFields:  NODE_WORKER_SORT,
+  // The worker label, or none of the others
+  tableViewsFilter: roleFilter({
+    true: [
+      anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.CONTROL_PLANE, false)),
+      anyOf(roleLabel(NODE_ROLES.WORKER), roleLabel(NODE_ROLES.ETCD, false)),
+    ],
+    false: [
+      anyOf(roleLabel(NODE_ROLES.WORKER, false)),
+      anyOf(roleLabel(NODE_ROLES.CONTROL_PLANE), roleLabel(NODE_ROLES.ETCD)),
+    ],
+  }),
 };

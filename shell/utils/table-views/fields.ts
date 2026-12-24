@@ -235,6 +235,12 @@ export function fieldsFor(
       field.isDate = true;
     }
 
+    const custom = byId[id]?.tableViewsFilter;
+
+    if (custom) {
+      field.values = custom.values.map((value) => ({ value, count: 0 }));
+    }
+
     out.push(field);
   });
 

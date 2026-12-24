@@ -144,37 +144,31 @@ export default class ClusterNode extends SteveModel {
     return Object.entries(this.filteredSystemLabels).map(([key, value]) => `${ key }=${ value }`);
   }
 
-  get isWorker() {
-    return this.managementNode ? this.managementNode.isWorker : `${ this.labels[NODE_ROLES.WORKER] }` === 'true';
-  }
-
+  /**
+   * Roles come from the presence of the node's role labels, so they match how the paginated list sorts them server side.
+   *
+   * See NODE_CONTROL_PLANE, NODE_ETCD and NODE_WORKER in shell/config/product/explorer.js
+   */
   get isControlPlane() {
-    if (this.managementNode) {
-      return this.managementNode.isControlPlane;
-    } else if (
-      `${ this.labels[NODE_ROLES.CONTROL_PLANE] }` === 'true' ||
-      `${ this.labels[NODE_ROLES.CONTROL_PLANE_OLD] }` === 'true'
-    ) {
-      return true;
-    }
-
-    return false;
+    return NODE_ROLES.CONTROL_PLANE in this.labels;
   }
 
   get isEtcd() {
-    return this.managementNode ? this.managementNode.isEtcd : `${ this.labels[NODE_ROLES.ETCD] }` === 'true';
+    return NODE_ROLES.ETCD in this.labels;
   }
 
+  /**
+   * A node without a control plane or etcd role label is a worker, e.g. in an imported cluster
+   */
+  get isWorker() {
+    return NODE_ROLES.WORKER in this.labels || (!this.isControlPlane && !this.isEtcd);
+  }
+
+  /**
+   * Whether the node has any role label, whatever its value, like `isControlPlane`, `isEtcd` and `isWorker`
+   */
   get hasARole() {
-    const roleLabelKeys = Object.values(NODE_ROLES);
-
-    return Object.keys(this.labels)
-      .some((labelKey) => {
-        const hasRoleLabel = roleLabelKeys.includes(labelKey);
-        const isExpectedValue = `${ this.labels[labelKey] }` === 'true';
-
-        return hasRoleLabel && isExpectedValue;
-      });
+    return Object.values(NODE_ROLES).some((role) => role in this.labels);
   }
 
   get roles() {
@@ -305,20 +299,18 @@ export default class ClusterNode extends SteveModel {
    * cluster's status: every node except cordoned ones, and control plane or etcd nodes tainted to keep workloads off unless
    * they're also workers.
    *
-   * Roles come from the node's labels like Rancher reads them, rather than `isWorker`, which uses the management node when it's
-   * loaded. A node without a role label is a worker, e.g. in an imported cluster
+   * Roles are the ones the Nodes list shows, see `isWorker`
    */
   get isCountedInClusterResources() {
     if (!this.isSchedulable) {
       return false;
     }
 
-    const serverRoles = [NODE_ROLES.ETCD, NODE_ROLES.CONTROL_PLANE, NODE_ROLES.CONTROL_PLANE_OLD];
-    const isWorker = NODE_ROLES.WORKER in this.labels || !serverRoles.some((role) => role in this.labels);
-
-    if (isWorker) {
+    if (this.isWorker) {
       return true;
     }
+
+    const serverRoles = [NODE_ROLES.ETCD, NODE_ROLES.CONTROL_PLANE];
 
     return !(this.spec.taints || []).some((taint) => serverRoles.includes(taint.key) && ['NoSchedule', 'NoExecute'].includes(taint.effect));
   }

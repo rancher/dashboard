@@ -138,6 +138,10 @@ type FilterFieldCtorArgs = {
    */
   exists?: boolean,
   /**
+   * Check the field/property doesn't exist. The api only supports this, and `exists`, for labels
+   */
+  notExists?: boolean,
+  /**
    * Equality symbol used to compare the field with the value
    */
   equality?: PaginationFilterEquality
@@ -196,10 +200,14 @@ export class PaginationFilterField {
    * If this is false it does not flip the expectation, just doesn't add the field
    */
   exists?: boolean;
+  /**
+   * Check the field/property doesn't exist. The api only supports this, and `exists`, for labels
+   */
+  notExists?: boolean;
 
   constructor(args: FilterFieldCtorArgs) {
     const {
-      field, value = '', equals = true, exact = true, equality = undefined, exists = false
+      field, value = '', equals = true, exact = true, equality = undefined, exists = false, notExists = false
     } = args;
 
     this.field = field;
@@ -207,6 +215,7 @@ export class PaginationFilterField {
     this.equals = equals;
     this.exact = exact;
     this.exists = exists;
+    this.notExists = notExists;
 
     const _equality = PaginationFilterField.safeEquality({
       field, value, equals, exact, equality, exists

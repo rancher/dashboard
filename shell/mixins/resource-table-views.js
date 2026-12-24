@@ -842,6 +842,11 @@ export default {
       return (this.viewGroupField && this.groupSortFor(this.viewGroupField)) || this.groupSort;
     },
 
+    /** The paths the grouped column orders its groups by, when it gives more than one - see HeaderOptions.groupSortFields */
+    viewGroupSortFields() {
+      return this.viewGroupField?.header?.groupSortFields || null;
+    },
+
 
     viewHeaders() {
       return this.headersForView(this.view);
@@ -1035,6 +1040,11 @@ export default {
 
     /** The path a field's values are summarised on, or null for one whose values the query doesn't offer */
     fieldSummaryPath(field) {
+      // Its values aren't on a path, they're counted with its own filters - see fetchQueryFieldCounts
+      if (field?.paginationHeader?.tableViewsFilter) {
+        return null;
+      }
+
       const raw = field ? serverPathFor(field) : null;
       // A column searched on several paths is summarised on its own
       const path = Array.isArray(raw) ? raw[0] : raw;
@@ -1062,7 +1072,7 @@ export default {
       const field = findField(this.viewQueryFields, fieldId);
 
       // The api holds nothing to summarise, so each value is counted as a query on it
-      if (field?.queryOnly) {
+      if (field?.queryOnly || field?.paginationHeader?.tableViewsFilter) {
         return field.values ? this.fetchQueryFieldCounts(field) : undefined;
       }
 
@@ -1420,7 +1430,8 @@ export default {
       const column = sortName ? headers.find((header) => header?.name?.toLowerCase() === sortName.toLowerCase()) : null;
       const fromColumn = typeof column?.sort === 'string' || Array.isArray(column?.sort) ? [].concat(column.sort) : [];
       const groupBy = this.groupByOf(view);
-      const group = groupBy ? this.groupSortFor(this.groupFieldFor(groupBy)) : null;
+      const groupField = groupBy ? this.groupFieldFor(groupBy) : null;
+      const group = groupField ? (groupField.header?.groupSortFields || this.groupSortFor(groupField)) : null;
       const fields = uniq([].concat(group || [], fromColumn).concat(this._mandatorySort || DEFAULT_MANDATORY_SORT));
 
       return { fields, descending };

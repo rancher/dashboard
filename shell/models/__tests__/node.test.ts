@@ -5,6 +5,7 @@ describe('class Node', () => {
   describe('usage and resources', () => {
     const CONTROL_PLANE = 'node-role.kubernetes.io/control-plane';
     const CONTROL_PLANE_OLD = 'node-role.kubernetes.io/controlplane';
+    const MASTER = 'node-role.kubernetes.io/master';
     const ETCD = 'node-role.kubernetes.io/etcd';
     const WORKER = 'node-role.kubernetes.io/worker';
 
@@ -88,7 +89,8 @@ describe('class Node', () => {
       ['a control plane node without a taint, e.g. a k3s server', { [CONTROL_PLANE]: 'true', [ETCD]: 'true' }, [], false, true],
       ['a control plane node tainted NoSchedule', { [CONTROL_PLANE]: 'true' }, [{ key: CONTROL_PLANE, effect: 'NoSchedule' }], false, false],
       ['an etcd node tainted NoExecute', { [ETCD]: 'true' }, [{ key: ETCD, effect: 'NoExecute' }], false, false],
-      ['an RKE1 control plane node tainted NoSchedule', { [CONTROL_PLANE_OLD]: 'true' }, [{ key: CONTROL_PLANE_OLD, effect: 'NoSchedule' }], false, false],
+      ['a node with only the master label, a worker like in the Nodes list', { [MASTER]: 'true' }, [{ key: MASTER, effect: 'NoSchedule' }], false, true],
+      ['a node with only RKE1\'s controlplane label, a worker like in the Nodes list', { [CONTROL_PLANE_OLD]: 'true' }, [{ key: CONTROL_PLANE_OLD, effect: 'NoSchedule' }], false, true],
       ['a tainted control plane node that is also a worker', { [CONTROL_PLANE]: 'true', [WORKER]: 'true' }, [{ key: CONTROL_PLANE, effect: 'NoSchedule' }], false, true],
       ['a control plane node tainted PreferNoSchedule', { [CONTROL_PLANE]: 'true' }, [{ key: CONTROL_PLANE, effect: 'PreferNoSchedule' }], false, true],
       ['a control plane node with a taint of another key', { [CONTROL_PLANE]: 'true' }, [{ key: 'nvidia.com/gpu', effect: 'NoSchedule' }], false, true],
@@ -424,6 +426,91 @@ describe('class Node', () => {
       const node = new Node({ metadata: {}, status: { addresses: [{ type: 'InternalIP', address: V4_IN }] } });
 
       expect(node.internalIp).toStrictEqual(V4_IN);
+    });
+  });
+
+  describe('roles', () => {
+    const CONTROL_PLANE = 'node-role.kubernetes.io/control-plane';
+    const CONTROL_PLANE_OLD = 'node-role.kubernetes.io/controlplane';
+    const MASTER = 'node-role.kubernetes.io/master';
+    const ETCD = 'node-role.kubernetes.io/etcd';
+    const WORKER = 'node-role.kubernetes.io/worker';
+
+    const nodeWith = (labels: Record<string, string>) => new Node({ metadata: { labels } });
+
+    describe('isControlPlane', () => {
+      it.each([
+        ['the control-plane label', true, { [CONTROL_PLANE]: 'true' }],
+        ['no control plane label', false, { [ETCD]: 'true', [WORKER]: 'true' }],
+        ['only the master label, which current distros no longer set', false, { [MASTER]: 'true' }],
+        ['only RKE1\'s controlplane label', false, { [CONTROL_PLANE_OLD]: 'true' }],
+      ])('given %s should be %p', (_, expected, labels) => {
+        expect(nodeWith(labels).isControlPlane).toStrictEqual(expected);
+      });
+    });
+
+    describe('isEtcd', () => {
+      it.each([
+        ['the etcd label', true, { [ETCD]: 'true' }],
+        ['no etcd label', false, { [CONTROL_PLANE]: 'true', [WORKER]: 'true' }],
+      ])('given %s should be %p', (_, expected, labels) => {
+        expect(nodeWith(labels).isEtcd).toStrictEqual(expected);
+      });
+    });
+
+    describe('isWorker', () => {
+      it.each([
+        ['the worker label', true, { [WORKER]: 'true' }],
+        ['no role labels, e.g. in an imported cluster', true, {}],
+        ['only the control-plane label', false, { [CONTROL_PLANE]: 'true' }],
+        ['only the master label', true, { [MASTER]: 'true' }],
+        ['only the etcd label', false, { [ETCD]: 'true' }],
+        ['the worker label alongside other roles', true, {
+          [CONTROL_PLANE]: 'true', [ETCD]: 'true', [WORKER]: 'true'
+        }],
+      ])('given %s should be %p', (_, expected, labels) => {
+        expect(nodeWith(labels).isWorker).toStrictEqual(expected);
+      });
+    });
+
+    // A worker label alongside etcd, so isWorker can't come from having no role labels
+    const presenceCases: ['isControlPlane' | 'isEtcd' | 'isWorker', Record<string, string>][] = [
+      ['isControlPlane', { [CONTROL_PLANE]: '' }],
+      ['isControlPlane', { [CONTROL_PLANE]: 'false' }],
+      ['isEtcd', { [ETCD]: '' }],
+      ['isEtcd', { [ETCD]: 'false' }],
+      ['isWorker', { [WORKER]: '', [ETCD]: 'true' }],
+      ['isWorker', { [WORKER]: 'false', [ETCD]: 'true' }],
+    ];
+
+    it.each(presenceCases)('should be %p whenever the role label exists, whatever its value, like the server side sort: %p', (getter, labels) => {
+      expect(nodeWith(labels)[getter]).toStrictEqual(true);
+    });
+
+    describe('hasARole', () => {
+      it.each([
+        ['kubeadm\'s empty control-plane label', true, { [CONTROL_PLANE]: '' }],
+        ['a role label set to false', true, { [WORKER]: 'false' }],
+        ['RKE1\'s controlplane label', true, { [CONTROL_PLANE_OLD]: 'true' }],
+        ['no role labels', false, { 'kubernetes.io/hostname': 'node-1' }],
+      ])('given %s should be %p', (_, expected, labels) => {
+        expect(nodeWith(labels).hasARole).toStrictEqual(expected);
+      });
+
+      it('should be set for every node that isn\'t a worker, so the cluster\'s node metrics leave it out', () => {
+        const node = nodeWith({ [CONTROL_PLANE]: '' });
+
+        expect([node.hasARole, node.isWorker]).toStrictEqual([true, false]);
+      });
+    });
+
+    it('should not look up the management node, so the roles shown match the server side sort', () => {
+      const managementAll = jest.fn(() => []);
+      const node = new Node({ metadata: { labels: { [CONTROL_PLANE]: 'true' } } }, { rootGetters: { 'management/all': managementAll } });
+
+      [node.isControlPlane, node.isEtcd, node.isWorker]; // eslint-disable-line no-unused-expressions
+
+      expect(managementAll).toHaveBeenCalledTimes(0);
     });
   });
 });
