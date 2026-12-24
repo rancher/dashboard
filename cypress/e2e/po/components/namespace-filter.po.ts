@@ -13,6 +13,14 @@ export class NamespaceFilterPo extends ComponentPo {
     return this.self().get('.ns-options');
   }
 
+  menu(): Cypress.Chainable {
+    return this.self().find('[data-testid="namespaces-menu"]');
+  }
+
+  filterInput(): Cypress.Chainable {
+    return this.self().find('[data-testid="namespaces-filter-input"]');
+  }
+
   clickOptionByLabel(label: string) {
     return this.getOptions().contains( new RegExp(` ${ label } `)).click();
   }
@@ -68,7 +76,7 @@ export class NamespaceFilterPo extends ComponentPo {
   }
 
   searchByName(label: string) {
-    return this.self().find('.ns-controls > .ns-input > .ns-filter-input').clear().type(label);
+    return this.filterInput().clear().type(label);
   }
 
   clearSearchFilter() {
