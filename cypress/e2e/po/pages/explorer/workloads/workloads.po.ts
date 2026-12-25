@@ -106,7 +106,7 @@ export class WorkloadDetailsPageBasePo extends BaseDetailPagePo {
    */
   waitForDetailsPage(workloadName: string) {
     this.waitForPage();
-    this.waitForMastheadTitle(workloadName);
+    this.waitForMastheadTitle(workloadName, MEDIUM_TIMEOUT_OPT);
     this.podsRunningTotal().should('be.visible');
 
     return this;
