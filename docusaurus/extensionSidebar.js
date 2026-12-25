@@ -81,7 +81,10 @@ const sidebars = {
       items: [
         'introduction',
         'changelog',
+        'shell-versioning-announcement',
         'support-matrix',
+        'versioning',
+        'migrating-to-release-lines',
         'extensions-getting-started',
         'building-with-ai',
         'folder-structure',

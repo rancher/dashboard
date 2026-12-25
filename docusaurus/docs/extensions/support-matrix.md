@@ -1,16 +1,16 @@
 # Support matrixes
 
+import ReleaseLines from '../../plugins/release-lines/ReleaseLines.tsx'
+
 ## Shell support matrix
 
-The Shell package enables Extensions to integrate with Rancher.  
-It's important to know which version of the Shell package is compatible with each Rancher version:
+The Shell package enables Extensions to integrate with Rancher. From Rancher 2.17 it's versioned by Rancher release line: Shell `217.x.y` is for Rancher 2.17, `218.x.y` for Rancher 2.18, and so on, so the Shell an extension needs follows from the Rancher it has to run on.
 
-| | Rancher 2.7.x | Rancher 2.8.x <br/> (Extensions API V1) | Rancher 2.9.x <br/> (Extensions API V2) | Rancher 2.10.x and onwards <br/> (Extensions API V3) |
-|---|---|---|---|---|
-|Shell **0.3.8**|**Supported**|Limited support|Not supported|Not supported|
-|Shell 0.5.3/**1.2.3**|Limited support|**Supported**|Not supported|Not supported|
-|Shell **2.0.1**|Not supported|Not supported|**Supported**|Not supported|
-|Shell **3.0.0**|Not supported|Not supported|Not supported|**Supported**|
+<ReleaseLines from="2.17" />
+
+This table is generated from [`branches-metadata.json`](https://github.com/rancher/dashboard/blob/master/branches-metadata.json) every time this site is published. A line that has only just been cut gets its npm tags with the first stable Shell published from its branch. For which annotation each Rancher version checks, the grace period for extensions built against Shell 3.x, and the npm dist-tags, see **[Versioning and compatibility](./versioning.mdx)**.
+
+Rancher 2.16 and earlier use the Shell 3.x line and aren't listed here — that matrix is in the [v3 documentation](/extensions/v3/support-matrix).
 
 ## Extension API support matrix
 
