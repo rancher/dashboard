@@ -1,4 +1,4 @@
-import { WorkloadsDaemonsetsListPagePo, WorkLoadsDaemonsetsEditPagePo } from '@/cypress/e2e/po/pages/explorer/workloads-daemonsets.po';
+import { WorkloadsDaemonsetsListPagePo, WorkLoadsDaemonsetsCreatePagePo, WorkLoadsDaemonsetsEditPagePo } from '@/cypress/e2e/po/pages/explorer/workloads-daemonsets.po';
 import HomePagePo from '@/cypress/e2e/po/pages/home.po';
 import SortableTablePo from '@/cypress/e2e/po/components/sortable-table.po';
 import ClusterDashboardPagePo from '@/cypress/e2e/po/pages/explorer/cluster-dashboard.po';
@@ -74,6 +74,20 @@ describe('DaemonSets', { testIsolation: false, tags: ['@explorer2', '@adminUser'
     cy.wait('@daemonsetEdit', { requestTimeout: 4000 }).then((req) => {
       expect(req.request.body.spec.updateStrategy.type).to.equal('OnDelete');
     });
+  });
+
+  it('"Scaling and Upgrade Policy" should show the unit suffixes clear of the tooltip icons', () => {
+    const createPage = new WorkLoadsDaemonsetsCreatePagePo(localCluster);
+
+    createPage.goTo();
+    createPage.waitForPage();
+    createPage.openScalingAndUpgradePolicy();
+
+    createPage.minimumReady().self().should('contain', 'Seconds');
+    createPage.minimumReady().suffixToTooltipIconGap().should('be.gte', 0);
+
+    createPage.revisionHistoryLimit().self().should('contain', 'Revisions');
+    createPage.revisionHistoryLimit().suffixToTooltipIconGap().should('be.gte', 0);
   });
 
   describe('List', { tags: ['@adminUser'] }, () => {

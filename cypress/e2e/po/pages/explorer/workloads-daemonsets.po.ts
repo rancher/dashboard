@@ -2,10 +2,12 @@ import RadioGroupInputPo from '@/cypress/e2e/po/components/radio-group-input.po'
 import { navToWorkloadTypeViaSideMenu } from '@/cypress/e2e/po/side-bars/workload-side-nav';
 import TabbedPo from '@/cypress/e2e/po/components/tabbed.po';
 import LabeledInputPo from '@/cypress/e2e/po/components/labeled-input.po';
+import UnitInputPo from '@/cypress/e2e/po/components/unit-input.po';
 import { GetOptions } from '@/cypress/e2e/po/components/component.po';
 import { BaseDetailPagePo } from '@/cypress/e2e/po/pages/base/base-detail-page.po';
 import { BaseListPagePo } from '@/cypress/e2e/po/pages/base/base-list-page.po';
 import RedeployDialogPo from '@/cypress/e2e/po/components/workloads/redeploy-dialog.po';
+import { LONG_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
 
 export class WorkloadsDaemonsetsListPagePo extends BaseListPagePo {
   private static createPath(clusterId: string) {
@@ -52,6 +54,22 @@ export class WorkLoadsDaemonsetsCreatePagePo extends BaseDetailPagePo {
     super(WorkLoadsDaemonsetsCreatePagePo.createPath(clusterId, queryParams));
 
     WorkLoadsDaemonsetsCreatePagePo.url = WorkLoadsDaemonsetsCreatePagePo.createPath(clusterId, queryParams);
+  }
+
+  openScalingAndUpgradePolicy() {
+    const tabs = new TabbedPo();
+
+    tabs.checkTabVisible('[data-testid="btn-DaemonSet"]', LONG_TIMEOUT_OPT);
+    tabs.clickTabWithSelector('[data-testid="btn-DaemonSet"]');
+    tabs.clickTabWithSelector('[data-testid="btn-upgrading"]');
+  }
+
+  minimumReady(): UnitInputPo {
+    return new UnitInputPo('[data-testid="input-policy-min"]');
+  }
+
+  revisionHistoryLimit(): UnitInputPo {
+    return new UnitInputPo('[data-testid="input-policy-limit"]');
   }
 }
 

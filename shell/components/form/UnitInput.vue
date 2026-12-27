@@ -271,6 +271,7 @@ export default {
       <div
         v-if="displayUnit"
         :id="describedById"
+        data-testid="unit-input-suffix"
         class="addon"
         :class="{
           'with-tooltip': tooltip || tooltipKey,
@@ -284,12 +285,14 @@ export default {
 </template>
 
 <style lang="scss" scoped>
-  .addon.with-error {
-    padding-left: 6px;
-    padding-right: 20px;
-  }
+  .labeled-input {
+    .addon.with-error {
+      padding-left: 6px;
+      padding-right: 20px;
+    }
 
-  .addon.with-tooltip {
-    padding-right: 42px;
+    .addon.with-tooltip {
+      padding-right: 42px;
+    }
   }
 </style>
