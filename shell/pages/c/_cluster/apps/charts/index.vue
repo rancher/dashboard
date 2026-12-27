@@ -553,8 +553,8 @@ export default {
     },
 
     resetAllFilters() {
-      this.internalFilters = createInitialFilters();
-      this.filters = createInitialFilters();
+      // Goes through the debounce so that a filter change still waiting to be applied can't undo the reset
+      this.onFilterChange(createInitialFilters());
       this.searchQuery = '';
     },
 
