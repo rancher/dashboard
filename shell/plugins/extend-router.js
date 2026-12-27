@@ -59,6 +59,25 @@ import { queryParamsFor } from '@shell/utils/router';
 // };
 
 export const extendRouter = (router) => {
+  let pending = null;
+
+  const settle = (to) => {
+    if (pending === to) {
+      pending = null;
+    }
+  };
+
+  router.beforeEach((to) => {
+    pending = to;
+  });
+  router.afterEach((to) => settle(to));
+  router.onError((_, to) => settle(to));
+
+  /**
+   * Whether a navigation to another page is in progress. Any other navigation started meanwhile cancels it.
+   */
+  router.isLeavingPage = () => !!pending && pending.path !== router.currentRoute.value.path;
+
   router.applyQuery = function(qp, defaults = {}) {
     const current = router.currentRoute.value;
     const query = queryParamsFor(current.query, qp, defaults);

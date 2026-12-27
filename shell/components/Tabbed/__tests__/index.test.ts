@@ -1,5 +1,7 @@
-import { mount, VueWrapper } from '@vue/test-utils';
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils';
 import { defineComponent } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import { extendRouter } from '@shell/plugins/extend-router';
 import Tabbed from '@shell/components/Tabbed/index.vue';
 import Tab from '@shell/components/Tabbed/Tab.vue';
 
@@ -490,5 +492,59 @@ describe('component: Tabbed, tab order', () => {
     ]);
 
     expect(tabLabels(wrapper)).toStrictEqual(['Tab 10', 'Tab 2', 'Tab 1']);
+  });
+
+  describe('with a router', () => {
+    const page = { template: '<div />' };
+
+    const mountAt = async(path: string) => {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes:  [
+          { path: '/create', component: page },
+          { path: '/list', component: () => new Promise<typeof page>((resolve) => setTimeout(() => resolve(page), 20)) },
+        ]
+      });
+
+      extendRouter(router);
+      await router.push(path);
+
+      const mountTabs = async() => {
+        const wrapper = mount(Tabbed, {
+          slots:  { default: TwoTabs },
+          global: {
+            components: { Tab }, plugins: [router], mocks: { t: mockT, store: { getters: { 'i18n/t': mockT } } }
+          },
+        });
+
+        await wrapper.vm.$nextTick();
+
+        return wrapper;
+      };
+
+      return { router, mountTabs };
+    };
+
+    it('should add the first tab to the URL', async() => {
+      const { router, mountTabs } = await mountAt('/create?type=custom');
+
+      await mountTabs();
+      await flushPromises();
+
+      expect(router.currentRoute.value.fullPath).toBe('/create?type=custom#tab1');
+    });
+
+    it('should not cancel leaving the page when it selects the first tab', async() => {
+      const { router, mountTabs } = await mountAt('/create?type=custom');
+      const leaving = router.push('/list');
+
+      await new Promise((resolve) => setTimeout(resolve));
+      const wrapper = await mountTabs();
+
+      await leaving;
+
+      expect(router.currentRoute.value.fullPath).toBe('/list');
+      expect(wrapper.vm.activeTabName).toBe('tab1');
+    });
   });
 });
