@@ -156,6 +156,38 @@ describe('Namespace picker', { testIsolation: false }, () => {
     namespacePicker.moreOptionsSelected().should('have.class', 'has-clean-tooltip');
   });
 
+  it('keeps the selected project when reopened to add a namespace from another project', { tags: ['@explorer2', '@adminUser'] }, () => {
+    namespacePicker.toggle();
+    namespacePicker.clickOptionByLabelAndWaitForRequest('Project: Default');
+    namespacePicker.closeDropdown();
+    namespacePicker.getOptions().should('not.exist');
+    namespacePicker.selectedValues().should('contain.text', 'Project: Default');
+
+    namespacePicker.clickBesideCloseIcon(0, 'right');
+    namespacePicker.isChecked('Project: Default');
+    namespacePicker.clickOptionByLabelAndWaitForRequest('kube-system');
+
+    namespacePicker.isChecked('Project: Default');
+    namespacePicker.isChecked('kube-system');
+    namespacePicker.checkIcon().should('have.length', 2);
+  });
+
+  it('removes a selection only from its close icon', { tags: ['@explorer2', '@adminUser', '@standardUser'] }, () => {
+    namespacePicker.toggle();
+    namespacePicker.clickOptionByLabelAndWaitForRequest('Project: Default');
+    namespacePicker.closeDropdown();
+    namespacePicker.getOptions().should('not.exist');
+
+    namespacePicker.clickBesideCloseIcon(0, 'left');
+    namespacePicker.isChecked('Project: Default');
+    namespacePicker.closeDropdown();
+    namespacePicker.getOptions().should('not.exist');
+
+    namespacePicker.closeIcon(0).realClick();
+    namespacePicker.isChecked('Only User Namespaces');
+    namespacePicker.checkIcon().should('have.length', 1);
+  });
+
   it('can deselect options', { tags: ['@explorer2', '@adminUser', '@standardUser'] }, () => {
     namespacePicker.toggle();
 

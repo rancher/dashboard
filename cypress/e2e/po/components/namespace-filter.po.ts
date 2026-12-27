@@ -96,6 +96,17 @@ export class NamespaceFilterPo extends ComponentPo {
     return this.namespaceDropdown().find('[data-testid="namespaces-values"]');
   }
 
+  closeIcon(index: number) {
+    return this.selectedValues().find(`[data-testid="namespaces-values-close-icon-${ index }"]`);
+  }
+
+  /**
+   * Click with a real pointer 4px to one side of a selected value's 12px square close icon, level with its middle
+   */
+  clickBesideCloseIcon(index: number, side: 'left' | 'right') {
+    return this.closeIcon(index).realClick({ position: { x: side === 'left' ? -4 : 16, y: 6 } });
+  }
+
   allSelected() {
     return this.self().find('[data-testid="namespaces-values-none"]').should('exist');
   }
