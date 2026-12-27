@@ -443,6 +443,44 @@ describe('Cluster Dashboard', { testIsolation: false, tags: ['@explorer', '@admi
     });
   });
 
+  describe('Cluster dashboard for a user who cannot list workloads', { testIsolation: true }, () => {
+    let userId: string;
+
+    beforeEach(() => {
+      cy.login();
+      cy.createUser({
+        username:    `no-workloads-user-${ Date.now() }`,
+        globalRole:  { role: 'user-base' },
+        clusterRole: { clusterId: 'local', role: 'cluster-member' },
+      }).then((resp: Cypress.Response<any>) => {
+        userId = resp.body.id;
+        cy.wrap(resp.body.username).as('username');
+      });
+    });
+
+    it('only shows the status cards the user has access to', () => {
+      clusterDashboard.goTo();
+      clusterDashboard.waitForPage();
+      clusterDashboard.unhealthyWorkloadsCard().should('be.visible');
+
+      cy.get<string>('@username').then((username) => cy.login(username, undefined, false));
+      cy.waitForRancherResource('v1', 'management.cattle.io.clusters', 'local', (resp: Cypress.Response<any>) => resp.status === 200, 20, { failOnStatusCode: false })
+        .should('eq', true);
+
+      clusterDashboard.goTo();
+      clusterDashboard.waitForPage();
+      clusterDashboard.statusSummaryCard('Nodes').should('be.visible');
+      clusterDashboard.statusSummaryCard('Deployments').should('not.exist');
+      clusterDashboard.unhealthyWorkloadsCard().should('not.exist');
+      clusterDashboard.unavailableStatusCards().should('not.exist');
+    });
+
+    afterEach(() => {
+      cy.login();
+      cy.deleteRancherResource('v1', 'management.cattle.io.users', userId);
+    });
+  });
+
   function reply(statusCode: number, body: any) {
     return (req) => {
       req.reply({ statusCode, body });

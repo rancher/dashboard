@@ -20,7 +20,10 @@ import type { ResourceStatusWidgetConfig } from './types';
  * A self contained status card for one or more resource types of the current cluster. Everything it
  * shows is described by `config`, it fetches its own counts and keeps them up to date.
  *
- * The `empty` slot replaces the message shown when there is nothing to list.
+ * Types the user cannot list, and types ignored in the type map, are left out. The card is not shown when that
+ * leaves nothing to list.
+ *
+ * The `empty` slot replaces the message shown when there is nothing to list and no type was left out.
  */
 const props = defineProps<{ config: ResourceStatusWidgetConfig }>();
 
@@ -159,11 +162,10 @@ const breakdownRows = computed<StatusBreakdownRow[] | null>(() => {
     .filter((row): row is StatusBreakdownRow => !!row)
     .sort((a, b) => a.label.localeCompare(b.label));
 
-  return rows.length || !failed.value ? rows : null;
+  return rows.length || (!failed.value && config.resources.every(canShow)) ? rows : null;
 });
 
-// A summary card for a type the user cannot list is not shown at all
-const loading = computed<boolean>(() => !loaded.value && (props.config.kind === 'breakdown' || !!types.value.length));
+const loading = computed<boolean>(() => !loaded.value && !!types.value.length);
 </script>
 
 <template>

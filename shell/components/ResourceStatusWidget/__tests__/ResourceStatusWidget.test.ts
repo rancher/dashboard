@@ -1,4 +1,4 @@
-import { reactive, ref, toValue } from 'vue';
+import { nextTick, reactive, ref, toValue } from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import ResourceStatusWidget from '@shell/components/ResourceStatusWidget/index.vue';
 import StatusSummaryCard from '@shell/components/Resource/Detail/Card/StatusSummaryCard/index.vue';
@@ -343,6 +343,56 @@ describe('component: ResourceStatusWidget', () => {
       const wrapper = mountWidget(config);
 
       expect(rows(wrapper)).toStrictEqual([]);
+    });
+
+    it.each([
+      ['the user cannot list any of the types', () => unlistable.push('pod', 'batch.job', 'apps.daemonset')],
+      ['the user cannot list one of the types', () => unlistable.push('batch.job')],
+      ['one of the types is ignored', () => ignored.push('batch.job')],
+    ])('should render nothing when there is nothing to show and %s', (_, setup) => {
+      setup();
+      setStateCounts({
+        pod: { running: 5 }, 'batch.job': { active: 1 }, 'apps.daemonset': { active: 1 }
+      });
+      const wrapper = mountWidget(config);
+
+      expect(wrapper.html()).toStrictEqual('<!--v-if-->');
+    });
+
+    it('should render nothing before the first load when the user cannot list any of the types', () => {
+      unlistable.push('pod', 'batch.job', 'apps.daemonset');
+      mockLoaded.value = false;
+      const wrapper = mountWidget(config);
+
+      expect(wrapper.html()).toStrictEqual('<!--v-if-->');
+    });
+
+    it('should show the rows it has when the user cannot list one of the types', () => {
+      unlistable.push('batch.job');
+      const wrapper = mountWidget(config);
+
+      expect(rows(wrapper).map((r: any) => r.key)).toStrictEqual(['apps.daemonset', 'pod']);
+    });
+
+    it('should show an error card when the user cannot list one of the types and another could not be fetched', () => {
+      unlistable.push('batch.job');
+      setStateCounts({ pod: null, 'apps.daemonset': { active: 1 } });
+      const wrapper = mountWidget(config);
+
+      expect(wrapper.find('[data-testid="resource-status-widget-error"]').attributes('title')).toStrictEqual('Unhealthy');
+    });
+
+    it('should show the card when the user becomes able to list every type', async() => {
+      unlistable.push('batch.job');
+      countStates = {};
+      setStateCounts({});
+      const wrapper = mountWidget(config);
+      const shownBefore = wrapper.findComponent(StatusBreakdownCard).exists();
+
+      mockGetters['cluster/canList'] = () => true;
+      await nextTick();
+
+      expect([shownBefore, wrapper.findComponent(StatusBreakdownCard).exists()]).toStrictEqual([false, true]);
     });
 
     it('should show a loading card with the title before the first load', () => {

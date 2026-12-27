@@ -52,6 +52,16 @@ export default class ClusterDashboardPagePo extends PagePo {
     return this.resourceStatusCards().find(`[data-testid="status-summary-card"][aria-label^="${ title }:"]`);
   }
 
+  /** The unhealthy workloads card, once it has loaded */
+  unhealthyWorkloadsCard() {
+    return this.resourceStatusCards().find('[data-testid="status-breakdown-card"]');
+  }
+
+  /** Any status card that is still loading or could not be loaded */
+  unavailableStatusCards() {
+    return this.resourceStatusCards().find('[data-testid="resource-status-widget-loading"], [data-testid="resource-status-widget-error"]');
+  }
+
   clickCertificatesTab() {
     this.tabs().self().scrollIntoView();
 
