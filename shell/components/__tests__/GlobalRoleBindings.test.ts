@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import jsyaml from 'js-yaml';
 import { nextTick } from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import GlobalRoleBindings from '@shell/components/GlobalRoleBindings.vue';
@@ -191,5 +194,13 @@ describe('component: GlobalRoleBindings', () => {
       'users-manage':    { tooltip: 'rbac.globalRoles.groupRole', disabled: false },
       'clusters-create': { tooltip: 'rbac.globalRoles.groupRole', disabled: false },
     });
+  });
+
+  it.each(['en-us', 'zh-hans'])('describes the custom roles against the built-in ones, and not by vendor, in %s', (locale) => {
+    const { rbac } = jsyaml.load(readFileSync(resolve(__dirname, `../../assets/translations/${ locale }.yaml`), 'utf8')) as { rbac: { globalRoles: { types: Record<string, { label: string, description: string }> } } };
+    const { builtin, custom } = rbac.globalRoles.types;
+
+    expect(custom.description.toLowerCase()).toContain(builtin.label.toLowerCase());
+    expect(custom.description).not.toMatch(/\{vendor\}|rancher/i);
   });
 });

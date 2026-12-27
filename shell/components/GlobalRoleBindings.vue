@@ -376,7 +376,10 @@ export default {
           <template v-slot:title>
             <div class="type-title">
               <h3>{{ t(`rbac.globalRoles.types.${roleType}.label`) }}</h3>
-              <div class="type-description">
+              <div
+                class="type-description"
+                :data-testid="`grb-type-description-${ roleType }`"
+              >
                 {{ t(`rbac.globalRoles.types.${roleType}.description`, { isUser }) }}
               </div>
             </div>

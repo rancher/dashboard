@@ -10,6 +10,10 @@ export default class GlobalRoleBindings extends ComponentPo {
     return new CheckboxInputPo(`[data-testid="grb-checkbox-${ roleId }"]`);
   }
 
+  customRolesDescription() {
+    return new ComponentPo('[data-testid="grb-type-description-custom"]');
+  }
+
   globalOptions() {
     return this.self().find('.checkbox-section--global .checkbox-label').then((els) => {
       return Cypress.$.makeArray(els).map((el) => el.innerText);

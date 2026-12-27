@@ -6711,7 +6711,7 @@ rbac:
           other {group}} has to administer the overall {appName} installation.
       custom:
         label: Custom
-        description: 'Roles not created by {vendor}.'
+        description: Roles created in addition to the built-in roles.
       builtin:
         label: Built-in
         description: Additional roles to define more fine-grain permissions model.
