@@ -10,6 +10,7 @@ describe('Users: Last Login sorting', { testIsolation: false, tags: ['@usersAndA
   const userIdsList: string[] = [];
   let userNullName: string;
   let userActiveName: string;
+  let userActiveId: string;
 
   before(() => {
     cy.login();
@@ -27,7 +28,8 @@ describe('Users: Last Login sorting', { testIsolation: false, tags: ['@usersAndA
       globalRole: { role: 'user' },
     }).then((resp: Cypress.Response<any>) => {
       userActiveName = resp.body.username;
-      userIdsList.push(resp.body.id);
+      userActiveId = resp.body.id;
+      userIdsList.push(userActiveId);
     });
   });
 
@@ -88,6 +90,20 @@ describe('Users: Last Login sorting', { testIsolation: false, tags: ['@usersAndA
     usersPo.list().resourceTable().sortableTable().row(1)
       .column(NAME_COLUMN)
       .should('contain', userNullName);
+  });
+
+  it('should show "Just now" without "ago" when the last login is the current time', () => {
+    const lastLoginCell = () => usersPo.list().details(userActiveName, LAST_LOGIN_COLUMN).invoke('text').invoke('trim');
+
+    lastLoginCell().should('match', /\d+ \w+ ago$/);
+
+    cy.getRancherResource('v1', 'management.cattle.io.users', userActiveId).then((resp: Cypress.Response<any>) => {
+      cy.clock(resp.body.metadata.labels['cattle.io/last-login'] * 1000, ['Date']);
+    });
+    lastLoginCell().should('eq', 'Just now');
+
+    cy.tick(5000);
+    lastLoginCell().should('eq', '5 secs ago');
   });
 
   after(() => {
