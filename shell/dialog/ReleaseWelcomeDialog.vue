@@ -75,7 +75,8 @@ const showCards = async() => {
   loading.value = false;
   await nextTick();
 
-  const target = `${ el.scrollHeight }px`;
+  const cardsContent = el.children[0];
+  const target = `${ cardsContent.clientHeight }px`;
 
   if (target === cardsHeight.value) {
     cardsHeight.value = '';
@@ -175,6 +176,7 @@ const close = () => {
       :class="{ 'release-welcome__cards--resizing': !!cardsHeight }"
       :style="cardsHeight ? { height: cardsHeight } : undefined"
       :aria-busy="loading"
+      data-testid="release-welcome-cards"
       @transitionend="onCardsTransitionEnd"
     >
       <div
@@ -275,7 +277,7 @@ const close = () => {
     }
   }
 
-  // Average heights of the cards in the design, so the modal barely changes size when they arrive
+  // Average heights of the cards in the design, so the modal barely changes size when dynamic content fills them
   &__placeholder {
     display: flex;
     align-items: center;

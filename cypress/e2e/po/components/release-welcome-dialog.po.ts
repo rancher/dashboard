@@ -14,10 +14,10 @@ export default class ReleaseWelcomeDialogPo extends ComponentPo {
   }
 
   /**
-   * The cards area once it has finished growing from the loading placeholders to the cards
+   * The cards area once it has finished resizing from the loading placeholders to the cards
    */
   cardsSettled() {
-    return this.self().find('.release-welcome__cards').should('not.have.class', 'release-welcome__cards--resizing');
+    return this.self().find('[data-testid="release-welcome-cards"]').should('not.have.class', 'release-welcome__cards--resizing');
   }
 
   whatsNew() {
@@ -30,6 +30,14 @@ export default class ReleaseWelcomeDialogPo extends ComponentPo {
 
   whatsNewFeatures() {
     return this.whatsNew().find('[data-testid^="release-welcome-feature-"]');
+  }
+
+  whatsNewMessage() {
+    return this.whatsNew().find('[data-testid="release-welcome-whats-new-message"]');
+  }
+
+  releaseNotes() {
+    return this.whatsNew().find('[data-testid="release-welcome-release-notes"]');
   }
 
   primePromo() {

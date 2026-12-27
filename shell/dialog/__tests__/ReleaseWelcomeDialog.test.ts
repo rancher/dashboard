@@ -169,6 +169,46 @@ describe('component: ReleaseWelcomeDialog', () => {
     });
   });
 
+  describe('cards height', () => {
+    const PLACEHOLDERS = 548;
+
+    const mockHeights = (cards: number) => {
+      jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(PLACEHOLDERS);
+      jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(Math.max(PLACEHOLDERS, cards));
+      jest.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function(this: Element) {
+        return this.getAttribute('data-testid') === 'release-welcome-cards' ? PLACEHOLDERS : cards;
+      });
+    };
+
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each([
+      ['shrink', 367],
+      ['grow', 640],
+    ])('should %s from the placeholders to the cards', async(_, height) => {
+      mockHeights(height);
+      const wrapper = await createWrapper();
+      const cards = byTestId(wrapper, 'release-welcome-cards');
+
+      expect(cards.element.style.height).toStrictEqual(`${ PLACEHOLDERS }px`);
+
+      await nextFrame();
+
+      expect(cards.element.style.height).toStrictEqual(`${ height }px`);
+    });
+
+    it('should not set a height when the cards are as tall as the placeholders', async() => {
+      mockHeights(PLACEHOLDERS);
+      const wrapper = await createWrapper();
+
+      expect(byTestId(wrapper, 'release-welcome-cards').element.style.height).toStrictEqual('');
+    });
+  });
+
   it.each([
     ['the minor version on Community', false, '2.16'],
     ['the patch version on Prime', true, '2.16.1'],
@@ -185,7 +225,7 @@ describe('component: ReleaseWelcomeDialog', () => {
     expect(wrapper.findComponent(WhatsNewCard).props('features')).toStrictEqual(FEATURES);
   });
 
-  it('should leave the built-in features to the what\'s new card without dynamic content', async() => {
+  it('should not pass features to the what\'s new card without dynamic content', async() => {
     const wrapper = await createWrapper();
 
     expect(wrapper.findComponent(WhatsNewCard).props('features')).toBeUndefined();

@@ -1,6 +1,5 @@
 import { shallowMount } from '@vue/test-utils';
 import WhatsNewCard from '@shell/components/ReleaseWelcome/WhatsNewCard.vue';
-import { WHATS_NEW_FEATURES } from '@shell/config/release-welcome';
 
 const RELEASE_NOTES_URL = 'https://github.com/rancher/rancher/releases/tag/v2.16.0';
 
@@ -11,12 +10,17 @@ const REMOTE_FEATURES = [
   {
     id: 'remote', title: 'Remote title', description: 'Remote description'
   },
+  {
+    id: 'second', title: 'Second title', description: 'Second description'
+  },
 ];
 
-const createWrapper = (features?: any[]) => shallowMount(WhatsNewCard, {
+const translate = (key: string, args?: any) => (args?.version ? `${ key } ${ args.version }` : key);
+
+const createWrapper = (features?: any[], t = translate) => shallowMount(WhatsNewCard, {
   props:  { version: '2.16', features },
   global: {
-    mocks: { t: (key: string, args?: any) => (args?.version ? `${ key } ${ args.version }` : key) },
+    mocks: { t },
     // Render the badge slot, the version sits inside it
     stubs: { RcStatusBadge: { template: '<span><slot /></span>' } },
   },
@@ -42,31 +46,46 @@ describe('component: WhatsNewCard', () => {
     expect([link.attributes('target'), link.attributes('rel')]).toStrictEqual(['_blank', 'noopener noreferrer nofollow']);
   });
 
-  it('should list every feature', () => {
-    const wrapper = createWrapper();
-    const ids = wrapper.findAll('li').map((li) => li.attributes('data-testid'));
-
-    expect(ids).toStrictEqual(WHATS_NEW_FEATURES.map((f) => `release-welcome-feature-${ f.id }`));
-  });
-
-  it.each(WHATS_NEW_FEATURES.map((f) => [f.id, f]))('should show the title and description of %p', (id, feature: any) => {
-    const wrapper = createWrapper();
-
-    expect(wrapper.find(`[data-testid="release-welcome-feature-${ id }"]`).text()).toStrictEqual(`${ feature.titleKey }${ feature.descriptionKey }`);
-  });
-
   it('should name the section after its title', () => {
     const wrapper = createWrapper();
 
     expect(wrapper.find('section').attributes('aria-labelledby')).toStrictEqual(wrapper.find('h3').attributes('id'));
   });
 
+  describe('without features from dynamic content', () => {
+    it('should show the message about the release notes', () => {
+      const wrapper = createWrapper();
+
+      expect(wrapper.find('[data-testid="release-welcome-whats-new-message"]').text()).toStrictEqual('releaseWelcome.whatsNew.message');
+    });
+
+    it('should not escape the apostrophe of the message', () => {
+      const t = jest.fn(translate);
+
+      createWrapper(undefined, t);
+
+      expect(t).toHaveBeenCalledWith('releaseWelcome.whatsNew.message', {}, true);
+    });
+
+    it('should not list any features', () => {
+      const wrapper = createWrapper();
+
+      expect(wrapper.find('ul').exists()).toStrictEqual(false);
+    });
+  });
+
   describe('with features from dynamic content', () => {
-    it('should list the features instead of the built-in ones', () => {
+    it('should list every feature', () => {
       const wrapper = createWrapper(REMOTE_FEATURES);
       const ids = wrapper.findAll('li').map((li) => li.attributes('data-testid'));
 
-      expect(ids).toStrictEqual(['release-welcome-feature-remote']);
+      expect(ids).toStrictEqual(['release-welcome-feature-remote', 'release-welcome-feature-second']);
+    });
+
+    it('should not show the message about the release notes', () => {
+      const wrapper = createWrapper(REMOTE_FEATURES);
+
+      expect(wrapper.find('[data-testid="release-welcome-whats-new-message"]').exists()).toStrictEqual(false);
     });
 
     it('should show the title and description of each feature', () => {

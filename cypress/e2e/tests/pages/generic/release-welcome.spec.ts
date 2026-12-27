@@ -26,6 +26,11 @@ const PATCH_DOCUMENT = {
   releases: [{ version: '2.16.1', whatsNew: [feature('patch', 'Only for 2.16.1')] }]
 };
 
+const INVALID_DOCUMENT = {
+  version:  1,
+  releases: [{ version: '2.16', whatsNew: [feature('valid', 'A valid feature'), feature('invalid', '')] }]
+};
+
 const seedReadWhatsNew = (read: string) => {
   cy.setUserPreference({ 'read-whatsnew': JSON.stringify(read) });
   cy.intercept('PUT', 'v1/userpreferences/*', (req) => {
@@ -67,7 +72,9 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
     dialog.checkVisible();
     dialog.title().should('contain', 'Welcome to');
     dialog.whatsNew().should('be.visible');
-    dialog.whatsNewFeatures().should('have.length', 5);
+    dialog.whatsNewMessage().should('be.visible').and('contain', 'See the release notes for everything that\'s new in this release.');
+    dialog.whatsNewFeatures().should('not.exist');
+    dialog.releaseNotes().should('be.visible').and('have.attr', 'href').and('match', /^https:\/\/.*release/);
     dialog.cardsSettled();
     dialog.primePromo().scrollIntoView().should('be.visible');
     dialog.primePromo().should('contain', 'Ready for production? Go Prime.');
@@ -114,6 +121,7 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
     dialog.whatsNewFeatures().should('have.length', 1);
     dialog.whatsNewFeatures().first().should('have.attr', 'data-testid', 'release-welcome-feature-remote');
     dialog.whatsNewFeatures().first().should('contain', 'Updated after the release');
+    dialog.whatsNewMessage().should('not.exist');
     dialog.primePromo().should('contain', 'Prime, updated after the release');
     dialog.primePromo().find('li').should('have.length', 1);
     dialog.primePromoExplore().should('have.attr', 'href', 'https://www.suse.com/remote');
@@ -132,13 +140,13 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
     dialog.loading().should('be.visible');
     cy.wait('@firstRun');
     dialog.loading().should('not.exist');
-    dialog.whatsNewFeatures().should('have.length', 5);
+    dialog.whatsNewMessage().should('be.visible');
 
     dialog.closeButton().click();
     cy.wait('@markRead');
   });
 
-  it('uses the built-in content when the document only has an entry for the patch version', () => {
+  it('points to the release notes when the document only has an entry for the patch version', () => {
     seedReadWhatsNew('');
     mockVersion('2.16.1');
     cy.intercept('GET', '**/first-run', { statusCode: 200, body: PATCH_DOCUMENT }).as('firstRun');
@@ -146,8 +154,23 @@ describe('Release welcome', { tags: ['@generic', '@adminUser', '@standardUser'] 
     HomePagePo.goTo();
     cy.wait('@firstRun');
     dialog.checkVisible();
-    dialog.whatsNewFeatures().should('have.length', 5);
+    dialog.whatsNewMessage().should('be.visible');
+    dialog.whatsNewFeatures().should('not.exist');
     dialog.whatsNewVersion().should('contain', '2.16').and('not.contain', 'v').and('not.contain', '2.16.1');
+
+    dialog.closeButton().click();
+    cy.wait('@markRead');
+  });
+
+  it('points to the release notes when the document has an invalid feature', () => {
+    seedReadWhatsNew('');
+    cy.intercept('GET', '**/first-run', { statusCode: 200, body: INVALID_DOCUMENT }).as('firstRun');
+
+    HomePagePo.goTo();
+    cy.wait('@firstRun');
+    dialog.checkVisible();
+    dialog.whatsNewMessage().should('be.visible');
+    dialog.whatsNewFeatures().should('not.exist');
 
     dialog.closeButton().click();
     cy.wait('@markRead');
