@@ -1,4 +1,4 @@
-import { mount, VueWrapper } from '@vue/test-utils';
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils';
 import LabeledSelectWithCreate from '@shell/components/form/LabeledSelectWithCreate.vue';
 
 const mockForceOpen = jest.fn();
@@ -16,6 +16,7 @@ const LabeledSelectStub = {
   methods: {
     forceOpen:       mockForceOpen,
     focusSearch:     mockFocusSearch,
+    focusWrapper:    jest.fn(),
     highlightOption: mockHighlightOption,
   },
   template: '<div class="labeled-select-stub" />',
@@ -65,6 +66,10 @@ function findSelect(wrapper: VueWrapper) {
 
 function findInput(wrapper: VueWrapper) {
   return wrapper.findComponent({ name: 'LabeledInput' });
+}
+
+function findCancelButton(wrapper: VueWrapper) {
+  return wrapper.find('[data-testid="labeled-select-with-create-cancel"]');
 }
 
 describe('component: LabeledSelectWithCreate', () => {
@@ -302,6 +307,44 @@ describe('component: LabeledSelectWithCreate', () => {
 
       expect(wrapper.emitted('cancel')).toBeTruthy();
       expect(findInput(wrapper).exists()).toBe(false);
+    });
+
+    it.each([
+      ['the cancel button is clicked', (wrapper: VueWrapper) => findCancelButton(wrapper).trigger('click')],
+      ['Escape is pressed in the input', (wrapper: VueWrapper) => wrapper.find('[data-testid="labeled-select-with-create-input"]').trigger('keyup.escape')],
+    ])('moves focus back to the closed select when %s', async(_, cancel) => {
+      const wrapper = mount(LabeledSelectWithCreate, {
+        props:    { options: CREATE_OPTIONS, label: 'Test Label' },
+        global:   { mocks: { t: (key: string) => key } },
+        attachTo: document.body,
+      });
+
+      await wrapper.findComponent({ name: 'LabeledSelect' }).vm.$emit('selecting', { value: '__create__' });
+      await wrapper.vm.$nextTick();
+      await cancel(wrapper);
+      await wrapper.vm.$nextTick();
+
+      const select = wrapper.find('[data-testid="labeled-select"]');
+
+      expect(document.activeElement).toBe(select.element);
+      expect(select.attributes('aria-expanded')).toBe('false');
+      wrapper.unmount();
+    });
+
+    it('can be removed by its parent when creating is canceled', async() => {
+      const wrapper: VueWrapper = await mountInCreateMode({ onCancel: () => wrapper.unmount() });
+
+      findCancelButton(wrapper).trigger('click');
+      await flushPromises();
+
+      expect(wrapper.exists()).toBe(false);
+    });
+
+    it('has a labeled cancel button that is not a submit button', async() => {
+      const button = findCancelButton(await mountInCreateMode());
+
+      expect(button.attributes('type')).toBe('button');
+      expect(button.attributes('aria-label')).toBe('namespace.cancelCreateAriaLabel');
     });
 
     it('passes mode and rules through to the create-mode LabeledInput', async() => {

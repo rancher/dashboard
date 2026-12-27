@@ -150,6 +150,27 @@ describe('select.vue', () => {
     expect(spyPreventDefault).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['closed select', '.unlabeled-select'],
+    ['search input', 'input'],
+  ])('pressing enter on the %s should not submit the form around it', async(_, selector) => {
+    const wrapper = mount(SelectComponent, {
+      props: {
+        value:      'foo',
+        options:    [{ label: 'Foo', value: 'foo' }],
+        searchable: true,
+      }
+    });
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter', keyCode: 13, bubbles: true, cancelable: true
+    });
+
+    wrapper.find(selector).element.dispatchEvent(event);
+    await wrapper.vm.$nextTick();
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   describe('function: clickSelect', () => {
     it('should open dropdown when clickSelect is called and not disabled', async() => {
       const label = 'Foo';

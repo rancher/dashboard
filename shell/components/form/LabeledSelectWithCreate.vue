@@ -2,6 +2,8 @@
 import { ref, computed, nextTick } from 'vue';
 import { useStore } from 'vuex';
 import { LabeledInput } from '@components/Form/LabeledInput';
+import { RcButton } from '@components/RcButton';
+import { RcIcon } from '@components/RcIcon';
 import LabeledSelect from '@shell/components/form/LabeledSelect.vue';
 import { _CREATE } from '@shell/config/query-params';
 import { useI18n } from '@shell/composables/useI18n';
@@ -15,7 +17,7 @@ import type { Validator } from '@shell/utils/validators/formRules/index';
 defineOptions({ name: 'LabeledSelectWithCreate' });
 
 type FocusableInput = { focus: () => void };
-type OpenableSelect = { forceOpen: () => void, focusSearch: () => void, highlightOption: (value: string) => void };
+type OpenableSelect = { forceOpen: () => void, focusSearch: () => void, focusWrapper: () => void, highlightOption: (value: string) => void };
 
 interface Props {
   value?: string | null;
@@ -126,6 +128,7 @@ function cancelCreate() {
   creating.value = false;
   newValue.value = '';
   emit('cancel');
+  nextTick(() => selectRef.value?.focusWrapper());
 }
 
 function onCreateInput(val: string) {
@@ -153,20 +156,23 @@ function onSelectChange(val: string) {
       :mode="mode"
       :rules="rules"
       :required="required"
-      class="create-input"
+      data-testid="labeled-select-with-create-input"
       @update:value="onCreateInput"
       @keyup.escape="cancelCreate"
     >
       <template #suffix>
-        <button
+        <RcButton
+          v-clean-tooltip="t('generic.cancel')"
+          type="button"
+          variant="ghost"
+          size="small"
+          class="cancel-create"
+          data-testid="labeled-select-with-create-cancel"
           :aria-label="t('namespace.cancelCreateAriaLabel')"
           @click="cancelCreate"
         >
-          <i
-            v-clean-tooltip="t('generic.cancel')"
-            class="icon icon-close"
-          />
-        </button>
+          <RcIcon type="close" />
+        </RcButton>
       </template>
     </LabeledInput>
 
@@ -197,14 +203,16 @@ function onSelectChange(val: string) {
 </template>
 
 <style lang="scss" scoped>
-button {
-  all: unset;
-  display: flex;
-  align-items: center;
-  // Centre on the typed text, below the space the input keeps for its label
-  align-self: stretch;
-  padding-top: $input-padding-lg;
-  cursor: pointer;
+.cancel-create {
+  --rc-button-padding: 0;
+
+  // Center on the typed text, below the space the input keeps for its label
+  align-self: center;
+  position: relative;
+  top: math.div($input-padding-lg, 2);
+  flex-shrink: 0;
+  width: 24px;
+  color: var(--input-text);
 }
 
 .labeled-select-with-create {

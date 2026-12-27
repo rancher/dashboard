@@ -335,7 +335,7 @@ export default {
     :aria-describedby="$attrs['aria-describedby'] || undefined"
     :aria-required="$attrs['aria-required'] || undefined"
     @click="clickSelect"
-    @keydown.self.enter="clickSelect"
+    @keydown.self.enter.prevent="clickSelect"
     @keydown.self.down.prevent="clickSelect"
     @keydown.self.space.prevent="clickSelect"
   >

@@ -279,8 +279,7 @@ const selectRef = ref<InstanceType<typeof LabeledSelectWithCreate> | null>(null)
 
 function onUpdate(val: string) {
   if (val === SHOW_OTHER || val === HIDE_OTHER) {
-    // Picking an option closes the dropdown, so open it again with the other namespaces shown or hidden. Wait for the
-    // key event to finish: focus back in the search before Enter's keypress would submit the form the select is in
+    // Picking an option closes the dropdown: wait for that, then open it again with other namespaces shown or hidden
     showOther.value = val === SHOW_OTHER;
     const highlight = showOther.value ? otherNamespaceOptions.value[0]?.value : SHOW_OTHER;
 
