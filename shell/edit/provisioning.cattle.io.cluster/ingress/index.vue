@@ -6,6 +6,7 @@ import semver from 'semver';
 import { useI18n } from '@shell/composables/useI18n';
 import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
 import { Banner } from '@components/Banner';
+import { RcButton } from '@components/RcButton';
 import IngressCards from '@shell/edit/provisioning.cattle.io.cluster/ingress/IngressCards.vue';
 import {
   INGRESS_OPTIONS, INGRESS_DUAL, TRAEFIK, INGRESS_NGINX, INGRESS_NONE, INGRESS_MIGRATION_DOCS_LINK, INGRESS_CLASS_DEFAULT, INGRESS_CONTROLLER_CLASS_DEFAULT, INGRESS_CLASS_MIGRATION, INGRESS_CONTROLLER_CLASS_MIGRATION
@@ -342,13 +343,13 @@ function updateYaml(component: any, value: any) {
         />
       </div>
       <div>
-        <button
-          type="button"
-          class="btn role-link advanced-toggle mb-0"
+        <RcButton
+          variant="link"
+          class="advanced-toggle mb-0"
           @click="showAdvanced = !showAdvanced"
         >
           {{ showAdvanced ? t('cluster.ingress.hideAdvanced') : t('cluster.ingress.showAdvanced') }}
-        </button>
+        </RcButton>
       </div>
       <template v-if="showAdvanced">
         <div class="row">

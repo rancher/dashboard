@@ -92,7 +92,8 @@ describe('component: Workload', () => {
             LabeledSelect:       true,
             NameNsDescription:   true,
             CruResource:         true,
-            KeyValue:            true
+            KeyValue:            true,
+            RcButton:            false,
           },
         },
       });
@@ -155,7 +156,8 @@ describe('component: Workload', () => {
             LabeledSelect:       true,
             NameNsDescription:   true,
             CruResource:         true,
-            KeyValue:            true
+            KeyValue:            true,
+            RcButton:            false,
           },
         },
       });
@@ -227,7 +229,8 @@ describe('component: Workload', () => {
             LabeledSelect:       true,
             NameNsDescription:   true,
             CruResource:         true,
-            KeyValue:            true
+            KeyValue:            true,
+            RcButton:            false,
           },
         },
       });

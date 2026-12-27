@@ -6,12 +6,14 @@ import { computed, ComputedRef } from 'vue';
 import { useStore } from 'vuex';
 import { Notification, StoredNotification, NotificationAction } from '@shell/types/notifications';
 import { useRouter } from 'vue-router';
+import type { ButtonVariant } from '@components/RcButton/types';
 
 export type Styles = { [key: string]: string };
 
 export interface UseDynamicInput {
   dynamicContent: ComputedRef<Notification | undefined>;
   primaryButtonStyle: ComputedRef<string>;
+  primaryButtonVariant: ComputedRef<ButtonVariant>;
   styles: ComputedRef<Styles>;
   invokeAction: (action: NotificationAction) => void;
 }
@@ -53,6 +55,16 @@ export const useDynamicContent = (props: DynamicInputProps, defaultLocation: str
     return `role-${ buttonStyle }`;
   });
 
+  const primaryButtonVariant = computed<ButtonVariant>(() => {
+    const buttonStyle = styles.value.btn;
+
+    if (!buttonStyle || buttonStyle === 'primary') {
+      return 'solid';
+    }
+
+    return 'outline';
+  });
+
   // Invoke action (typically from either the primary or secondary buttons of a notification)
   // This can open a URL in a new tab OR navigate to an application route
   const invokeAction = (action: NotificationAction) => {
@@ -73,6 +85,7 @@ export const useDynamicContent = (props: DynamicInputProps, defaultLocation: str
     dynamicContent,
     invokeAction,
     primaryButtonStyle,
+    primaryButtonVariant,
     styles
   };
 };

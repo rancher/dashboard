@@ -7,10 +7,11 @@ import CopyToClipboard from '@shell/components/CopyToClipboard';
 import CodeMirror from '@shell/components/CodeMirror';
 import { binarySize } from '@shell/utils/crypto';
 import { readTextFromClipboard } from '@shell/utils/clipboard';
+import { RcButton } from '@components/RcButton';
 
 export default {
   components: {
-    AsyncButton, CopyToClipboard, CodeMirror
+    AsyncButton, CopyToClipboard, CodeMirror, RcButton
   },
 
   emits: ['update:value'],
@@ -291,9 +292,11 @@ export default {
     </template>
 
     <div class="action-group">
-      <button
+      <RcButton
         v-if="conceal && concealStandAlone"
-        class="sensitive btn ready-for-action role-tertiary"
+        variant="outline"
+        size="large"
+        class="sensitive ready-for-action"
         :aria-label="sensitiveAria"
         @click="standAloneHide = !standAloneHide"
       >
@@ -302,7 +305,7 @@ export default {
           :class="sensitiveIcon"
           :alt="sensitiveAria"
         />
-      </button>
+      </RcButton>
       <CopyToClipboard
         v-if="copy && !isBinary"
         :text="value"

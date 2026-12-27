@@ -1,4 +1,5 @@
 <script>
+import { RcButton } from '@components/RcButton';
 import { Banner } from '@components/Banner';
 import ResourceTable, { defaultTableSortGenerationFn } from '@shell/components/ResourceTable';
 import ResourceTabs from '@shell/components/form/ResourceTabs';
@@ -71,6 +72,7 @@ export default {
   emits: ['input'],
 
   components: {
+    RcButton,
     AutoscalerTab,
     Banner,
     ResourceTable,
@@ -958,15 +960,16 @@ export default {
           <ClusterPinControl :cluster="value" />
         </template>
         <template #additional-actions>
-          <button
+          <RcButton
+            variant="solid"
+            size="large"
+            class="actions"
             data-testid="detail-explore-button"
-            type="button"
-            class="btn role-primary actions"
             :disabled="!value.canExplore"
             @click="value.explore()"
           >
             {{ t('cluster.explore') }}
-          </button>
+          </RcButton>
         </template>
       </Masthead>
     </template>
@@ -1068,36 +1071,36 @@ export default {
                     />
                     <div class="pool-scale-controls">
                       <template v-if="value.hasLink('update') && group.ref.showScalePool">
-                        <button
+                        <RcButton
                           v-clean-tooltip="{ content: t('node.list.scaleDown'), triggers: ['hover', 'focus'] }"
+                          variant="outline"
+                          size="small"
                           :disabled="group.ref.isAutoscalerEnabled || !group.ref.canScaleDownPool()"
                           :aria-label="t('node.list.scaleDownAriaLabel', { name: group.ref.nameDisplay })"
-                          type="button"
-                          class="btn btn-sm role-secondary"
                           data-testid="scale-down-button"
                           @click="toggleScaleDownModal($event, group.ref)"
                         >
                           <i class="icon icon-sm icon-minus" />
-                        </button>
-                        <button
+                        </RcButton>
+                        <RcButton
                           v-clean-tooltip="{ content: t('node.list.scaleUp'), triggers: ['hover', 'focus'] }"
+                          variant="outline"
+                          size="small"
                           :disabled="group.ref.isAutoscalerEnabled || !group.ref.canScaleUpPool()"
                           :aria-label="t('node.list.scaleUpAriaLabel', { name: group.ref.nameDisplay })"
-                          type="button"
-                          class="btn btn-sm role-secondary"
                           data-testid="scale-up-button"
                           @click="group.ref.scalePool(1)"
                         >
                           <i class="icon icon-sm icon-plus" />
-                        </button>
+                        </RcButton>
                       </template>
-                      <button
+                      <RcButton
                         v-if="autoscalerToggle(group.ref)"
                         v-clean-tooltip="{ content: autoscalerToggle(group.ref).tooltip, triggers: ['hover', 'focus'] }"
+                        variant="outline"
+                        size="small"
                         :aria-disabled="autoscalerToggle(group.ref).disabled"
                         :aria-label="autoscalerToggle(group.ref).ariaLabel"
-                        type="button"
-                        class="btn btn-sm role-secondary"
                         :class="{ disabled: autoscalerToggle(group.ref).disabled }"
                         data-testid="autoscaler-toggle-button"
                         @click="toggleAutoscaler(group.ref)"
@@ -1106,7 +1109,7 @@ export default {
                           class="icon icon-sm"
                           :class="autoscalerToggle(group.ref).icon"
                         />
-                      </button>
+                      </RcButton>
                     </div>
                   </div>
                 </div>
@@ -1177,33 +1180,35 @@ export default {
                       class="mr-20"
                     />
                     <template v-if="group.ref.hasLink('update')">
-                      <button
+                      <RcButton
                         v-clean-tooltip="t('node.list.scaleDown')"
+                        variant="outline"
+                        size="small"
                         :disabled="!group.ref.canScaleDownPool()"
-                        type="button"
-                        class="btn btn-sm role-secondary"
                         @click="toggleScaleDownModal($event, group.ref)"
                       >
                         <i class="icon icon-sm icon-minus" />
-                      </button>
-                      <button
+                      </RcButton>
+                      <RcButton
                         v-clean-tooltip="t('node.list.scaleUp')"
-                        type="button"
-                        class="btn btn-sm role-secondary ml-10"
+                        variant="outline"
+                        size="small"
+                        class="ml-10"
                         @click="group.ref.scalePool(1)"
                       >
                         <i class="icon icon-sm icon-plus" />
-                      </button>
+                      </RcButton>
                     </template>
 
-                    <button
-                      type="button"
-                      class="project-action btn btn-sm role-multi-action actions mr-5 ml-15"
+                    <RcButton
+                      variant="outline"
+                      size="small"
+                      class="project-action actions mr-5 ml-15"
                       :class="{invisible: !showPoolActionButton(group.ref)}"
                       @click="showPoolAction($event, group.ref)"
                     >
                       <i class="icon icon-actions" />
-                    </button>
+                    </RcButton>
                   </div>
                 </div>
               </template>

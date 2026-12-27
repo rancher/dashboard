@@ -14,12 +14,13 @@ import { LabeledInput } from '@components/Form/LabeledInput';
 import AppModal from '@shell/components/AppModal.vue';
 import { RcHeading } from '@components/RcHeading';
 import { doneLocationAfterRemove } from '@shell/utils/prompt-remove';
+import { RcButton } from '@components/RcButton';
 
 export default {
   name: 'PromptRemove',
 
   components: {
-    Card, Checkbox, AsyncButton, LabeledInput, AppModal, RcHeading
+    Card, Checkbox, AsyncButton, LabeledInput, AppModal, RcHeading, RcButton
   },
   props: {
     /**
@@ -406,12 +407,14 @@ export default {
         />
       </template>
       <template #actions>
-        <button
-          class="btn role-secondary"
+        <RcButton
+          variant="outline"
+          size="large"
+          :data-testid="componentTestid + '-cancel-button'"
           @click="close"
         >
           {{ t('generic.cancel') }}
-        </button>
+        </RcButton>
         <div class="spacer" />
         <AsyncButton
           mode="delete"

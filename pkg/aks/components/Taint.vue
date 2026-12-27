@@ -2,6 +2,7 @@
 import { defineComponent } from 'vue';
 import Select from '@shell/components/form/Select.vue';
 import LabeledInput from '@components/Form/LabeledInput/LabeledInput.vue';
+import { RcButton } from '@components/RcButton';
 
 import { _CREATE, _VIEW } from '@shell/config/query-params';
 import { mapGetters } from 'vuex';
@@ -11,7 +12,9 @@ import { parseTaint, EFFECT_OPTIONS, formatTaint } from '../util/taints';
 export default defineComponent({
   emits: ['update:value', 'remove'],
 
-  components: { Select, LabeledInput },
+  components: {
+    Select, LabeledInput, RcButton
+  },
 
   props: {
     mode: {
@@ -111,14 +114,14 @@ export default defineComponent({
       />
     </td>
     <td>
-      <button
+      <RcButton
         v-if="isEdit"
-        type="button"
-        class="btn role-link btn-sm"
+        variant="link"
+        size="medium"
         @click="$emit('remove')"
       >
         {{ t('generic.remove') }}
-      </button>
+      </RcButton>
     </td>
   </tr>
 </template>

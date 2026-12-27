@@ -1,4 +1,5 @@
 <script>
+import { RcButton } from '@components/RcButton';
 import { ref, computed } from 'vue';
 import { useStore } from 'vuex';
 import isEqual from 'lodash/isEqual';
@@ -61,6 +62,7 @@ const ENDPOINT_MAPPING = {
 
 export default {
   components: {
+    RcButton,
     AuthConfigIdentity,
     Loading,
     CruResource,
@@ -458,13 +460,14 @@ export default {
             v-if="needsUpdate"
             #actions
           >
-            <button
-              type="button"
-              class="btn btn-sm role-secondary mr-10 update"
+            <RcButton
+              variant="outline"
+              size="medium"
+              class="mr-10 update"
               @click="promptUpdate"
             >
               {{ t('authConfig.azuread.updateEndpoint.button') }}
-            </button>
+            </RcButton>
           </template>
         </AuthBanner>
 

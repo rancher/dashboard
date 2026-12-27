@@ -1,9 +1,9 @@
-import { shallowMount } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import ButtonMultiAction from '@shell/components/ButtonMultiAction.vue';
 
 describe('buttonMultiAction.vue', () => {
   it('renders correct classes when props are provided', () => {
-    const wrapper = shallowMount(ButtonMultiAction, {
+    const wrapper = mount(ButtonMultiAction, {
       props: {
         borderless: true,
         invisible:  true,
@@ -15,14 +15,14 @@ describe('buttonMultiAction.vue', () => {
   });
 
   it('renders correct classes when props are absent', () => {
-    const wrapper = shallowMount(ButtonMultiAction);
+    const wrapper = mount(ButtonMultiAction);
 
     expect(wrapper.find('button').classes()).not.toContain('borderless');
     expect(wrapper.find('button').classes()).not.toContain('invisible');
   });
 
   it('emits click event when button is clicked', () => {
-    const wrapper = shallowMount(ButtonMultiAction);
+    const wrapper = mount(ButtonMultiAction);
 
     wrapper.find('button').trigger('click');
 

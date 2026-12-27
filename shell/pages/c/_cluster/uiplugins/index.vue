@@ -22,6 +22,7 @@ import {
   UI_PLUGINS_REPOS,
 } from '@shell/config/uiplugins';
 import TabTitle from '@shell/components/TabTitle';
+import { RcButton } from '@components/RcButton';
 import versions from '@shell/utils/versions';
 import { repoIndexId } from '@shell/utils/uiplugins-repos';
 import { buildExtensionList } from './extension-list';
@@ -46,6 +47,7 @@ export default {
     TabTitle,
     ExtensionRepoBanners,
     ExtensionCardGrid,
+    RcButton,
   },
 
   data() {
@@ -759,15 +761,16 @@ export default {
           <span>
             {{ t('plugins.reload') }}
           </span>
-          <button
-            class="ml-10 btn btn-sm role-primary"
+          <RcButton
+            variant="solid"
+            size="medium"
+            class="ml-10"
             data-testid="extension-reload-banner-reload-btn"
-            role="button"
             :aria-label="t('plugins.labels.reloadRancher')"
             @click="reload()"
           >
             {{ t('generic.reload') }}
-          </button>
+          </RcButton>
         </div>
         <!-- extensions menu -->
         <div v-if="hasFeatureFlag && hasMenuActions">

@@ -25,7 +25,7 @@ describe('component: networking.k8s.io.ingress/Rule', () => {
   const createWrapper = (value = {}) => shallowMount(Rule, {
     props:    { ingress, value },
     attachTo: form,
-    global:   { stubs: { RulePath: RulePathStub } },
+    global:   { stubs: { RulePath: RulePathStub, RcButton: false } },
   });
 
   const lastEmittedPaths = () => {

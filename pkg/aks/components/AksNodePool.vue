@@ -12,6 +12,7 @@ import RadioGroup from '@components/Form/Radio/RadioGroup.vue';
 import Checkbox from '@components/Form/Checkbox/Checkbox.vue';
 import KeyValue from '@shell/components/form/KeyValue.vue';
 import Banner from '@components/Banner/Banner.vue';
+import { RcButton } from '@components/RcButton';
 
 import { randomStr } from '@shell/utils/string';
 import isEqual from 'lodash/isEqual';
@@ -23,6 +24,7 @@ export default defineComponent({
   emits: ['vmSizeSet', 'update:value', 'validationChanged'],
 
   components: {
+    RcButton,
     LabeledInput,
     LabeledSelect,
     Taint,
@@ -465,14 +467,15 @@ export default defineComponent({
             </tr>
           </template>
         </table>
-        <button
+        <RcButton
           v-if="!isView"
-          type="button"
-          class="btn role-tertiary mt-20"
+          variant="outline"
+          size="large"
+          class="mt-20"
           @click="addTaint"
         >
           {{ t('aks.nodePools.taints.addTaint') }}
-        </button>
+        </RcButton>
       </div>
     </div>
     <div class="row">

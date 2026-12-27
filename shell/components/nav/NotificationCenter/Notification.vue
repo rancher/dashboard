@@ -9,6 +9,7 @@ import { useI18n } from '@shell/composables/useI18n';
 import { NotificationAction, NotificationLevel, StoredNotification } from '@shell/types/notifications';
 import { DropdownContext, defaultContext } from '@components/RcDropdown/types';
 import { useDropdownItem } from '@components/RcDropdown/useDropdownItem';
+import { RcButton } from '@components/RcButton';
 
 const CLASSES = {
   [NotificationLevel.Announcement]: 'icon-notify-announcement text-info',
@@ -38,8 +39,8 @@ const dropdownMenuItem = ref<HTMLElement>();
 
 // Refs to the 3 buttons that can be in the notification
 const readButton = ref<HTMLElement>();
-const primaryActionButton = ref<HTMLElement>();
-const secondaryActionButton = ref<HTMLElement>();
+const primaryActionButton = ref<{ $el?: HTMLElement }>();
+const secondaryActionButton = ref<{ $el?: HTMLElement }>();
 
 // These are the buttons in the notification that can be tabbed between when in the focus trap
 const tabItems = computed(() => {
@@ -49,12 +50,12 @@ const tabItems = computed(() => {
     items.push(readButton.value);
   }
 
-  if (props.item.primaryAction && primaryActionButton.value) {
-    items.push(primaryActionButton.value);
+  if (props.item.primaryAction && primaryActionButton.value?.$el) {
+    items.push(primaryActionButton.value.$el);
   }
 
-  if (props.item.secondaryAction && secondaryActionButton.value) {
-    items.push(secondaryActionButton.value);
+  if (props.item.secondaryAction && secondaryActionButton.value?.$el) {
+    items.push(secondaryActionButton.value.$el);
   }
 
   return items;
@@ -302,11 +303,12 @@ const findNewIndex = (shouldAdvance: boolean, activeIndex: number, itemsArr: Ele
           v-if="item.primaryAction || item.secondaryAction"
           class="notification-actions"
         >
-          <button
+          <RcButton
             v-if="item.primaryAction"
             ref="primaryActionButton"
-            role="button"
-            class="btn btn-sm role-primary"
+            variant="solid"
+            size="medium"
+            data-testid="notification-primary-action"
             @keydown.enter.space.stop="action(item.primaryAction)"
             @keydown.tab.stop="innerFocusNext($event)"
             @keydown.escape.stop="exitFocusTrap"
@@ -314,12 +316,13 @@ const findNewIndex = (shouldAdvance: boolean, activeIndex: number, itemsArr: Ele
             @keydown.up.down.prevent.stop="handleKeydownFocusTrap"
           >
             {{ item.primaryAction.label }}
-          </button>
-          <button
+          </RcButton>
+          <RcButton
             v-if="item.secondaryAction"
             ref="secondaryActionButton"
-            role="button"
-            class="btn btn-sm role-secondary"
+            variant="outline"
+            size="medium"
+            data-testid="notification-secondary-action"
             @keydown.enter.space.stop="action(item.secondaryAction)"
             @keydown.tab.stop="innerFocusNext($event)"
             @keydown.escape.stop="exitFocusTrap"
@@ -327,7 +330,7 @@ const findNewIndex = (shouldAdvance: boolean, activeIndex: number, itemsArr: Ele
             @keydown.up.down.prevent.stop="handleKeydownFocusTrap"
           >
             {{ item.secondaryAction.label }}
-          </button>
+          </RcButton>
         </div>
       </div>
     </div>

@@ -15,6 +15,7 @@ import { Banner } from '@components/Banner';
 import { MONITORING } from '@shell/config/types';
 import { areRoutesSupportedFormat, getSecret } from '@shell/utils/alertmanagerconfig';
 import { MODE, _EDIT } from '@shell/config/query-params';
+import { RcButton } from '@components/RcButton';
 
 export default {
   name:       'ListRoute',
@@ -24,6 +25,7 @@ export default {
     ResourceTable,
     Tab,
     Tabbed,
+    RcButton,
   },
 
   async fetch() {
@@ -76,12 +78,14 @@ export default {
     <div class="row header mb-10">
       <h1>  {{ t('monitoring.routesAndReceivers') }}</h1>
       <div>
-        <button
-          class="btn btn-lg role-primary float right"
+        <RcButton
+          variant="solid"
+          size="large"
+          class="float right"
           @click="$router.push(createRoute)"
         >
           {{ t('resourceList.head.create') }}
-        </button>
+        </RcButton>
       </div>
     </div>
     <div class="row">

@@ -6,6 +6,7 @@ import throttle from 'lodash/throttle';
 import Inactivity from '@shell/utils/inactivity';
 import { MANAGEMENT, EXT, NORMAN } from '@shell/config/types';
 import { SETTING } from '@shell/config/settings';
+import { RcButton } from '@components/RcButton';
 
 let globalId;
 
@@ -14,7 +15,7 @@ const MODAL_VISIBILITY_CHECK_DELAY_SECONDS = 10;
 export default {
   name:       'Inactivity',
   components: {
-    ModalWithCard, Banner, PercentageBar
+    ModalWithCard, Banner, PercentageBar, RcButton
   },
   data() {
     return {
@@ -332,12 +333,13 @@ export default {
       #footer
     >
       <div class="card-actions">
-        <button
-          class="btn role-tertiary bg-primary"
+        <RcButton
+          variant="solid"
+          size="large"
           @click.prevent="resetUserActivity(true)"
         >
           <t k="inactivity.cta" />
-        </button>
+        </RcButton>
       </div>
     </template>
   </ModalWithCard>

@@ -12,6 +12,7 @@ import Masthead from '@shell/components/ResourceDetail/Masthead';
 import suseLogo from '@shell/assets/images/content/suse.svg';
 import suseLogoDark from '@shell/assets/images/content/dark/suse.svg';
 import { RcSeparator } from '@components/RcSeparator';
+import { RcButton } from '@components/RcButton';
 
 interface Subtype {
   id: string;
@@ -239,13 +240,13 @@ const cancel = () => {
       </div>
     </div>
     <div class="footer">
-      <button
-        type="button"
-        class="btn role-secondary"
+      <RcButton
+        variant="outline"
+        size="large"
         @click="cancel"
       >
         {{ t('generic.cancel') }}
-      </button>
+      </RcButton>
     </div>
   </div>
   <div v-else>

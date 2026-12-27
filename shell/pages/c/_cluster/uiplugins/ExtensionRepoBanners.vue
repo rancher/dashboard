@@ -1,5 +1,6 @@
 <script>
 import Banner from '@components/Banner/Banner.vue';
+import { RcButton } from '@components/RcButton';
 import { isReportableExtensionRepo, repoDownloadState } from '@shell/utils/uiplugins-repos';
 
 /**
@@ -10,7 +11,7 @@ import { isReportableExtensionRepo, repoDownloadState } from '@shell/utils/uiplu
 export default {
   name: 'ExtensionRepoBanners',
 
-  components: { Banner },
+  components: { Banner, RcButton },
 
   props: {
     /** Every ClusterRepo; which ones are extension repositories is worked out here. */
@@ -76,15 +77,15 @@ export default {
     data-testid="extensions-new-repos-banner"
   >
     <span>{{ t('plugins.addRepos.banner', {}, true) }}</span>
-    <button
-      class="ml-10 btn btn-sm role-primary"
+    <RcButton
+      variant="solid"
+      class="ml-10"
       data-testid="extensions-new-repos-banner-action-btn"
-      role="button"
       :aria-label="t('plugins.addRepos.bannerBtn')"
       @click="$emit('add-repos')"
     >
       {{ t('plugins.addRepos.bannerBtn') }}
-    </button>
+    </RcButton>
   </Banner>
 
   <Banner

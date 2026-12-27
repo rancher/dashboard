@@ -1,4 +1,5 @@
 <script>
+import { RcButton } from '@components/RcButton';
 import { mapGetters } from 'vuex';
 import day from 'dayjs';
 import sortBy from 'lodash/sortBy';
@@ -31,6 +32,7 @@ const NO_SCOPE = '__no_scope__';
 
 export default {
   components: {
+    RcButton,
     Banner,
     DetailText,
     Footer,
@@ -361,14 +363,14 @@ export default {
 
     <div class="buttons mt-20">
       <div class="right">
-        <button
-          type="button"
+        <RcButton
+          variant="solid"
+          size="large"
           data-testid="token_done_create_button"
-          class="btn role-primary"
           @click="doneCreate"
         >
           <t k="generic.done" />
-        </button>
+        </RcButton>
       </div>
     </div>
   </div>

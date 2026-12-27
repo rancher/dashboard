@@ -11,6 +11,7 @@ import {
 } from '@shell/config/query-params';
 
 import { clone } from '@shell/utils/object';
+import { RcButton } from '@components/RcButton';
 
 export default {
   name:       'AlertmanagerConfigReceiverCreateEdit',
@@ -19,7 +20,8 @@ export default {
     ActionMenu,
     ButtonGroup,
     ReceiverConfig,
-    ResourceYaml
+    ResourceYaml,
+    RcButton,
   },
 
   async fetch() {
@@ -273,16 +275,17 @@ export default {
             @update:value="handleButtonGroupClick"
           />
 
-          <button
+          <RcButton
             v-if="mode === view"
             ref="actions"
+            variant="outline"
+            size="large"
+            class="actions"
             aria-haspopup="true"
-            type="button"
-            class="btn role-multi-action actions"
             @click="handleReceiverActionMenuClick"
           >
             <i class="icon icon-actions" />
-          </button>
+          </RcButton>
         </div>
       </div>
     </header>

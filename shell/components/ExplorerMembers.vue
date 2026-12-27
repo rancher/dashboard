@@ -423,15 +423,16 @@ export default {
                 />
               </div>
               <div class="right">
-                <button
+                <RcButton
                   v-if="canManageProjectMembers && canAddProjectMember(group)"
-                  type="button"
-                  class="btn btn-sm role-secondary mr-10 right"
+                  variant="outline"
+                  size="medium"
+                  class="mr-10 right"
                   :data-testid="`add-project-member-${getProjectLabel(group).replace(' ', '').toLowerCase()}`"
                   @click="addProjectMember(group)"
                 >
                   {{ t('members.createActionLabel') }}
-                </button>
+                </RcButton>
               </div>
             </div>
           </template>

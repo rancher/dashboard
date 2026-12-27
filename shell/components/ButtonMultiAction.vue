@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { RcButton } from '@components/RcButton';
 
 defineEmits(['click']);
 
@@ -19,10 +20,10 @@ const buttonClass = computed(() => {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="btn btn-sm role-multi-action actions"
-    role="button"
+  <RcButton
+    variant="outline"
+    size="small"
+    class="actions"
     :class="buttonClass"
     @click="(e: Event) => $emit('click', e)"
   >
@@ -30,7 +31,7 @@ const buttonClass = computed(() => {
       class="icon icon-actions"
       :alt="t('sortableTable.tableActionsImgAlt')"
     />
-  </button>
+  </RcButton>
 </template>
 
 <style lang="scss" scoped>

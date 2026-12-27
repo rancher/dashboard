@@ -7,6 +7,7 @@ import { findBy, removeAt, removeObject } from '@shell/utils/array';
 import Loading from '@shell/components/Loading';
 import SortableTable from '@shell/components/SortableTable';
 import LabeledSelect from '@shell/components/form/LabeledSelect';
+import { RcButton } from '@components/RcButton';
 
 export const SCOPE_NAMESPACE = 'Role';
 export const SCOPE_CLUSTER = 'ClusterRole';
@@ -14,7 +15,7 @@ export const SCOPE_CLUSTER = 'ClusterRole';
 
 export default {
   components: {
-    Loading, LabeledSelect, SortableTable
+    Loading, LabeledSelect, SortableTable, RcButton
   },
 
   props: {
@@ -408,23 +409,25 @@ export default {
         />
       </div>
       <div class="remove">
-        <button
-          v-t="'generic.remove'"
+        <RcButton
+          variant="link"
           :disabled="isView"
-          type="button"
-          class="btn role-link"
           @click="remove(row)"
-        />
+        >
+          {{ t('generic.remove') }}
+        </RcButton>
       </div>
     </div>
     <div>
-      <button
-        v-t="'rbac.roleBinding.add'"
+      <RcButton
+        variant="outline"
+        size="large"
+        class="add"
         :disabled="isView"
-        type="button"
-        class="btn role-tertiary add"
         @click="add()"
-      />
+      >
+        {{ t('rbac.roleBinding.add') }}
+      </RcButton>
     </div>
   </div>
 </template>

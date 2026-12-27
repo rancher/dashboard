@@ -475,13 +475,14 @@ export default {
         </template>
 
         <template #cell:harvester="{row}">
-          <button
-            class="btn btn-sm role-primary"
+          <RcButton
+            variant="solid"
+            size="medium"
             :disabled="!row.isSupportedHarvester || !row.canCreateAndManageCluster"
             @click="$router.push(row.detailLocation)"
           >
             {{ t('harvesterManager.manage') }}
-          </button>
+          </RcButton>
         </template>
       </ResourceTable>
       <div v-else>

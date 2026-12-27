@@ -13,12 +13,13 @@ import CopyToClipboardText from '@shell/components/CopyToClipboardText';
 import TabTitle from '@shell/components/TabTitle';
 import { RcSeparator } from '@components/RcSeparator';
 import { RcHeading } from '@components/RcHeading';
+import { RcButton } from '@components/RcButton';
 
 const API_ENDPOINT = '/v3';
 
 export default {
   components: {
-    CopyToClipboardText, BackLink, Banner, Loading, ResourceTable, Principal, TabTitle, RcSeparator, RcHeading
+    CopyToClipboardText, BackLink, Banner, Loading, ResourceTable, Principal, TabTitle, RcSeparator, RcHeading, RcButton
   },
   mixins: [BackRoute],
   async fetch() {
@@ -178,17 +179,16 @@ export default {
         :show-labels="true"
       />
       <div>
-        <button
+        <RcButton
           v-if="canChangePassword"
-          role="button"
+          variant="solid"
+          size="large"
           :aria-label="t('accountAndKeys.account.change')"
-          type="button"
-          class="btn role-primary"
           data-testid="account_change_password"
           @click="showChangePasswordDialog"
         >
           {{ t("accountAndKeys.account.change") }}
-        </button>
+        </RcButton>
       </div>
     </div>
 
@@ -207,16 +207,17 @@ export default {
           />
         </div>
       </div>
-      <button
+      <RcButton
         v-if="apiKeySchema"
-        role="button"
+        variant="solid"
+        size="large"
+        class="add mb-20"
         :aria-label="t('accountAndKeys.apiKeys.add.label')"
-        class="btn role-primary add mb-20"
         data-testid="account_create_api_keys"
         @click="addKey"
       >
         {{ t('accountAndKeys.apiKeys.add.label') }}
-      </button>
+      </RcButton>
     </div>
     <div
       v-if="apiKeySchema"

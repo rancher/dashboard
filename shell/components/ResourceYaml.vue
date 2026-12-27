@@ -18,6 +18,7 @@ import {
 } from '@shell/config/query-params';
 import { BEFORE_SAVE_HOOKS, AFTER_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import { exceptionToErrorsArray } from '@shell/utils/error';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['error'],
@@ -25,7 +26,8 @@ export default {
   components: {
     Footer,
     FileSelector,
-    YamlEditor
+    YamlEditor,
+    RcButton,
   },
 
   props: {
@@ -350,23 +352,23 @@ export default {
           v-if="!isView"
           #middle
         >
-          <button
+          <RcButton
             v-if="showPreview"
-            type="button"
-            class="btn role-secondary"
+            variant="outline"
+            size="large"
             @click="unpreview"
           >
             <t k="resourceYaml.buttons.continue" />
-          </button>
-          <button
+          </RcButton>
+          <RcButton
             v-else-if="offerPreview"
+            variant="outline"
+            size="large"
             :disabled="!canDiff"
-            type="button"
-            class="btn role-secondary"
             @click="preview"
           >
             <t k="resourceYaml.buttons.diff" />
-          </button>
+          </RcButton>
         </template>
       </Footer>
     </slot>

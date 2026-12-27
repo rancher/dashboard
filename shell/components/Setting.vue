@@ -1,11 +1,14 @@
 <script>
 import ActionMenu from '@shell/components/ActionMenuShell.vue';
 import { RcHeading } from '@components/RcHeading';
+import { RcButton } from '@components/RcButton';
 import { mapGetters } from 'vuex';
 export default {
   name:       'Setting',
-  components: { ActionMenu, RcHeading },
-  props:      {
+  components: {
+    ActionMenu, RcHeading, RcButton
+  },
+  props: {
     value: {
       type:     Object,
       required: true,
@@ -67,14 +70,14 @@ export default {
     </div>
     <div value>
       <div v-if="value.canHide">
-        <button
-          class="btn btn-sm role-primary"
-          role="button"
+        <RcButton
+          variant="solid"
+          size="medium"
           :aria-label="t('advancedSettings.hideShow')"
           @click="value.hide = !value.hide"
         >
           {{ value.hide ? t('advancedSettings.show') : t('advancedSettings.hide') }} {{ value.id }}
-        </button>
+        </RcButton>
       </div>
       <div
         v-show="!value.canHide || (value.canHide && !value.hide)"

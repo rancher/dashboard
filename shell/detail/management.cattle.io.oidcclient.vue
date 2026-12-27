@@ -9,6 +9,7 @@ import DateComponent from '@shell/components/formatter/Date.vue';
 import { RcItemCard } from '@components/RcItemCard';
 import ActionMenu, { type ActionMenuSelection } from '@shell/components/ActionMenuShell.vue';
 import { Banner } from '@components/Banner';
+import { RcButton } from '@components/RcButton';
 import keySvg from '~shell/assets/images/key.svg';
 
 type SecretActionType = 'create-secret' | 'regen-secret' | 'remove-secret'
@@ -40,7 +41,8 @@ export default defineComponent({
     RcItemCard,
     ActionMenu,
     Loading,
-    Banner
+    Banner,
+    RcButton
   },
 
   props: {
@@ -338,13 +340,15 @@ export default defineComponent({
             </template>
           </rc-item-card>
         </div>
-        <button
-          class="btn role-primary mt-20"
+        <RcButton
+          variant="solid"
+          size="large"
+          class="mt-20"
           data-testid="oidc-client-add-new-secret"
           @click="addNewSecret"
         >
           {{ t('oidcclient.addNewSecret') }}
-        </button>
+        </RcButton>
       </div>
     </div>
     <div v-else-if="showNoSecrets">

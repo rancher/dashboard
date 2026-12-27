@@ -9,13 +9,14 @@ import { UI_PLUGIN_CATALOG } from '@shell/config/table-headers';
 
 import ResourceTable from '@shell/components/ResourceTable';
 import { allHash } from '@shell/utils/promise';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['showCatalogUninstallDialog', 'showCatalogLoadDialog'],
 
   name: 'CatalogList',
 
-  components: { ResourceTable },
+  components: { ResourceTable, RcButton },
 
   mixins: [ResourceManager],
 
@@ -107,17 +108,17 @@ export default {
       >
         <template #header-left>
           <div>
-            <button
-              class="btn role-primary mr-10"
-              type="button"
+            <RcButton
+              variant="solid"
+              size="large"
+              class="mr-10"
               aria-haspopup="dialog"
               data-testid="extensions-catalog-load-dialog"
-              role="button"
               :aria-label="t('plugins.manageCatalog.imageLoad.load')"
               @click="$emit('showCatalogLoadDialog')"
             >
               {{ t('plugins.manageCatalog.imageLoad.load') }}
-            </button>
+            </RcButton>
           </div>
         </template>
       </ResourceTable>

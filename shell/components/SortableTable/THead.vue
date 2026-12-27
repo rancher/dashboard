@@ -3,12 +3,15 @@ import { Checkbox } from '@components/Form/Checkbox';
 import { SOME, NONE } from './selection';
 import { AUTO, CENTER, fitOnScreen } from '@shell/utils/position';
 import LabeledSelect from '@shell/components/form/LabeledSelect';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['update-cols-options', 'on-toggle-all', 'group-value-change', 'on-sort-change', 'col-visibility-change'],
 
-  components: { Checkbox, LabeledSelect },
-  props:      {
+  components: {
+    Checkbox, LabeledSelect, RcButton
+  },
+  props: {
     columns: {
       type:     Array,
       required: true
@@ -335,15 +338,16 @@ export default {
           ref="table-options"
           class="table-options-group"
         >
-          <button
+          <RcButton
+            variant="outline"
+            size="small"
+            class="table-options-btn"
             aria-haspopup="true"
             aria-expanded="false"
-            type="button"
-            class="btn btn-sm role-multi-action table-options-btn"
             @click="tableColsOptionsClick"
           >
             <i class="icon icon-actions" />
-          </button>
+          </RcButton>
           <div
             v-show="tableColsOptionsVisibility"
             class="table-options-container"

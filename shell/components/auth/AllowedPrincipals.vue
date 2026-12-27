@@ -5,6 +5,7 @@ import Principal from '@shell/components/auth/Principal';
 import SelectPrincipal from '@shell/components/auth/SelectPrincipal';
 import { _EDIT } from '@shell/config/query-params';
 import uniq from 'lodash/uniq';
+import { RcButton } from '@components/RcButton';
 
 export default {
   components: {
@@ -12,6 +13,7 @@ export default {
     ArrayList,
     RadioGroup,
     Principal,
+    RcButton,
   },
 
   props: {
@@ -110,13 +112,13 @@ export default {
             v-if="authConfig.allowedPrincipalIds.length <= 1"
             #remove-button
           >
-            <button
-              type="button"
+            <RcButton
+              variant="link"
               disabled
-              class="btn role-link bg-transparent"
+              class="bg-transparent"
             >
               {{ t('generic.remove') }}
-            </button>
+            </RcButton>
           </template>
 
           <template #add>

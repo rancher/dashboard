@@ -1,11 +1,14 @@
 <script>
 import AsyncButton from '@shell/components/AsyncButton';
 import AppModal, { DEFAULT_ITERABLE_NODE_SELECTOR } from '@shell/components/AppModal.vue';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['okay', 'closed'],
 
-  components: { AsyncButton, AppModal },
+  components: {
+    AsyncButton, AppModal, RcButton
+  },
 
   props: {
     name: {
@@ -91,19 +94,22 @@ export default {
         <div class="dialog-buttons mt-20">
           <slot name="buttons" />
           <div v-if="!$slots.buttons">
-            <button
-              class="btn role-secondary"
+            <RcButton
+              variant="outline"
+              size="large"
               @click="closeDialog(false)"
             >
               {{ t('generic.cancel') }}
-            </button>
-            <button
+            </RcButton>
+            <RcButton
               v-if="!mode"
-              class="btn role-primary ml-10"
+              variant="solid"
+              size="large"
+              class="ml-10"
               @click="closeDialog(true)"
             >
               {{ t('generic.ok') }}
-            </button>
+            </RcButton>
             <AsyncButton
               v-else
               :mode="mode"

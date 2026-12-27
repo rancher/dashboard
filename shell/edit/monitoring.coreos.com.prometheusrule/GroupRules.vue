@@ -8,12 +8,14 @@ import AlertingRule from './AlertingRule';
 import RecordingRule from './RecordingRule';
 import { clone } from '@shell/utils/object';
 
+import { RcButton } from '@components/RcButton';
 export default {
   components: {
     ArrayListGrouped,
     AlertingRule,
     Banner,
     RecordingRule,
+    RcButton,
   },
 
   props: {
@@ -139,27 +141,28 @@ export default {
           />
         </template>
         <template #add>
-          <button
+          <RcButton
             v-if="!isView"
+            variant="outline"
+            size="large"
             :disabled="disableAddRecord"
-            type="button"
-            class="btn role-tertiary"
             data-testid="v2-monitoring-add-record"
             @click="addRule('record')"
           >
             <t k="prometheusRule.recordingRules.addLabel" />
-          </button>
+          </RcButton>
           <span v-else />
         </template>
         <template v-slot:remove-button="props">
-          <button
+          <RcButton
             v-if="!isView"
-            type="button"
-            class="btn role-link close btn-sm"
+            variant="link"
+            size="small"
+            class="close"
             @click="removeRule(props.i)"
           >
             <i class="icon icon-x" />
-          </button>
+          </RcButton>
           <span v-else />
         </template>
       </ArrayListGrouped>
@@ -189,27 +192,28 @@ export default {
           />
         </template>
         <template #add>
-          <button
+          <RcButton
             v-if="!isView"
+            variant="outline"
+            size="large"
             :disabled="disableAddAlert"
-            type="button"
-            class="btn role-tertiary"
             data-testid="v2-monitoring-add-alert"
             @click="addRule('alert')"
           >
             <t k="prometheusRule.alertingRules.addLabel" />
-          </button>
+          </RcButton>
           <span v-else />
         </template>
         <template v-slot:remove-button="props">
-          <button
+          <RcButton
             v-if="!isView"
-            type="button"
-            class="btn role-link close btn-sm"
+            variant="link"
+            size="small"
+            class="close"
             @click="removeRule(props.i)"
           >
             <i class="icon icon-x" />
-          </button>
+          </RcButton>
           <span v-else />
         </template>
       </ArrayListGrouped>

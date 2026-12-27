@@ -1396,12 +1396,13 @@ export default {
             ref="advanced-filter-group"
             class="advanced-filter-group"
           >
-            <button
-              class="btn role-primary"
+            <RcButton
+              variant="solid"
+              size="large"
               @click="advancedFilteringVisibility = !advancedFilteringVisibility;"
             >
               {{ t('sortableTable.addFilter') }}
-            </button>
+            </RcButton>
             <div
               v-show="advancedFilteringVisibility"
               class="advanced-filter-container"
@@ -1431,19 +1432,21 @@ export default {
                 />
               </div>
               <div class="bottom-block">
-                <button
-                  class="btn role-secondary"
+                <RcButton
+                  variant="outline"
+                  size="large"
                   :disabled="!advancedFilteringValues.length"
                   @click="clearAllAdvancedFilters"
                 >
                   {{ t('sortableTable.resetFilters') }}
-                </button>
-                <button
-                  class="btn role-primary"
+                </RcButton>
+                <RcButton
+                  variant="solid"
+                  size="large"
                   @click="addAdvancedFilter"
                 >
                   {{ t('sortableTable.add') }}
-                </button>
+                </RcButton>
               </div>
             </div>
           </div>
@@ -1790,12 +1793,11 @@ export default {
       v-if="showPaging"
       class="paging"
     >
-      <button
-        type="button"
-        class="btn btn-sm role-multi-action"
+      <RcButton
+        variant="outline"
+        size="small"
         data-testid="pagination-first"
         :disabled="page == 1 || loading"
-        role="button"
         :aria-label="t('sortableTable.ariaLabel.firstPageBtn')"
         @click="goToPage('first')"
       >
@@ -1803,13 +1805,12 @@ export default {
           class="icon icon-chevron-beginning"
           :alt="t('sortableTable.alt.firstPageBtn')"
         />
-      </button>
-      <button
-        type="button"
-        class="btn btn-sm role-multi-action"
+      </RcButton>
+      <RcButton
+        variant="outline"
+        size="small"
         data-testid="pagination-prev"
         :disabled="page == 1 || loading"
-        role="button"
         :aria-label="t('sortableTable.ariaLabel.prevPageBtn')"
         @click="goToPage('prev')"
       >
@@ -1817,16 +1818,15 @@ export default {
           class="icon icon-chevron-left"
           :alt="t('sortableTable.alt.prevPageBtn')"
         />
-      </button>
+      </RcButton>
       <span>
         {{ pagingDisplay }}
       </span>
-      <button
-        type="button"
-        class="btn btn-sm role-multi-action"
+      <RcButton
+        variant="outline"
+        size="small"
         data-testid="pagination-next"
         :disabled="page == totalPages || loading"
-        role="button"
         :aria-label="t('sortableTable.ariaLabel.nextPageBtn')"
         @click="goToPage('next')"
       >
@@ -1834,13 +1834,12 @@ export default {
           class="icon icon-chevron-right"
           :alt="t('sortableTable.alt.nextPageBtn')"
         />
-      </button>
-      <button
-        type="button"
-        class="btn btn-sm role-multi-action"
+      </RcButton>
+      <RcButton
+        variant="outline"
+        size="small"
         data-testid="pagination-last"
         :disabled="page == totalPages || loading"
-        role="button"
         :aria-label="t('sortableTable.ariaLabel.lastPageBtn')"
         @click="goToPage('last')"
       >
@@ -1848,7 +1847,7 @@ export default {
           class="icon icon-chevron-end"
           :alt="t('sortableTable.alt.lastPageBtn')"
         />
-      </button>
+      </RcButton>
     </div>
     <button
       v-if="search"

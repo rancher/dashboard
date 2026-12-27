@@ -370,6 +370,7 @@ describe('view: provisioning.cattle.io.cluster', () => {
             ResourceTabs:  slotStub,
             Tab:           slotStub,
             ResourceTable: resourceTableStub,
+            RcButton:      false,
           },
         },
       });

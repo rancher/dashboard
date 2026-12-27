@@ -2,6 +2,7 @@
 import IconMessage from '@shell/components/IconMessage.vue';
 import { MANAGEMENT } from '@shell/config/types';
 import { UIEXTENSION } from '@shell/store/features';
+import { RcButton } from '@components/RcButton';
 
 export default {
   props: {
@@ -11,7 +12,7 @@ export default {
     }
   },
 
-  components: { IconMessage },
+  components: { IconMessage, RcButton },
 
   data() {
     return {
@@ -58,16 +59,17 @@ export default {
         <div v-if="!loading">
           <div>
             <div v-clean-html="t('plugins.setup.prompt.can', { ff: UIEXTENSION }, true)" />
-            <button
+            <RcButton
               v-if="showFeaturesButton"
-              class="btn role-primary enable-plugin-support"
+              variant="solid"
+              size="large"
+              class="enable-plugin-support"
               data-testid="extension-feature-button"
-              role="button"
               :aria-label="t('plugins.setup.install.featuresButton')"
               @click="redirectToFeatureFlags"
             >
               {{ t('plugins.setup.install.featuresButton') }}
-            </button>
+            </RcButton>
           </div>
         </div>
       </template>

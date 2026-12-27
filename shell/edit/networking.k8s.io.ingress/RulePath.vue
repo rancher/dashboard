@@ -4,11 +4,12 @@ import { LabeledInput } from '@components/Form/LabeledInput';
 import Select from '@shell/components/form/Select';
 import { get, set } from '@shell/utils/object';
 import debounce from 'lodash/debounce';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits:      ['update:value', 'remove'],
   components: {
-    InputWithSelect, LabeledInput, Select
+    InputWithSelect, LabeledInput, Select, RcButton
   },
   props: {
     value: {
@@ -181,13 +182,14 @@ export default {
         @update:value="queueUpdate"
       />
     </div>
-    <button
-      type="button"
-      class="btn btn-sm role-link col"
+    <RcButton
+      variant="link"
+      size="medium"
+      class="col"
       @click="remove"
     >
       {{ t('ingress.rules.removePath') }}
-    </button>
+    </RcButton>
   </div>
 </template>
 <style lang="scss" scoped>

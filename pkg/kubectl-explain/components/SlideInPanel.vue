@@ -1,12 +1,13 @@
 <script>
 import ExplainPanel from './ExplainPanel';
 import { RcDrawer, RcDrawerHeader } from '@components/RcDrawer';
+import { RcButton } from '@components/RcButton';
 import { expandOpenAPIDefinition, getOpenAPISchemaName, makeOpenAPIBreadcrumb } from '../open-api-utils.ts';
 import { openAPI } from '../open-api';
 
 export default {
   components: {
-    ExplainPanel, RcDrawer, RcDrawerHeader
+    ExplainPanel, RcDrawer, RcDrawerHeader, RcButton
   },
 
   emits: ['close'],
@@ -170,17 +171,18 @@ export default {
           {{ t('kubectl-explain.title') }}
         </div>
         <template #actions>
-          <button
+          <RcButton
             v-if="!busy && !noResource && definition"
             v-clean-tooltip="expandAll ? t('kubectl-explain.collapseAll') : t('kubectl-explain.expandAll')"
-            type="button"
-            class="btn role-link expand-all"
+            variant="link"
+            size="small"
+            class="expand-all"
             :aria-label="expandAll ? t('kubectl-explain.collapseAll') : t('kubectl-explain.expandAll')"
             :aria-expanded="expandAll"
             @click="toggleAll()"
           >
             <i class="icon icon-sort" />
-          </button>
+          </RcButton>
         </template>
       </RcDrawerHeader>
     </template>
