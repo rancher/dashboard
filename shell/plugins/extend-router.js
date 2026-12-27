@@ -1,5 +1,4 @@
 // import VueRouter from 'vue-router';
-import isEqual from 'lodash/isEqual';
 import { queryParamsFor } from '@shell/utils/router';
 
 // We're consuming the errors of the push and replace functions based on this comment:
@@ -61,10 +60,12 @@ import { queryParamsFor } from '@shell/utils/router';
 
 export const extendRouter = (router) => {
   router.applyQuery = function(qp, defaults = {}) {
-    const query = queryParamsFor(router.currentRoute.value.query, qp, defaults);
-    const hash = router.currentRoute.value.hash || '';
+    const current = router.currentRoute.value;
+    const query = queryParamsFor(current.query, qp, defaults);
+    const hash = current.hash || '';
 
-    if (isEqual(query, router.currentRoute.value.query)) {
+    // Replacing the URL with itself would still cancel a navigation in progress
+    if (router.resolve({ query, hash }).fullPath === current.fullPath) {
       return;
     }
 
