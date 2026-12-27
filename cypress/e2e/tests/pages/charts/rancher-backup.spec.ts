@@ -13,7 +13,7 @@ describe('Charts', { tags: ['@charts', '@adminUser'] }, () => {
   describe('Rancher Backups', () => {
     const chartPage = new ChartPage();
 
-    before(() => {
+    beforeEach(() => {
       cy.login();
       cy.setUserPreference({ 'show-pre-release': true }, true); // Show pre-release versions so charts with only -rc versions appear on Charts page
       HomePagePo.goTo();

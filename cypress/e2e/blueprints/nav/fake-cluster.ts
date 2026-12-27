@@ -16,6 +16,7 @@ import {
 
 import { CYPRESS_SAFE_RESOURCE_REVISION } from '../blueprint.utils';
 import { PAGINATION_UTILS, SWITCHER_PAGE_SIZE } from '@/cypress/support/utils/shell';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 // GENERAL DATA NOT CONFIGURABLE, for now...
 const MACHINE_POOL_ID = '995mj';
@@ -2509,7 +2510,7 @@ export function generateFakeClusterDataAndIntercepts({
 
   // add cluster to fleet clusters for testing https://github.com/rancher/dashboard/issues/9984
   cy.intercept('GET', `/v1/fleet.cattle.io.clusters?*`, (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       const localIndex = res.body.data.findIndex((item: any) => item.id.includes('/local'));
 
       if (localIndex >= 0) {
@@ -2531,7 +2532,7 @@ export function generateFakeClusterDataAndIntercepts({
     pathname: '/v1/provisioning.cattle.io.clusters',
     query:    { pagesize: '100000' }
   }, (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       const localIndex = res.body.data.findIndex((item: any) => item.id.includes('/local'));
 
       if (localIndex >= 0) {
@@ -2575,7 +2576,7 @@ export function generateFakeClusterDataAndIntercepts({
     pathname: '/v1/management.cattle.io.clusters',
     query:    { pagesize: `${ SWITCHER_PAGE_SIZE }` }
   }, (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       update(res.body.data);
       res.send(res.body);
     });
@@ -2590,7 +2591,7 @@ export function generateFakeClusterDataAndIntercepts({
     pathname: '/v1/management.cattle.io.clusters',
     query:    { pagesize: `${ PAGINATION_UTILS.defaultPageSize }` }
   }, (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       update(res.body.data);
       res.send(res.body);
     });
@@ -2601,7 +2602,7 @@ export function generateFakeClusterDataAndIntercepts({
     pathname: '/v1/management.cattle.io.clusters',
     query:    { pagesize: '100' }
   }, (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       update(res.body.data);
       res.send(res.body);
     });
@@ -2618,7 +2619,7 @@ export function generateFakeClusterDataAndIntercepts({
     pathname: '/v1/management.cattle.io.clusters',
     query:    { pagesize: '1' }
   }, (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       res.body.count = (res.body.count || 0) + 1;
       res.send(res.body);
     });

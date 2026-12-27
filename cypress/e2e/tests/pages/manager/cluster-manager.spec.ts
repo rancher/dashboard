@@ -33,6 +33,7 @@ import {
 import HostedProvidersPagePo from '@/cypress/e2e/po/pages/cluster-manager/hosted-providers.po';
 import { USERS_BASE_URL } from '@/cypress/support/utils/api-endpoints';
 import ExportModalPo from '@/cypress/e2e/po/prompts/exportModal.po';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 // At some point these will come from somewhere central, then we can make tools to remove resources from this or all runs
 const createClusterTestName = (suffix: string) => `e2e-test-${ +new Date() }-create-${ suffix }`;
@@ -452,12 +453,12 @@ describe('Cluster Manager', { testIsolation: false, tags: ['@manager', '@adminUs
       } : feature);
 
       cy.intercept('GET', '/v1/management.cattle.io.features?*', (req) => {
-        req.continue((res) => {
+        continueWithResponse(req, (res) => {
           res.body.data = (res.body.data || []).map(patch);
         });
       });
       cy.intercept('GET', `/v1/management.cattle.io.features/${ DAY_2_OPS_FEATURE }*`, (req) => {
-        req.continue((res) => {
+        continueWithResponse(req, (res) => {
           res.body = patch(res.body);
         });
       });
@@ -894,7 +895,7 @@ describe('Cluster Manager', { testIsolation: false, tags: ['@manager', '@adminUs
             method: 'GET',
             path:   `/v1/management.cattle.io.nodedrivers*`,
           }, (req) => {
-            req.continue((res) => {
+            continueWithResponse(req, (res) => {
               res.body.data = nodeDriveResponse(true, driver).data;
             });
           });
@@ -911,7 +912,7 @@ describe('Cluster Manager', { testIsolation: false, tags: ['@manager', '@adminUs
             method: 'GET',
             path:   `/v1/management.cattle.io.nodedrivers*`,
           }, (req) => {
-            req.continue((res) => {
+            continueWithResponse(req, (res) => {
               res.body.data = nodeDriveResponse(false, driver).data;
             });
           });
@@ -933,7 +934,7 @@ describe('Cluster Manager', { testIsolation: false, tags: ['@manager', '@adminUs
           method: 'GET',
           path:   `/v1/management.cattle.io.nodedrivers*`,
         }, (req) => {
-          req.continue((res) => {
+          continueWithResponse(req, (res) => {
             res.body.data = nodeDriveResponse(true, driver2).data;
           });
         });
@@ -950,7 +951,7 @@ describe('Cluster Manager', { testIsolation: false, tags: ['@manager', '@adminUs
           method: 'GET',
           path:   `/v1/management.cattle.io.nodedrivers*`,
         }, (req) => {
-          req.continue((res) => {
+          continueWithResponse(req, (res) => {
             res.body.data = nodeDriveResponse(false, driver2).data;
           });
         });

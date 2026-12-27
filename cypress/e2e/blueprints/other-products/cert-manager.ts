@@ -1,4 +1,5 @@
 import { CYPRESS_SAFE_RESOURCE_REVISION } from '../blueprint.utils';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 /**
  * Mocks the cert-manager extension's backend so its overview can be exercised without cert-manager
@@ -242,7 +243,7 @@ function daysFromNow(days: number): string {
 
 function interceptSchemas() {
   cy.intercept('GET', `${ V1 }/schemas?*`, (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       res.body.data = [...res.body.data, ...SCHEMA_SPECS.map(schemaFor)];
       res.send(res.body);
     });

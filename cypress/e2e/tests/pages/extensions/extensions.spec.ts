@@ -856,6 +856,12 @@ describe('Extensions page', { tags: ['@extensions', '@adminUser'] }, () => {
   }));
 
   after(() => {
+    // An installed extension whose script did not download breaks every page, for the specs after this one as well
+    [EXTENSION_NAME, UNAUTHENTICATED_EXTENSION_NAME, DISABLED_CACHE_EXTENSION_NAME].forEach((name) => {
+      cy.createRancherResource('v1', `catalog.cattle.io.apps/${ UI_PLUGIN_NAMESPACE }/${ name }?action=uninstall`, {}, false);
+      cy.waitForRancherResource('v1', 'catalog.cattle.io.apps', `${ UI_PLUGIN_NAMESPACE }/${ name }`, (resp: any) => resp?.status === 404, 15, { failOnStatusCode: false });
+    });
+
     if ( removeExtensions ) {
       cy.deleteRancherResource('v1', 'catalog.cattle.io.clusterrepos', GIT_REPO_NAME);
     }

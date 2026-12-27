@@ -1,6 +1,7 @@
 import ClusterManagerListPagePo from '@/cypress/e2e/po/pages/cluster-manager/cluster-manager-list.po';
 import { qase } from '@/cypress/support/qase';
 import HomePagePo from '@/cypress/e2e/po/pages/home.po';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 const clusterMgmtClusterList = new ClusterManagerListPagePo('local');
 const longClusterDescription = 'this-is-some-really-really-really-really-really-really-long-description';
@@ -123,7 +124,7 @@ describe('Home Page List', { testIsolation: false }, () => {
     // const homePageWithSSP = `/v1/provisioning.cattle.io.clusters?page=1&pagesize=100&sort=metadata.annotations[provisioning.cattle.io/management-cluster-display-name]&filter=metadata.labels[provider.cattle.io]!=harvester&filter=status.provider!=harvester&exclude=metadata.managedFields`;
 
     cy.intercept('GET', homePageWithLocalPagination, (req) => {
-      req.continue((res) => {
+      continueWithResponse(req, (res) => {
         const localIndex = res.body.data.findIndex((item: any) => item.id === 'local');
 
         if (localIndex >= 0) {

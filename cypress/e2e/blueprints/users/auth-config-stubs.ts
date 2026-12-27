@@ -1,3 +1,5 @@
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
+
 /**
  * Rancher only creates an auth config once an admin adds one, so the auth
  * provider specs stand these in for the configs they work against.
@@ -60,7 +62,7 @@ const steveConfig = ({ name, normanType }: AuthConfigStub, enabled: boolean) => 
  * not otherwise have it in.
  */
 const listed = (config: Record<string, any>) => cy.intercept('GET', '/v3/authConfigs*', (req) => {
-  req.continue((res) => {
+  continueWithResponse(req, (res) => {
     const data = (res.body?.data || []).filter((c: any) => c.id !== config.id);
 
     res.body = { ...res.body, data: [...data, config] };

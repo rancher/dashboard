@@ -9,6 +9,7 @@ import { settings } from '@/cypress/e2e/blueprints/global_settings/settings-data
 import UserMenuPo from '@/cypress/e2e/po/side-bars/user-menu.po';
 import { qase } from '@/cypress/support/qase';
 import { LONG_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 // If there's more than one cluster the currentCluster used in links can be different to `local`
 const settingsClusterId = '_';
@@ -69,7 +70,7 @@ describe('Settings', { testIsolation: false }, () => {
       // we need to intercept the 1st request - findAll (first check of setting)
       // we intercept the 2nd request because it's re-checking if the user is active before showing the modal
       if (callCountGet <= 2) {
-        req.continue((res) => {
+        continueWithResponse(req, (res) => {
           res.body.status.expiresAt = updatedIsoDateFixed;
           res.send(res.body);
         });
@@ -84,7 +85,7 @@ describe('Settings', { testIsolation: false }, () => {
       callCountPut++;
 
       if (callCountPut === 1) {
-        req.continue((res) => {
+        continueWithResponse(req, (res) => {
           res.body.status.expiresAt = updatedIsoDateFixed;
           res.send(res.body);
         });

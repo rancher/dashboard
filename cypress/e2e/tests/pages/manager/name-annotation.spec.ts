@@ -161,9 +161,7 @@ describe('Management Cluster Name Annotation', { testIsolation: false, tags: ['@
     editClusterPage.save();
 
     // Verify the PUT request preserves the original annotation value, not the modified one
-    cy.wait('@updateRequest', { requestTimeout: LONG_TIMEOUT_OPT.timeout }).then((intercept) => {
-      expect(intercept.response?.statusCode, 'Cluster update PUT status').to.be.oneOf([200, 201]);
-
+    cy.waitForInterceptWithConflictRetry('@updateRequest').then((intercept: any) => {
       // The original annotation value should be preserved
       expect(intercept.request.body.metadata.annotations).to.have.property(
         MANAGEMENT_CLUSTER_NAME_ANNOTATION, mgmtClusterNameValue

@@ -20,6 +20,9 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
 
   // testing: https://github.com/rancher/dashboard/issues/15344
   describe('Create and Edit HelmOp with Secrets and ConfigMaps', () => {
+    let selectedSecrets: string[] = [];
+    let selectedConfigMaps: string[] = [];
+
     before(() => {
       cy.login();
       cy.createE2EResourceName('helmop').as('helmOpName').then((name) => {
@@ -36,6 +39,9 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
       const secret2Name = `helmop-secret-${ Date.now() }-2`;
       const configMap1Name = `helmop-cm-${ Date.now() }-1`;
       const configMap2Name = `helmop-cm-${ Date.now() }-2`;
+
+      selectedSecrets = [secret1Name, secret2Name];
+      selectedConfigMaps = [configMap1Name, configMap2Name];
 
       cy.createRancherResource('v1', 'secrets', {
         type:     'Opaque',
@@ -240,8 +246,8 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
       // Remove existing Secrets and ConfigMaps
       helmOpEditPage.secretsSelector().checkExists();
       // Click the deselect X button for existing secrets
-      helmOpEditPage.secretsSelector().clickDeselectButton(secretsList[0].name);
-      helmOpEditPage.secretsSelector().clickDeselectButton(secretsList[1].name);
+      helmOpEditPage.secretsSelector().clickDeselectButton(selectedSecrets[0]);
+      helmOpEditPage.secretsSelector().clickDeselectButton(selectedSecrets[1]);
 
       // Select new Secret
       helmOpEditPage.secretsSelector().toggle();
@@ -251,8 +257,8 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
 
       helmOpEditPage.configMapsSelector().checkExists();
       // Click the deselect X button for existing configmaps
-      helmOpEditPage.configMapsSelector().clickDeselectButton(configMapsList[0].name);
-      helmOpEditPage.configMapsSelector().clickDeselectButton(configMapsList[1].name);
+      helmOpEditPage.configMapsSelector().clickDeselectButton(selectedConfigMaps[0]);
+      helmOpEditPage.configMapsSelector().clickDeselectButton(selectedConfigMaps[1]);
 
       // Select new ConfigMap
       helmOpEditPage.configMapsSelector().toggle();
@@ -274,8 +280,8 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
         expect(requestSecrets).to.have.length(1);
         expect(requestSecrets[0].name).to.eq(secretName);
         // Verify old secrets are not present
-        expect(requestSecrets.map((s: any) => s.name)).to.not.include(secretsList[0].name);
-        expect(requestSecrets.map((s: any) => s.name)).to.not.include(secretsList[1].name);
+        expect(requestSecrets.map((s: any) => s.name)).to.not.include(selectedSecrets[0]);
+        expect(requestSecrets.map((s: any) => s.name)).to.not.include(selectedSecrets[1]);
 
         // Verify ConfigMap is in downstreamResources
         const requestConfigMaps = request.body.spec.downstreamResources.filter((r: any) => r.kind === 'ConfigMap');
@@ -284,8 +290,8 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
         expect(requestConfigMaps).to.have.length(1);
         expect(requestConfigMaps[0].name).to.eq(configMapName);
         // Verify old configmaps are not present
-        expect(requestConfigMaps.map((cm: any) => cm.name)).to.not.include(configMapsList[0].name);
-        expect(requestConfigMaps.map((cm: any) => cm.name)).to.not.include(configMapsList[1].name);
+        expect(requestConfigMaps.map((cm: any) => cm.name)).to.not.include(selectedConfigMaps[0]);
+        expect(requestConfigMaps.map((cm: any) => cm.name)).to.not.include(selectedConfigMaps[1]);
 
         // Total should be 2 (1 secret + 1 configmap) after removing old ones
         expect(request.body.spec.downstreamResources).to.have.length(2);
@@ -299,16 +305,16 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
         expect(responseSecrets).to.have.length(1);
         expect(responseSecrets[0].name).to.eq(secretName);
         // Verify old secrets are not present in response
-        expect(responseSecrets.map((s: any) => s.name)).to.not.include(secretsList[0].name);
-        expect(responseSecrets.map((s: any) => s.name)).to.not.include(secretsList[1].name);
+        expect(responseSecrets.map((s: any) => s.name)).to.not.include(selectedSecrets[0]);
+        expect(responseSecrets.map((s: any) => s.name)).to.not.include(selectedSecrets[1]);
 
         const responseConfigMaps = response.body.spec.downstreamResources.filter((r: any) => r.kind === 'ConfigMap');
 
         expect(responseConfigMaps).to.have.length(1);
         expect(responseConfigMaps[0].name).to.eq(configMapName);
         // Verify old configmaps are not present in response
-        expect(responseConfigMaps.map((cm: any) => cm.name)).to.not.include(configMapsList[0].name);
-        expect(responseConfigMaps.map((cm: any) => cm.name)).to.not.include(configMapsList[1].name);
+        expect(responseConfigMaps.map((cm: any) => cm.name)).to.not.include(selectedConfigMaps[0]);
+        expect(responseConfigMaps.map((cm: any) => cm.name)).to.not.include(selectedConfigMaps[1]);
       });
     });
   });

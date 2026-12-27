@@ -148,9 +148,11 @@ export default class PagePo extends ComponentPo {
    *
    * Here we're checking if the resource is ready to fetch by trying to fetch all mgmt users. This may take 4 minutes... but should eventually succeed.
    * Once done we know we can fetch later ok
+   *
+   * Any user in the response will do: a standard user can only list themselves
    */
   readyForLoggedInPage() {
-    return cy.waitForRancherResources('v1', 'management.cattle.io.users', 1, true, { requestTimeout: HELM_STARTUP_DELAY_OPT.timeout });
+    return cy.waitForRancherResources('v1', 'management.cattle.io.users', 0, true, { requestTimeout: HELM_STARTUP_DELAY_OPT.timeout });
   }
 
   // Wait until entering a cluster is safe: mgmt cluster Connected/Ready and the downstream proxy

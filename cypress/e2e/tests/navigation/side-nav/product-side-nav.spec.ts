@@ -12,10 +12,9 @@ Cypress.config();
 describe('Side navigation: Cluster ', { tags: ['@navigation', '@adminUser'] }, () => {
   before(() => {
     cy.login();
-    cy.intercept('GET', `/v1/apps.deployments/${ namespace }/${ workloadName }`).as('testWorkload');
-
-    deploymentsListPage.goTo();
-    deploymentsListPage.createWithKubectl(createDeploymentBlueprint);
+    cy.createRancherResource('v1', 'apps.deployments', createDeploymentBlueprint);
+    cy.waitForRancherResource('v1', 'apps.deployments', `${ namespace }/${ workloadName }`, (resp) => resp?.status === 200, 20, { failOnStatusCode: false })
+      .should('eq', true);
   });
   beforeEach(() => {
     cy.login();
@@ -105,6 +104,7 @@ describe('Side navigation: Cluster ', { tags: ['@navigation', '@adminUser'] }, (
 
   it('Should access to every navigation provided from the server link, including nested cases, without errors', () => {
     const productNavPo = new ProductNavPo();
+    const visited = new Set<string>();
     // iterate through top-level groups
 
     productNavPo.groups().each((_, index) => {
@@ -131,8 +131,15 @@ describe('Side navigation: Cluster ', { tags: ['@navigation', '@adminUser'] }, (
       });
 
       // Visit each link and confirm the app has navigated to that location
-      productNavPo.visibleNavTypes().each((link, idx) => {
-        productNavPo.visibleNavTypes().eq(idx)
+      productNavPo.visibleNavTypes().each((link) => {
+        const href = link.prop('href');
+
+        if (visited.has(href)) {
+          return;
+        }
+        visited.add(href);
+
+        productNavPo.visibleNavTypes().filter((_, el) => (el as HTMLAnchorElement).href === href).first()
           .click({ force: true })
           .then((linkEl) => cy.url().should('contain', linkEl.prop('href')));
       });
@@ -159,8 +166,6 @@ describe('Side navigation: Cluster ', { tags: ['@navigation', '@adminUser'] }, (
 
   after(() => {
     cy.login();
-    deploymentsListPage?.goTo();
-
-    deploymentsListPage.deleteWithKubectl(workloadName, namespace);
+    cy.deleteRancherResource('v1', 'apps.deployments', `${ namespace }/${ workloadName }`, false);
   });
 });

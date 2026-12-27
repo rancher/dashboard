@@ -3,6 +3,7 @@ import HomePagePo from '@/cypress/e2e/po/pages/home.po';
 import { provisioningClusters, managementClusters, nodes, namespaces } from '@/cypress/e2e/blueprints/manager/hosted-cluster-mocks';
 import ClusterManagerDetailHostedPagePo from '~/cypress/e2e/po/detail/provisioning.cattle.io.cluster/cluster-detail-hosted.po';
 import { MEDIUM_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 // Known issue rancher/dashboard#18848: the tabbed component on a cluster detail page intermittently fails to
 // mount after an in-app (SPA) navigation and then never appears on that page load; the app should
@@ -81,7 +82,7 @@ describe('Hosted Cluster Details', { tags: ['@manager', '@adminUser'] }, () => {
 
   beforeEach(() => {
     cy.intercept('GET', /\/v1\/provisioning\.cattle\.io\.clusters/, (req) => {
-      req.continue((res) => {
+      continueWithResponse(req, (res) => {
         res.send(200, {
           ...res.body,
           data: provisioningClusters
@@ -90,7 +91,7 @@ describe('Hosted Cluster Details', { tags: ['@manager', '@adminUser'] }, () => {
     }).as('provClustersGet');
 
     cy.intercept('GET', /\/v1\/management\.cattle\.io\.clusters/, (req) => {
-      req.continue((res) => {
+      continueWithResponse(req, (res) => {
         res.send(200, {
           ...res.body,
           data: managementClusters
@@ -99,7 +100,7 @@ describe('Hosted Cluster Details', { tags: ['@manager', '@adminUser'] }, () => {
     }).as('mgmtClustersGet');
 
     cy.intercept('GET', /\/v1\/namespaces/, (req) => {
-      req.continue((res) => {
+      continueWithResponse(req, (res) => {
         res.send(200, {
           ...res.body,
           data: namespaces

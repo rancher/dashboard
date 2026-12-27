@@ -3,6 +3,7 @@ import { gitRepoTargetAllClustersRequest } from '@/cypress/e2e/blueprints/fleet/
 import { HeaderPo } from '@/cypress/e2e/po/components/header.po';
 import { CYPRESS_SAFE_RESOURCE_REVISION } from '@/cypress/e2e/blueprints/blueprint.utils';
 import { qase } from '@/cypress/support/qase';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 const METADATA_NAME = 'c-m-e2etest';
 const DISPLAY_NAME = 'e2e-custom-display-cluster';
@@ -14,7 +15,7 @@ const gitRepoCreatePage = new FleetGitRepoCreateEditPo();
 
 function interceptFleetClustersWithDisplayName() {
   cy.intercept('GET', '/v1/fleet.cattle.io.clusters?*', (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       const fakeFleetCluster = {
         id:       `${ workspace }/${ METADATA_NAME }`,
         type:     'fleet.cattle.io.cluster',

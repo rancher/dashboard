@@ -2,6 +2,7 @@
 import ClusterDashboardPagePo from '@/cypress/e2e/po/pages/explorer/cluster-dashboard.po';
 import { SecretsListPagePo } from '@/cypress/e2e/po/pages/explorer/secrets.po';
 import { CYPRESS_SAFE_RESOURCE_REVISION } from '@/cypress/e2e/blueprints/blueprint.utils';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 const certName = 'expired';
 const certNs = 'defaut';
@@ -66,7 +67,7 @@ describe('Certificates', { testIsolation: false, tags: ['@explorer', '@adminUser
 
   it("show correct 'expired' states", () => {
     cy.intercept('GET', /^\/v1\/secrets\?[\S]+$/, (req) => {
-      req.reply((res) => {
+      continueWithResponse(req, (res) => {
         res.body.data.push(expiredCert);
         res.body.count += 1;
       });

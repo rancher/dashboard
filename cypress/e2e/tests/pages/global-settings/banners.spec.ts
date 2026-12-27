@@ -493,6 +493,17 @@ describe('Banners', { testIsolation: false }, () => {
 
   // Tests for the individual banner settings behavior
 
+  /**
+   * Log in with a new session. Leaves the open page first: it would go on making requests while there is no session, and
+   * the 401 they get fails the test.
+   */
+  function loginAgain() {
+    cy.window().then((win) => win.location.replace('about:blank'));
+    cy.location('href').should('eq', 'about:blank');
+    cy.then(() => Cypress.session.clearAllSavedSessions());
+    cy.login();
+  }
+
   function updateBannersSetting(fn) {
     cy.getRancherResource('v1', 'management.cattle.io.settings').then((data: any) => {
       const banners = data.body.data.find((setting) => setting.id === 'ui-banners');
@@ -556,8 +567,7 @@ describe('Banners', { testIsolation: false }, () => {
   // Common tests for Header and Footer banners
   function bannerTests(bannerName: string) {
     before(() => {
-      cy.then(() => Cypress.session.clearAllSavedSessions());
-      cy.login();
+      loginAgain();
 
       // Make sure banner is not shown from the ui-banners setting for this banner
       updateBannersSetting((value) => {
@@ -702,8 +712,7 @@ describe('Banners', { testIsolation: false }, () => {
 
   describe('Login Consent Banner (Individual Setting)', () => {
     before(() => {
-      cy.then(() => Cypress.session.clearAllSavedSessions());
-      cy.login();
+      loginAgain();
 
       // Make sure banner is not shown from the ui-banners setting for this banner
       updateBannersSetting((value) => {
@@ -729,8 +738,7 @@ describe('Banners', { testIsolation: false }, () => {
     });
 
     it('Should use banner from individual setting', { tags: ['@globalSettings', '@adminUser'] }, () => {
-      cy.then(() => Cypress.session.clearAllSavedSessions());
-      cy.login();
+      loginAgain();
       HomePagePo.goTo();
 
       // Set the banner via the individual setting
@@ -754,8 +762,7 @@ describe('Banners', { testIsolation: false }, () => {
       banner.backgroundColor().should('eq', 'rgb(255, 0, 0)');
 
       // Login again, so that we are authenticated to make API requests
-      cy.then(() => Cypress.session.clearAllSavedSessions());
-      cy.login();
+      loginAgain();
       HomePagePo.goTo();
 
       // Unset the individual setting
@@ -763,8 +770,7 @@ describe('Banners', { testIsolation: false }, () => {
     });
 
     it('Should prefer banner from individual setting ', { tags: ['@globalSettings', '@adminUser'] }, () => {
-      cy.then(() => Cypress.session.clearAllSavedSessions());
-      cy.login();
+      loginAgain();
       HomePagePo.goTo();
 
       // Set the banner via the individual setting
@@ -800,8 +806,7 @@ describe('Banners', { testIsolation: false }, () => {
       banner.backgroundColor().should('eq', 'rgb(255, 0, 0)');
 
       // Login again, so that we are authenticated to make API requests
-      cy.then(() => Cypress.session.clearAllSavedSessions());
-      cy.login();
+      loginAgain();
       HomePagePo.goToAndWaitForGet();
 
       // Unset the individual setting

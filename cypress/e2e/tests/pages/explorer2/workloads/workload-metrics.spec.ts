@@ -5,6 +5,7 @@ import {
 } from '@/cypress/e2e/blueprints/explorer/workloads/grafana-monitoring';
 import { SMALL_CONTAINER } from '@/cypress/e2e/tests/pages/explorer2/workloads/workload.utils';
 import { LONG_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 const NAMESPACE = 'default';
 const SCHEMAS_URL = /\/v1\/schemas(\?.*)?$/;
@@ -18,7 +19,7 @@ const replaceGrafanaEndpoints = (endpoints: ReturnType<typeof grafanaEndpoint>[]
     const namespace = req.url.match(ENDPOINTS_URL)?.[2];
 
     delete req.headers['if-none-match'];
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       if (Array.isArray(res.body?.data)) {
         res.body.data = [
           ...res.body.data.filter((endpoint: { id: string }) => !isGrafanaEndpoint(endpoint)),
@@ -32,7 +33,7 @@ const replaceGrafanaEndpoints = (endpoints: ReturnType<typeof grafanaEndpoint>[]
 const addPodMonitorSchema = () => {
   cy.intercept('GET', SCHEMAS_URL, (req) => {
     delete req.headers['if-none-match'];
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       if (Array.isArray(res.body?.data) && !res.body.data.some((schema: { id: string }) => schema.id === PODMONITOR_SCHEMA_ID)) {
         res.body.data.push(podMonitorSchema);
       }

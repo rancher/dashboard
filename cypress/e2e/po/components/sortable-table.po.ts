@@ -403,9 +403,8 @@ export default class SortableTablePo extends ComponentPo {
    */
   rowActionMenuOpen(name: string, skipNoActionAvailableCheck?: boolean, resourceRowsOnly = false) {
     this.rowWithName(name, resourceRowsOnly).actionBtn()
-      .click().then((el) => {
-        expect(el).to.have.attr('aria-expanded', 'true');
-      });
+      .click()
+      .should('have.attr', 'aria-expanded', 'true');
 
     const actionMenu = this.rowActionMenu();
 
