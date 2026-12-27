@@ -293,7 +293,7 @@ export default {
             <FileImageSelector
               :byte-limit="20000"
               :read-as-data-url="true"
-              variant="secondary"
+              variant="outline"
               :label="t('branding.logos.uploadLight')"
               :mode="mode"
               accept="image/jpeg,image/png,image/svg+xml"
@@ -318,7 +318,7 @@ export default {
             <FileImageSelector
               :byte-limit="20000"
               :read-as-data-url="true"
-              variant="secondary"
+              variant="outline"
               :label="t('branding.logos.uploadDark')"
               :mode="mode"
               accept="image/jpeg,image/png,image/svg+xml"
@@ -367,7 +367,7 @@ export default {
             <FileImageSelector
               :byte-limit="200000"
               :read-as-data-url="true"
-              variant="secondary"
+              variant="outline"
               :label="t('branding.banner.uploadLight')"
               :mode="mode"
               accept="image/jpeg,image/png,image/svg+xml"
@@ -392,7 +392,7 @@ export default {
             <FileImageSelector
               :byte-limit="200000"
               :read-as-data-url="true"
-              variant="secondary"
+              variant="outline"
               :label="t('branding.banner.uploadDark')"
               :mode="mode"
               accept="image/jpeg,image/png,image/svg+xml"
@@ -441,7 +441,7 @@ export default {
             <FileImageSelector
               :byte-limit="200000"
               :read-as-data-url="true"
-              variant="secondary"
+              variant="outline"
               :label="t('branding.loginBackground.uploadLight')"
               :mode="mode"
               accept="image/jpeg,image/png,image/svg+xml"
@@ -466,7 +466,7 @@ export default {
             <FileImageSelector
               :byte-limit="200000"
               :read-as-data-url="true"
-              variant="secondary"
+              variant="outline"
               :label="t('branding.loginBackground.uploadDark')"
               :mode="mode"
               accept="image/jpeg,image/png,image/svg+xml"
@@ -515,7 +515,7 @@ export default {
             <FileImageSelector
               :byte-limit="20000"
               :read-as-data-url="true"
-              variant="secondary"
+              variant="outline"
               :label="t('branding.favicon.upload')"
               :mode="mode"
               accept="image/jpeg,image/png,image/svg+xml"

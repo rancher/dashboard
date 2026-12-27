@@ -61,7 +61,6 @@ defineProps<{
     <p>This cannot be undone.</p>
     <template #primary-action="{ close }">
       <RcButton
-        variant="primary"
         size="large"
         @click="close"
       >

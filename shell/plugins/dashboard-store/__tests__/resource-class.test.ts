@@ -754,10 +754,10 @@ describe('class: Resource', () => {
         get detailPageAdditionalActions() {
           return [
             {
-              label: 'Action 1', variant: 'secondary', onClick: () => {}
+              label: 'Action 1', variant: 'outline', onClick: () => {}
             },
             {
-              label: 'Action 2', variant: 'primary', onClick: () => {}
+              label: 'Action 2', variant: 'solid', onClick: () => {}
             }
           ];
         }
@@ -774,9 +774,9 @@ describe('class: Resource', () => {
       expect(Array.isArray(actions)).toBe(true);
       expect(actions).toHaveLength(2);
       expect(actions[0].label).toBe('Action 1');
-      expect(actions[0].variant).toBe('secondary');
+      expect(actions[0].variant).toBe('outline');
       expect(actions[1].label).toBe('Action 2');
-      expect(actions[1].variant).toBe('primary');
+      expect(actions[1].variant).toBe('solid');
     });
   });
 

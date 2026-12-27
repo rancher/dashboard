@@ -43,7 +43,7 @@ export default {
       </h3>
       <rc-button
         size="large"
-        variant="secondary"
+        variant="outline"
         :to="getStartedLink"
       >
         {{ t('fleet.dashboard.getStarted') }}

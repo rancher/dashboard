@@ -5,7 +5,7 @@
  *
  * Example:
  *
- *  <rc-button-split variant="primary" @click="doAction" @update:open="onOpen">
+ *  <rc-button-split variant="solid" @click="doAction" @update:open="onOpen">
  *    Save
  *    <template #dropdownCollection>
  *      <rc-dropdown-item @click="doOtherAction">Save as Draft</rc-dropdown-item>

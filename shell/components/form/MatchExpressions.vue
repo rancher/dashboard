@@ -460,7 +460,7 @@ export default {
       <RcButton
         v-if="useRc"
         size="small"
-        variant="secondary"
+        variant="outline"
         :class="[addClass]"
         data-testid="input-match-expression-add-rule"
         @click="addRule"

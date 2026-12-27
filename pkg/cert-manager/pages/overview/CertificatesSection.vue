@@ -120,7 +120,7 @@ const { t } = useI18n(useStore());
       </div>
       <div>
         <RcButton
-          variant="primary"
+          variant="solid"
           size="large"
           :to="createRoute"
           data-testid="cert-manager-overview-create-certificate"

@@ -107,7 +107,7 @@ export default {
       <RcButton
         ref="btn"
         type="button"
-        variant="primary"
+        variant="solid"
         size="large"
         data-testid="login-provider-submit"
         @click="$emit('showInputs')"

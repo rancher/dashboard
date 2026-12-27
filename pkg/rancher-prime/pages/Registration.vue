@@ -165,7 +165,7 @@ onMounted(async() => {
           class="mt-20"
         />
         <RcButton
-          variant="secondary"
+          variant="outline"
           class="mt-20"
           data-testid="registration-offline-visit-scc"
           :disabled="isRegistered || isRegistering || isReadOnly"
@@ -194,7 +194,7 @@ onMounted(async() => {
         <!-- Show file selector for offline registration -->
         <div v-else>
           <FileSelector
-            variant="primary"
+            variant="solid"
             class="mt-20"
             :label="t('registration.offline.button.register.label')"
             :disabled="isRegistered || isRegistering || isReadOnly"

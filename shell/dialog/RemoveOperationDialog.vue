@@ -148,7 +148,7 @@ async function remove() {
         {{ t('generic.cancel') }}
       </RcButton>
       <RcButton
-        variant="primary"
+        variant="solid"
         size="large"
         class="remove-operation__confirm"
         :disabled="deleteDisabled"

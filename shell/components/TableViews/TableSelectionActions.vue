@@ -49,7 +49,7 @@ const apply = (act: TableViewAction, event: MouseEvent) => emit('click', act, nu
     placement="bottom-start"
   >
     <rc-dropdown-trigger
-      variant="primary"
+      variant="solid"
       size="medium"
       class="selection-trigger"
       :data-testid="`${ testid }-selection-actions`"

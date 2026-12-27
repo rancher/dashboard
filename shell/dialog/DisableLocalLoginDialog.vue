@@ -52,7 +52,7 @@ const disable = (close: () => void) => {
 
     <template #primary-action="{ close }">
       <RcButton
-        variant="primary"
+        variant="solid"
         size="large"
         :disabled="!acknowledged"
         :data-testid="componentTestid + '-confirm-button'"

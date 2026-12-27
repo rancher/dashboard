@@ -266,7 +266,7 @@ export default {
       </div>
       <RcButton
         v-if="rows.length && canAddProvider"
-        variant="primary"
+        variant="solid"
         size="large"
         data-testid="auth-config-create"
         @click="promptAddProvider"

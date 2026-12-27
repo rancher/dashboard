@@ -24,6 +24,11 @@ describe('component: FileImageSelector', () => {
     expect(wrapper.isVisible()).toBe(true);
     expect(uploadButton.exists()).toBeTruthy();
   });
+
+  it('should default the upload button to a solid one', () => {
+    expect(wrapper.findComponent(FileSelector).props('variant')).toBe('solid');
+  });
+
   it('should throw error if file could not be uploaded', async() => {
     const fs = wrapper.findComponent(FileSelector);
 

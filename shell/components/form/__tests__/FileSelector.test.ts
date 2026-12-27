@@ -39,7 +39,7 @@ describe('component: FileSelector', () => {
     const rcButton = wrapper.findComponent({ name: 'RcButton' });
 
     expect(rcButton.exists()).toBe(true);
-    expect(rcButton.props('variant')).toBe('secondary');
+    expect(rcButton.props('variant')).toBe('outline');
     expect(rcButton.props('size')).toBe('medium');
     expect(wrapper.find('[data-testid="file-selector__uploader-button"]').exists()).toBe(true);
   });

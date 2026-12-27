@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
 import AppCoPageHeader from '@shell/components/fleet/AppCoPageHeader.vue';
+import { RcButton } from '@components/RcButton';
 
 let mockStore: { getters: Record<string, unknown>, dispatch?: jest.Mock };
 
@@ -37,5 +38,15 @@ describe('component: AppCoPageHeader', () => {
     ['the page does not show the access token', { workspace: 'team-a' }],
   ])('should not show a workspace when %s', (_, props) => {
     expect(createWrapper(props).find(WORKSPACE).exists()).toBe(false);
+  });
+
+  it('should ask to edit the credentials from an outline button', async() => {
+    const wrapper = createWrapper({ showSecretInfo: true, secretLabel: 'me@example.com' });
+    const button = wrapper.findComponent<typeof RcButton>('[data-testid="appco-header-edit-credentials"]');
+
+    await button.trigger('click');
+
+    expect(button.props('variant')).toBe('outline');
+    expect(wrapper.emitted('edit-credentials')).toHaveLength(1);
   });
 });

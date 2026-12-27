@@ -39,7 +39,7 @@ export default {
     >
       <rc-button
         size="large"
-        variant="secondary"
+        variant="outline"
         :to="formRoute"
       >
         {{ t('fleet.gitRepo.workspace.addWorkspace') }}

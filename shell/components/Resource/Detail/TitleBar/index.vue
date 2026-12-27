@@ -126,7 +126,7 @@ const showAdditionalActionButtons = computed(() => isArray(additionalActions));
           v-if="onShowConfiguration"
           :data-testid="showConfigurationDataTestId"
           class="show-configuration"
-          variant="primary"
+          variant="solid"
           size="large"
           :aria-label="i18n.t('component.resource.detail.titleBar.ariaLabel.showConfiguration', { resource: resourceName })"
           @click="() => emit('show-configuration', showConfigurationReturnFocusSelector)"

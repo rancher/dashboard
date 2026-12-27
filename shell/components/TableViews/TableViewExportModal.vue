@@ -242,7 +242,7 @@ const download = () => {
 
     <template #primary-action>
       <RcButton
-        variant="primary"
+        variant="solid"
         size="large"
         left-icon="download"
         data-testid="table-views-export-download"

@@ -305,7 +305,7 @@ defineExpose({
 
     <template #primary-action="{ primaryAction }">
       <RcButton
-        variant="primary"
+        variant="solid"
         size="large"
         :disabled="rotateDisabled"
         :aria-busy="rotating"

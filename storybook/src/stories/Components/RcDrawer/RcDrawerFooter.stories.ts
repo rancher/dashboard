@@ -71,8 +71,8 @@ export const CustomButtons: Story = {
         <template #footer>
           <RcDrawerFooter>
             <template #primary>
-              <RcButton variant="secondary" size="large" left-icon="trash">Uninstall</RcButton>
-              <RcButton variant="primary" size="large" left-icon="upgrade-alt">Upgrade</RcButton>
+              <RcButton variant="outline" size="large" left-icon="trash">Uninstall</RcButton>
+              <RcButton variant="solid" size="large" left-icon="upgrade-alt">Upgrade</RcButton>
             </template>
           </RcDrawerFooter>
         </template>
@@ -103,7 +103,7 @@ export const SplitButton: Story = {
             <RcDrawerFooter>
               <template #primary>
                 <RcButtonSplit
-                  variant="primary"
+                  variant="solid"
                   size="large"
                   :items="items"
                   aria-label-trigger="More monitor actions"

@@ -2,6 +2,7 @@ import { shallowMount, mount, flushPromises, VueWrapper } from '@vue/test-utils'
 import PluginInfoPanel from '@shell/pages/c/_cluster/uiplugins/PluginInfoPanel.vue';
 import { getPluginChartVersion } from '@shell/utils/uiplugins';
 import { CATALOG as CATALOG_ANNOTATIONS } from '@shell/config/labels-annotations';
+import { RcButton } from '@components/RcButton';
 
 jest.mock('@shell/config/uiplugins', () => ({
   ...jest.requireActual('@shell/config/uiplugins'),
@@ -92,6 +93,26 @@ describe('component: PluginInfoPanel', () => {
       ]);
     });
 
+    it.each([
+      ['install', 'solid', { installed: false, installableVersions: [{ version: '1.0.0' }] }, '1.0.0'],
+      ['uninstall', 'outline', { installed: true, builtin: false }, undefined],
+      ['upgrade', 'solid', {
+        installed: true, builtin: true, installedVersion: '1.0.0'
+      }, '1.1.0'],
+      ['downgrade', 'solid', {
+        installed: true, builtin: true, installedVersion: '1.0.0'
+      }, '0.9.0'],
+    ])('should render the %s action with the %s variant', async(action, variant, info, infoVersion) => {
+      const { drawer } = mountDrawer(info);
+
+      await drawer.setData({ infoVersion });
+
+      const button = drawer.findComponent<typeof RcButton>(`[data-testid="extension-details-${ action }"]`);
+
+      expect(button.text()).toContain(action);
+      expect(button.props('variant')).toBe(variant);
+    });
+
     it('should emit the action for the extension and then close', async() => {
       const info = { installed: true, builtin: false };
       const { drawer } = mountDrawer(info);
@@ -99,7 +120,7 @@ describe('component: PluginInfoPanel', () => {
       await drawer.findAll('.footer button')[1].trigger('click');
 
       expect(drawer.emitted('action')?.[0]).toStrictEqual([{
-        label: 'plugins.uninstall.label', action: 'uninstall', role: 'secondary', icon: 'trash', plugin: drawer.props('info')
+        label: 'plugins.uninstall.label', action: 'uninstall', variant: 'outline', icon: 'trash', plugin: drawer.props('info')
       }]);
       expect(drawer.emitted('close')).toHaveLength(1);
     });

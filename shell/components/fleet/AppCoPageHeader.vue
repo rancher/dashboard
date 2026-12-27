@@ -86,7 +86,7 @@ const SUSE_ACCESS_TOKENS_URL = 'https://docs.apps.rancher.io/get-started/authent
             </div>
             <RcButton
               class="edit-btn"
-              variant="secondary"
+              variant="outline"
               size="medium"
               :aria-label="t('fleet.appCo.credentials.editCredentials')"
               data-testid="appco-header-edit-credentials"

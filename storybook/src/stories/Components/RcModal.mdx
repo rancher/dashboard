@@ -26,7 +26,7 @@ between. Everything about its content is a slot.
 | `actions` | The whole footer, when the default pairing does not fit. |
 
 Give neither footer slot and no footer row is rendered. Buttons in either
-footer slot should be `size="large"`, with `variant="primary"` for the action
+footer slot should be `size="large"`, with `variant="solid"` for the action
 that proceeds and `variant="tertiary"` for cancel, to match the supplied cancel
 button.
 
@@ -48,7 +48,7 @@ either raises the matching event and the consumer wires nothing up:
   <p>The cluster will be unavailable while the snapshot is restored.</p>
   <template #actions="{ cancel, primaryAction }">
     <RcButton variant="tertiary" size="large" @click="cancel">Not now</RcButton>
-    <RcButton variant="primary" size="large" @click="primaryAction">Restore</RcButton>
+    <RcButton variant="solid" size="large" @click="primaryAction">Restore</RcButton>
   </template>
 </RcModal>
 ```
@@ -68,7 +68,7 @@ Attributes that are not props land on the dialog element, so `class` and
 >
   <p>{{ t('promptRemove.attemptingToRemove', { type }) }}</p>
   <template #primary-action="{ close }">
-    <RcButton variant="primary" size="large" @click="remove(close)">{{ t('generic.remove') }}</RcButton>
+    <RcButton variant="solid" size="large" @click="remove(close)">{{ t('generic.remove') }}</RcButton>
   </template>
 </RcModal>
 ```

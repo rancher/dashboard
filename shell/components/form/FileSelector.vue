@@ -93,11 +93,11 @@ export default {
 
     /**
      * The RcButton variant used for the trigger button.
-     * @values primary, secondary, tertiary, link, ghost
+     * @values solid, outline, link, ghost
      */
     variant: {
       type:    String,
-      default: 'secondary'
+      default: 'outline'
     },
 
     /**

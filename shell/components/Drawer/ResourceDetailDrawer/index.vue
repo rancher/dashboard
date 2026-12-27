@@ -93,7 +93,7 @@ useResourceDetailDrawerProvider();
       <RcDrawerFooter v-if="canEdit">
         <template #primary>
           <RcButton
-            variant="primary"
+            variant="solid"
             size="large"
             :aria-label="action.ariaLabel"
             :data-testid="editBttnDataTestId"

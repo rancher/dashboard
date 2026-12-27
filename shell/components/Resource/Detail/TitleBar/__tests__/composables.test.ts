@@ -61,7 +61,7 @@ describe('composables: TitleBar', () => {
   it('should include additionalActions from resource.detailPageAdditionalActions', async() => {
     const additionalActions = [
       {
-        label: 'Action 1', variant: 'secondary', onClick: jest.fn()
+        label: 'Action 1', variant: 'outline', onClick: jest.fn()
       }
     ];
 

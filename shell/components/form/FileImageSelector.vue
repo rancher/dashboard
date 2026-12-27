@@ -41,11 +41,11 @@ export default {
 
     /**
      * The RcButton variant used for the upload button.
-     * @values primary, secondary, tertiary, link, ghost
+     * @values solid, outline, link, ghost
      */
     variant: {
       type:    String,
-      default: 'primary',
+      default: 'solid',
     },
   },
   computed: {

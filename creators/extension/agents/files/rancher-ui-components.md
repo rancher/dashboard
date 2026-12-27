@@ -882,7 +882,7 @@ Renders a complete form dynamically from a Helm chart values schema or question 
 An accessible button component with variant and size control. Use for synchronous actions; use `AsyncButton` for anything with a network round-trip.
 
 **Key props:**
-- `variant` (String) — `primary` · `secondary` · `tertiary` · `link` · `multiAction` · `ghost`
+- `variant` (String, default: `'solid'`) — `solid` · `outline` · `link` · `ghost`. `solid` and `outline` need Rancher 2.17. For older versions use `primary` and `secondary`; there, `outline` renders as a solid button
 - `size` (String) — `small` · `medium` · `large`
 
 **Events:** `@click`
@@ -890,9 +890,9 @@ An accessible button component with variant and size control. Use for synchronou
 **Slots:** Default — button label content
 
 **Best practices:**
-- One `primary` button per visible section maximum
-- Use `secondary` for Cancel and other reversible actions
-- Use `tertiary` or `link` for low-priority supplementary actions
+- One `solid` button per visible section maximum
+- Use `outline` for Cancel and other reversible actions
+- Use `link` for low-priority supplementary actions
 - Use verb-first labels: "Save changes", "Delete cluster", not "OK" or "Submit"
 - Minimum 44×44 px touch target; ensure keyboard focus ring is visible
 
@@ -910,7 +910,7 @@ An accessible button component with variant and size control. Use for synchronou
 A button with a primary action on the left and a dropdown arrow on the right that reveals secondary actions. Use when there is one clear primary action and 2–4 secondary alternatives that should not all compete for screen space.
 
 **Key props:**
-- `variant` (String, default: `'primary'`) — `primary` · `secondary` etc.
+- `variant` (String, default: `'solid'`) — `solid` · `outline`, named as in [RcButton](#rcbutton)
 - `size` (String, default: `'medium'`) — `small` · `medium` · `large`
 - `disabled` (Boolean)
 - `items` (Array<RcButtonSplitItem>) — Dropdown action items

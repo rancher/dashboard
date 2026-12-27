@@ -468,7 +468,7 @@ export default {
           >
             <RcButton
               type="button"
-              variant="secondary"
+              variant="outline"
               size="large"
               :tabindex="0"
               @click="cancel"
@@ -485,7 +485,7 @@ export default {
               <RcButton
                 :disabled="!canPrevious || (!editFirstStep && activeStepIndex===1)"
                 type="button"
-                variant="secondary"
+                variant="outline"
                 size="large"
                 :tabindex="0"
                 @click="back()"
@@ -514,7 +514,7 @@ export default {
               <RcButton
                 :disabled="!canNext"
                 type="button"
-                variant="primary"
+                variant="solid"
                 size="large"
                 :tabindex="0"
                 @click="next()"

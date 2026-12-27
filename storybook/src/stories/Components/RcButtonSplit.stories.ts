@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3';
 import { RcButtonSplit } from '@components/RcButtonSplit';
 import { RcDropdownItem, RcDropdownSeparator } from '@components/RcDropdown';
 import RcIcon from '@components/RcIcon/RcIcon.vue';
-import { ButtonVariant, ButtonSize } from '@components/RcButton/types';
+import { ButtonVariant, ButtonSize, DeprecatedButtonVariant } from '@components/RcButton/types';
 import { RcIconTypeToClass } from '@components/RcIcon/types';
 
 const meta: Meta<typeof RcButtonSplit> = {
@@ -24,9 +24,16 @@ const meta: Meta<typeof RcButtonSplit> = {
       description: 'Disables both the action button and the dropdown trigger.',
     },
     variant: {
-      options:     ['primary', 'secondary', 'tertiary'] as ButtonVariant[],
-      control:     { type: 'select' },
-      description: 'Visual style applied to both the action button and the dropdown trigger.',
+      options: ['solid', 'outline', 'primary', 'secondary', 'tertiary'] as (ButtonVariant | DeprecatedButtonVariant)[],
+      control: {
+        type:   'select',
+        labels: {
+          primary:   'primary (deprecated, use solid)',
+          secondary: 'secondary (deprecated, use outline)',
+          tertiary:  'tertiary (deprecated)',
+        }
+      },
+      description: 'Visual style applied to both the action button and the dropdown trigger. The values primary, secondary and tertiary are deprecated, see the Deprecated Variants story of RcButton.',
     },
     size: {
       options:     ['small', 'medium', 'large'] as ButtonSize[],
@@ -102,7 +109,7 @@ export const Default: Story = {
     `,
   }),
   args: {
-    variant: 'primary',
+    variant: 'solid',
     size:    'medium',
   },
   parameters: { docs: { story: { height: '250px' } } },
@@ -115,7 +122,7 @@ export const AllVariants: Story = {
       RcDropdownItem,
     },
     setup() {
-      const variants: ButtonVariant[] = ['primary', 'secondary', 'tertiary'];
+      const variants: ButtonVariant[] = ['solid', 'outline'];
 
       return { args, variants };
     },
@@ -155,7 +162,7 @@ export const AllSizes: Story = {
       <div style="display: flex; flex-direction: column; gap: 20px; max-width: 800px;">
         <div v-for="size in sizes" :key="size" style="display: flex; align-items: center; gap: 20px;">
           <div style="min-width: 120px; font-weight: bold;">{{ size }}</div>
-          <RcButtonSplit variant="primary" :size="size">
+          <RcButtonSplit variant="solid" :size="size">
             {{ size }}
             <template #dropdownCollection>
               <RcDropdownItem>Option 1</RcDropdownItem>
@@ -188,7 +195,7 @@ export const WithItems: Story = {
     `,
   }),
   args: {
-    variant: 'primary',
+    variant: 'solid',
     size:    'medium',
     items:   [
       { id: 'draft', label: 'Save as Draft' },
@@ -211,7 +218,7 @@ export const WithIcons: Story = {
     },
     template: `
       <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
-        <RcButtonSplit variant="primary" size="medium" left-icon="plus">
+        <RcButtonSplit variant="solid" size="medium" left-icon="plus">
           Create
           <template #dropdownCollection>
             <RcDropdownItem>Create from Template</RcDropdownItem>
@@ -219,7 +226,7 @@ export const WithIcons: Story = {
           </template>
         </RcButtonSplit>
 
-        <RcButtonSplit variant="secondary" size="medium" left-icon="download">
+        <RcButtonSplit variant="outline" size="medium" left-icon="download">
           Download
           <template #dropdownCollection>
             <RcDropdownItem>Download v1</RcDropdownItem>
@@ -234,7 +241,7 @@ export const WithIcons: Story = {
           </template>
         </RcButtonSplit>
 
-        <RcButtonSplit variant="primary" size="medium" left-icon="upload" right-icon="chevron-right">
+        <RcButtonSplit variant="solid" size="medium" left-icon="upload" right-icon="chevron-right">
           Deploy
           <template #dropdownCollection>
             <RcDropdownItem>Deploy to Staging</RcDropdownItem>
@@ -260,7 +267,7 @@ export const Disabled: Story = {
       RcDropdownItem,
     },
     setup() {
-      const variants: ButtonVariant[] = ['primary', 'secondary', 'tertiary'];
+      const variants: ButtonVariant[] = ['solid', 'outline'];
 
       return { args, variants };
     },
@@ -306,7 +313,7 @@ export const Accessibility: Story = {
     `,
   }),
   args: {
-    variant:           'primary',
+    variant:           'solid',
     size:              'medium',
     ariaLabel:         'Save document',
     ariaLabelTrigger:  'More save options',
@@ -338,7 +345,7 @@ export const WithSlots: Story = {
     },
     template: `
       <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center;">
-        <RcButtonSplit variant="primary" size="medium">
+        <RcButtonSplit variant="solid" size="medium">
           <template #before>
             <RcIcon type="plus" size="inherit" />
           </template>
@@ -349,7 +356,7 @@ export const WithSlots: Story = {
           </template>
         </RcButtonSplit>
 
-        <RcButtonSplit variant="secondary" size="medium">
+        <RcButtonSplit variant="outline" size="medium">
           <template #before>
             <RcIcon type="download" size="inherit" />
           </template>

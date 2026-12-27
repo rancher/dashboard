@@ -287,7 +287,7 @@ onMounted(async() => {
       <RcSeparator class="footer-divider" />
       <div class="footer">
         <RcButton
-          variant="secondary"
+          variant="outline"
           data-testid="appco-credentials-cancel"
           size="large"
           @click="cancel"

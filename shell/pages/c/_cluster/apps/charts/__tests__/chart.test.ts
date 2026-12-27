@@ -401,8 +401,8 @@ describe('page: Chart Detail', () => {
   });
 
   describe('template', () => {
-    it('should not render a nested main landmark inside the layout main', () => {
-      const wrapper = shallowMount(Chart as any, {
+    const mountChart = (data = {}) => {
+      return shallowMount(Chart as any, {
         data: () => ({
           chart: {
             deprecated: false, experimental: false, chartName: 'my-chart', chartNameDisplay: 'My Chart', icon: '', featured: false, versions: [], cardContent: { statuses: [], subHeaderItems: [{}] }
@@ -412,6 +412,7 @@ describe('page: Chart Detail', () => {
           versionInfoError:   null,
           existing:           null,
           installedInstances: [],
+          ...data,
         }),
         global: {
           mocks: {
@@ -435,9 +436,19 @@ describe('page: Chart Detail', () => {
           },
         },
       });
+    };
+
+    it('should not render a nested main landmark inside the layout main', () => {
+      const wrapper = mountChart();
 
       expect(wrapper.element.tagName).not.toBe('MAIN');
       expect(wrapper.find('main').exists()).toBe(false);
+    });
+
+    it('should outline the button that opens the readme separately', () => {
+      const wrapper = mountChart({ versionInfo: { readme: '# My Chart' } });
+
+      expect(wrapper.find('[data-testid="chart-open-readme"]').attributes('variant')).toBe('outline');
     });
 
     it('should show the error instead of the chart when the user cannot list apps', () => {

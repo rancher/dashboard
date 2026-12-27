@@ -53,7 +53,7 @@ const content = computed<FirstRunPrimePromo>(() => props.promo || {
     </ul>
     <RcButton
       class="cta"
-      variant="primary"
+      variant="solid"
       size="small"
       :href="content.cta.link"
       target="_blank"

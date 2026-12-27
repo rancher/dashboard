@@ -245,7 +245,7 @@ describe('rcButton.vue', () => {
     it('applies btn-inherit once the variant changes to one that can inherit', async() => {
       jest.spyOn(console, 'warn').mockImplementation(() => {});
 
-      const wrapper = mount(RcButton, { props: { variant: 'primary', size: 'inherit' } });
+      const wrapper = mount(RcButton, { props: { variant: 'solid', size: 'inherit' } });
 
       await wrapper.setProps({ variant: 'link' });
 
@@ -381,7 +381,7 @@ describe('rcButton.vue', () => {
 
     it('applies button classes when rendered as a RouterLink', () => {
       const wrapper = mount(RcButton, {
-        props:  { to: '/foo', variant: 'secondary' },
+        props:  { to: '/foo', variant: 'outline' },
         global: { stubs: { RouterLink: RouterLinkStub } },
       });
 

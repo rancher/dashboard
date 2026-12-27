@@ -154,7 +154,7 @@ defineExpose({ focusMatchExpression });
       <RcButton
         v-if="!isView"
         size="small"
-        variant="secondary"
+        variant="outline"
         :class="addButtonClass"
         @click="emit('add-match-expressions')"
       >

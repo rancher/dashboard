@@ -86,7 +86,7 @@ const restore = async() => {
       </RcButton>
       <RcButton
         v-if="canRestore"
-        variant="primary"
+        variant="solid"
         size="large"
         :disabled="saving"
         :data-testid="componentTestid + '-confirm-button'"

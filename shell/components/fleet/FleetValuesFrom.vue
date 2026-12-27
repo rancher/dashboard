@@ -283,7 +283,7 @@ export default {
       v-if="!isView"
       ref="add-button"
       size="small"
-      variant="secondary"
+      variant="outline"
       class="mmt-6"
       data-testid="fleet-values-from-add"
       @click="addValueFrom"

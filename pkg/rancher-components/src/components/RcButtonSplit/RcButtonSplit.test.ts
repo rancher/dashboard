@@ -157,7 +157,7 @@ describe('rcButtonSplit.vue', () => {
     expect(emitted[0]).toStrictEqual([true]);
   });
 
-  it('applies default variant "primary" when no variant is provided', () => {
+  it('applies default variant "solid" when no variant is provided', () => {
     const wrapper = mount(RcButtonSplit, globalConfig);
 
     expect(wrapper.find('.rc-button-split-action').classes()).toContain('variant-primary');

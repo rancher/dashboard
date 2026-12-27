@@ -283,7 +283,7 @@ defineExpose({
       </RcButton>
       <RcButton
         v-if="showTakeSnapshot"
-        variant="secondary"
+        variant="outline"
         size="large"
         :disabled="rotating"
         data-testid="rotate-encryption-key-take-snapshot"
@@ -292,7 +292,7 @@ defineExpose({
         {{ i18n.t('nav.takeSnapshot') }}
       </RcButton>
       <RcButton
-        variant="primary"
+        variant="solid"
         size="large"
         :disabled="rotateDisabled"
         :aria-busy="rotating"

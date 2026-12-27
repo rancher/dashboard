@@ -8,9 +8,9 @@
  *
  * Example:
  *
- * <rc-button variant="primary" @click="doAction">Perform an Action</rc-button>
+ * <rc-button variant="solid" @click="doAction">Perform an Action</rc-button>
  *
- * <rc-button variant="primary" type="submit">Save</rc-button>
+ * <rc-button variant="solid" type="submit">Save</rc-button>
  *
  * Ghost and link buttons can take be sized based on their surrounding text. For
  * example, an action that sits in a line of text or inside a field:

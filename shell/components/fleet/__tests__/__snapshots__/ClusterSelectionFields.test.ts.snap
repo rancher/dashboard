@@ -65,7 +65,7 @@ exports[`component: ClusterSelectionFields should match snapshot with appco vari
       size="small"
       small="false"
       tertiary="false"
-      variant="secondary"
+      variant="outline"
     />
   </div>
   <!-- Select by cluster groups -->
@@ -177,7 +177,7 @@ exports[`component: ClusterSelectionFields should match snapshot with default va
       size="small"
       small="false"
       tertiary="false"
-      variant="secondary"
+      variant="outline"
     />
   </div>
   <!-- Select by cluster groups -->

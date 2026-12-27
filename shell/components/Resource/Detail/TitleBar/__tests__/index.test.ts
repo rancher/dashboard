@@ -98,7 +98,7 @@ describe('component: TitleBar/index', () => {
     const button = wrapper.find('.top > .actions > .show-configuration');
     const buttonComponent = button.getComponent<any>('rc-button-stub');
 
-    expect(buttonComponent.props('variant')).toStrictEqual('primary');
+    expect(buttonComponent.props('variant')).toStrictEqual('solid');
     button.trigger('click');
 
     expect(wrapper.emitted()).toHaveProperty('show-configuration');
@@ -182,10 +182,10 @@ describe('component: TitleBar/index', () => {
       const onClick2 = jest.fn();
       const additionalActions: AdditionalActionButton[] = [
         {
-          label: 'Action 1', variant: 'secondary', onClick: onClick1
+          label: 'Action 1', variant: 'outline', onClick: onClick1
         },
         {
-          label: 'Action 2', variant: 'primary', size: 'large', onClick: onClick2
+          label: 'Action 2', variant: 'solid', size: 'large', onClick: onClick2
         }
       ];
 
@@ -203,8 +203,8 @@ describe('component: TitleBar/index', () => {
       const button1 = actionButtons[0].getComponent<any>('rc-button-stub');
       const button2 = actionButtons[1].getComponent<any>('rc-button-stub');
 
-      expect(button1.props('variant')).toStrictEqual('secondary');
-      expect(button2.props('variant')).toStrictEqual('primary');
+      expect(button1.props('variant')).toStrictEqual('outline');
+      expect(button2.props('variant')).toStrictEqual('solid');
       expect(button2.props('size')).toStrictEqual('large');
     });
 
@@ -212,7 +212,7 @@ describe('component: TitleBar/index', () => {
       const onClick = jest.fn();
       const additionalActions: AdditionalActionButton[] = [
         {
-          label: 'Action 1', variant: 'secondary', onClick
+          label: 'Action 1', variant: 'outline', onClick
         }
       ];
 
@@ -250,7 +250,7 @@ describe('component: TitleBar/index', () => {
     it('should use slot content when additional-actions slot is provided', async() => {
       const additionalActions: AdditionalActionButton[] = [
         {
-          label: 'Action 1', variant: 'secondary', onClick: jest.fn()
+          label: 'Action 1', variant: 'outline', onClick: jest.fn()
         }
       ];
 
@@ -286,10 +286,10 @@ describe('component: TitleBar/index', () => {
   it('should match the full component snapshot', () => {
     const additionalActions: AdditionalActionButton[] = [
       {
-        label: 'Deploy', variant: 'primary', onClick: jest.fn()
+        label: 'Deploy', variant: 'solid', onClick: jest.fn()
       },
       {
-        label: 'Rollback', variant: 'secondary', size: 'large', onClick: jest.fn()
+        label: 'Rollback', variant: 'outline', size: 'large', onClick: jest.fn()
       },
     ];
 

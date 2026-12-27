@@ -240,13 +240,13 @@ which improves accessibility and allows standard link behaviors like ctrl+click 
       },
       source: {
         code: `<!-- String path: renders as <a href="/resources" class="rc-button btn variant-primary ..."> -->
-<RcButton variant="primary" to="/resources">Resources</RcButton>
+<RcButton variant="solid" to="/resources">Resources</RcButton>
 
 <!-- Route object: renders as <a href="/c/local/..." class="rc-button btn variant-secondary ..."> -->
-<RcButton variant="secondary" :to="{ name: 'c-cluster-resource', params: { cluster: 'local' } }">Cluster</RcButton>
+<RcButton variant="outline" :to="{ name: 'c-cluster-resource', params: { cluster: 'local' } }">Cluster</RcButton>
 
 <!-- Without to: renders as <button class="rc-button btn variant-primary ..."> -->
-<RcButton variant="primary" @click="doAction">Action</RcButton>`,
+<RcButton variant="solid" @click="doAction">Action</RcButton>`,
         language: 'html',
       }
     }
@@ -264,7 +264,7 @@ export const AllSizes: Story = {
     template: `<div style="display: flex; flex-direction: column; gap: 20px; max-width: 800px;">
       <div v-for="size in sizes" :key="size" style="display: flex; align-items: center; gap: 20px;">
         <div style="min-width: 120px; font-weight: bold;">{{ size }}</div>
-        <RcButton variant="primary" :size="size">{{ size }}</RcButton>
+        <RcButton variant="solid" :size="size">{{ size }}</RcButton>
       </div>
     </div>`,
   }),
@@ -272,9 +272,9 @@ export const AllSizes: Story = {
     controls: { disabled: true },
     docs:     {
       source: {
-        code: `<RcButton variant="primary" size="small">Small</RcButton>
-<RcButton variant="primary" size="medium">Medium</RcButton>
-<RcButton variant="primary" size="large">Large</RcButton>`,
+        code: `<RcButton variant="solid" size="small">Small</RcButton>
+<RcButton variant="solid" size="medium">Medium</RcButton>
+<RcButton variant="solid" size="large">Large</RcButton>`,
         language: 'html',
       }
     }
@@ -285,10 +285,10 @@ export const WithIcons: Story = {
   render: () => ({
     components: { RcButton },
     template:   `<div style="display: flex; flex-wrap: wrap; gap: 20px;">
-      <RcButton variant="primary" left-icon="plus">Add Item</RcButton>
-      <RcButton variant="secondary" left-icon="search">Search</RcButton>
+      <RcButton variant="solid" left-icon="plus">Add Item</RcButton>
+      <RcButton variant="outline" left-icon="search">Search</RcButton>
       <RcButton variant="tertiary" right-icon="chevronDown">Dropdown</RcButton>
-      <RcButton variant="primary" left-icon="download" right-icon="chevronRight">Download</RcButton>
+      <RcButton variant="solid" left-icon="download" right-icon="chevronRight">Download</RcButton>
       <RcButton variant="ghost" left-icon="edit">Edit</RcButton>
     </div>`,
   }),
@@ -296,10 +296,10 @@ export const WithIcons: Story = {
     controls: { disabled: true },
     docs:     {
       source: {
-        code: `<RcButton variant="primary" left-icon="plus">Add Item</RcButton>
-<RcButton variant="secondary" left-icon="search">Search</RcButton>
+        code: `<RcButton variant="solid" left-icon="plus">Add Item</RcButton>
+<RcButton variant="outline" left-icon="search">Search</RcButton>
 <RcButton variant="tertiary" right-icon="chevronDown">Dropdown</RcButton>
-<RcButton variant="primary" left-icon="download" right-icon="chevronRight">Download</RcButton>
+<RcButton variant="solid" left-icon="download" right-icon="chevronRight">Download</RcButton>
 <RcButton variant="ghost" left-icon="edit">Edit</RcButton>`,
         language: 'html',
       }

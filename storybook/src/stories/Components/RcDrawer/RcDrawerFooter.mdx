@@ -35,15 +35,15 @@ the X, Escape and a click outside. When the action can be missing, give the
 
 The `primary` and `secondary` slots replace their button, for one that needs
 more than a label, such as an icon or a test id, or for several actions. Make
-them `size="large"`, with `variant="primary"` for the main one, and keep the
+them `size="large"`, with `variant="solid"` for the main one, and keep the
 icon a button had before it moved into the drawer, with `left-icon`. Both slots
 receive `close`, which closes the drawer.
 
 ```vue
 <RcDrawerFooter>
   <template #primary>
-    <RcButton variant="secondary" size="large" left-icon="trash" @click="uninstall">Uninstall</RcButton>
-    <RcButton variant="primary" size="large" left-icon="upgrade-alt" @click="upgrade">Upgrade</RcButton>
+    <RcButton variant="outline" size="large" left-icon="trash" @click="uninstall">Uninstall</RcButton>
+    <RcButton variant="solid" size="large" left-icon="upgrade-alt" @click="upgrade">Upgrade</RcButton>
   </template>
 </RcDrawerFooter>
 ```
