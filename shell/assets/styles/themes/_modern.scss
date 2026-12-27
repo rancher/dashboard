@@ -1126,6 +1126,7 @@ BODY, .theme-dark {
   --rc-image-color: #{$darkest};
 
   --error-text    : #FFAC99;
+  --buttons-destructive-quiet: #FF9696;
   --warning-text  : #{contrast-color($warning)};
   --text-warning  : var(--warning);
 
