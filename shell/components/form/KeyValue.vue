@@ -339,6 +339,12 @@ export default {
     }
   },
   methods: {
+    // Without this, saving the form right after an edit loses the edit, as the debounce still holds it
+    onFocusOut(event) {
+      if (!event.currentTarget.contains(event.relatedTarget)) {
+        this.queueUpdate.flush();
+      }
+    },
     valuePropChanged(neu) {
       if (!isEqual(neu, this.lastUpdated)) {
         this.rows = this.getRows(neu);
@@ -601,7 +607,10 @@ export default {
 };
 </script>
 <template>
-  <div class="key-value">
+  <div
+    class="key-value"
+    @focusout="onFocusOut"
+  >
     <div
       v-if="title || $slots.title"
       class="clearfix"

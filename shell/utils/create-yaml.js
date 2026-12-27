@@ -607,14 +607,15 @@ export function saferDump(obj) {
  *
  * @param {*} data the multiline block
  * @param {Object} options - Serialization options for jsyaml.dump.
- * @param {number} options.lineWidth - Set max line width. Set -1 for unlimited width.
+ * @param {number} [options.lineWidth] - Set max line width. Set -1 for unlimited width, which is the default.
  * @param {DumpBlockOptions} [options.dynamicProperties] - Options for dynamic properties.
  *   Developers can provide their own property names under `options`.
  *
  * @returns the result of jsyaml.dump with the addition of multiline indicators
  */
 export function dumpBlock(data, options = { lineWidth: -1 }) {
-  const parsed = jsyaml.dump(data, options);
+  // Folding wraps long lines and doubles line breaks, which the literal style set below would keep as part of the value
+  const parsed = jsyaml.dump(data, { lineWidth: -1, ...options });
 
   let out = parsed;
 
