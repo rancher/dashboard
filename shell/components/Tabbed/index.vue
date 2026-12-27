@@ -287,7 +287,7 @@ export default {
         const currentRoute = this.$router.currentRoute._value;
         const routeHash = currentRoute.hash;
 
-        if (this.useHash && routeHash !== hashName) {
+        if (routeHash !== hashName && !this.$router.isLeavingPage?.()) {
           const kurrentRoute = { ...currentRoute };
 
           kurrentRoute.hash = hashName;
