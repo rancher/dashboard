@@ -6,7 +6,7 @@ import { isHarvesterCluster } from '@shell/utils/cluster';
 import { HARVESTER_CONTAINER } from '@shell/store/features';
 import { FLEET } from '@shell/config/types';
 import FleetUtils from '@shell/utils/fleet';
-import { Expression, Selector, Target, TargetMode } from '@shell/types/fleet';
+import { Selector, Target, TargetMode } from '@shell/types/fleet';
 import { _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
 import { Banner } from '@components/Banner';
 import { RcContentGroup } from '@components/Layout';
@@ -284,6 +284,11 @@ export default {
         return;
       }
 
+      // The rule written by the 'All clusters' option is not a user selector
+      if (FleetUtils.Application.isAllClustersTargets(this.targets)) {
+        return;
+      }
+
       for (const target of this.targets) {
         const {
           clusterName,
@@ -309,7 +314,7 @@ export default {
           const neu = {
             key:              this.key++,
             matchLabels:      clusterSelector.matchLabels,
-            matchExpressions: clusterSelector.matchExpressions?.filter((f) => f.key !== excludeHarvesterRule.clusterSelector.matchExpressions[0].key)
+            matchExpressions: clusterSelector.matchExpressions
           };
 
           if (neu.matchLabels || neu.matchExpressions?.length) {
@@ -362,17 +367,7 @@ export default {
             return acc;
           }, {});
 
-          const matchExpressions = (expressions || []).reduce((acc, expression) => {
-            // Do not display Harvester-exclude rule
-            if (expression.key && expression.key !== excludeHarvesterRule.clusterSelector.matchExpressions[0].key) {
-              return [
-                ...acc,
-                expression
-              ];
-            }
-
-            return acc;
-          }, [] as Expression[]);
+          const matchExpressions = (expressions || []).filter((expression) => expression.key);
 
           const clusterSelector: Selector = {};
 

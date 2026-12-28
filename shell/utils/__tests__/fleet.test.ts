@@ -158,6 +158,133 @@ describe('fx: util.getTargetMode', () => {
 
     expect(util.getTargetMode(targets, namespace, false)).toBe('all');
   });
+
+  it('should return "all" when targets contain includeAllWorkgroupRule as stored by the API', () => {
+    const targets = [{ clusterSelector: {} }];
+    const namespace = 'ws1';
+
+    expect(util.getTargetMode(targets, namespace, false)).toBe('all');
+  });
+
+  it('should not modify targets when a target name is present', () => {
+    const targets = [{ name: 'target1', clusterSelector: { matchLabels: { foo: 'true' } } }];
+    const namespace = 'ws1';
+
+    util.getTargetMode(targets, namespace, false);
+
+    expect(targets).toStrictEqual([{ name: 'target1', clusterSelector: { matchLabels: { foo: 'true' } } }]);
+  });
+});
+
+describe('fx: util.isAllClustersTargets', () => {
+  const util = FleetUtils.Application;
+
+  it.each<{ desc: string, targets: Target[], expected: boolean }>([
+    {
+      desc:    'should return true for excludeHarvesterRule',
+      targets: [{
+        clusterSelector: {
+          matchExpressions: [{
+            key:      'provider.cattle.io',
+            operator: 'NotIn',
+            values:   ['harvester'],
+          }],
+        },
+      }],
+      expected: true
+    },
+    {
+      desc:    'should return true for excludeHarvesterRule with a target name',
+      targets: [{
+        clusterSelector: {
+          matchExpressions: [{
+            key:      'provider.cattle.io',
+            operator: 'NotIn',
+            values:   ['harvester'],
+          }],
+        },
+        name: 'some-other-name'
+      }],
+      expected: true
+    },
+    {
+      desc: 'should return true for includeAllWorkgroupRule', targets: [{ clusterSelector: { matchExpressions: [] } }], expected: true
+    },
+    {
+      desc: 'should return true for includeAllWorkgroupRule as stored by the API', targets: [{ clusterSelector: {} }], expected: true
+    },
+    {
+      desc: 'should return true for includeAllWorkgroupRule as stored by the API with a target name', targets: [{ name: 'some-other-name', clusterSelector: {} }], expected: true
+    },
+    {
+      desc: 'should return false when the stored includeAllWorkgroupRule is one of multiple targets', targets: [{ clusterName: 'cluster-a' }, { clusterSelector: {} }], expected: false
+    },
+    {
+      desc: 'should return false for empty targets', targets: [], expected: false
+    },
+    {
+      desc: 'should return false for a target with only a name', targets: [{ name: 'target1' }], expected: false
+    },
+    {
+      desc:    'should return false when the harvester rule has other expressions',
+      targets: [{
+        clusterSelector: {
+          matchExpressions: [{
+            key:      'provider.cattle.io',
+            operator: 'NotIn',
+            values:   ['harvester'],
+          }, {
+            key:      'foo',
+            operator: 'In',
+            values:   ['bar'],
+          }],
+        },
+      }],
+      expected: false
+    },
+    {
+      desc:    'should return false when the provider rule has other values',
+      targets: [{
+        clusterSelector: {
+          matchExpressions: [{
+            key:      'provider.cattle.io',
+            operator: 'NotIn',
+            values:   ['harvester', 'rke2'],
+          }],
+        },
+      }],
+      expected: false
+    },
+    {
+      desc:    'should return false when the harvester rule is one of multiple targets',
+      targets: [{ clusterName: 'cluster-a' }, {
+        clusterSelector: {
+          matchExpressions: [{
+            key:      'provider.cattle.io',
+            operator: 'NotIn',
+            values:   ['harvester'],
+          }],
+        },
+      }],
+      expected: false
+    },
+    {
+      desc:    'should return false when the harvester rule is combined with clusterGroup',
+      targets: [{
+        clusterGroup:    'my-group',
+        clusterSelector: {
+          matchExpressions: [{
+            key:      'provider.cattle.io',
+            operator: 'NotIn',
+            values:   ['harvester'],
+          }],
+        },
+      }],
+      expected: false
+    },
+  ])('$desc', ({ targets, expected }) => {
+    expect(util.isAllClustersTargets(targets)).toBe(expected);
+  });
 });
 
 describe('fleet: quacksLikeAHash', () => {
