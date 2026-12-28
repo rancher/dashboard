@@ -53,6 +53,7 @@ interface BundleDeploymentState {
 function appBundle(more: Partial<Model> = {}): Model {
   return {
     id:                 'fleet-default/web',
+    _key:               'uid-web',
     type:               FLEET.GIT_REPO,
     kind:               'GitRepo',
     nameDisplay:        'web',

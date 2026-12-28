@@ -25,6 +25,7 @@ const RcItemCardAction = { name: 'RcItemCardAction', template: '<div class="card
 function appBundle(more: Partial<FleetDashboardAppBundle> = {}): FleetDashboardAppBundle {
   return {
     id:                 'fleet-default/web',
+    _key:               'uid-web',
     type:               'fleet.cattle.io.gitrepo',
     kind:               'GitRepo',
     nameDisplay:        'web',

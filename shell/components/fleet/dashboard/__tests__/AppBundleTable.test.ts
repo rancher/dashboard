@@ -22,6 +22,7 @@ const SortableTable = {
 function appBundle(name: string, status: FleetDashboardAppBundle['status'] = {}): FleetDashboardAppBundle {
   return {
     id:                 `fleet-default/${ name }`,
+    _key:               `uid-${ name }`,
     type:               'fleet.cattle.io.gitrepo',
     kind:               'GitRepo',
     nameDisplay:        name,

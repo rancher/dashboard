@@ -259,7 +259,7 @@ const open = (count: FleetDashboardCount) => {
               >
                 <li
                   v-for="appBundle in bucket.appBundles"
-                  :key="appBundle.id"
+                  :key="appBundle._key"
                 >
                   <AppBundleCard
                     :app-bundle="appBundle"

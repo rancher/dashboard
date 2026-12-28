@@ -21,6 +21,8 @@ export const FLEET_DASHBOARD_GROUP = {
 
 export interface FleetDashboardAppBundle {
   id: string;
+  /** Unique across GitRepos and HelmOps, which can share an id */
+  _key: string;
   type: string;
   kind: string;
   nameDisplay: string;
