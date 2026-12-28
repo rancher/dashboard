@@ -121,6 +121,12 @@ skipGeometric=true`
     expect(jsyaml.load(dumpBlock(data, options))).toStrictEqual(data);
   });
 
+  it('should respect an explicit lineWidth option', () => {
+    const data = { [key]: `${ 'word '.repeat(20) }\n` };
+
+    expect(dumpBlock(data, { lineWidth: 40 }).trim().split('\n').length).toBeGreaterThan(2);
+  });
+
   it('should not attempt to replace indicators when a header cannot be found', () => {
     const data = {
       a: 'a\nb\tc',
