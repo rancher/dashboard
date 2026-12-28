@@ -3,6 +3,7 @@ import DetailWorkspace from '@shell/detail/management.cattle.io.fleetworkspace.v
 import { FLEET } from '@shell/config/types';
 import { NAME as FLEET_NAME } from '@shell/config/product/fleet';
 import { BLANK_CLUSTER } from '@shell/store/store-types.js';
+import { WORKSPACES } from '@shell/store/prefs';
 
 describe('component: DetailWorkspace', () => {
   const mockValue = {
@@ -99,7 +100,7 @@ describe('component: DetailWorkspace', () => {
       wrapper.vm.setWorkspaceAndNavigate(route);
 
       expect(defaultStore.commit).toHaveBeenCalledWith('updateWorkspace', {
-        value:   'fleet-default',
+        value:   ['fleet-default'],
         getters: defaultStore.getters,
       });
     });
@@ -111,8 +112,8 @@ describe('component: DetailWorkspace', () => {
       wrapper.vm.setWorkspaceAndNavigate(route);
 
       expect(defaultStore.dispatch).toHaveBeenCalledWith('prefs/set', {
-        key:   expect.any(String),
-        value: 'fleet-default',
+        key:   WORKSPACES,
+        value: ['fleet-default'],
       });
     });
 

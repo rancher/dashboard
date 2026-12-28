@@ -5,7 +5,7 @@ import { SCOPE_NAMESPACE, SCOPE_CLUSTER } from '@shell/components/RoleBindings.v
 import { NAME as FLEET_NAME } from '@shell/config/product/fleet';
 import { FLEET } from '@shell/config/types';
 import { BLANK_CLUSTER } from '@shell/store/store-types.js';
-import { WORKSPACE } from '@shell/store/prefs';
+import { WORKSPACES } from '@shell/store/prefs';
 
 export default {
   name: 'DetailWorkspace',
@@ -80,10 +80,10 @@ export default {
 
   methods: {
     setWorkspaceAndNavigate(route) {
-      const workspaceId = this.value.id;
+      const value = [this.value.id];
 
-      this.$store.commit('updateWorkspace', { value: workspaceId, getters: this.$store.getters });
-      this.$store.dispatch('prefs/set', { key: WORKSPACE, value: workspaceId });
+      this.$store.commit('updateWorkspace', { value, getters: this.$store.getters });
+      this.$store.dispatch('prefs/set', { key: WORKSPACES, value });
       this.$router.push(route);
     }
   }

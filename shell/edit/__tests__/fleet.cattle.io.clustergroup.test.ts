@@ -13,6 +13,7 @@ const createStore = (workspace = 'fleet-default') => ({
     'management/byId':      () => null,
     currentStore:           () => 'management',
     workspace,
+    selectedWorkspaces:     [workspace],
   },
 });
 
@@ -64,7 +65,7 @@ describe('edit: fleet.cattle.io.clustergroup', () => {
     value.metadata.namespace = 'team-a';
     await (wrapper.vm as any).applyHooks(AFTER_SAVE_HOOKS);
 
-    expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'team-a', getters: store.getters });
+    expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['team-a'], getters: store.getters });
   });
 
   it('should move the header to the workspace of the group being edited', () => {
@@ -72,6 +73,6 @@ describe('edit: fleet.cattle.io.clustergroup', () => {
 
     mountClusterGroup({ mode: _EDIT, store });
 
-    expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'fleet-default', getters: store.getters });
+    expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-default'], getters: store.getters });
   });
 });

@@ -10,7 +10,8 @@ import {
   FLEET_APPCO_AUTH_GENERATE_NAME, fetchAppCoCharts, deriveRepoName, ensureAppCoResources, ensureAppCoImagePullSecret
 } from '@shell/utils/fleet-appco';
 import { CATALOG } from '@shell/config/labels-annotations';
-import { REPO_TYPE, REPO, CHART } from '@shell/config/query-params';
+import { SECRET_TYPES } from '@shell/config/secret';
+import { REPO_TYPE, REPO, CHART, WORKSPACE } from '@shell/config/query-params';
 import AppCoPageHeader from '@shell/components/fleet/AppCoPageHeader.vue';
 import AppCoChartGrid from '@shell/components/fleet/AppCoChartGrid.vue';
 import AppCoEmptyState from '@shell/components/fleet/AppCoEmptyState.vue';
@@ -43,7 +44,7 @@ onBeforeUnmount(() => {
   abortController.value?.abort();
 });
 
-const namespace = computed(() => store.getters.workspace);
+const namespace = computed<string>(() => (route.query[WORKSPACE] as string) || store.getters.workspace);
 const repoName = computed(() => deriveRepoName(secretName.value));
 
 const getSecrets = () => store.getters[`${ CATALOG._MANAGEMENT }/all`](SECRET) || [];
@@ -78,7 +79,7 @@ const editCredentials = () => {
   router.push({
     name:   'c-cluster-fleet-application-appco-credentials',
     params: { cluster: route.params.cluster as string },
-    query:  { secret: secretName.value },
+    query:  { secret: secretName.value, [WORKSPACE]: namespace.value },
   });
 };
 
@@ -153,6 +154,7 @@ const selectChart = (chartValue: { name: string }) => {
       [REPO]:      repoName.value,
       [CHART]:     chartValue.name,
       secret:      secretName.value,
+      [WORKSPACE]: namespace.value,
     },
   });
 };
@@ -160,7 +162,10 @@ const selectChart = (chartValue: { name: string }) => {
 onMounted(async() => {
   if (!secretName.value) {
     const ns = namespace.value;
-    const match = getSecrets().find((s: any) => s.metadata?.namespace === ns && s.metadata?.name?.startsWith(FLEET_APPCO_AUTH_GENERATE_NAME));
+    // The access token's image-pull secret shares its name prefix, so only basic auth secrets are tokens
+    const match = getSecrets().find((s: any) => s.metadata?.namespace === ns &&
+      s.metadata?.name?.startsWith(FLEET_APPCO_AUTH_GENERATE_NAME) &&
+      s._type === SECRET_TYPES.BASIC);
 
     if (match) {
       secretName.value = match.metadata.name;
@@ -168,6 +173,7 @@ onMounted(async() => {
       router.replace({
         name:   'c-cluster-fleet-application-appco-credentials',
         params: { cluster: route.params.cluster as string },
+        query:  { [WORKSPACE]: ns },
       });
 
       return;
@@ -184,6 +190,7 @@ onMounted(async() => {
       :subtitle="false"
       :show-secret-info="true"
       :secret-label="secretUsername"
+      :workspace="namespace"
       @edit-credentials="editCredentials"
     />
 

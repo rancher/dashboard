@@ -37,6 +37,7 @@ const createStore = (workspace = 'fleet-default') => ({
     'current_store/all':       jest.fn(),
     'features/get':            () => false,
     workspace,
+    selectedWorkspaces:        [workspace],
   },
   rootGetters: { 'i18n/t': jest.fn() },
 });
@@ -356,7 +357,7 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
       value.metadata.namespace = 'team-a';
       await wrapper.vm.applyHooks(AFTER_SAVE_HOOKS);
 
-      expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'team-a', getters: store.getters });
+      expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['team-a'], getters: store.getters });
     });
 
     it.each([_EDIT, _VIEW])('moves to the workspace of the resource opened in %p mode', (mode) => {
@@ -364,7 +365,7 @@ describe('view: fleet.cattle.io.gitrepo - workspace', () => {
 
       mountGitRepo({ mode, store });
 
-      expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'fleet-default', getters: store.getters });
+      expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-default'], getters: store.getters });
     });
 
     it('stays where it is when a clone is cancelled', () => {

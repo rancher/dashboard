@@ -351,6 +351,215 @@ describe('component: NamespaceFilter', () => {
     });
   });
 
+  describe('given options of its own', () => {
+    const ownOptions = [
+      {
+        id: NAMESPACE_FILTER_ALL, kind: NAMESPACE_FILTER_KINDS.SPECIAL, label: 'All Things'
+      },
+      {
+        kind: NAMESPACE_FILTER_KINDS.DIVIDER, label: 'Divider', disabled: true
+      },
+      {
+        id: 'ns://a', kind: NAMESPACE_FILTER_KINDS.NAMESPACE, label: 'a'
+      },
+      {
+        id: 'ns://b', kind: NAMESPACE_FILTER_KINDS.NAMESPACE, label: 'b'
+      },
+    ];
+    const labelKeys = {
+      menu: 'my.menu', all: 'my.all', input: 'my.input', clear: 'my.clear', clearFilter: 'my.clearFilter'
+    };
+
+    const mountOwn = (props: Record<string, unknown> = {}, $fetchState = { pending: false }) => {
+      const dispatch = jest.fn();
+      const shortkey = jest.fn();
+      const prefsGet = jest.fn();
+      const wrapper = mount(NamespaceFilter, {
+        props: {
+          filterOptions: ownOptions, labelKeys, ...props
+        },
+        global: {
+          mocks: {
+            t:      (key: string) => `%${ key }%`,
+            $store: {
+              getters: {
+                'i18n/t':                            (key: string) => `%${ key }%`,
+                clusterId:                           'local',
+                currentProduct:                      { inStore: 'management' },
+                'prefs/get':                         prefsGet,
+                'management/paginationEnabled':      () => true,
+                'management/namespaceFilterOptions': () => [],
+              },
+              dispatch,
+              commit: jest.fn(),
+            },
+            $route: { params: {} },
+            $fetchState,
+          },
+          directives: {
+            'clean-tooltip': () => {},
+            shortkey:        { mounted: (_: unknown, binding: { value: unknown }) => shortkey(binding.value) },
+          },
+          stubs: { RcButton: { template: '<button v-bind="$attrs"><slot /></button>' } },
+        }
+      });
+
+      return {
+        wrapper, dispatch, shortkey, prefsGet
+      };
+    };
+
+    const open = async(wrapper: any) => {
+      await wrapper.find('[data-testid="namespaces-dropdown"]').trigger('click');
+    };
+
+    const optionLabels = (wrapper: any) => wrapper.findAll('[data-testid^="namespaces-option-"]').map((option: any) => option.text());
+
+    it('should offer them without fetching or restricting anything', async() => {
+      const { wrapper, dispatch } = mountOwn();
+
+      await (NamespaceFilter as any).fetch.call(wrapper.vm);
+      await open(wrapper);
+
+      expect((wrapper.vm as any).options).toStrictEqual(ownOptions);
+      expect((wrapper.vm as any).paginatedListFilterMode).toBeNull();
+      expect(optionLabels(wrapper)).toStrictEqual(['All Things', 'a', 'b']);
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('should still fetch the settings that decide its mode when it offers the namespaces itself', async() => {
+      const dispatch = jest.fn();
+      const ctx = {
+        filterOptions: null, $store: { dispatch }, calcNamespaceFilterMode: () => 'mode', namespaceFilterMode: undefined
+      };
+
+      await (NamespaceFilter as any).fetch.call(ctx);
+
+      expect(dispatch).toHaveBeenCalledWith('management/find', expect.objectContaining({ type: 'management.cattle.io.setting' }));
+      expect(ctx.namespaceFilterMode).toBe('mode');
+    });
+
+    it('should show the selected options, leaving out ids that are not options', () => {
+      const { wrapper, prefsGet } = mountOwn({ selected: ['ns://b', 'ns://gone'] });
+
+      expect(wrapper.find('[data-testid="namespaces-values"]').text()).toContain('b');
+      expect((wrapper.vm as any).value.map((option: any) => option.id)).toStrictEqual(['ns://b']);
+      expect(prefsGet).not.toHaveBeenCalled();
+    });
+
+    it('should say everything is selected when nothing is', () => {
+      const { wrapper } = mountOwn();
+
+      expect(wrapper.find('[data-testid="namespaces-values-none"]').text()).toBe('%my.all%');
+    });
+
+    it.each([
+      ['add an option to the selection', ['ns://a'], 'namespaces-option-3', ['ns://a', 'ns://b']],
+      ['take an option out of the selection', ['ns://a', 'ns://b'], 'namespaces-option-2', ['ns://b']],
+      ['select everything when the last option is taken out', ['ns://a'], 'namespaces-option-2', []],
+      ['select everything with the all option', ['ns://a'], 'namespaces-option-0', []],
+    ])('should emit the ids to %s, without saving a namespace filter', async(_, selected, testId, expected) => {
+      const { wrapper, dispatch } = mountOwn({ selected });
+
+      await open(wrapper);
+      await wrapper.find(`[data-testid="${ testId }"]`).trigger('click');
+      await nextTick();
+
+      expect(wrapper.emitted('update:selected')).toStrictEqual([[expected]]);
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('should emit an empty selection when cleared', async() => {
+      const { wrapper } = mountOwn({ selected: ['ns://a', 'ns://b'] });
+
+      (wrapper.vm as any).clear();
+      await nextTick();
+
+      expect(wrapper.emitted('update:selected')).toStrictEqual([[[]]]);
+    });
+
+    it('should describe itself with the label keys it is given', async() => {
+      const { wrapper } = mountOwn({ selected: ['ns://a'] });
+
+      await open(wrapper);
+      await wrapper.find('.ns-filter-input').setValue('a');
+
+      expect(wrapper.find('[data-testid="namespaces-filter"]').attributes('aria-label')).toBe('%my.menu%');
+      expect(wrapper.find('.ns-filter-input').attributes('aria-label')).toBe('%my.input%');
+      expect(wrapper.find('.ns-filter-clear').attributes('aria-label')).toBe('%my.clearFilter%');
+      expect(wrapper.find('.ns-clear').attributes('aria-label')).toBe('%my.clear%');
+    });
+
+    it('should describe itself as the namespace filter when it is given no label keys', async() => {
+      const { wrapper } = mountOwn({ labelKeys: undefined });
+
+      expect(wrapper.find('[data-testid="namespaces-values-none"]').text()).toBe('%nav.ns.all%');
+
+      await open(wrapper);
+      await wrapper.find('.ns-filter-input').setValue('a');
+
+      expect(wrapper.find('[data-testid="namespaces-filter"]').attributes('aria-label')).toBe('%generic.namespaceFilter%');
+      expect(wrapper.find('.ns-filter-input').attributes('aria-label')).toBe('%namespaceFilter.input%');
+      expect(wrapper.find('.ns-filter-clear').attributes('aria-label')).toBe('%namespaceFilter.button.clearFilter%');
+      expect(wrapper.find('.ns-clear').attributes('aria-label')).toBe('%namespaceFilter.button.clear%');
+    });
+
+    it.each([
+      ['the given key', { shortcut: 'w' }, ['w']],
+      ['n by default', {}, ['n']],
+    ])('should open with %s', (_, props, expected) => {
+      const { shortkey } = mountOwn(props);
+
+      expect(shortkey).toHaveBeenCalledWith(expected);
+    });
+
+    it('should lay the selection out again once it is first shown', async() => {
+      const layout = jest.spyOn((NamespaceFilter as any).methods, 'layout');
+      const fetchState = reactive({ pending: true });
+
+      mountOwn({ selected: ['ns://a'] }, fetchState);
+      layout.mockClear();
+      await nextTick();
+
+      expect(layout).not.toHaveBeenCalled();
+
+      fetchState.pending = false;
+      await nextTick();
+
+      expect(layout).toHaveBeenCalledTimes(1);
+      layout.mockRestore();
+    });
+
+    describe('when disabled', () => {
+      it('should not open or be focusable', async() => {
+        const { wrapper } = mountOwn({ disabled: true });
+        const root = wrapper.find('[data-testid="namespaces-filter"]');
+
+        await open(wrapper);
+
+        expect(wrapper.find('[data-testid="namespaces-menu"]').exists()).toBe(false);
+        expect(root.attributes('tabindex')).toBe('-1');
+        expect(root.attributes('aria-disabled')).toBe('true');
+        expect(root.classes()).toContain('ns-filter-disabled');
+      });
+
+      it('should not let a selected option be removed', () => {
+        const { wrapper } = mountOwn({ disabled: true, selected: ['ns://a'] });
+
+        expect(wrapper.find('[data-testid="namespaces-values"] button').exists()).toBe(false);
+      });
+    });
+
+    it('should be focusable, and let a selected option be removed, when enabled', () => {
+      const { wrapper } = mountOwn({ selected: ['ns://a'] });
+      const root = wrapper.find('[data-testid="namespaces-filter"]');
+
+      expect(root.attributes('tabindex')).toBe('0');
+      expect(root.attributes('aria-disabled')).toBe('false');
+      expect(wrapper.find('[data-testid="namespaces-values"] button').exists()).toBe(true);
+    });
+  });
+
   describe('given filter input text selection', () => {
     it('should allow text selection by stopping mousedown propagation', async() => {
       const wrapper = mount(NamespaceFilter, {

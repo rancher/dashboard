@@ -8,6 +8,7 @@ import { Card } from '@components/Card';
 import { Banner } from '@components/Banner';
 import { exceptionToErrorsArray } from '@shell/utils/error';
 import { set } from '@shell/utils/object';
+import { uniq } from '@shell/utils/array';
 import { RcButton } from '@components/RcButton';
 
 export default {
@@ -33,7 +34,7 @@ export default {
     return {
       errors:        [],
       labels:        {},
-      moveTo:        this.workspace,
+      moveTo:        null,
       loaded:        false,
       allWorkspaces: []
     };
@@ -42,13 +43,22 @@ export default {
   async fetch() {
     await this.$store.dispatch('rancher/findAll', { type: NORMAN.CLUSTER });
     this.allWorkspaces = await this.$store.dispatch('management/findAll', { type: FLEET.WORKSPACE });
-    this.moveTo = this.workspace;
+    this.moveTo = this.currentWorkspace;
     this.loaded = true;
   },
 
   computed: {
     ...mapGetters({ t: 'i18n/t' }),
-    ...mapGetters(['workspace']),
+
+    /**
+     * The workspace the clusters are in, if they share one. The header can show several workspaces,
+     * so the one it picks for new resources can be another one
+     */
+    currentWorkspace() {
+      const workspaces = uniq(this.toAssign.map((cluster) => cluster.metadata?.namespace));
+
+      return workspaces.length === 1 ? workspaces[0] : null;
+    },
 
     workspaceOptions() {
       const out = this.allWorkspaces.map((x) => x.metadata?.name).filter((x) => !!x && x !== 'fleet-local');
@@ -65,7 +75,7 @@ export default {
     close() {
       this.errors = [];
       this.labels = {};
-      this.moveTo = this.workspace;
+      this.moveTo = this.currentWorkspace;
       this.$emit('close');
     },
 
@@ -159,6 +169,7 @@ export default {
         <AsyncButton
           class="apply-btn"
           mode="apply"
+          :disabled="!moveTo"
           @click="apply"
         />
       </div>

@@ -2,7 +2,8 @@ import { FLEET, SECRET } from '@shell/config/types';
 import { WORKSPACE_ANNOTATION } from '@shell/config/labels-annotations';
 import FleetUtils from '@shell/utils/fleet';
 import {
-  existsInNamespace, fleetWorkspaceOptions, retargetToWorkspace, retargetToWorkspaceFromStore, sameReference, showFleetWorkspace
+  defaultWorkspace, existsInNamespace, fleetWorkspaceOptions, retargetToWorkspace, retargetToWorkspaceFromStore, sameReference, showFleetWorkspace,
+  validWorkspaces
 } from '@shell/utils/fleet-workspace';
 
 const cluster = (namespace: string, name: string, nameDisplay = name) => ({ nameDisplay, metadata: { namespace, name } });
@@ -40,23 +41,56 @@ describe('fleet-workspace', () => {
     });
   });
 
-  describe('showFleetWorkspace', () => {
-    const storeWith = (workspace: string) => ({ getters: { workspace }, commit: jest.fn() }) as any;
+  describe('defaultWorkspace', () => {
+    it.each([
+      ['fleet-default when it is known', ['team-a', 'fleet-default'], 'fleet-default'],
+      ['fleet-default when no workspace is known', [], 'fleet-default'],
+      ['the first workspace when fleet-default is not known', ['team-a', 'team-b'], 'team-a'],
+    ])('is %s', (_, ids, expected) => {
+      expect(defaultWorkspace(ids)).toBe(expected);
+    });
+  });
 
-    it('switches the header to the given workspace', () => {
-      const store = storeWith('fleet-default');
+  describe('validWorkspaces', () => {
+    const ids = ['fleet-default', 'fleet-local', 'team-a'];
+
+    it.each([
+      ['keeps workspaces that exist', ['team-a', 'fleet-local'], ids, ['team-a', 'fleet-local']],
+      ['keeps all workspaces', [], ids, []],
+      ['drops workspaces that no longer exist', ['removed', 'team-a'], ids, ['team-a']],
+      ['falls back to the default workspace when none is left', ['removed'], ids, ['fleet-default']],
+      ['falls back to the default workspace when nothing was selected', undefined, ids, ['fleet-default']],
+      ['falls back to the default workspace when the selection is null', null, ids, ['fleet-default']],
+      ['keeps a selection while no workspace is known', ['removed'], [], ['removed']],
+      ['falls back to fleet-default when nothing is selected or known', undefined, [], ['fleet-default']],
+    ])('%s', (_, selected, known, expected) => {
+      expect(validWorkspaces(selected, known)).toStrictEqual(expected);
+    });
+  });
+
+  describe('showFleetWorkspace', () => {
+    const storeWith = (selectedWorkspaces: string[] | null) => ({ getters: { selectedWorkspaces }, commit: jest.fn() }) as any;
+
+    it.each([
+      ['another workspace is selected', ['fleet-default']],
+      ['other workspaces are selected', ['fleet-default', 'team-a']],
+      ['the selection is not restored yet', null],
+    ])('selects the given workspace when %s', (_, selected) => {
+      const store = storeWith(selected);
 
       showFleetWorkspace(store, 'fleet-local');
 
-      expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: 'fleet-local', getters: store.getters });
+      expect(store.commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-local'], getters: store.getters });
     });
 
     it.each([
-      ['it is already selected', 'fleet-default'],
-      ['no workspace is given', undefined],
-      ['the workspace is empty', ''],
-    ])('does nothing when %s', (_, workspace) => {
-      const store = storeWith('fleet-default');
+      ['it is the selected workspace', ['fleet-default'], 'fleet-default'],
+      ['it is one of the selected workspaces', ['team-a', 'fleet-default'], 'fleet-default'],
+      ['all workspaces are selected', [], 'fleet-default'],
+      ['no workspace is given', ['fleet-default'], undefined],
+      ['the workspace is empty', ['fleet-default'], ''],
+    ])('leaves the selection alone when %s', (_, selected, workspace) => {
+      const store = storeWith(selected);
 
       showFleetWorkspace(store, workspace);
 

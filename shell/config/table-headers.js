@@ -773,10 +773,10 @@ export const LAST_UPDATED = {
 };
 
 export const WORKSPACE = {
-  name:  'workspace',
-  label: 'Workspace',
-  value: 'metadata.namespace',
-  sort:  ['metadata.namespace', 'nameSort'],
+  name:     'workspace',
+  labelKey: 'tableHeaders.workspace',
+  value:    'metadata.namespace',
+  sort:     ['metadata.namespace', 'nameSort'],
 };
 
 export const WORKLOAD_IMAGES = {

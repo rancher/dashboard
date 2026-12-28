@@ -65,6 +65,7 @@ export default {
         <FleetClusters
           :schema="clusterSchema"
           :rows="value.targetClusters"
+          :ignore-filter="true"
           :paging="true"
           :table-actions="false"
           :search="false"

@@ -11,7 +11,9 @@ import { RcButton } from '@components/RcButton';
 import ChartDetailHeader from './ChartDetailHeader.vue';
 import ChartDetailBody from './ChartDetailBody.vue';
 
-import { REPO_TYPE, REPO, CHART, VERSION } from '@shell/config/query-params';
+import {
+  REPO_TYPE, REPO, CHART, VERSION, WORKSPACE
+} from '@shell/config/query-params';
 import { FLEET, ZERO_TIME, CATALOG as CATALOG_TYPES } from '@shell/config/types';
 import { CATALOG as CATALOG_ANNOTATIONS } from '@shell/config/labels-annotations';
 import { addParams } from '@shell/utils/url';
@@ -95,6 +97,7 @@ const query = computed(() => ({
 }));
 
 const secretName = computed(() => (route.query.secret as string) || '');
+const workspace = computed<string>(() => (route.query[WORKSPACE] as string) || store.getters.workspace);
 
 const repoObj = ref<RepoObj | null>(null);
 
@@ -284,10 +287,11 @@ const install = () => {
       resource: FLEET.HELM_OP,
     },
     query: {
-      type:    FLEET.SUSE_APP_COLLECTION,
-      chart:   query.value.chartName,
-      version: activeVersionName.value,
-      secret:  secretName.value,
+      type:        FLEET.SUSE_APP_COLLECTION,
+      chart:       query.value.chartName,
+      version:     activeVersionName.value,
+      secret:      secretName.value,
+      [WORKSPACE]: workspace.value,
     },
   });
 };
@@ -335,7 +339,7 @@ onMounted(() => fetchChartData());
       :description="version && version.description ? version.description : ''"
     >
       <template #back-link>
-        <router-link :to="{ name: 'c-cluster-fleet-application-appco-charts', params: { cluster: route.params.cluster }, query: { secret: secretName } }">
+        <router-link :to="{ name: 'c-cluster-fleet-application-appco-charts', params: { cluster: route.params.cluster }, query: { secret: secretName, [WORKSPACE]: workspace } }">
           {{ t('fleet.appCo.chart.title') }}:
         </router-link>
       </template>

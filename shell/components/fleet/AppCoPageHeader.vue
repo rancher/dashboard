@@ -21,6 +21,13 @@ const props = defineProps({
     type:    Boolean,
     default: false,
   },
+  /**
+   * The workspace the access token and the App Bundle belong to, shown next to the access token
+   */
+  workspace: {
+    type:    String,
+    default: '',
+  },
 });
 const emit = defineEmits(['edit-credentials']);
 
@@ -59,10 +66,21 @@ const SUSE_ACCESS_TOKENS_URL = 'https://docs.apps.rancher.io/get-started/authent
       <template #createButton>
         <div class="align-end">
           <div
-            v-if="props.showSecretInfo && props.secretLabel"
+            v-if="props.showSecretInfo && (props.secretLabel || props.workspace)"
             class="secret-info"
           >
-            <div class="secret-text">
+            <div
+              v-if="props.workspace"
+              class="secret-text"
+              data-testid="appco-header-workspace"
+            >
+              <span class="secret-label">{{ t('nameNsDescription.workspace.label') }}</span>
+              <span class="secret-value">{{ props.workspace }}</span>
+            </div>
+            <div
+              v-if="props.secretLabel"
+              class="secret-text"
+            >
               <span class="secret-label">{{ t('fleet.appCo.credentials.accessTokenLabel') }}</span>
               <span class="secret-value">{{ props.secretLabel }}</span>
             </div>
@@ -86,8 +104,8 @@ const SUSE_ACCESS_TOKENS_URL = 'https://docs.apps.rancher.io/get-started/authent
 <style lang="scss" scoped>
 .secret-info {
   display: grid;
-  grid-template-columns: auto auto;
-  gap: var(--gap);
+  grid-auto-flow: column;
+  gap: var(--gap-md);
   align-items: center;
 
   .secret-text {

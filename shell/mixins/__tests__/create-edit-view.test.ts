@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import CreateEditView from '@shell/mixins/create-edit-view';
 import impl from '@shell/mixins/create-edit-view/impl';
 import { AFTER_SAVE_HOOKS, BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
+import { LAST_NAMESPACE, LAST_WORKSPACE } from '@shell/store/prefs';
 
 describe('createEditView should', () => {
   it('add value', () => {
@@ -104,6 +105,38 @@ describe('createEditView should', () => {
 
       expect(vm.value.notifyGeneratedName).toHaveBeenCalledTimes(0);
       expect(buttonDone).toHaveBeenCalledWith(false);
+    });
+
+    const saveIn = async(namespace: string, { workspaces = false, isCreate = true } = {}) => {
+      const { vm } = createVm(isCreate);
+
+      vm.value.metadata = { namespace };
+      vm.value.$dispatch = jest.fn();
+      vm.$store.getters.currentProduct = { showWorkspaceSwitcher: workspaces };
+
+      await (impl.methods as any).save.call(vm, jest.fn());
+
+      return vm.value.$dispatch.mock.calls;
+    };
+
+    const prefWrites = (writes: [string, string][]) => writes.map(([key, value]) => ['prefs/set', { key, value }, { root: true }]);
+
+    it.each([
+      ['fleet-default', [[LAST_WORKSPACE, 'fleet-default']]],
+      ['team-a', [[LAST_WORKSPACE, 'team-a'], [LAST_NAMESPACE, 'team-a']]],
+    ] as [string, [string, string][]][])('remembers a Continuous Delivery create in %p as the last workspace used', async(namespace, writes) => {
+      expect(await saveIn(namespace, { workspaces: true })).toStrictEqual(prefWrites(writes));
+    });
+
+    it.each([
+      ['fleet-default', []],
+      ['team-a', [[LAST_NAMESPACE, 'team-a']]],
+    ] as [string, [string, string][]][])('remembers a create in %p elsewhere only as the last namespace used, never fleet-default', async(namespace, writes) => {
+      expect(await saveIn(namespace)).toStrictEqual(prefWrites(writes));
+    });
+
+    it('does not remember the namespace when editing', async() => {
+      expect(await saveIn('team-a', { workspaces: true, isCreate: false })).toStrictEqual([]);
     });
   });
 });

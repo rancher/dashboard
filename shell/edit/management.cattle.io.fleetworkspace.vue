@@ -13,7 +13,7 @@ import { SCOPE_NAMESPACE, SCOPE_CLUSTER } from '@shell/components/RoleBindings.v
 import { NAME as FLEET_NAME } from '@shell/config/product/fleet';
 // import KeyValue from '@shell/components/form/KeyValue.vue';
 import { mapState } from 'vuex';
-import { LAST_NAMESPACE, WORKSPACE } from '@shell/store/prefs';
+import { LAST_NAMESPACE, WORKSPACES } from '@shell/store/prefs';
 import { exceptionToErrorsArray } from '@shell/utils/error';
 import FleetOCIStorageSecret from '@shell/components/fleet/FleetOCIStorageSecret.vue';
 
@@ -55,8 +55,10 @@ export default {
 
         await this.$store.dispatch( 'management/findAll', { type: FLEET.WORKSPACE });
 
-        this.$store.commit('updateWorkspace', { value: this.value.metadata.name, getters: this.$store.getters } );
-        this.$store.dispatch('prefs/set', { key: WORKSPACE, value: this.value.metadata.name });
+        const value = [this.value.metadata.name];
+
+        this.$store.commit('updateWorkspace', { value, getters: this.$store.getters } );
+        this.$store.dispatch('prefs/set', { key: WORKSPACES, value });
 
         buttonCb(true);
         this.done();
@@ -73,7 +75,7 @@ export default {
   },
 
   computed: {
-    ...mapState(['allWorkspaces', 'workspace']),
+    ...mapState(['allWorkspaces']),
 
     defaultOCIStorageSecret() {
       return this.value.metadata?.annotations?.[FLEET_ANNOTATIONS.OCI_STORAGE_SECRET_DEFAULT];
