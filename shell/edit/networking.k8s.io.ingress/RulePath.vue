@@ -47,8 +47,8 @@ export default {
     return {
       serviceName: undefined,
       servicePort: undefined,
-      pathType:    this.value.pathType,
-      path:        this.value.path,
+      pathType:    undefined,
+      path:        undefined,
     };
   },
   computed: {
@@ -70,10 +70,34 @@ export default {
 
       return this.t('ingress.rules.target.tooltip');
     },
+    isPathRequired() {
+      return this.ingress.showPathType && (this.pathType === 'Prefix' || this.pathType === 'Exact');
+    },
+    showPathRequiredImmediately() {
+      const serviceName = this.serviceName?.label ?? this.serviceName;
+      const hasServicePort = this.servicePort !== undefined && this.servicePort !== null && this.servicePort !== '';
+
+      return Boolean(serviceName || hasServicePort || this.pathType === 'Exact');
+    },
+    pathRules() {
+      const rules = [...(this.rules.path || [])];
+
+      if (this.isPathRequired) {
+        const validatePath = (val) => !val ? this.t('validation.required', { key: this.t('ingress.rules.path.label') }) : undefined;
+        const rule = this.showPathRequiredImmediately ? function pathRequired(val) {
+          return validatePath(val);
+        } : function required(val) {
+          return validatePath(val);
+        };
+
+        rules.unshift(rule);
+      }
+
+      return rules;
+    },
   },
   created() {
     this.queueUpdate = debounce(this.update, 500);
-    this.queueUpdatePathTypeAndPath = debounce(this.updatePathTypeAndPath, 500);
 
     set(this.value, 'backend', this.value.backend || {});
     set(this.value, 'path', this.value.path || '');
@@ -81,15 +105,24 @@ export default {
     set(this.value.backend, this.ingress.serviceNamePath, get(this.value.backend, this.ingress.serviceNamePath) || '');
 
     this.serviceName = get(this.value.backend, this.ingress.serviceNamePath);
-    this.servicePort = get(this.value.backend, this.ingress.servicePortPath) ||
-      get(this.value.backend, this.ingress.servicePortNamePath) ||
-      '';
+    const portNumber = get(this.value.backend, this.ingress.servicePortPath);
+
+    this.servicePort = (portNumber !== undefined && portNumber !== null && portNumber !== '' ? portNumber : get(this.value.backend, this.ingress.servicePortNamePath)) ?? '';
+    this.pathType = this.value.pathType;
+    this.path = this.value.path;
+  },
+  beforeUnmount() {
+    this.queueUpdate?.cancel();
   },
   methods: {
+    flushUpdate() {
+      this.queueUpdate.cancel();
+      this.update();
+    },
     update() {
       const parsed = Number.parseInt(this.servicePort);
       const servicePort = Number.isNaN(parsed) ? this.servicePort : parsed;
-      const serviceName = this.serviceName.label || this.serviceName;
+      const serviceName = this.serviceName?.label ?? this.serviceName;
       const out = {
         id: this.value.id, backend: {}, path: this.path, pathType: this.pathType
       };
@@ -102,9 +135,16 @@ export default {
       this.$emit('update:value', out);
     },
     updatePathTypeAndPath(values) {
+      const pathTypeChanged = values.selected !== this.pathType;
+
       this.path = values.text;
       this.pathType = values.selected;
-      this.update();
+
+      if (pathTypeChanged) {
+        this.flushUpdate();
+      } else {
+        this.queueUpdate();
+      }
     },
     focus() {
       this.$refs.first.focus();
@@ -116,30 +156,39 @@ export default {
 };
 </script>
 <template>
-  <div class="rule-path row">
+  <div
+    class="rule-path row"
+    data-testid="ingress-rule-path-row"
+  >
     <div
       v-if="ingress.showPathType"
       class="col span-6"
+      data-testid="ingress-rule-path"
     >
       <InputWithSelect
         ref="first"
         class="path-type"
+        data-testid="ingress-rule-path-input"
         :options="pathTypes"
         :placeholder="t('ingress.rules.path.placeholder', undefined, true)"
         :select-value="value.pathType"
         :text-value="value.path"
         :searchable="false"
-        :text-rules="rules.path"
-        @update:value="queueUpdatePathTypeAndPath"
+        :text-required="isPathRequired"
+        :text-rules="pathRules"
+        :require-dirty="!showPathRequiredImmediately"
+        @update:value="updatePathTypeAndPath"
       />
     </div>
     <div
       v-else
       class="col span-4"
+      data-testid="ingress-rule-path"
     >
       <input
         ref="first"
         v-model="path"
+        data-testid="ingress-rule-path-input"
         :placeholder="t('ingress.rules.path.placeholder', undefined, true)"
         @input="queueUpdate"
       >
@@ -147,6 +196,7 @@ export default {
     <div
       class="col"
       :class="{'span-3': ingress.showPathType, 'span-4': !ingress.showPathType}"
+      data-testid="ingress-rule-target"
     >
       <Select
         v-model:value="serviceName"
@@ -156,7 +206,7 @@ export default {
         :searchable="true"
         :tooltip="serviceTargetTooltip"
         :hover-tooltip="true"
-        @update:value="servicePort = ''; queueUpdate();"
+        @update:value="servicePort = ''; flushUpdate();"
       />
     </div>
     <div
@@ -178,7 +228,7 @@ export default {
         :options="portOptions"
         :placeholder="t('ingress.rules.port.placeholder')"
         :rules="rules.port"
-        @update:value="queueUpdate"
+        @update:value="flushUpdate"
       />
     </div>
     <button
@@ -209,6 +259,26 @@ $row-height: 40px;
   }
   &, :deep(.input-container) {
     height: $row-height;
+  }
+
+  [data-testid="ingress-rule-path"].span-6 {
+    margin-right: -1px;
+    width: calc(49.125% + 1.75% + 1px);
+  }
+
+  [data-testid="ingress-rule-target"].span-3 :deep(.unlabeled-select) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  :deep(.input-container) {
+    .input-string {
+      width: auto;
+      min-width: 0;
+      flex: 1 1 0%;
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
   }
 
   :deep(.input-container) :deep(.in-input.unlabeled-select) {

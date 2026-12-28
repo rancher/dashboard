@@ -60,7 +60,7 @@ export class IngressCreateEditPo extends BaseDetailPagePo {
   }
 
   rulePaths(arrayListIndex: number) {
-    return this.rulesList().arrayListItem(arrayListIndex).find('.rule-path');
+    return this.rulesList().arrayListItem(arrayListIndex).find('[data-testid="ingress-rule-path-row"]');
   }
 
   removeRulePath(arrayListIndex: number, pathIndex: number) {
@@ -73,6 +73,16 @@ export class IngressCreateEditPo extends BaseDetailPagePo {
 
     select.toggle();
     select.clickOptionWithLabel(value);
+  }
+
+  setPathValue(arrayListIndex: number, value: string, pathIndex = 0) {
+    const row = this.rulePaths(arrayListIndex).eq(pathIndex);
+
+    new LabeledInputPo(row.find('[data-testid="ingress-rule-path-input"]')).set(value);
+  }
+
+  pathValidationTooltip(arrayListIndex: number, pathIndex = 0) {
+    return this.rulePaths(arrayListIndex).eq(pathIndex).find('[data-testid="ingress-rule-path"] [data-testid="labeledTooltip-info-icon"]');
   }
 
   setTargetServiceValueByLabel(arrayListIndex: number, value: string) {
