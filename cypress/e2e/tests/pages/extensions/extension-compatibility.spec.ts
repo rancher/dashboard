@@ -12,6 +12,9 @@ import { createPodBlueprint } from '@/cypress/e2e/blueprints/explorer/workload-p
 import { LONG_TIMEOUT_OPT, MEDIUM_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
 import { qase } from '@/cypress/support/qase';
 import CodeMirrorPo from '@/cypress/e2e/po/components/code-mirror.po';
+import ProductNavPo from '@/cypress/e2e/po/side-bars/product-side-nav.po';
+import { HeaderPo } from '@/cypress/e2e/po/components/header.po';
+import { MachineInventoryListPagePo, ProdRegProbePo, ResourcesApiProbePo, UseRouteProbePo } from '@/cypress/e2e/po/pages/extensions/extension-compat-probes.po';
 
 // Cypress coerces numeric-looking `--expose` values (e.g. "2.13") to numbers, so stringify it.
 const RANCHER_VERSION = String(Cypress.expose('rancher_version') ?? '');
@@ -30,6 +33,18 @@ const OLD_DEV_LOAD = ['2.10', '2.11'].includes(RANCHER_VERSION);
 // DOM the helpers rely on. The row-action-menu tests (3.1, 4.3) are skipped there; ActionLocation.TABLE
 // is still covered by the bulk action (3.2) and the masthead/detail-top panel by the details view (4.2).
 const OLD_ACTION_MENU = RANCHER_VERSION === '2.10';
+
+// The Resources API (`$resources`) and the Product Registration API (`addProduct` / `extendProduct`)
+// arrived in 2.15. Every release line from 2.15 on has them, so the generated 2.17+ rows need no flag.
+const NO_2_15_EXTENSION_APIS = ['2.10', '2.11', '2.12', '2.13', '2.14'].includes(RANCHER_VERSION);
+
+// 2.10's plugin has no `addModelExtension` (added in 2.11), and the workflow turns the extension's
+// call into a no-op there, so its model extension never registers.
+const NO_MODEL_EXTENSION = RANCHER_VERSION === '2.10';
+
+// On 2.11 the extension's machine inventory list never shows its rows, so group 9 can't find one.
+// 2.11 is close to end of life, so the group isn't run there.
+const NO_EXTENSION_LIST_ROWS = RANCHER_VERSION === '2.11';
 
 /**
  * Log in through the form, tolerating Rancher version differences in the login request.
@@ -129,6 +144,13 @@ const svcName = 'ext-compat-svc';
 const podName = 'ext-compat-pod';
 const secretName = 'ext-compat-secret';
 const cmName = 'ext-compat-cm';
+// Created by group 9 for the extension's own list
+const machineInventoryNs = 'fleet-default';
+const machineInventoryName = 'ext-compat-mach-inv';
+// Created and removed by the Resources API probes. Named here so `after` can clear them up when a
+// probe fails part way.
+const resourcesApiCmName = 'ext-compat-resources-api-cm';
+const resourcesApiSecretName = 'ext-compat-probe-secret';
 
 let extensionUrl = '';
 let moduleName = '';
@@ -265,8 +287,8 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
    * Navigate into the elemental extension product and click one of its side-nav sub-entries.
    * Loading the product root first ensures the product nav is registered before we click.
    */
-  const navToElementalEntry = (label: string) => {
-    cy.visit(`/c/${ CLUSTER_ID }/elemental`);
+  const navToElementalEntry = (label: string, visitOptions?: Partial<Cypress.VisitOptions>) => {
+    cy.visit(`/c/${ CLUSTER_ID }/elemental`, visitOptions);
     cy.get('.side-nav', LONG_TIMEOUT_OPT).should('exist');
     cy.get('.side-nav').contains('a', label, LONG_TIMEOUT_OPT).click();
   };
@@ -458,6 +480,11 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
     qase(50509, it('4.1 PanelLocation.RESOURCE_LIST', () => {
       goToReposTable();
       cy.contains('Just a sample banner to show that we can render anything here', LONG_TIMEOUT_OPT).should('be.visible');
+
+      // A second panel calls `useRoute()` from the extension's bundle (rancher/dashboard#18635). 2.10
+      // and 2.11 have no `window.__vueRouter`, so there it runs the compat stub's fallback.
+      // `contain` because the template pads the text. The only other value is `USE ROUTE MISSING`.
+      new UseRouteProbePo().self().should('contain', 'USE ROUTE OK');
     }));
 
     qase(50510, it('4.2 PanelLocation.DETAILS_MASTHEAD & DETAILS_TOP (details)', () => {
@@ -653,6 +680,292 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
     }));
   });
 
+  // ── Test Group 9: Cross-version host/shell contract ──
+
+  /**
+   * An extension carries a copy of the shell it was built against, and that copy runs inside the
+   * host it's loaded into. These cover three bugs that only show up when the host is older, so only
+   * this matrix can see them:
+   * - #18633: models reach the extension manager through the Vuex root state, which hosts before
+   *   2.14 set as `$plugin` only. Covered by the compat shim in `shell/pkg/auto-import.js`
+   * - #18634: `ResourceList/Masthead.vue` reads the manager in `data()`, before that shim can run, so
+   *   a cold load of an extension list white-screened
+   * - #18635: extension-bundled `useRoute()`, here through `ActionMenuShell` (see also 4.1)
+   *
+   * They need a list owned by the extension with a row in it. The CRD comes from the operator 8.1
+   * installs; the row is created here rather than taken from 8.3, so a flaky 8.3 can't take this
+   * group down with it.
+   */
+  (NO_EXTENSION_LIST_ROWS ? describe.skip : describe)('Test Group 9: Cross-version host/shell contract', () => {
+    const MACHINE_INVENTORIES = 'elemental.cattle.io.machineinventories';
+    const machineInventoryId = `${ machineInventoryNs }/${ machineInventoryName }`;
+    const listPage = new MachineInventoryListPagePo(CLUSTER_ID);
+    let machineInventoryCreated = false;
+
+    // A guarded beforeEach rather than `before`, for the same reason as runSetup: it's retried
+    beforeEach(() => {
+      if (machineInventoryCreated) {
+        return;
+      }
+
+      cy.deleteRancherResource('v1', MACHINE_INVENTORIES, machineInventoryId, false);
+      cy.waitForRancherResource('v1', MACHINE_INVENTORIES, machineInventoryId, (resp: any) => resp.status === 404, 20, { failOnStatusCode: false });
+      cy.createRancherResource('v1', MACHINE_INVENTORIES, {
+        apiVersion: 'elemental.cattle.io/v1beta1',
+        kind:       'MachineInventory',
+        metadata:   { name: machineInventoryName, namespace: machineInventoryNs },
+        spec:       {}
+      });
+
+      cy.then(() => {
+        machineInventoryCreated = true;
+      });
+    });
+
+    // Vue reports errors thrown in `data()`, `setup()` and computed getters through console.error
+    // rather than as uncaught exceptions, so a spy in place before the app boots is where they show
+    const spyConsoleError: Partial<Cypress.VisitOptions> = {
+      onBeforeLoad: (win) => {
+        cy.spy(win.console, 'error').as('consoleError');
+      }
+    };
+
+    const expectNoConsoleError = (pattern: RegExp) => {
+      cy.get('@consoleError').then((spy: any) => {
+        // Errors come from the app's window, so `instanceof Error` would be false for them
+        const matched = spy.getCalls()
+          .flatMap((call: any) => call.args)
+          .map((arg: any) => (arg?.stack ? `${ arg.message } ${ arg.stack }` : String(arg)))
+          .filter((text: string) => pattern.test(text));
+
+        expect(matched, `console.error calls matching ${ pattern }`).to.have.length(0);
+      });
+    };
+
+    // Found by name on every row, 2.15 included: the blank Name column (`noRowNameAssert`) only hits
+    // explorer lists, not this one. Not filtered: this list has advanced filtering, whose hidden
+    // input is the one `SortableTablePo.filter` finds.
+    const machineInventoryRow = () => listPage.row(machineInventoryName);
+
+    it('9.1 Extension model reaches the extension manager through the root state', () => {
+      navToElementalEntry('Inventory of Machines', spyConsoleError);
+
+      const row = machineInventoryRow();
+
+      // The Name cell only renders a link when `detailLocation` resolves. When the getter behind it
+      // threw, the cell fell back to plain text.
+      listPage.detailLink(row)
+        .should('have.attr', 'href')
+        .and('include', `/${ MachineInventoryListPagePo.TYPE }/${ machineInventoryId }`);
+
+      // The extension's other two routes to the manager, shown as columns. The validator lookup is
+      // optional chained, so it fails silently: asserting its message is what makes that visible.
+      // Reading the model extension must not throw on 2.10 either, where none is registered.
+      row.self().should('contain', NO_MODEL_EXTENSION ? 'MODEL EXTENSION MISSING' : 'MODEL EXTENSION OK');
+      row.self().should('contain', 'PLUGIN VALIDATOR OK');
+
+      expectNoConsoleError(/getPlugins|getDynamic|getValidator/);
+    });
+
+    it('9.2 Extension list route renders on a cold load (hard refresh)', () => {
+      listPage.coldLoad(spyConsoleError);
+
+      // Masthead and table both come from the extension's bundled ResourceList. When the masthead's
+      // `data()` threw, the whole route was a blank page.
+      machineInventoryRow().self().should('be.visible');
+      listPage.masthead().title().should('not.be.empty');
+
+      expectNoConsoleError(/getPlugins/);
+    });
+
+    // Skipped on 2.10 for the same reason as 3.1 and 4.3. With 2.11 skipped too, the hosts without
+    // `window.__vueRouter` keep #18635 covered through the 4.1 probe only.
+    (OLD_ACTION_MENU ? it.skip : it)('9.3 Row action menu renders on an extension list', () => {
+      navToElementalEntry('Inventory of Machines', spyConsoleError);
+      machineInventoryRow().self().should('be.visible');
+
+      // The 3-dot button is `ActionMenuShell`. When `useRoute()` threw in its `setup()` it never
+      // mounted, so the column was missing rather than broken.
+      openRowActionMenu(listPage.list());
+
+      expectNoConsoleError(/useRoute|__vueRouter/);
+    });
+  });
+
+  // ── Test Group 10: Resources API ──
+
+  /**
+   * The extension's demo page calls each Resources API method and writes one result line, so each
+   * check is "click the probe, read the line". The calls run through the extension's own bundle,
+   * which is what the matrix is for. The API is 2.15+; on older hosts 10.1 checks the page degrades.
+   */
+  describe('Test Group 10: Resources API', () => {
+    const probes = new ResourcesApiProbePo();
+    const apiIt = NO_2_15_EXTENSION_APIS ? it.skip : it;
+
+    const expectProbe = (id: string, expected: string) => {
+      probes.run(id);
+      probes.result().should('have.text', expected);
+    };
+
+    it('10.1 Resources API availability', () => {
+      navToElementalEntry('Resources API Demo');
+
+      if (NO_2_15_EXTENSION_APIS) {
+        // The page still loads, says the host has no API, and a probe reports the same rather than
+        // throwing
+        probes.availability().should(($el) => expect($el.text()).to.match(/^RESOURCES API UNAVAILABLE \(host .+\)$/));
+        probes.run('cluster-find');
+        probes.availability().then(($availability) => probes.result().should('have.text', $availability.text()));
+      } else {
+        // `MISSING ON SUPPORTED HOST` here would mean a 2.15+ host stopped providing `$resources`
+        probes.availability().should(($el) => expect($el.text()).to.match(/^RESOURCES API AVAILABLE \(host .+\)$/));
+      }
+    });
+
+    // The label selector probes match nothing on purpose, and the extension only reports whether a
+    // list came back, so they prove the call resolves without an error rather than what it returns
+    apiIt('10.2 ClusterApi reads (find, findAll, findFiltered)', () => {
+      navToElementalEntry('Resources API Demo');
+
+      expectProbe('cluster-find', `CLUSTER FIND OK: ${ cmName }`);
+      expectProbe('cluster-find-all', 'CLUSTER FINDALL OK: true');
+      expectProbe('cluster-find-all-opts', 'CLUSTER FINDALL OPTS OK: true');
+      // pageSize is 1 and setup always creates a pod, so the page always holds one
+      expectProbe('cluster-find-filtered-transient', 'CLUSTER FINDFILTERED TRANSIENT OK: 1');
+      expectProbe('cluster-find-filtered-page', 'CLUSTER FINDFILTERED PAGE OK: true');
+      expectProbe('cluster-find-filtered-label', 'CLUSTER FINDFILTERED LABEL OK: true');
+    });
+
+    apiIt('10.3 ClusterApi writes (create, update, replace, delete)', () => {
+      navToElementalEntry('Resources API Demo');
+
+      // In order: update, replace and delete act on the configmap create makes
+      expectProbe('cluster-create', `CLUSTER CREATE OK: ${ resourcesApiCmName }`);
+      expectProbe('cluster-update', 'CLUSTER UPDATE OK: v2');
+      expectProbe('cluster-replace', 'CLUSTER REPLACE OK: v3');
+      expectProbe('cluster-delete', 'CLUSTER DELETE OK: true');
+    });
+
+    apiIt('10.4 MgmtApi reads (find, findAll, findFiltered)', () => {
+      navToElementalEntry('Resources API Demo');
+
+      expectProbe('mgmt-find', 'MGMT FIND OK: server-url');
+      expectProbe('mgmt-find-all', 'MGMT FINDALL OK: true');
+      // pageSize is 1 and there's always the `local` cluster
+      expectProbe('mgmt-find-filtered-transient', 'MGMT FINDFILTERED TRANSIENT OK: 1');
+      expectProbe('mgmt-find-filtered-page', 'MGMT FINDFILTERED PAGE OK: true');
+      expectProbe('mgmt-find-filtered-label', 'MGMT FINDFILTERED LABEL OK: true');
+    });
+
+    apiIt('10.5 Full CRUD lifecycles (cluster and management scoped)', () => {
+      navToElementalEntry('Resources API Demo');
+
+      // Each runs create, update, replace and delete behind one click
+      expectProbe('cluster-crud', 'CLUSTER CRUD OK: v3');
+      expectProbe('mgmt-crud', 'MGMT CRUD OK: v3');
+    });
+  });
+
+  // ── Test Group 11: Product Registration API ──
+
+  /**
+   * The extension only registers these products when the host has `extendProduct` (2.15+), so on
+   * older hosts there's nothing to assert. Product names lose their dashes and new products route
+   * with the product first, so `elemental-compat` is `/elementalcompat/c/_/<page>`. Each test enters
+   * a product by URL, as the rest of the suite does, and moves around it through the side nav.
+   */
+  describe('Test Group 11: Product Registration API', () => {
+    const nav = new ProductNavPo();
+    const probe = new ProdRegProbePo();
+    const apiIt = NO_2_15_EXTENSION_APIS ? it.skip : it;
+    const COMPAT_PRODUCT_URL = '/elementalcompat/c/_/compat-overview';
+
+    // Exact text: some markers start with others (`COMPAT GROUP DEFAULT`, `... SIBLING`)
+    const expectProbePage = (marker: string) => probe.self(MEDIUM_TIMEOUT_OPT).should('have.text', `PRODREG PAGE OK: ${ marker }`);
+
+    // Wait for the landing page before clicking the nav: a click while the product is still
+    // registering its routes lands back on the overview
+    const visitCompatProduct = () => {
+      cy.visit(COMPAT_PRODUCT_URL);
+      expectProbePage('COMPAT OVERVIEW');
+    };
+
+    apiIt('11.1 New top-level product: landing page, nav and enable gating', () => {
+      // The landing route is the highest weighted page, the custom overview
+      visitCompatProduct();
+
+      ['Compat Overview', 'Compat Node Drivers', 'Compat Group Plain', 'Compat Group Overview', 'Compat Group Default', 'Compat Gated Visible']
+        .forEach((label) => nav.self().should('contain', label));
+
+      // `enable: { ifHaveType: <a type that doesn't exist> }`: the entry must not render at all
+      nav.self().should('not.contain', 'Compat Gated Hidden');
+    });
+
+    apiIt('11.2 Resource page with a custom list config', () => {
+      visitCompatProduct();
+      nav.navToSideMenuEntryByLabel('Compat Node Drivers');
+
+      const table = new SortableTablePo(STANDARD_LIST);
+
+      table.checkLoadingIndicatorNotVisible();
+      // The built-in node drivers mean the list is never empty. Every row gets the probe column, so
+      // the first will do.
+      table.rowElements(LONG_TIMEOUT_OPT).should('have.length.greaterThan', 0);
+
+      // `listConfig.localHeaders` replaced the default columns
+      table.self().find('thead').should('contain', 'ProdReg Probe');
+      table.rowElements().first().should('contain', 'PRODREG COLUMN OK');
+    });
+
+    apiIt('11.3 Groups: plain, with an overview page, with a default child', () => {
+      visitCompatProduct();
+
+      // No component: the header isn't a route, it opens the group on its first child
+      nav.navToSideMenuGroupByLabel('Compat Group Plain');
+      expectProbePage('COMPAT CHILD A');
+      nav.navToSideMenuEntryByLabel('Compat Child B');
+      expectProbePage('COMPAT CHILD B');
+
+      // A component and `enableOverviewPage`: the header is a route of its own
+      nav.navToSideMenuGroupByLabel('Compat Group Overview');
+      expectProbePage('COMPAT GROUP OVERVIEW');
+
+      // The extension picks this group's default by listing it first, since `sideMenu.default` isn't
+      // implemented. The sibling's marker would show if the header opened the wrong child.
+      nav.navToSideMenuGroupByLabel('Compat Group Default');
+      expectProbePage('COMPAT GROUP DEFAULT');
+    });
+
+    apiIt('11.4 Gated page, single page product and name only product', () => {
+      visitCompatProduct();
+
+      // `enable: { ifHaveType: 'provisioning.cattle.io.cluster' }` holds on the test host
+      nav.navToSideMenuEntryByLabel('Compat Gated Visible');
+      expectProbePage('COMPAT GATED VISIBLE');
+
+      // `component` on the product and no pages: the route is the product name
+      cy.visit('/elementalcompatsingle');
+      expectProbePage('COMPAT SINGLE PAGE');
+
+      // `addProduct('elemental-compat-minimal')` registers a product with no page or nav, so the
+      // host renders its own placeholder under the product's header
+      cy.visit('/elementalcompatminimal/c/_/main');
+      new HeaderPo().self(LONG_TIMEOUT_OPT).should('contain', 'elemental-compat-minimal');
+    });
+
+    apiIt('11.5 Extending built-in products (explorer and manager)', () => {
+      // The pages join the host's own side nav rather than a new product's
+      cy.visit(`/c/${ CLUSTER_ID }/explorer`);
+      nav.navToSideMenuEntryByLabel('Elemental Compat Explorer Page');
+      expectProbePage('EXTEND EXPLORER OK');
+
+      cy.visit(`/c/${ CLUSTER_ID }/manager`);
+      nav.navToSideMenuEntryByLabel('Elemental Compat Manager Page');
+      expectProbePage('EXTEND MANAGER OK');
+    });
+  });
+
   after(() => {
     // Best-effort cleanup. If setup never completed (e.g. the cluster never became login-ready)
     // there is nothing to clean up, and attempting to log in here would just fail the after-all
@@ -668,6 +981,10 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
     cy.deleteRancherResource('v1', 'pods', `${ NS }/${ podName }`, false);
     cy.deleteRancherResource('v1', 'secrets', `${ NS }/${ secretName }`, false);
     cy.deleteRancherResource('v1', 'configmaps', `${ NS }/${ cmName }`, false);
+    cy.deleteRancherResource('v1', 'elemental.cattle.io.machineinventories', `${ machineInventoryNs }/${ machineInventoryName }`, false);
+    // The Resources API probes remove these themselves, unless one failed part way
+    cy.deleteRancherResource('v1', 'configmaps', `${ NS }/${ resourcesApiCmName }`, false);
+    cy.deleteRancherResource('v1', 'secrets', `${ NS }/${ resourcesApiSecretName }`, false);
 
     // Disable developer features and remove the developer-loaded extension
     cy.setUserPreference({ 'plugin-developer': false });
