@@ -11,12 +11,12 @@ describe('Groups', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
     });
   });
 
-  it('describes custom global roles as additions to the built-in ones', () => {
+  it('describes custom global roles as created by administrators', () => {
     assignGroupRoles.goTo('mode=edit');
     assignGroupRoles.waitForPage('mode=edit');
 
     assignGroupRoles.globalRoleBindings().roleCheckbox(customRoleId).checkVisible();
-    assignGroupRoles.globalRoleBindings().customRolesDescription().shouldContainText('Roles created in addition to the built-in roles.');
+    assignGroupRoles.globalRoleBindings().customRolesDescription().shouldContainText('Roles created by administrators.');
   });
 
   afterEach(() => {

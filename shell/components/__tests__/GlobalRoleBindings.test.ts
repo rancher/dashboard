@@ -196,11 +196,11 @@ describe('component: GlobalRoleBindings', () => {
     });
   });
 
-  it.each(['en-us', 'zh-hans'])('describes the custom roles against the built-in ones, and not by vendor, in %s', (locale) => {
-    const { rbac } = jsyaml.load(readFileSync(resolve(__dirname, `../../assets/translations/${ locale }.yaml`), 'utf8')) as { rbac: { globalRoles: { types: Record<string, { label: string, description: string }> } } };
-    const { builtin, custom } = rbac.globalRoles.types;
+  it.each(['en-us', 'zh-hans'])('describes the custom roles as created by administrators, and not by vendor, in %s', (locale) => {
+    const { rbac } = jsyaml.load(readFileSync(resolve(__dirname, `../../assets/translations/${ locale }.yaml`), 'utf8')) as { rbac: { globalRoles: { types: { custom: { description: string } }, role: { admin: { label: string } } } } };
+    const { types, role } = rbac.globalRoles;
 
-    expect(custom.description.toLowerCase()).toContain(builtin.label.toLowerCase());
-    expect(custom.description).not.toMatch(/\{vendor\}|rancher/i);
+    expect(types.custom.description.toLowerCase()).toContain(role.admin.label.toLowerCase());
+    expect(types.custom.description).not.toMatch(/\{vendor\}|rancher/i);
   });
 });
