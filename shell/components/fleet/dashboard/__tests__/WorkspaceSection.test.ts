@@ -11,13 +11,6 @@ import type {
   FleetDashboardAppBundle, FleetDashboardBadge, FleetDashboardBucket, FleetDashboardCount, FleetDashboardWorkspace
 } from '@shell/components/fleet/dashboard/types';
 
-const mockRouter = { resolve: jest.fn((to: { name: string }) => ({ href: `/${ to.name }` })) };
-
-jest.mock('vue-router', () => ({
-  ...jest.requireActual('vue-router'),
-  useRouter: () => mockRouter,
-}));
-
 function appBundle(name: string): FleetDashboardAppBundle {
   return {
     id:                 `fleet-default/${ name }`,
@@ -226,13 +219,13 @@ describe('component: WorkspaceSection', () => {
       expect(sentence.text()).toContain('fleet.dashboard.workspace.onCluster');
     });
 
-    it('should open the clusters and the groups it counts', async() => {
+    it('should open the clusters and the groups it counts from buttons, as the header\'s workspace they set has no URL', async() => {
       const wrapper = mountWith({}, true);
       const clusters = byTestId(wrapper, 'fleet-dashboard-clusters-fleet-default');
       const groups = byTestId(wrapper, 'fleet-dashboard-cluster-groups-fleet-default');
 
-      expect(clusters.attributes('href')).toBe('/clusters-list');
-      expect(groups.attributes('href')).toBe('/groups-list');
+      expect([clusters.element.tagName, clusters.attributes('type'), clusters.attributes('href')]).toStrictEqual(['BUTTON', 'button', undefined]);
+      expect([groups.element.tagName, groups.attributes('type'), groups.attributes('href')]).toStrictEqual(['BUTTON', 'button', undefined]);
 
       await clusters.trigger('click');
       await groups.trigger('click');

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useStore } from 'vuex';
-import { useRouter } from 'vue-router';
 import { Banner } from '@components/Banner';
 import { RcButton } from '@components/RcButton';
 import RichTranslation from '@shell/components/RichTranslation.vue';
@@ -35,7 +34,6 @@ const emit = defineEmits<{
 }>();
 
 const store = useStore();
-const router = useRouter();
 const { t } = useI18n(store);
 
 const headingId = computed(() => `fleet-dashboard-workspace-${ props.workspace.id }`);
@@ -61,8 +59,6 @@ const countArgs = computed(() => ({
   groups:        props.workspace.clusterGroups.count,
   groupsTotal:   props.workspace.clusterGroups.total,
 }));
-
-const hrefOf = (count: FleetDashboardCount) => (count.to ? router.resolve(count.to).href : undefined);
 
 const open = (count: FleetDashboardCount) => {
   if (count.to) {
@@ -137,23 +133,27 @@ const open = (count: FleetDashboardCount) => {
             :data-testid="`fleet-dashboard-counts-${ workspace.id }`"
           >
             <template #clusters="{ content }">
-              <a
+              <button
                 v-if="workspace.clusters.to"
-                :href="hrefOf(workspace.clusters)"
-                class="link"
+                type="button"
+                class="link-button"
                 :data-testid="`fleet-dashboard-clusters-${ workspace.id }`"
-                @click.prevent="open(workspace.clusters)"
-              >{{ content }}</a>
+                @click="open(workspace.clusters)"
+              >
+                {{ content }}
+              </button>
               <span v-else>{{ content }}</span>
             </template>
             <template #groups="{ content }">
-              <a
+              <button
                 v-if="workspace.clusterGroups.to"
-                :href="hrefOf(workspace.clusterGroups)"
-                class="link"
+                type="button"
+                class="link-button"
                 :data-testid="`fleet-dashboard-cluster-groups-${ workspace.id }`"
-                @click.prevent="open(workspace.clusterGroups)"
-              >{{ content }}</a>
+                @click="open(workspace.clusterGroups)"
+              >
+                {{ content }}
+              </button>
               <span v-else>{{ content }}</span>
             </template>
           </RichTranslation>
@@ -207,7 +207,7 @@ const open = (count: FleetDashboardCount) => {
                 <template #appBundles="{ content }">
                   <button
                     type="button"
-                    class="filter-link"
+                    class="link-button"
                     :aria-label="t('fleet.dashboard.notice.showWaiting', { count: notice.appBundles, cluster: notice.clusterName })"
                     :data-testid="`fleet-dashboard-notice-filter-${ notice.clusterId }`"
                     @click="emit('filter', notice.query)"
@@ -290,6 +290,27 @@ const open = (count: FleetDashboardCount) => {
 
   &.collapsed {
     gap: 0;
+  }
+
+  // A count either filters this page or sets the header's workspace before opening its list, which a URL can't
+  // carry, so it is a button drawn as a link: inline in the sentence, not the 40px block every button is
+  .link-button {
+    @include link-color(var(--link), var(--body-text));
+
+    display: inline;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    vertical-align: baseline;
+    white-space: normal;
+    cursor: pointer;
+
+    &:focus-visible {
+      @include focus-outline;
+      outline-offset: 2px;
+    }
   }
 
   .toggle {
@@ -403,26 +424,6 @@ const open = (count: FleetDashboardCount) => {
     margin: 0;
     padding: 0;
 
-    // It filters this page, so it is a button, drawn as the cluster's link beside it: inline in the sentence, not
-    // the 40px block every button is
-    .filter-link {
-      @include link-color(var(--link), var(--body-text));
-
-      display: inline;
-      min-height: 0;
-      padding: 0;
-      border: 0;
-      background: none;
-      font: inherit;
-      vertical-align: baseline;
-      white-space: normal;
-      cursor: pointer;
-
-      &:focus-visible {
-        @include focus-outline;
-        outline-offset: 2px;
-      }
-    }
   }
 
   .bucket {
