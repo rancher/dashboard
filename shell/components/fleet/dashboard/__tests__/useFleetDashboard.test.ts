@@ -124,7 +124,6 @@ function makeStore(setup: Setup): Store<{ all: Record<string, unknown[]>, allNam
       'management/schemaFor': () => (type: string) => ({ id: type }),
       'prefs/get':            () => (key: string) => (key === FLEET_DASHBOARD_VIEW ? setup.prefs : undefined),
       'i18n/t':               () => (key: string) => key,
-      workspace:              () => 'fleet-default',
     },
     mutations: { updateWorkspace: jest.fn() },
     actions:   {
@@ -1232,16 +1231,16 @@ describe('composable: useFleetDashboard', () => {
         count: 1, total: 2, to
       });
 
-      expect(commit).toHaveBeenCalledWith('updateWorkspace', { value: 'fleet-local', getters: expect.any(Object) });
+      expect(commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-local'], getters: expect.any(Object) });
       expect(mockRouter.push).toHaveBeenCalledWith(to);
     });
 
-    it('should open the create page in the workspace', async() => {
+    it('should open the create page with only its workspace in the header, as a new resource goes to the one last used', async() => {
       const { dashboard, commit } = await run();
 
       dashboard.createAppBundle('fleet-default');
 
-      expect(commit).not.toHaveBeenCalledWith('updateWorkspace', expect.anything());
+      expect(commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-default'], getters: expect.any(Object) });
       expect(mockRouter.push).toHaveBeenCalledWith({ name: 'c-cluster-fleet-application-create', params: { cluster: 'local' } });
     });
   });

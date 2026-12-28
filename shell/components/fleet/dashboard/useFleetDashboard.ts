@@ -16,7 +16,7 @@ import {
 import { useI18n } from '@shell/composables/useI18n';
 import { FLEET_DASHBOARD_VIEW } from '@shell/store/prefs';
 import { checkPermissions, checkSchemasForFindAllHash } from '@shell/utils/auth';
-import { fleetWorkspaceOptions, showFleetWorkspace } from '@shell/utils/fleet-workspace';
+import { fleetWorkspaceOptions } from '@shell/utils/fleet-workspace';
 import {
   applyQueryExpression, fieldsFor, isNegator, parseQueryExpression, quoteIfNeeded, scanQuery
 } from '@shell/utils/table-views';
@@ -768,14 +768,22 @@ export function useFleetDashboard() {
     }
 
     if (to) {
-      showFleetWorkspace(store, workspace);
+      showOnlyWorkspace(workspace);
       router.push(to);
     }
   }
 
   function createAppBundle(workspace: string) {
-    showFleetWorkspace(store, workspace);
+    showOnlyWorkspace(workspace);
     router.push({ name: 'c-cluster-fleet-application-create', params: { cluster: route.params.cluster } });
+  }
+
+  /**
+   * With several workspaces in the header, a list shows them all and a new resource goes to the one last used,
+   * so a section's links narrow the header to its own workspace
+   */
+  function showOnlyWorkspace(workspace: string) {
+    store.commit('updateWorkspace', { value: [workspace], getters: store.getters });
   }
 
   return {
