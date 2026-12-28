@@ -16,4 +16,27 @@ describe('component: Checked', () => {
 
     expect(checkmark.exists()).toBe(false);
   });
+
+  it.each([
+    [true, '%generic.yes%'],
+    ['true', '%generic.yes%'],
+    [false, '%generic.no%'],
+    ['', '%generic.no%'],
+  ])('given %p should give screen readers the text %p', (value: any, expected: string) => {
+    const wrapper = mount(Checked, { props: { value } });
+
+    expect(wrapper.find('.sr-only').text()).toStrictEqual(expected);
+  });
+
+  it.each([true, false])('given %p should hide the visible mark from screen readers', (value: boolean) => {
+    const wrapper = mount(Checked, { props: { value } });
+
+    expect(wrapper.find('[aria-hidden="true"]').exists()).toStrictEqual(true);
+  });
+
+  it('should not mute the dash, which then lacks contrast on selected and hovered rows', () => {
+    const wrapper = mount(Checked, { props: { value: false } });
+
+    expect(wrapper.find('.text-muted').exists()).toStrictEqual(false);
+  });
 });

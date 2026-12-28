@@ -1,8 +1,10 @@
 import { init } from '@shell/config/product/explorer';
-import { NODE as NODE_COL } from '@shell/config/table-headers';
+import { NODE as NODE_COL, NODE_CONTROL_PLANE, NODE_ETCD, NODE_WORKER } from '@shell/config/table-headers';
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import Link from '@shell/components/formatter/Link.vue';
-import { CRD, FLEET, HELM, POD } from '@shell/config/types';
+import {
+  CRD, FLEET, HELM, NODE, POD
+} from '@shell/config/types';
 import { get } from '@shell/utils/object';
 import { fieldValue, stringifyValue } from '@shell/utils/table-views/fields';
 import type { TableViewRow } from '@shell/types/table-views';
@@ -43,6 +45,40 @@ describe('product: explorer', () => {
     }).toStrictEqual({
       name: NODE_COL.name, labelKey: NODE_COL.labelKey, sort: NODE_COL.sort, formatter: 'LinkName', formatterOpts: NODE_COL.formatterOpts, skipSelect: undefined
     });
+  });
+
+  const nodeRoleColumns = (commit: jest.Mock, mutation: string) => commit.mock.calls
+    .find(([name, value]) => name === `type-map/${ mutation }` && value.type === NODE)?.[1][mutation]
+    .filter((header: any) => [NODE_CONTROL_PLANE.name, NODE_ETCD.name, NODE_WORKER.name].includes(header.name));
+
+  it.each([
+    ['list', 'headers'],
+    ['paginated list', 'paginationHeaders'],
+  ])('should not search the role columns of the nodes %s, a search would match their true / false values', (_, mutation) => {
+    const commit = initExplorer();
+
+    expect(nodeRoleColumns(commit, mutation).map((header: any) => header.search)).toStrictEqual([false, false, false]);
+  });
+
+  it.each([
+    ['list', 'headers'],
+    ['paginated list', 'paginationHeaders'],
+  ])('should group the role columns of the nodes %s under Yes and No, as their cells show a tick or a dash', (_, mutation) => {
+    const commit = initExplorer();
+    const t = (key: string) => key;
+
+    expect(nodeRoleColumns(commit, mutation).map((header: any) => [header.groupLabel(true, t), header.groupLabel(false, t)])).toStrictEqual([
+      ['generic.yes', 'generic.no'],
+      ['generic.yes', 'generic.no'],
+      ['generic.yes', 'generic.no'],
+    ]);
+  });
+
+  it('should group the paginated nodes list\'s worker column on all its sort paths, which together say a node is a worker', () => {
+    const commit = initExplorer();
+    const worker = nodeRoleColumns(commit, 'paginationHeaders').find((header: any) => header.name === NODE_WORKER.name);
+
+    expect(worker.groupSortFields).toStrictEqual(worker.sort);
   });
 
   it.each([

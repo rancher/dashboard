@@ -5,6 +5,7 @@ import {
   PaginationFilterEquality,
 } from '@shell/types/store/pagination.types';
 import { findField, serverPathFor } from '@shell/utils/table-views/fields';
+import { NO_MATCH } from '@shell/utils/table-views/query-fields';
 import type { TableViewServerFilterResult, TableViewField, TableViewQuery, TableViewTerm } from '@shell/types/table-views';
 
 /**
@@ -86,6 +87,26 @@ export function termsToServerFilters(terms: TableViewTerm[], fields: TableViewFi
     const group = groups[key];
     const { negated } = group[0];
     const fieldId = group[0].field as string;
+    const custom = findField(fields, fieldId)?.paginationHeader?.tableViewsFilter;
+
+    if (custom) {
+      // A contains match like any field's, on the values the column can have. A value left out is any of the others
+      const typed = group.map((t) => t.value.trim().toLowerCase());
+      const allowed = custom.values.filter((value) => typed.some((t) => value.toLowerCase().includes(t)) !== negated);
+
+      if (!allowed.length) {
+        filters.push(new PaginationParamFilter({
+          fields: [new PaginationFilterField({
+            field: 'metadata.name', value: NO_MATCH, equality: PaginationFilterEquality.EQUALS
+          })]
+        }));
+      } else if (allowed.length < custom.values.length) {
+        filters.push(...orFilters(allowed.map((value) => custom.filters(value))));
+      }
+
+      return;
+    }
+
     const paths = allowedPathsFor(fieldId);
 
     if (!paths) {
@@ -218,9 +239,17 @@ export function queryToServerFilters(query: TableViewQuery, fields: TableViewFie
     return { filters: [], unsupported: allTerms(query) };
   }
 
+  return { filters: orFilters(perClause), unsupported };
+}
+
+/**
+ * Sets of AND'd params OR'd together, as AND'd params. Params are AND'd and the fields within one OR'd, so `(a and b) or c`
+ * is `(a or c) and (b or c)`
+ */
+function orFilters(sets: PaginationParamFilter[][]): PaginationParamFilter[] {
   let combinations: PaginationFilterField[][] = [[]];
 
-  perClause.forEach((filters) => {
+  sets.forEach((filters) => {
     const next: PaginationFilterField[][] = [];
 
     combinations.forEach((sofar) => {
@@ -230,5 +259,5 @@ export function queryToServerFilters(query: TableViewQuery, fields: TableViewFie
     combinations = next;
   });
 
-  return { filters: combinations.map((f) => new PaginationParamFilter({ fields: f })), unsupported };
+  return combinations.map((f) => new PaginationParamFilter({ fields: f }));
 }

@@ -164,20 +164,52 @@ export default class SortableTablePo extends ComponentPo {
   }
 
   /**
-   * Open the View menu's Group By list
+   * Open one of the View menu's lists, by its entry's test id
    */
-  openGroupBy() {
+  private openViewMenuList(testId: string) {
     this.viewMenuButton().then(($button) => {
       if ($button.attr('aria-expanded') === 'true') {
         return;
       }
 
       // As with the selection's menu: one still fading would close the menu this click opens
-      cy.getId('table-views-view-group').should('not.exist');
+      cy.getId(testId).should('not.exist');
       cy.wrap($button).click();
     });
 
-    return cy.getId('table-views-view-group').click();
+    return cy.getId(testId).click();
+  }
+
+  /**
+   * Open the View menu's Group By list
+   */
+  openGroupBy() {
+    return this.openViewMenuList('table-views-view-group');
+  }
+
+  /**
+   * Open the View menu's Columns Configuration list
+   */
+  openColumns() {
+    return this.openViewMenuList('table-views-view-columns');
+  }
+
+  /**
+   * An entry of the open Columns Configuration list, by its column's id (eg `name`)
+   */
+  columnOption(id: string) {
+    return cy.getId(`table-views-col-${ id }`);
+  }
+
+  /**
+   * Show or hide a column from the View menu's Columns Configuration list, by its column's id
+   */
+  toggleColumn(id: string) {
+    this.openColumns();
+    // Forced, as for Group By: the list sits inside the View menu's popper on the page
+    this.columnOption(id).click({ force: true });
+
+    return this.closeViewMenu();
   }
 
   /**
@@ -370,6 +402,28 @@ export default class SortableTablePo extends ComponentPo {
    */
   rowCount(): Cypress.Chainable<number> {
     return this.rowElements().then((el) => el.length);
+  }
+
+  /**
+   * Assert the headings of the table's groups, in order. Retried until they match, as a regrouped table renders later
+   */
+  checkGroupNames(expected: string[]) {
+    return this.self().find('tr.group-row').should(($els) => {
+      expect(Cypress.$.makeArray($els).map((el) => el.innerText.trim())).to.deep.equal(expected);
+    });
+  }
+
+  /**
+   * Assert the text of a cell in each resource row of a group, in order. Unlike `groupRowCount`, sub-rows aren't counted
+   * @param cellSelector the cell to read, eg `.col-link-detail` for a resource's name
+   */
+  checkGroupRowTexts(groupName: string, cellSelector: string, expected: string[]) {
+    return this.self().find('tr.group-row').should(($groups) => {
+      const group = $groups.filter((_, el) => el.innerText.trim() === groupName);
+      const texts = group.nextUntil('tr.group-row').filter(':not(.sub-row):not(.additional-sub-row)').find(cellSelector);
+
+      expect(Cypress.$.makeArray(texts).map((el) => el.innerText.trim())).to.deep.equal(expected);
+    });
   }
 
   /**

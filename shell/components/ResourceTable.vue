@@ -589,6 +589,14 @@ export default {
           };
         }
 
+        const groupLabel = field.header?.groupLabel;
+
+        if (groupLabel) {
+          const t = (key) => this.t(key);
+
+          return (row) => groupLabel(fieldValue(row, field), t) || empty;
+        }
+
         return (row) => stringifyValue(fieldValue(row, field)) || empty;
       }
 
@@ -855,6 +863,7 @@ export default {
     :group-by="computedGroupBy"
     :group-ref="computedGroupRef"
     :group-sort="viewGroupSort"
+    :group-sort-fields="viewGroupSortFields"
     :group="group"
     :group-options="_groupOptions"
     :search="showTableViews ? false : search"

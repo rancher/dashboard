@@ -5,11 +5,11 @@ import {
 } from '@shell/config/types';
 import {
   AGE, AUTOSCALER_ENABLED, DESCRIPTION_ANNOTATION_COL, FLEET_GIT_REPO_COMMIT, MGMT_CLUSTER_CPU, MGMT_CLUSTER_MACHINES, MGMT_CLUSTER_MEMORY,
-  MGMT_CLUSTER_PODS
+  MGMT_CLUSTER_PODS, NODE_ETCD, NODE_WORKER, VERSION
 } from '@shell/config/table-headers';
 import {
   STEVE_AGE_COL, STEVE_AUTOSCALER_ENABLED, STEVE_DESCRIPTION_ANNOTATION_COL, STEVE_MGMT_CLUSTER_CPU, STEVE_MGMT_CLUSTER_MACHINES,
-  STEVE_MGMT_CLUSTER_MEMORY, STEVE_MGMT_CLUSTER_PODS
+  STEVE_MGMT_CLUSTER_MEMORY, STEVE_MGMT_CLUSTER_PODS, STEVE_NODE_ETCD, STEVE_NODE_WORKER
 } from '@shell/config/pagination-table-headers';
 import { isAutoscalerFeatureFlagEnabled } from '@shell/utils/autoscaler-utils';
 import type { GetterSource } from '@shell/utils/table-views/feature';
@@ -71,6 +71,15 @@ const OPTIONAL_HEADERS: Record<string, OptionalHeader[]> = {
   [FLEET.GIT_REPO]: [
     // The commit deployed, which the list doesn't show
     { header: FLEET_GIT_REPO_COMMIT },
+  ],
+  // The Nodes list leaves these out when no node has an etcd or worker label, e.g. kubeadm or hosted clusters
+  [NODE]: [
+    {
+      header: NODE_ETCD, paginationHeader: STEVE_NODE_ETCD, before: VERSION.name
+    },
+    {
+      header: NODE_WORKER, paginationHeader: STEVE_NODE_WORKER, before: VERSION.name
+    },
   ],
 };
 

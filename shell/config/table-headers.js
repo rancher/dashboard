@@ -210,6 +210,45 @@ export const ROLES = {
   value:    'roles'
 };
 
+// The role cells show a tick or a dash, so their groups are Yes and No rather than true and false
+const nodeRoleGroupLabel = (value, t) => t(value === true ? 'generic.yes' : 'generic.no');
+
+export const NODE_CONTROL_PLANE = {
+  name:       'controlPlane',
+  labelKey:   'tableHeaders.controlPlane',
+  value:      'isControlPlane',
+  sort:       ['isControlPlane:desc', 'nameSort'],
+  search:     false,
+  formatter:  'Checked',
+  align:      'center',
+  breakpoint: COLUMN_BREAKPOINTS.DESKTOP,
+  groupLabel: nodeRoleGroupLabel,
+};
+
+export const NODE_ETCD = {
+  name:       'etcd',
+  labelKey:   'tableHeaders.etcd',
+  value:      'isEtcd',
+  sort:       ['isEtcd:desc', 'nameSort'],
+  search:     false,
+  formatter:  'Checked',
+  align:      'center',
+  breakpoint: COLUMN_BREAKPOINTS.DESKTOP,
+  groupLabel: nodeRoleGroupLabel,
+};
+
+export const NODE_WORKER = {
+  name:       'worker',
+  labelKey:   'tableHeaders.worker',
+  value:      'isWorker',
+  sort:       ['isWorker:desc', 'nameSort'],
+  search:     false,
+  formatter:  'Checked',
+  align:      'center',
+  breakpoint: COLUMN_BREAKPOINTS.DESKTOP,
+  groupLabel: nodeRoleGroupLabel,
+};
+
 export const VERSION = {
   name:     'version',
   labelKey: 'tableHeaders.version',

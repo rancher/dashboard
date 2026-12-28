@@ -11,7 +11,7 @@ export const DEFAULT_MANDATORY_SORT = ['nameSort', 'id'];
 export default {
   computed: {
     sortFields() {
-      const groupField = this.groupSort || (typeof this.groupBy === 'function' ? null : this.groupBy);
+      const groupField = this.groupSortFields?.length ? this.groupSortFields : this.groupSort || (typeof this.groupBy === 'function' ? null : this.groupBy);
       let fromGroup = ( this.groupBy ? groupField : null) || [];
       let fromColumn = [];
 

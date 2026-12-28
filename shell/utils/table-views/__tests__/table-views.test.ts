@@ -11,7 +11,8 @@ import {
   termsToServerFilters
 } from '@shell/utils/table-views';
 import type { TableViewField } from '@shell/types/table-views';
-import type { PaginationParamFilter } from '@shell/types/store/pagination.types';
+import { PaginationFilterField, PaginationParamFilter } from '@shell/types/store/pagination.types';
+import { NO_MATCH } from '@shell/utils/table-views/query-fields';
 
 const HEADERS = [
   {
@@ -855,5 +856,65 @@ describe('stringifyValue with dates', () => {
   it('should write a Date as its ISO timestamp, so an export or a filter has something to read', () => {
     expect(stringifyValue(new Date(Date.UTC(2035, 0, 2)))).toBe('2035-01-02T00:00:00.000Z');
     expect(stringifyValue(new Date('not a date'))).toBe('');
+  });
+});
+
+describe('a column with its own table views filter', () => {
+  const label = (key: string, exists = true) => new PaginationFilterField({
+    field: `metadata.labels[${ key }]`, exists, notExists: !exists
+  });
+  const anyOf = (...fields: PaginationFilterField[]) => new PaginationParamFilter({ fields });
+  const tableViewsFilter = {
+    values:  ['true', 'false'],
+    filters: (value: string) => (value === 'true' ? [anyOf(label('a'), label('b')), anyOf(label('c'))] : [anyOf(label('a', false)), anyOf(label('b', false), label('c', false))]),
+  };
+  const headers = [...HEADERS, {
+    name: 'role', label: 'Role', value: 'isRole'
+  }];
+  const paginationHeaders = [...PAGINATION_HEADERS, {
+    name: 'role', label: 'Role', sort: ['metadata.labels[a]'], search: false, tableViewsFilter
+  }];
+  const fields = fieldsFor(headers, ROWS, undefined, paginationHeaders);
+  const build = (query: string) => queryToServerFilters(parseQueryExpression(query, fields), fields);
+  const shape = (filters: PaginationParamFilter[]) => filters.map((filter) => filter.fields.map((f) => `${ f.notExists ? '!' : '' }${ f.field }${ f.exists || f.notExists ? '' : `${ f.equality }${ f.value }` }`).join(','));
+
+  const TRUE = ['metadata.labels[a],metadata.labels[b]', 'metadata.labels[c]'];
+  const FALSE = ['!metadata.labels[a]', '!metadata.labels[b],!metadata.labels[c]'];
+
+  it('should offer its values, to be counted', () => {
+    expect(fields.find((field) => field.id === 'role')?.values).toStrictEqual([{ value: 'true', count: 0 }, { value: 'false', count: 0 }]);
+  });
+
+  it.each([
+    ['role:true', TRUE],
+    ['role:false', FALSE],
+    ['role:TRUE', TRUE],
+    ['!role:true', FALSE],
+    ['!role:false', TRUE],
+    ['role:t', TRUE],
+  ])('given %p should filter with the column\'s own filters', (query, expected) => {
+    const { filters, unsupported } = build(query);
+
+    expect(unsupported).toStrictEqual([]);
+    expect(shape(filters)).toStrictEqual(expected);
+  });
+
+  it.each(['role:true role:false', 'role:e', 'role:'])('given %p, which every value matches, should not filter', (query) => {
+    expect(build(query).filters).toStrictEqual([]);
+  });
+
+  it('should match nothing for a value the column cannot have', () => {
+    expect(shape(build('role:nothing').filters)).toStrictEqual([`metadata.name=${ NO_MATCH }`]);
+  });
+
+  it('should OR it with another clause param by param', () => {
+    expect(shape(build('role:true or name:nginx').filters)).toStrictEqual([
+      'metadata.labels[a],metadata.labels[b],metadata.name~nginx',
+      'metadata.labels[c],metadata.name~nginx',
+    ]);
+  });
+
+  it('should AND it with another field', () => {
+    expect(shape(build('role:false name:nginx').filters)).toStrictEqual([...FALSE, 'metadata.name~nginx']);
   });
 });

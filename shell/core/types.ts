@@ -4,6 +4,7 @@ import { PaginationSettingsStores } from '@shell/types/resources/settings';
 import { IExtensionProducts } from '@shell/core/plugin-products-external';
 import { RouteRecordRawWithParams } from '@shell/core/plugin-types';
 import { TypeMapProduct } from '@shell/types/store/type-map';
+import type { PaginationParamFilter } from '@shell/types/store/pagination.types';
 
 // Cluster Provisioning types
 export * from './types-provisioning';
@@ -243,6 +244,22 @@ export type ExtensionEnvironment = {
 };
 
 /**
+ * See {@link HeaderOptions.tableViewsFilter}
+ */
+export interface TableViewsFilter {
+  /**
+   * Every value the column can have, e.g. `true` and `false`, each row having one of them. These are offered and counted
+   * as the column's values, and the rows without a value are those with any of the others
+   */
+  values: string[];
+
+  /**
+   * The api filters that match the rows with this value, AND'd
+   */
+  filters: (value: string) => PaginationParamFilter[];
+}
+
+/**
  * Configuration required to show a header in a ResourceTable
  */
 export interface HeaderOptions {
@@ -261,6 +278,12 @@ export interface HeaderOptions {
    * By, the query and exports
    */
   tableViews?: boolean;
+
+  /**
+   * Server side paginated lists only. How a table views query filters by this column, when the api can't match its value on
+   * one path, e.g. a node's roles, which come from several labels
+   */
+  tableViewsFilter?: TableViewsFilter;
 
   /**
    * A string that will show in the table column as a header
@@ -283,6 +306,23 @@ export interface HeaderOptions {
    * A string which represents the path to access the value from the row object which we'll use to sort i.e. `row.meta.value`
    */
   sort?: string | string[] | boolean;
+
+  /**
+   * The paths that order the rows into this column's groups when the table is grouped by it, in place of the first `sort`
+   * path. For a column whose value comes from several paths, e.g. a node's worker role. Later `sort` entries are tie
+   * breakers, so they aren't used for grouping
+   */
+  groupSortFields?: string[];
+
+  /**
+   * The heading of the group a row falls in when the table is grouped by this column, in place of its value. Rows with the
+   * same heading share a group, e.g. a ticked column's true and false grouped as Yes and No
+   *
+   * @param value the row's value for this column
+   * @param t translates a key
+   * @returns the group's heading
+   */
+  groupLabel?: (value: unknown, t: (key: string) => string) => string;
 
   /**
    * A string which represents the path to access the value from the row object which we'll use to search i.e. `row.meta.value`.

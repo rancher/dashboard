@@ -3,8 +3,8 @@ import ResourceTableViews from '@shell/mixins/resource-table-views';
 import type { TableViewField } from '@shell/types/table-views';
 
 // The table views half of ResourceTable is its own mixin, so that is where these live
-const { viewGroupSort } = ResourceTableViews.computed;
-const { groupSortFor } = ResourceTableViews.methods;
+const { viewGroupSort, viewGroupSortFields } = ResourceTableViews.computed;
+const { groupSortFor, sortFor } = ResourceTableViews.methods;
 
 describe('ResourceTable', () => {
   describe('groupSort prop', () => {
@@ -81,6 +81,49 @@ describe('ResourceTable', () => {
       });
 
       expect(viewGroupSort.call(ctx)).toBe('metadata.namespace');
+    });
+  });
+
+  describe('viewGroupSortFields', () => {
+    it('should return the paths the grouped column orders its groups by', () => {
+      const viewGroupField = { id: 'worker', header: { name: 'worker', groupSortFields: ['a', 'b:desc'] } };
+
+      expect(viewGroupSortFields.call({ viewGroupField })).toStrictEqual(['a', 'b:desc']);
+    });
+
+    it.each([
+      ['the toolbar is not grouping', null],
+      ['the grouped column gives none', { id: 'state', header: { name: 'state', sort: ['stateSort', 'nameSort'] } }],
+    ])('should be null when %s, so the single group sort is used', (_, viewGroupField) => {
+      expect(viewGroupSortFields.call({ viewGroupField })).toBeNull();
+    });
+  });
+
+  describe('sortFor', () => {
+    const worker: Partial<TableViewField> = {
+      id:     'worker',
+      header: {
+        name: 'worker', sort: ['w', 'cp:desc'], groupSortFields: ['w', 'cp:desc']
+      },
+    };
+    const age: Partial<TableViewField> = { id: 'age', header: { name: 'age', sort: ['metadata.creationTimestamp'] } };
+    const ctx = (groupBy: Partial<TableViewField>) => ({
+      headersForView: () => [worker.header, age.header],
+      groupByOf:      () => groupBy.id,
+      groupFieldFor:  () => groupBy,
+      groupSortFor,
+      _mandatorySort: ['nameSort', 'id'],
+      defaultSort:    null,
+    });
+
+    it('should order the rows by the grouped column\'s groupSortFields, then the view\'s sort', () => {
+      expect(sortFor.call(ctx(worker), { sort: 'age' }).fields).toStrictEqual(['w', 'cp:desc', 'metadata.creationTimestamp', 'nameSort', 'id']);
+    });
+
+    it('should order the rows by the grouped column\'s first sort path when it gives no groupSortFields', () => {
+      const state: Partial<TableViewField> = { id: 'state', header: { name: 'state', sort: ['stateSort', 'nameSort'] } };
+
+      expect(sortFor.call(ctx(state), { sort: 'age' }).fields).toStrictEqual(['stateSort', 'metadata.creationTimestamp', 'nameSort', 'id']);
     });
   });
 });

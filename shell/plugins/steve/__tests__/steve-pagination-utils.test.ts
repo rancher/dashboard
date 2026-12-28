@@ -460,6 +460,20 @@ describe('class StevePaginationUtils', () => {
       expect(result).toBe('filter=metadata.name=test1&filter=metadata.namespace=ns1');
     });
 
+    it('should check a label exists or does not exist, OR\'d in one filter', () => {
+      const filters = [
+        new PaginationParamFilter({
+          fields: [
+            new PaginationFilterField({ field: 'metadata.labels[a]', exists: true }),
+            new PaginationFilterField({ field: 'metadata.labels[b]', notExists: true }),
+          ],
+        }),
+      ];
+      const result = stevePaginationUtils['convertPaginationParams']({ schema, filters });
+
+      expect(result).toBe('filter=metadata.labels[a],!metadata.labels[b]');
+    });
+
     it('should handle different equality operators', () => {
       const filters = [
         new PaginationParamFilter({
