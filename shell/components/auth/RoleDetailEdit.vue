@@ -684,39 +684,60 @@ export default {
             :mode="mode"
           >
             <template #column-headers>
-              <div class="column-headers row">
-                <div :class="ruleClass">
-                  <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.verbs') }}
-                    <span class="required">*</span>
-                  </span>
-                </div>
-                <div :class="ruleClass">
-                  <span class="text-label">
-                    {{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.resources') }}
-                    <i
-                      v-clean-tooltip="t('rbac.roletemplate.tabs.grantResources.resourceOptionInfo')"
-                      class="icon icon-info"
-                    />
-                    <span
-                      v-if="isNamespaced"
-                      class="required"
-                    >*</span>
-                  </span>
-                </div>
-                <div :class="ruleClass">
-                  <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.apiGroups') }}</span>
-                </div>
-                <div
-                  v-if="!isNamespaced"
-                  :class="ruleClass"
-                >
-                  <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.nonResourceUrls') }}</span>
+              <div
+                class="column-headers"
+                :class="{ 'hide-remove': isView || isBuiltin }"
+              >
+                <div class="row">
+                  <div
+                    :class="ruleClass"
+                    data-testid="grant-resources-header-verbs"
+                  >
+                    <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.verbs') }}
+                      <span class="required">*</span>
+                    </span>
+                  </div>
+                  <div
+                    :class="ruleClass"
+                    data-testid="grant-resources-header-resources"
+                  >
+                    <span class="text-label">
+                      {{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.resources') }}
+                      <i
+                        v-clean-tooltip="t('rbac.roletemplate.tabs.grantResources.resourceOptionInfo')"
+                        class="icon icon-info"
+                      />
+                      <span
+                        v-if="isNamespaced"
+                        class="required"
+                      >*</span>
+                    </span>
+                  </div>
+                  <div
+                    :class="ruleClass"
+                    data-testid="grant-resources-header-api-groups"
+                  >
+                    <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.apiGroups') }}</span>
+                  </div>
+                  <div
+                    v-if="!isNamespaced"
+                    :class="ruleClass"
+                    data-testid="grant-resources-header-non-resource-urls"
+                  >
+                    <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.nonResourceUrls') }}</span>
+                  </div>
                 </div>
               </div>
             </template>
             <template #columns="props">
-              <div class="columns row">
-                <div :class="ruleClass">
+              <div
+                class="columns row"
+                :data-testid="`grant-resources-columns${props.i}`"
+              >
+                <div
+                  :class="ruleClass"
+                  :data-testid="`grant-resources-column-verbs${props.i}`"
+                >
                   <!-- Select verbs -->
                   <Select
                     :value="props.row.value.verbs"
@@ -732,7 +753,10 @@ export default {
                     @update:value="updateSelectValue(props.row.value, 'verbs', $event)"
                   />
                 </div>
-                <div :class="ruleClass">
+                <div
+                  :class="ruleClass"
+                  :data-testid="`grant-resources-column-resources${props.i}`"
+                >
                   <Select
                     :value="getRule('resources', props.row.value)"
                     :disabled="isBuiltin"
@@ -747,7 +771,10 @@ export default {
                     @createdListItem="setRule('resources', props.row.value, $event)"
                   />
                 </div>
-                <div :class="ruleClass">
+                <div
+                  :class="ruleClass"
+                  :data-testid="`grant-resources-column-api-groups${props.i}`"
+                >
                   <LabeledInput
                     :value="getRule('apiGroups', props.row.value)"
                     :disabled="isBuiltin"
@@ -759,6 +786,7 @@ export default {
                 <div
                   v-if="!isNamespaced"
                   :class="ruleClass"
+                  :data-testid="`grant-resources-column-non-resource-urls${props.i}`"
                 >
                   <LabeledInput
                     :value="getRule('nonResourceURLs', props.row.value)"
@@ -830,11 +858,21 @@ export default {
     color: var(--error);
   }
 
-  :deep() {
-    .column-headers {
-      margin-bottom: 5px;
+  .column-headers {
+    display: grid;
+    grid-template-columns: auto $array-list-remove-margin;
+    margin-bottom: 5px;
+
+    &.hide-remove {
+      grid-template-columns: auto;
     }
 
+    > .row {
+      align-items: flex-end;
+    }
+  }
+
+  :deep() {
     .box {
       align-items: initial;
 

@@ -91,4 +91,12 @@ export default abstract class RoleEditPo extends PagePo {
 
     return selectRadio.set(optionIndex);
   }
+
+  grantResourcesHeaders(): CypressChainable {
+    return this.self().find('[data-testid^="grant-resources-header-"]');
+  }
+
+  grantResourcesColumns(itemRow = 0): CypressChainable {
+    return this.self().find(`[data-testid="grant-resources-columns${ itemRow }"] [data-testid^="grant-resources-column-"]`);
+  }
 }

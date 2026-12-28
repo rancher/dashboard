@@ -86,6 +86,29 @@ describe('Roles Templates', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
       cy.login();
     });
 
+    it('aligns Grant Resources column headers with their input fields', () => {
+      const fragment = 'GLOBAL';
+
+      roles.goTo(undefined, fragment);
+      roles.waitForPage(undefined, fragment);
+      roles.listCreate('Create Global Role');
+
+      const createGlobalRole = roles.createGlobal();
+
+      createGlobalRole.waitForPage('roleContext=GLOBAL', 'grant-resources');
+      createGlobalRole.grantResourcesHeaders().should('have.length', 4).then(($headers) => {
+        createGlobalRole.grantResourcesColumns(0).should('have.length', 4).then(($columns) => {
+          $headers.each((index, headerEl) => {
+            const headerRect = headerEl.getBoundingClientRect();
+            const columnRect = $columns[index].getBoundingClientRect();
+
+            expect(Math.abs(headerRect.left - columnRect.left), `column ${ index } left alignment`).to.be.at.most(1);
+            expect(Math.abs(headerRect.width - columnRect.width), `column ${ index } width alignment`).to.be.at.most(1);
+          });
+        });
+      });
+    });
+
     qase(5515, it('can create a Global Role template', () => {
       // We want to define these here because if this test fails after it created the global role all subsequent
       // retries will reference the wrong global-role because a second roll will with the same name but different id will be created
