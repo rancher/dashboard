@@ -6,6 +6,13 @@ export default class ListRowPo extends ComponentPo {
   }
 
   /**
+   * Get a cell by its test id. Unlike `column`, the index only counts data columns (not the row checkbox)
+   */
+  cell(index: number) {
+    return this.self().find(`[data-testid^="sortable-cell-"][data-testid$="-${ index }"]`);
+  }
+
+  /**
    * Get the action button for a row
    * NB: Depending on the view flat-list or namespaced view,
    * the action button could be in a different column

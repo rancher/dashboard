@@ -88,6 +88,15 @@ describe('component: LiveDate', () => {
     expect(element.text()).toContain('5 %unit.sec% ago');
   });
 
+  it('should not add a suffix unless enabled', async() => {
+    const wrapper = await mount(LiveDate, {
+      props:  { value: Date.now() - 5000 },
+      global: { mocks: defaultMock }
+    });
+
+    expect(wrapper.find('span').text()).toBe('5 %unit.sec%');
+  });
+
   it('should not add a suffix to just now', async() => {
     const wrapper = await mount(LiveDate, {
       props:  { value: Date.now(), addSuffix: true },
@@ -106,6 +115,18 @@ describe('component: LiveDate', () => {
     await wrapper.vm.liveUpdate(Date.now() + 1000);
 
     expect(wrapper.find('span').text()).toBe('1 %unit.sec% ago');
+  });
+
+  it('should not say just now for a date in the future', async() => {
+    const value = Date.now();
+    const wrapper = await mount(LiveDate, {
+      props:  { value },
+      global: { mocks: defaultMock }
+    });
+
+    await wrapper.vm.liveUpdate(value - 5000);
+
+    expect(wrapper.find('span').text()).toBe('5 %unit.sec%');
   });
 
   it('should drop the suffix when the value changes to the current time', async() => {

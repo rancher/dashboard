@@ -93,7 +93,7 @@ describe('Users: Last Login sorting', { testIsolation: false, tags: ['@usersAndA
   });
 
   it('should show "Just now" without "ago" when the last login is the current time', () => {
-    const lastLoginCell = () => usersPo.list().details(userActiveName, LAST_LOGIN_COLUMN).invoke('text').invoke('trim');
+    const lastLoginCell = () => usersPo.list().lastLogin(userActiveName).invoke('text').invoke('trim');
 
     lastLoginCell().should('match', /\d+ \w+ ago$/);
 
