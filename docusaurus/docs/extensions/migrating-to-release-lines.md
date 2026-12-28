@@ -57,7 +57,7 @@ In each package under `pkg/`, it:
 - removes the `webpack-env` types from `tsconfig.json` and adds the Vite client types, editing the file in place
 - removes the `vue.config.js` and `babel.config.js` the creators generated
 
-A `vue.config.js` or `babel.config.js` you've customized is left where it is, and `--update` prints a warning naming it. Nothing reads them any more. Next to a customized root `vue.config.js`, the app still gets a default `vite.config.mjs` if it has none. Then check these yourself:
+A package's `vue.config.js` or `babel.config.js`, or the root `vue.config.js`, that you've customized is left where it is, and `--update` prints a warning naming it. Nothing reads them any more. Next to a customized root `vue.config.js`, the app still gets a default `vite.config.mjs` (with an empty `excludes` list) if it has none, so any `excludes` the old file set stop applying until you copy them across. Then check these yourself:
 
 - **Customized build config.** Move anything a customized `vue.config.js` set into a `vite.config.mjs`, in the app's root folder or in the package. A package with a customized `vue.config.js` and no `vite.config.mjs` fails to build. See [Build Configuration](./configuration.md#build-configuration).
 - **Unit tests.** `--update` doesn't change `jest.config.js`. Tests that use shell code need the shell's Jest transformer and a `jest.setup.js`, as shown in [Unit Testing](./unit-testing.md).
