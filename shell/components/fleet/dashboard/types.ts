@@ -92,6 +92,8 @@ export interface FleetDashboardNotice {
   to: RouteLocationRaw;
   appBundles: number;
   lastSeen: string;
+  /** Filters the page to the app bundles counted */
+  query: string;
 }
 
 export interface FleetDashboardWorkspace {

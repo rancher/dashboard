@@ -1043,8 +1043,43 @@ describe('composable: useFleetDashboard', () => {
       });
 
       expect(workspaceOf(dashboard).notices).toStrictEqual([{
-        clusterId: 'fleet-default/c-1', clusterName: 'prod-1', to: silent.detailLocation, appBundles: 1, lastSeen: '2026-12-22T10:00:00Z'
+        clusterId: 'fleet-default/c-1', clusterName: 'prod-1', to: silent.detailLocation, appBundles: 1, lastSeen: '2026-12-22T10:00:00Z', query: 'workspace:fleet-default notreadyon:prod-1'
       }]);
+    });
+
+    it('should filter by its count to the app bundles it counts, not the others on the cluster', async() => {
+      const { dashboard } = await run({
+        unhealthy:  [silent],
+        appBundles: [
+          waiting,
+          appBundle('failing-elsewhere', {
+            color: 'error', clusters: ['fleet-default/c-1', 'fleet-default/c-2'], notReady: ['fleet-default/c-2']
+          }),
+          appBundle('ready', { clusters: ['fleet-default/c-1'] }),
+          appBundle('local', {
+            workspace: 'fleet-local', color: 'info', clusters: ['fleet-default/c-1'], notReady: ['fleet-default/c-1']
+          }),
+        ],
+      });
+      const [notice] = workspaceOf(dashboard).notices;
+
+      await query(dashboard, notice.query);
+
+      expect(dashboard.workspaceSummaries.value.map((ws) => `${ ws.id }: ${ ws.appBundles.map((b) => b.nameDisplay) }`)).toStrictEqual(['fleet-default: waiting']);
+      expect(workspaceOf(dashboard).notices).toStrictEqual([notice]);
+    });
+
+    it('should keep the rest of the filter in its count, but not the states the count leaves out', async() => {
+      const { dashboard } = await run({
+        unhealthy:  [silent],
+        appBundles: [waiting, appBundle('waiting-too', {
+          color: 'error', clusters: ['fleet-default/c-1'], notReady: ['fleet-default/c-1']
+        })],
+      });
+
+      await query(dashboard, 'name:wait state:"Err Applied"');
+
+      expect(workspaceOf(dashboard).notices.map((n) => `${ n.appBundles } ${ n.query }`)).toStrictEqual(['2 name:wait workspace:fleet-default notreadyon:prod-1']);
     });
 
     it('should tell of the cluster that stopped reporting last first, and one never seen last', async() => {

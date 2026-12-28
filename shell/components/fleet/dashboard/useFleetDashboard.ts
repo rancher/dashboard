@@ -95,6 +95,14 @@ const APP_BUNDLE_ID: TableViewField = {
   header:    { name: 'appbundleid', value: (row) => appBundleKey(row as FleetDashboardAppBundle) },
 };
 
+/** The fields whose terms name clusters, so a filter on them narrows the alerts to those clusters */
+const CLUSTER_FIELDS = ['cluster', 'notreadyon'];
+
+const BADGE_PICKS = ['workspace', 'state'];
+
+/** What an alert's count sets itself: its workspace and cluster, and any state, which its count doesn't go by */
+const NOTICE_PICKS = [...BADGE_PICKS, 'notreadyon'];
+
 const byName = (a: FleetDashboardAppBundle, b: FleetDashboardAppBundle) => a.nameDisplay.localeCompare(b.nameDisplay);
 
 const bySeverity = (a: FleetDashboardAppBundle, b: FleetDashboardAppBundle) => a.stateSort.localeCompare(b.stateSort) || byName(a, b);
@@ -198,6 +206,9 @@ export function useFleetDashboard() {
 
   const clusterName = (id: string) => clusterNames.value[id] || splitClusterId(id).name;
 
+  /** A filter matches a cluster by the name it shows or its own */
+  const clusterValues = (ids: string[]) => Array.from(new Set(ids.flatMap((id) => [clusterName(id), splitClusterId(id).name])));
+
   /** The Ready bucket as a state: Fleet calls its app bundles' states by their own names, and "Not Ready" isn't one */
   const readyState = computed(() => t('fleet.dashboard.buckets.ready'));
 
@@ -255,10 +266,14 @@ export function useFleetDashboard() {
       label:     t('fleet.dashboard.fields.cluster'),
       isLabel:   false,
       queryOnly: true,
-      header:    {
-        name:  'cluster',
-        value: (row) => Array.from(new Set((row as FleetDashboardAppBundle).targetClusterIds.flatMap((id) => [clusterName(id), splitClusterId(id).name]))),
-      },
+      header:    { name: 'cluster', value: (row) => clusterValues((row as FleetDashboardAppBundle).targetClusterIds) },
+    },
+    {
+      id:        'notreadyon',
+      label:     t('fleet.dashboard.fields.notReadyOn'),
+      isLabel:   false,
+      queryOnly: true,
+      header:    { name: 'notreadyon', value: (row) => clusterValues((row as FleetDashboardAppBundle).notReadyClusterIds) },
     },
   ]);
 
@@ -359,13 +374,14 @@ export function useFleetDashboard() {
 
   const fieldValues = computed(() => ({ [STATE.name]: stateValues.value }));
 
-  const keptClauses = computed(() => queryClauses.value.map((groups) => groups
+  /** The query's clauses without the fields a link sets itself */
+  const keptClauses = (picks: string[]) => queryClauses.value.map((groups) => groups
     .map((group) => group
-      .filter((t) => !isPick('workspace')(t) && !isPick('state')(t))
+      .filter((t) => !picks.some((field) => isPick(field)(t)))
       .map((t) => (t.negated && !t.negate ? `not ${ t.text }` : t.text))
       .join(' '))
     .filter(Boolean)
-    .join(' and ')));
+    .join(' and '));
 
   /** The clauses to join by `or`: none when one is empty, as that one lets everything through */
   const orClauses = (clauses: string[]) => (clauses.some((c) => !c) ? [] : Array.from(new Set(clauses)));
@@ -383,19 +399,20 @@ export function useFleetDashboard() {
   };
 
   /**
-   * A badge's query: its workspace and states in each clause that lets that workspace through. One that picks
-   * another workspace is left out: it adds nothing to the count, and with this workspace swapped in it would
+   * A badge's or an alert's query: its workspace and terms, in each clause that lets that workspace through, in place
+   * of what it sets itself. One that picks another workspace is left out: it adds nothing to the count, and with this
+   * workspace swapped in it would
    */
-  const badgeQuery = (workspace: string, states: string[], letsThrough: boolean[]) => {
-    const own = [`workspace:${ quoteIfNeeded(workspace) }`, ...states.map((s) => `state:${ quoteIfNeeded(s) }`)].join(' ');
-    const rest = orClauses(keptClauses.value.filter((_, i) => letsThrough[i]));
+  const linkQuery = (workspace: string, terms: string[], picks: string[], letsThrough: boolean[]) => {
+    const own = [`workspace:${ quoteIfNeeded(workspace) }`, ...terms].join(' ');
+    const rest = orClauses(keptClauses(picks).filter((_, i) => letsThrough[i]));
 
     return rest.length ? rest.map((clause) => `${ clause } ${ own }`).join(' or ') : own;
   };
 
   const clusterTerms = computed(() => parsedQuery.value.clauses
     .flatMap((clause) => clause.groups.flat())
-    .filter((term) => term.field === 'cluster' && !term.negated && term.value)
+    .filter((term) => CLUSTER_FIELDS.includes(term.field || '') && !term.negated && term.value)
     .map((term) => term.value.toLowerCase()));
 
   const matchesClusterTerms = (id: string) => clusterTerms.value.some((value) => clusterName(id).toLowerCase().includes(value) || splitClusterId(id).name.toLowerCase().includes(value));
@@ -521,9 +538,7 @@ export function useFleetDashboard() {
     }
   }
 
-  function notices(workspace: string, bundles: FleetDashboardAppBundle[]): FleetDashboardNotice[] {
-    const waiting = bundles.filter((b) => b.needsAttention);
-
+  function notices(workspace: string, bundles: FleetDashboardAppBundle[], letsThrough: boolean[]): FleetDashboardNotice[] {
     return unhealthyClusters.value
       .filter((c) => c.metadata.namespace === workspace && c.isNotReporting && !dismissedNotices.value.includes(c.id))
       .filter((c) => !clusterTerms.value.length || matchesClusterTerms(c.id))
@@ -531,8 +546,9 @@ export function useFleetDashboard() {
         clusterId:   c.id,
         clusterName: c.nameDisplay,
         to:          c.detailLocation,
-        appBundles:  waiting.filter((b) => b.notReadyClusterIds.includes(c.id)).length,
+        appBundles:  bundles.filter((b) => b.notReadyClusterIds.includes(c.id)).length,
         lastSeen:    c.status?.agent?.lastSeen || '',
+        query:       linkQuery(workspace, [`notreadyon:${ quoteIfNeeded(c.nameDisplay) }`], NOTICE_PICKS, letsThrough),
       }))
       .filter((n) => n.appBundles > 0)
       .sort((a, b) => (Date.parse(b.lastSeen) || 0) - (Date.parse(a.lastSeen) || 0));
@@ -562,7 +578,7 @@ export function useFleetDashboard() {
             return {
               color,
               count: facet.filter((b) => b.dashboardColor === color).length,
-              query: pressed ? orClauses(keptClauses.value).join(' or ') : badgeQuery(id, states, letsThrough),
+              query: pressed ? orClauses(keptClauses(BADGE_PICKS)).join(' or ') : linkQuery(id, states.map((s) => `state:${ quoteIfNeeded(s) }`), BADGE_PICKS, letsThrough),
               pressed,
             };
           })
@@ -608,7 +624,7 @@ export function useFleetDashboard() {
           clusterGroups:  groupCount,
           onClusters,
           buckets:        buckets(id, shown),
-          notices:        notices(id, facet),
+          notices:        notices(id, facet, letsThrough),
         };
       })
       .filter((ws) => !filtering || ws.appBundles.length);

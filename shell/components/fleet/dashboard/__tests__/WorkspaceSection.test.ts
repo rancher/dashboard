@@ -80,8 +80,8 @@ function workspace(more: Partial<FleetDashboardWorkspace> = {}): FleetDashboardW
 describe('component: WorkspaceSection', () => {
   /** Say the sentences as their translations would, with the links they hold */
   const sentences: Record<string, string> = {
-    'fleet.dashboard.workspace.': '<clusters>clusters</clusters> in <groups>groups</groups>',
-    'fleet.dashboard.notice.':    '<cluster/> stopped reporting <since/>',
+    'fleet.dashboard.workspace.':          '<clusters>clusters</clusters> in <groups>groups</groups>',
+    'fleet.dashboard.notice.notReporting': '<cluster/> stopped reporting <since/>. <appBundles>app bundles</appBundles> are waiting',
   };
   const store = createStore({ getters: { 'i18n/t': () => (key: string) => Object.entries(sentences).find(([prefix]) => key.startsWith(prefix))?.[1] || key } });
 
@@ -323,7 +323,7 @@ describe('component: WorkspaceSection', () => {
 
   describe('notices', () => {
     const notice = {
-      clusterId: 'fleet-default/c-1', clusterName: 'prod-1', to: { name: 'cluster-detail' }, appBundles: 2, lastSeen: '2026-12-22T10:00:00Z'
+      clusterId: 'fleet-default/c-1', clusterName: 'prod-1', to: { name: 'cluster-detail' }, appBundles: 2, lastSeen: '2026-12-22T10:00:00Z', query: 'workspace:fleet-default notreadyon:prod-1'
     };
     const other = {
       ...notice, clusterId: 'fleet-default/c-2', clusterName: 'edge-2'
@@ -350,8 +350,20 @@ describe('component: WorkspaceSection', () => {
 
       expect(link.props('to')).toStrictEqual({ name: 'cluster-detail' });
       expect(link.text()).toBe('prod-1');
-      expect(banner.text()).toBe('prod-1 stopped reporting');
+      expect(banner.text()).toBe('prod-1 stopped reporting . app bundles are waiting');
       expect(banner.findComponent(LiveDate).props()).toStrictEqual(expect.objectContaining({ value: '2026-12-22T10:00:00Z', addSuffix: true }));
+    });
+
+    it('should filter the page to the app bundles waiting on the cluster from their count', async() => {
+      const wrapper = mountWith({ workspace: workspace({ notices: [notice] }) }, true, true);
+      const count = wrapper.find('[data-testid="fleet-dashboard-notice-filter-fleet-default/c-1"]');
+
+      await count.trigger('click');
+
+      expect(count.element.tagName).toBe('BUTTON');
+      expect(count.text()).toBe('app bundles');
+      expect(count.attributes('aria-label')).toContain('fleet.dashboard.notice.showWaiting');
+      expect(wrapper.emitted('filter')).toStrictEqual([['workspace:fleet-default notreadyon:prod-1']]);
     });
 
     it('should show no box without a cluster to warn of', () => {

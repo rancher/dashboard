@@ -201,6 +201,17 @@ const open = (count: FleetDashboardCount) => {
                     :whole-units="true"
                   />
                 </template>
+                <template #appBundles="{ content }">
+                  <button
+                    type="button"
+                    class="filter-link"
+                    :aria-label="t('fleet.dashboard.notice.showWaiting', { count: notice.appBundles, cluster: notice.clusterName })"
+                    :data-testid="`fleet-dashboard-notice-filter-${ notice.clusterId }`"
+                    @click="emit('filter', notice.query)"
+                  >
+                    {{ content }}
+                  </button>
+                </template>
               </RichTranslation>
             </li>
           </ul>
@@ -388,6 +399,27 @@ const open = (count: FleetDashboardCount) => {
     list-style: none;
     margin: 0;
     padding: 0;
+
+    // It filters this page, so it is a button, drawn as the cluster's link beside it: inline in the sentence, not
+    // the 40px block every button is
+    .filter-link {
+      @include link-color(var(--link), var(--body-text));
+
+      display: inline;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      vertical-align: baseline;
+      white-space: normal;
+      cursor: pointer;
+
+      &:focus-visible {
+        @include focus-outline;
+        outline-offset: 2px;
+      }
+    }
   }
 
   .bucket {
