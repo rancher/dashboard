@@ -3,6 +3,8 @@ import os from 'os';
 import path from 'path';
 import { parseSync } from '@babel/core';
 import { MagicString } from 'vue/compiler-sfc';
+import { defineAsyncComponent, h } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
 import { loadChunksOnDemand } from '@shell/pkg/chunk-loader.mjs';
 
 const NAME = 'pkg-1.0.0';
@@ -140,6 +142,24 @@ describe('fx: loadChunksOnDemand', () => {
 
     expect((await plugin.load()).default).toStrictEqual('lazy util');
     expect(appended.sort()).toStrictEqual(['pkg.lazy.js', 'pkg.util.js']);
+  });
+
+  it('should mark a lazily imported module as an ES module', async() => {
+    const plugin: any = {};
+
+    runEntry(dir);
+    (window as any)[NAME].default(plugin);
+
+    expect((await plugin.load()).__esModule).toStrictEqual(true);
+  });
+
+  it('should keep the ES module mark out of the module\'s keys', async() => {
+    const plugin: any = {};
+
+    runEntry(dir);
+    (window as any)[NAME].default(plugin);
+
+    expect(Object.keys(await plugin.load())).toStrictEqual(['default', 'strict']);
   });
 
   it('should load a chunk once', async() => {
@@ -382,6 +402,7 @@ describe('fx: loadChunksOnDemand with a dynamic import', () => {
 exports.default = function(plugin) {
   plugin.importCommonJS = () => Promise.resolve().then(() => toModule(require('./pkg.cjs.js').default));
   plugin.importFlaky = () => Promise.resolve().then(() => require('./pkg.flaky.js'));
+  plugin.importComponent = () => Promise.resolve().then(() => require('./pkg.component.js'));
   plugin.importInReturnedFunction = () => Promise.resolve().then(() => () => Promise.resolve().then(() => require('./pkg.cjs.js')));
   plugin.requireExternal = () => Promise.resolve().then(() => toModule(require('vue')));
   plugin.importExternal = () => import('vue');
@@ -395,6 +416,9 @@ exports.default = function(plugin) {
     },
     {
       fileName: 'pkg.flaky.js', isEntry: false, imports: [], moduleIds: ['/pkg/flaky.js'], code: 'if (!self.flakyRan) {\n  self.flakyRan = true;\n  throw new Error(\'cannot run\');\n}\nexports.default = \'ran\';'
+    },
+    {
+      fileName: 'pkg.component.js', isEntry: false, imports: [], moduleIds: ['/pkg/component.js'], code: 'exports.default = { name: \'DemoTab\', render() {\n  return \'demo tab\';\n} };'
     },
   ];
 
@@ -443,6 +467,15 @@ exports.default = function(plugin) {
     const imported = await plugin.importCommonJS();
 
     expect(imported.default()).toStrictEqual('saved');
+  });
+
+  it('should render a lazily imported component through defineAsyncComponent', async() => {
+    const DemoTab = defineAsyncComponent(plugin.importComponent);
+    const wrapper = mount({ render: () => h(DemoTab) });
+
+    await flushPromises();
+
+    expect(wrapper.text()).toStrictEqual('demo tab');
   });
 
   it('should load the chunk once for imports made while it loads', async() => {

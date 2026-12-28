@@ -39,7 +39,7 @@ function req(id) {
   if (!deps[f]) { throw new Error("Cannot find module '" + id + "'"); }
   var missing = [f].concat(deps[f]).filter(function(dep) { return !chunks[key(dep)]; });
   if (missing.length) { return Promise.all(missing.map(load)).then(function() { return req(id); }); }
-  var module = modules[f] = { exports: {} };
+  var module = modules[f] = { exports: Object.defineProperty({}, '__esModule', { value: true }) };
   var forget = function(e) { delete modules[f]; throw e; };
   var running;
   try { running = chunks[key(f)](module, module.exports, req); } catch (e) { forget(e); }
@@ -107,7 +107,9 @@ function chunksRequiredBy(callback) {
  * each chunk registers itself as a function of `(module, exports, require)`. The script Rancher loads holds the entry
  * and everything it imports, and a `require` that runs a registered chunk, or loads the chunk's script (and those of
  * the chunks it needs) from beside it first. A dynamic import loads and runs the chunks it needs before the importing
- * code reads the module, and a dynamic import of an external module gives the external's global as a module.
+ * code reads the module, and a dynamic import of an external module gives the external's global as a module. Each
+ * module is marked as an ES module (`__esModule`), as webpack did, so code that unwraps a module's `default` export,
+ * such as Vue's `defineAsyncComponent`, finds it.
  *
  * A module with a top-level `await` can be imported lazily, and the code that imports it waits for it. The entry, and
  * the chunks it imports, cannot wait, since the script Rancher loads sets the package on `window` straight away.

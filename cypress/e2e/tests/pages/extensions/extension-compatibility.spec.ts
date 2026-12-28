@@ -13,8 +13,9 @@ import { LONG_TIMEOUT_OPT, MEDIUM_TIMEOUT_OPT } from '@/cypress/support/utils/ti
 import { qase } from '@/cypress/support/qase';
 import CodeMirrorPo from '@/cypress/e2e/po/components/code-mirror.po';
 
-// Cypress coerces numeric-looking `--expose` values (e.g. "2.13") to numbers, so stringify it.
-const RANCHER_VERSION = String(Cypress.expose('rancher_version') ?? '');
+// The workflow passes the version as `v<major.minor>`: Cypress turns a numeric-looking `--expose` value into a number,
+// which loses the trailing zero of versions such as 2.10.
+const RANCHER_VERSION = String(Cypress.expose('rancher_version') ?? '').replace(/^v/, '');
 
 // Older dashboard runtimes (2.10-2.13) render the elemental machineregistration create form with a
 // different (tabbed) layout.
