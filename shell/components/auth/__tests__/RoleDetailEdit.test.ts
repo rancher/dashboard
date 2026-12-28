@@ -432,7 +432,8 @@ describe('component: RoleDetailEdit', () => {
       expect(headers.classes()).not.toContain('row');
       expect(headers.classes()).not.toContain('hide-remove');
       expect(headerRow.exists()).toBe(true);
-      expect(headerRow.findAll(':scope > .col.span-3')).toHaveLength(4);
+      expect(headerRow.findAll('[data-testid^="grant-resources-header-"]')).toHaveLength(4);
+      expect(wrapper.findAll('[data-testid="grant-resources-columns0"] [data-testid^="grant-resources-column-"]')).toHaveLength(4);
     });
 
     it('adds hide-remove to column headers when editing a built-in role', () => {

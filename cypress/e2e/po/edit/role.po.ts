@@ -93,10 +93,10 @@ export default abstract class RoleEditPo extends PagePo {
   }
 
   grantResourcesHeaders(): CypressChainable {
-    return this.self().find('.column-headers > .row > .col');
+    return this.self().find('[data-testid^="grant-resources-header-"]');
   }
 
   grantResourcesColumns(itemRow = 0): CypressChainable {
-    return this.self().find(`[data-testid="array-list-box${ itemRow }"] .columns > .col`);
+    return this.self().find(`[data-testid="grant-resources-columns${ itemRow }"] [data-testid^="grant-resources-column-"]`);
   }
 }
