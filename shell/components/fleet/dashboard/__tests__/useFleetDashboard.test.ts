@@ -2,7 +2,7 @@ import { defineComponent, h, nextTick } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createStore, Store } from 'vuex';
 import { COUNT, FLEET } from '@shell/config/types';
-import { FLEET_DASHBOARD_VIEW } from '@shell/store/prefs';
+import { FLEET_DASHBOARD_VIEW, WORKSPACES as WORKSPACES_PREF } from '@shell/store/prefs';
 import { checkPermissions, checkSchemasForFindAllHash } from '@shell/utils/auth';
 import { stateDisplay, stateSort } from '@shell/plugins/dashboard-store/resource-class';
 import { NO_GROUPING } from '@shell/utils/table-views/views';
@@ -50,6 +50,7 @@ function appBundle(name: string, {
 
   return {
     id:                 `${ workspace }/${ name }`,
+    _key:               `${ type }/${ workspace }/${ name }`,
     type,
     kind:               'GitRepo',
     nameDisplay:        name,
@@ -1223,8 +1224,8 @@ describe('composable: useFleetDashboard', () => {
   });
 
   describe('links out', () => {
-    it('should open a count\'s list in its workspace', async() => {
-      const { dashboard, commit } = await run();
+    it('should open a count\'s list in its workspace, saved so a reload keeps it', async() => {
+      const { dashboard, commit, dispatch } = await run();
       const to = { name: 'c-cluster-product-resource', params: { resource: FLEET.CLUSTER_GROUP } };
 
       await dashboard.openCount('fleet-local', {
@@ -1232,15 +1233,17 @@ describe('composable: useFleetDashboard', () => {
       });
 
       expect(commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-local'], getters: expect.any(Object) });
+      expect(dispatch).toHaveBeenCalledWith('prefs/set', { key: WORKSPACES_PREF, value: ['fleet-local'] });
       expect(mockRouter.push).toHaveBeenCalledWith(to);
     });
 
     it('should open the create page with only its workspace in the header, as a new resource goes to the one last used', async() => {
-      const { dashboard, commit } = await run();
+      const { dashboard, commit, dispatch } = await run();
 
       dashboard.createAppBundle('fleet-default');
 
       expect(commit).toHaveBeenCalledWith('updateWorkspace', { value: ['fleet-default'], getters: expect.any(Object) });
+      expect(dispatch).toHaveBeenCalledWith('prefs/set', { key: WORKSPACES_PREF, value: ['fleet-default'] });
       expect(mockRouter.push).toHaveBeenCalledWith({ name: 'c-cluster-fleet-application-create', params: { cluster: 'local' } });
     });
   });

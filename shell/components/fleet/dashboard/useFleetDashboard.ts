@@ -14,7 +14,7 @@ import {
   STATE,
 } from '@shell/config/table-headers';
 import { useI18n } from '@shell/composables/useI18n';
-import { FLEET_DASHBOARD_VIEW } from '@shell/store/prefs';
+import { FLEET_DASHBOARD_VIEW, WORKSPACES } from '@shell/store/prefs';
 import { checkPermissions, checkSchemasForFindAllHash } from '@shell/utils/auth';
 import { fleetWorkspaceOptions } from '@shell/utils/fleet-workspace';
 import {
@@ -780,10 +780,13 @@ export function useFleetDashboard() {
 
   /**
    * With several workspaces in the header, a list shows them all and a new resource goes to the one last used,
-   * so a section's links narrow the header to its own workspace
+   * so a section's links narrow the header to its own workspace. Saved, as the URL doesn't carry it on a reload
    */
   function showOnlyWorkspace(workspace: string) {
-    store.commit('updateWorkspace', { value: [workspace], getters: store.getters });
+    const value = [workspace];
+
+    store.commit('updateWorkspace', { value, getters: store.getters });
+    store.dispatch('prefs/set', { key: WORKSPACES, value });
   }
 
   return {
