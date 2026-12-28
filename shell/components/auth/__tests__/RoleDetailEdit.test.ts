@@ -2,8 +2,10 @@ import { mount, shallowMount } from '@vue/test-utils';
 import RoleDetailEdit from '@shell/components/auth/RoleDetailEdit.vue';
 import { SUBTYPE_MAPPING } from '@shell/models/management.cattle.io.roletemplate';
 import { MANAGEMENT } from '@shell/config/types';
-import { _CREATE, _EDIT, _VIEW } from '@shell/config/query-params';
+import { _CREATE, _DETAIL, _EDIT, _VIEW } from '@shell/config/query-params';
 import CruResource from '@shell/components/CruResource.vue';
+import SortableTable from '@shell/components/SortableTable/index.vue';
+import { BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 
 describe('component: RoleDetailEdit', () => {
   it('does not have validation errors when the role has no displayName', () => {
@@ -326,6 +328,164 @@ describe('component: RoleDetailEdit', () => {
     expect(wrapper.findComponent(CruResource).props('errors')).toStrictEqual([]);
   });
 
+  describe('resource names', () => {
+    const FIELD = '[data-testid="grant-resources-resource-names0"]';
+
+    const createOptions = (props: { value: Record<string, any>, [key: string]: any }, getters = {}) => ({
+      props,
+      global: {
+        mocks: {
+          $fetchState: { pending: false },
+          $route:      { name: 'anything', query: {} },
+          $store:      {
+            dispatch: jest.fn(),
+            getters:  {
+              currentStore:           () => 'store',
+              'i18n/t':               jest.fn(),
+              'store/schemaFor':      jest.fn(),
+              'store/customisation/': jest.fn(),
+              ...getters
+            }
+          }
+        },
+      },
+    });
+
+    const createForm = (resourceNames?: string[], value = {}) => {
+      const rule: Record<string, any> = {
+        verbs: ['get'], resources: ['secrets'], apiGroups: [''], resourceNames
+      };
+      const options = createOptions({
+        mode:  _EDIT,
+        value: {
+          type:     MANAGEMENT.ROLE_TEMPLATE,
+          rules:    [rule],
+          subtype:  SUBTYPE_MAPPING.CLUSTER.id,
+          metadata: { name: 'cluster-role' },
+          ...value
+        }
+      });
+      const wrapper = mount(RoleDetailEdit, {
+        ...options,
+        global: {
+          ...options.global,
+          stubs: {
+            CruResource:       { template: '<div><slot></slot></div>' },
+            Tab:               { template: '<div><slot></slot></div>' },
+            NameNsDescription: true,
+          },
+        }
+      });
+
+      return { wrapper, rule };
+    };
+
+    it('should show the names a role and the roles it inherits are limited to', () => {
+      const inherited = {
+        nameDisplay: 'Inherited',
+        rules:       [{
+          verbs: ['get'], resources: ['configmaps'], resourceNames: ['ca', 'settings']
+        }]
+      };
+      const options = createOptions({
+        as:    _DETAIL,
+        value: {
+          type:              MANAGEMENT.ROLE_TEMPLATE,
+          subtype:           SUBTYPE_MAPPING.CLUSTER.id,
+          metadata:          { name: 'cluster-role' },
+          roleTemplateNames: ['inherited'],
+          rules:             [
+            {
+              verbs: ['get'], resources: ['clusters'], resourceNames: ['local']
+            },
+            { verbs: ['get'], resources: ['nodes'] },
+          ],
+        }
+      }, { 'management/byId': () => inherited });
+      const wrapper = shallowMount(RoleDetailEdit, { ...options, global: { ...options.global, renderStubDefaultSlot: true } });
+      const [own, fromInherited] = wrapper.findAllComponents(SortableTable);
+
+      expect(own.props('rows').map((row: any) => row.resourceNames)).toStrictEqual([['local'], []]);
+      expect(fromInherited.props('rows').map((row: any) => row.resourceNames)).toStrictEqual([['ca', 'settings']]);
+      expect(own.props('headers')).toContainEqual({
+        name: 'resourceNames', labelKey: 'tableHeaders.resourceNames', value: 'resourceNames', formatter: 'list'
+      });
+    });
+
+    it('should show every name a rule already has', () => {
+      const { wrapper } = createForm(['ca', 'settings']);
+
+      expect((wrapper.find(FIELD).element as HTMLInputElement).value).toBe('ca,settings');
+    });
+
+    it.each([
+      ['one name', 'ca', ['ca']],
+      ['several names', 'ca, settings', ['ca', 'settings']],
+      ['blanks between and after the names', ' ca ,, settings, ', ['ca', 'settings']],
+      ['only blanks', ' , ', []],
+      ['nothing', '', []],
+    ])('should save %s', async(_, typed, expected) => {
+      const { wrapper, rule } = createForm(['local']);
+      const input = wrapper.find(FIELD);
+
+      await input.setValue(typed);
+
+      expect((input.element as HTMLInputElement).value).toBe(typed);
+
+      await (wrapper.vm as any).applyHooks(BEFORE_SAVE_HOOKS);
+
+      expect(rule.resourceNames).toStrictEqual(expected);
+    });
+
+    it('should have no names as soon as the field is cleared, so the rule can have a Non-Resource URL', async() => {
+      const { wrapper, rule } = createForm(['ca']);
+
+      await wrapper.find(FIELD).setValue('');
+
+      expect(rule.resourceNames).toStrictEqual([]);
+    });
+
+    it.each([
+      ['names', ['ca', 'a,b']],
+      ['no names', undefined],
+    ])('should not change a rule with %s that was not edited', async(_, resourceNames) => {
+      const { wrapper, rule } = createForm(resourceNames);
+
+      await (wrapper.vm as any).applyHooks(BEFORE_SAVE_HOOKS);
+
+      expect(rule.resourceNames).toStrictEqual(resourceNames);
+    });
+
+    it('should only change the names of its own rule', async() => {
+      const rules = ['secrets', 'configmaps'].map((resource): Record<string, any> => ({
+        verbs: ['get'], resources: [resource], resourceNames: []
+      }));
+      const { wrapper } = createForm([], { rules });
+
+      await wrapper.find('[data-testid="grant-resources-resource-names1"]').setValue('settings');
+
+      expect(rules.map((rule) => rule.resourceNames)).toStrictEqual([[], ['settings']]);
+    });
+
+    it('should name the field for assistive technology', () => {
+      const { wrapper } = createForm();
+
+      expect(wrapper.find(FIELD).attributes('aria-label')).toBe('%rbac.roletemplate.tabs.grantResources.tableHeaders.resourceNames%');
+    });
+
+    it.each([
+      ['be disabled for a built-in role', { builtin: true }, _EDIT, true],
+      ['be disabled when only viewing a role', {}, _VIEW, true],
+      ['be enabled for a role that is not built-in', {}, _EDIT, false],
+    ])('should %s', async(_, value, mode, disabled) => {
+      const { wrapper } = createForm(['ca'], value);
+
+      await wrapper.setProps({ mode });
+
+      expect((wrapper.find(FIELD).element as HTMLInputElement).disabled).toBe(disabled);
+    });
+  });
+
   describe('resourceOptions', () => {
     const createWrapper = () => mount(RoleDetailEdit, {
       props: {
@@ -439,8 +599,8 @@ describe('component: RoleDetailEdit', () => {
       expect(headers.classes()).not.toContain('row');
       expect(headers.classes()).not.toContain('hide-remove');
       expect(headerRow.exists()).toBe(true);
-      expect(headerRow.findAll('[data-testid^="grant-resources-header-"]')).toHaveLength(4);
-      expect(wrapper.findAll('[data-testid="grant-resources-columns0"] [data-testid^="grant-resources-column-"]')).toHaveLength(4);
+      expect(headerRow.findAll('[data-testid^="grant-resources-header-"]')).toHaveLength(5);
+      expect(wrapper.findAll('[data-testid="grant-resources-columns0"] [data-testid^="grant-resources-column-"]')).toHaveLength(5);
     });
 
     it('adds hide-remove to column headers when editing a built-in role', () => {
@@ -457,14 +617,14 @@ describe('component: RoleDetailEdit', () => {
       expect(headers.classes()).toContain('hide-remove');
     });
 
-    it('renders three span-4 column headers for namespaced RBAC roles', () => {
+    it('renders four span-3 column headers for namespaced RBAC roles', () => {
       const wrapper = mountGrantResources(_CREATE, {
         type:    SUBTYPE_MAPPING.RBAC_ROLE.type,
         subtype: SUBTYPE_MAPPING.RBAC_ROLE.id,
       });
       const headerRow = wrapper.find('.column-headers > .row');
 
-      expect(headerRow.findAll(':scope > .col.span-4')).toHaveLength(3);
+      expect(headerRow.findAll(':scope > .col.span-3')).toHaveLength(4);
     });
   });
 });

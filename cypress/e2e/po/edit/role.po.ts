@@ -80,6 +80,14 @@ export default abstract class RoleEditPo extends PagePo {
     selectResources.clickOptionWithLabel(label);
   }
 
+  resourceNames(itemRow: number): LabeledInputPo {
+    return new LabeledInputPo(`[data-testid="grant-resources-resource-names${ itemRow }"]`, this.self());
+  }
+
+  nonResourceUrls(itemRow: number): LabeledInputPo {
+    return new LabeledInputPo(`[data-testid="grant-resources-non-resource-urls${ itemRow }"]`, this.self());
+  }
+
   selectCreatorDefaultRadioBtn(optionIndex: number): CypressChainable {
     const selectRadio = new RadioGroupInputPo('[data-testid="roletemplate-creator-default-options"] div > .radio-container', this.self());
 

@@ -40,6 +40,32 @@ describe('roleTemplateRules', () => {
     expect(errors).toStrictEqual(['validation.roleTemplate.roleTemplateRules.noResourceAndNonResource']);
   });
 
+  it('adds noResourceAndNonResource error when a rule has both resourceNames and nonResourceURLs', () => {
+    const rules = [{
+      verbs:           ['get'],
+      resourceNames:   ['my-secret'],
+      nonResourceURLs: ['/healthz'],
+    }];
+    const errors: string[] = [];
+
+    roleTemplateRules(rules, mockGetters, errors);
+
+    expect(errors).toStrictEqual(['validation.roleTemplate.roleTemplateRules.noResourceAndNonResource']);
+  });
+
+  it('adds no errors when a rule has nonResourceURLs and an empty resourceNames', () => {
+    const rules = [{
+      verbs:           ['get'],
+      resourceNames:   [],
+      nonResourceURLs: ['/healthz'],
+    }];
+    const errors: string[] = [];
+
+    roleTemplateRules(rules, mockGetters, errors);
+
+    expect(errors).toStrictEqual([]);
+  });
+
   it('adds missingResource error for RBAC.ROLE type when resources are empty', () => {
     const rules = [{
       verbs: ['get'], resources: [], nonResourceURLs: ['/healthz'], apiGroups: ['']
