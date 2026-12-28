@@ -7,7 +7,9 @@ import RichTranslation from '@shell/components/RichTranslation.vue';
 import AppBundleCard from '@shell/components/fleet/dashboard/AppBundleCard.vue';
 import AppBundleTable from '@shell/components/fleet/dashboard/AppBundleTable.vue';
 import WorkspaceSection from '@shell/components/fleet/dashboard/WorkspaceSection.vue';
-import type { FleetDashboardAppBundle, FleetDashboardBucket, FleetDashboardCount, FleetDashboardWorkspace } from '@shell/components/fleet/dashboard/types';
+import type {
+  FleetDashboardAppBundle, FleetDashboardBadge, FleetDashboardBucket, FleetDashboardCount, FleetDashboardWorkspace
+} from '@shell/components/fleet/dashboard/types';
 
 const mockRouter = { resolve: jest.fn((to: { name: string }) => ({ href: `/${ to.name }` })) };
 
@@ -120,8 +122,24 @@ describe('component: WorkspaceSection', () => {
       expect(wrapper.emitted('toggle')).toStrictEqual([[]]);
     });
 
-    it('should count what a filter shows', () => {
-      expect(mountWith().find('.counts > span').text()).toContain('fleet.dashboard.workspace.appBundles');
+    it('should name the app bundles as many as the badges beside it count, not only the ones a badge shows', () => {
+      const badges: FleetDashboardBadge[] = [
+        {
+          color: 'error', count: 1, query: '', pressed: true
+        },
+        {
+          color: 'warning', count: 3, query: '', pressed: false
+        },
+      ];
+
+      const wrapper = shallowMount(WorkspaceSection, {
+        props: {
+          workspace: workspace({ badges }), layout: 'cards', listHeaders: [], expanded: true, openBuckets: {}, canCreate: true
+        },
+        global: { plugins: [store], mocks: { t: (key: string, args?: { count?: number }) => `${ key } ${ args?.count }` } },
+      });
+
+      expect(wrapper.find('.counts > span').text()).toBe('fleet.dashboard.workspace.appBundles 4');
     });
   });
 

@@ -85,12 +85,15 @@ const label = computed(() => (isAppCo.value ? t('fleet.application.subTypes.suse
   line-height: 20px;
 
   .icon {
+    flex: 0 0 20px;
     font-size: 16px;
+    text-align: center;
     color: var(--darker);
   }
 
   .appco-logo {
-    width: 16px;
+    flex: 0 0 20px;
+    width: 20px;
     height: 16px;
     object-fit: contain;
   }

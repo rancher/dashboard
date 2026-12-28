@@ -305,6 +305,7 @@ onMounted(async() => {
             v-else
             :table-views="true"
             :table-view-tabs="false"
+            :groupable="false"
             :rows="resources"
             :search="true"
           />

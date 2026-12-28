@@ -42,6 +42,9 @@ const headingId = computed(() => `fleet-dashboard-workspace-${ props.workspace.i
 
 const isOpen = (bucketId: string, openByDefault: boolean) => props.openBuckets[bucketId] ?? openByDefault;
 
+/** The badges beside the label count the workspace without the states picked, so the label goes by them */
+const badgeTotal = computed(() => props.workspace.badges.reduce((total, badge) => total + badge.count, 0));
+
 const colorLabel = (badge: FleetDashboardBadge) => t(`fleet.dashboard.badge.${ badge.color }`, { count: badge.count, workspace: props.workspace.label });
 
 const countsKey = computed(() => {
@@ -102,7 +105,7 @@ const open = (count: FleetDashboardCount) => {
             v-if="!workspace.appBundles.length"
             class="text-deemphasized"
           >{{ t('fleet.dashboard.workspace.empty') }}</span>
-          <span v-else>{{ t('fleet.dashboard.workspace.appBundles', { count: workspace.appBundles.length }) }}</span>
+          <span v-else>{{ t('fleet.dashboard.workspace.appBundles', { count: badgeTotal }) }}</span>
           <span
             v-if="workspace.badges.length"
             class="badges"

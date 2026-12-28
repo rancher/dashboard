@@ -418,6 +418,8 @@ describe('component: AppBundleDetails', () => {
 
       expect(value.resourcesStatusesFor).toHaveBeenLastCalledWith([fleetCluster('fleet-default/c-1'), fleetCluster('fleet-default/c-2')]);
       expect(wrapper.findComponent(FleetResources).props('rows')).toStrictEqual([{ key: 'fleet-default/c-1-apps.deployment-default-web' }]);
+      // One table, as the design draws it: each row names its cluster
+      expect(wrapper.findComponent(FleetResources).attributes('groupable')).toBe('false');
     });
 
     it('should link to the app bundle\'s own page', () => {
