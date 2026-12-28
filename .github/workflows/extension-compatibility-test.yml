@@ -470,10 +470,11 @@ jobs:
           TEST_BASE_URL: ${{ env.RANCHER_URL }}/dashboard
           TEST_USERNAME: admin
           TEST_PASSWORD: ${{ env.CATTLE_BOOTSTRAP_PASSWORD }}
-        # Read by the spec via `Cypress.expose()`. Values are comma separated, so they must not contain commas
+        # Read by the spec via `Cypress.expose()`. Values are comma separated, so they must not contain commas.
+        # rancher_version gets a `v` prefix so Cypress doesn't turn it into a number (2.10 would become 2.1)
         run: |
           yarn cy:run --spec cypress/e2e/tests/pages/extensions/extension-compatibility.spec.ts \
-            --expose "rancher_version=${{ matrix.version_label }},extension_server_url=http://127.0.0.1:${{ env.EXTENSION_SERVER_PORT }},skip_shell_api_tests=${{ matrix.skip_shell_api_tests }},skip_tab_resource_detail_page=${{ matrix.skip_tab_resource_detail_page }},skip_table_hook=${{ matrix.skip_table_hook }},skip_about_top=${{ matrix.skip_about_top }},skip_cluster_create_rke2=${{ matrix.skip_cluster_create_rke2 }},skip_resource_detail_legacy=${{ matrix.skip_resource_detail_legacy }},skip_row_name_assert=${{ matrix.skip_row_name_assert }}"
+            --expose "rancher_version=v${{ matrix.version_label }},extension_server_url=http://127.0.0.1:${{ env.EXTENSION_SERVER_PORT }},skip_shell_api_tests=${{ matrix.skip_shell_api_tests }},skip_tab_resource_detail_page=${{ matrix.skip_tab_resource_detail_page }},skip_table_hook=${{ matrix.skip_table_hook }},skip_about_top=${{ matrix.skip_about_top }},skip_cluster_create_rke2=${{ matrix.skip_cluster_create_rke2 }},skip_resource_detail_legacy=${{ matrix.skip_resource_detail_legacy }},skip_row_name_assert=${{ matrix.skip_row_name_assert }}"
 
       - name: Upload screenshots on failure
         if: failure()
