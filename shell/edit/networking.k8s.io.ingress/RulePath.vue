@@ -217,6 +217,7 @@ $row-height: 40px;
   }
 
   button {
+    --rc-button-padding: 0 7px;
     line-height: $row-height;
   }
 

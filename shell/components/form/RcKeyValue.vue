@@ -1024,6 +1024,7 @@ export default {
     text-align: center;
     BUTTON {
       --rc-button-padding: 0;
+      height: $unlabeled-input-height;
     }
   }
   .title {

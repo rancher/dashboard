@@ -315,6 +315,7 @@ export default {
 
   .remove BUTTON {
     --rc-button-padding: 0;
+    height: $unlabeled-input-height;
   }
 
   .ports-row {
