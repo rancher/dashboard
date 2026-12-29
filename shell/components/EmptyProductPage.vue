@@ -5,26 +5,22 @@ export default {
   name:   'EmptyProductPage',
   layout: 'plain',
   data() {
-    const err = this.$route.meta?.pageError;
+    return { img: genericPluginSvg };
+  },
 
-    let msg;
-
-    switch (err) {
-    case 'no-nav':
-      msg = [
-        'When a component is not provided for a product, the layout with side navigation is used',
-        'No child items were specified, so this "Default" empty view has been added',
-        'Please add child items to this product'
-      ];
-      break;
-    default:
-      msg = ['No component defined for this extension product... Define a component or child pages so it can be rendered here.'];
+  computed: {
+    msg() {
+      switch (this.$route.meta?.pageError) {
+      case 'no-nav':
+        return [
+          'When a component is not provided for a product, the layout with side navigation is used',
+          'No child items were specified, so this "Default" empty view has been added',
+          'Please add child items to this product'
+        ];
+      default:
+        return ['No component defined for this extension product... Define a component or child pages so it can be rendered here.'];
+      }
     }
-
-    return {
-      img: genericPluginSvg,
-      msg,
-    };
   },
 };
 </script>
