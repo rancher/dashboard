@@ -874,7 +874,10 @@ export default {
             @keydown.enter.space.stop="removeOption(ns, $event)"
             @mousedown="handleValueMouseDown(ns, $event)"
           >
-            <i class="icon icon-close" />
+            <i
+              class="icon icon-close"
+              :data-testid="`namespaces-values-close-icon-${j}`"
+            />
           </RcButton>
         </div>
       </div>
@@ -1102,6 +1105,9 @@ export default {
     }
 
     .ns-chip-button {
+      --rc-button-padding: 0;
+
+      margin: 0 8px;
       min-height: 14px;
     }
 
