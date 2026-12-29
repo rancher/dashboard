@@ -588,7 +588,6 @@ export default {
         e.preventDefault();
         e.stopPropagation();
         this.selectOption(opt);
-        e.target.focus();
       }
     },
     inputKeyHandler(e) {
@@ -597,9 +596,6 @@ export default {
         e.preventDefault();
         e.stopPropagation();
         this.down(true);
-        break;
-      case KEY.ESCAPE:
-        this.close();
         break;
       case KEY.CR:
         if (this.filtered.length === 1) {
@@ -708,6 +704,14 @@ export default {
     clear() {
       this.value = [];
     },
+    onOptionClick(option) {
+      if (!option.enabled) {
+        return;
+      }
+
+      this.selectOption(option);
+      this.focusFilter();
+    },
     selectOption(option) {
       // Ignore click for a divider
       if (option.kind === NAMESPACE_FILTER_KINDS.DIVIDER) {
@@ -737,10 +741,6 @@ export default {
       }
 
       this.value = current;
-
-      if (document.activeElement) {
-        document.activeElement.blur();
-      }
     },
     handleValueMouseDown(ns, event) {
       this.removeOption(ns, event);
@@ -908,6 +908,7 @@ export default {
       v-if="isOpen"
       class="ns-dropdown-menu"
       data-testid="namespaces-menu"
+      @keydown.escape.stop="close"
     >
       <div class="ns-controls">
         <div
@@ -920,6 +921,7 @@ export default {
             v-model="filter"
             tabindex="0"
             class="ns-filter-input"
+            data-testid="namespaces-filter-input"
             :aria-label="t(labelKeys.input)"
             @mousedown.stop
             @click="focusFilter"
@@ -953,6 +955,7 @@ export default {
           size="small"
           variant="ghost"
           class="ns-clear"
+          data-testid="namespaces-clear"
           :aria-label="t(labelKeys.clear)"
           @click="clear"
           @keydown.enter.stop="clear"
@@ -971,7 +974,6 @@ export default {
         tabindex="0"
         aria-live="polite"
         @keydown.down.enter.stop="down"
-        @keydown.escape="close"
         @keydown.tab.exact.stop="close"
       >
         <template
@@ -995,7 +997,7 @@ export default {
               'ns-single-match': cachedFiltered.length === 1 && !opt.selected,
             }"
             :data-testid="`namespaces-option-${i}`"
-            @click="opt.enabled && selectOption(opt)"
+            @click="onOptionClick(opt)"
             @mouseover="opt.enabled && mouseOver($event)"
             @keydown="itemKeyHandler($event, opt)"
           >
