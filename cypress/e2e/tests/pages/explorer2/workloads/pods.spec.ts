@@ -9,6 +9,7 @@ import SortableTablePo from '@/cypress/e2e/po/components/sortable-table.po';
 import ClusterDashboardPagePo from '@/cypress/e2e/po/pages/explorer/cluster-dashboard.po';
 import { SMALL_CONTAINER } from '@/cypress/e2e/tests/pages/explorer2/workloads/workload.utils';
 import { qase } from '@/cypress/support/qase';
+import { LONG_TIMEOUT_OPT, MEDIUM_TIMEOUT_OPT } from '@/cypress/support/utils/timeouts';
 
 const localCluster = 'local';
 
@@ -247,19 +248,29 @@ describe('Pods', { testIsolation: false, tags: ['@explorer2', '@adminUser'] }, (
     it('should count the All tab again as a pod is created and deleted', () => {
       const sortableTable = workloadsPodPage.list().resourceTable().sortableTable();
 
-      WorkloadsPodsListPagePo.navTo();
-      workloadsPodPage.waitForPage();
-      sortableTable.checkLoadingIndicatorNotVisible();
+      cy.createE2EResourceName('tab-count').then((podName) => {
+        const podId = `${ nsName2 }/${ podName }`;
 
-      sortableTable.allViewTab().should('contain.text', '(').invoke('text').then((text) => {
-        const before = Number(/\((\d+)\)/.exec(text)?.[1]);
+        // A retry (testIsolation is off) would collide with, and count, a pod an earlier attempt left behind
+        cy.deleteRancherResource('v1', 'pods', podId, false);
+        cy.waitForRancherResource('v1', 'pods', podId, (resp) => resp.status === 404, 40, { failOnStatusCode: false })
+          .should('eq', true);
 
-        cy.createPod(nsName2, 'tab-count', SMALL_CONTAINER.image).then(({ body }) => {
-          sortableTable.allViewTab({ timeout: 30000 }).should('contain.text', `(${ before + 1 })`);
+        // Only count this test's namespace: the cluster wide total moves as Rancher's own pods (e.g. helm operations) come and go
+        cy.tableRowsPerPageAndNamespaceFilter(10, localCluster, 'none', `{\"local\":[\"ns://${ nsName2 }\"]}`);
+        HomePagePo.goTo(); // reload so the namespace filter applies
+        WorkloadsPodsListPagePo.navTo(localCluster);
+        workloadsPodPage.waitForPage();
+        sortableTable.checkLoadingIndicatorNotVisible();
 
-          cy.deleteRancherResource('v1', 'pods', `${ nsName2 }/${ body.metadata.name }`);
-          sortableTable.allViewTab({ timeout: 60000 }).should('contain.text', `(${ before })`);
-        });
+        // nsName2 holds only uniquePod
+        sortableTable.allViewTab(MEDIUM_TIMEOUT_OPT).should('contain.text', '(1)');
+
+        cy.createPod(nsName2, 'tab-count', SMALL_CONTAINER.image);
+        sortableTable.allViewTab(MEDIUM_TIMEOUT_OPT).should('contain.text', '(2)');
+
+        cy.deleteRancherResource('v1', 'pods', podId);
+        sortableTable.allViewTab(LONG_TIMEOUT_OPT).should('contain.text', '(1)');
       });
     });
 
