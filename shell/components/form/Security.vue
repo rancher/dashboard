@@ -76,39 +76,45 @@ export default {
   },
 
   data() {
+    return {
+      securityContext:              {},
+      afterPrivilegedTickedMessage: '',
+    };
+  },
+
+  created() {
     if (this.formType === FORM_TYPES.CONTAINER) {
-      return {
-        allCapabilities,
-        securityContext: {
-          ...this.value,
-          privileged:               this.value.privileged || false,
-          allowPrivilegeEscalation: this.value.allowPrivilegeEscalation || false,
-          runAsNonRoot:             this.value.runAsNonRoot || false,
-          readOnlyRootFilesystem:   this.value.readOnlyRootFilesystem || false,
-          capabilities:             this.value.capabilities || { add: [], drop: [] },
-          runAsUser:                this.value.runAsUser,
-          seccompProfile:           this.value.seccompProfile,
-          fsGroup:                  this.value.fsGroup,
-        },
-        afterPrivilegedTickedMessage: '',
-        FORM_TYPES,
+      this.securityContext = {
+        ...this.value,
+        privileged:               this.value.privileged || false,
+        allowPrivilegeEscalation: this.value.allowPrivilegeEscalation || false,
+        runAsNonRoot:             this.value.runAsNonRoot || false,
+        readOnlyRootFilesystem:   this.value.readOnlyRootFilesystem || false,
+        capabilities:             this.value.capabilities || { add: [], drop: [] },
+        runAsUser:                this.value.runAsUser,
+        seccompProfile:           this.value.seccompProfile,
+        fsGroup:                  this.value.fsGroup,
       };
     } else {
-      return {
-        securityContext: {
-          ...this.value,
-          fsGroup:        this.value.fsGroup,
-          runAsNonRoot:   this.value.runAsNonRoot || false,
-          runAsUser:      this.value.runAsUser,
-          seccompProfile: this.value.seccompProfile,
-        },
-        afterPrivilegedTickedMessage: '',
-        FORM_TYPES,
+      this.securityContext = {
+        ...this.value,
+        fsGroup:        this.value.fsGroup,
+        runAsNonRoot:   this.value.runAsNonRoot || false,
+        runAsUser:      this.value.runAsUser,
+        seccompProfile: this.value.seccompProfile,
       };
     }
   },
 
   computed: {
+    allCapabilities() {
+      return allCapabilities;
+    },
+
+    FORM_TYPES() {
+      return FORM_TYPES;
+    },
+
     isView() {
       return this.mode === _VIEW;
     },
