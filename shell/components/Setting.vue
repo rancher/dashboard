@@ -72,7 +72,6 @@ export default {
       <div v-if="value.canHide">
         <RcButton
           variant="solid"
-          size="medium"
           :aria-label="t('advancedSettings.hideShow')"
           @click="value.hide = !value.hide"
         >

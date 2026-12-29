@@ -10,6 +10,7 @@ describe('buttonMultiAction.vue', () => {
       },
     });
 
+    expect(wrapper.find('button').classes()).toContain('variant-ghost');
     expect(wrapper.find('button').classes()).toContain('borderless');
     expect(wrapper.find('button').classes()).toContain('invisible');
   });
@@ -17,6 +18,7 @@ describe('buttonMultiAction.vue', () => {
   it('renders correct classes when props are absent', () => {
     const wrapper = mount(ButtonMultiAction);
 
+    expect(wrapper.find('button').classes()).toContain('variant-secondary');
     expect(wrapper.find('button').classes()).not.toContain('borderless');
     expect(wrapper.find('button').classes()).not.toContain('invisible');
   });

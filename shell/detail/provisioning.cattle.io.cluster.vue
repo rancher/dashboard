@@ -1402,7 +1402,7 @@ $pool-control-gap: 4px;
       justify-content: flex-end;
 
       .btn.disabled {
-        &:hover, &:focus {
+        &, &:hover, &:focus {
           background-color: var(--disabled-bg);
           border: solid 1px var(--disabled-bg);
           color: var(--disabled-text);

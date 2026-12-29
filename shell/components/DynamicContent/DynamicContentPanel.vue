@@ -49,7 +49,6 @@ const {
       <RcButton
         v-if="dynamicContent.primaryAction"
         :variant="primaryButtonVariant"
-        size="medium"
         :aria-label="t('dynamicContent.action.openPrimary')"
         @click.stop.prevent="invokeAction(dynamicContent.primaryAction)"
       >
@@ -58,7 +57,6 @@ const {
       <RcButton
         v-if="dynamicContent.secondaryAction"
         variant="outline"
-        size="medium"
         :aria-label="t('dynamicContent.action.openSecondary')"
         @click.stop.prevent="invokeAction(dynamicContent.secondaryAction)"
       >

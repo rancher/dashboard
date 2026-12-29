@@ -409,15 +409,7 @@ function updateYaml(component: any, value: any) {
 
 <style scoped lang="scss">
 .advanced-toggle {
-  padding: 0;
-  gap: 0;
-  min-height: 20px;
-
-  &:focus-visible {
-    border-color: var(--primary);
-    @include focus-outline;
-    outline-offset: -2px;
-  }
+  --rc-button-padding: 0;
 }
 
 .ingress-yaml-editor {

@@ -477,7 +477,6 @@ export default {
         <template #cell:harvester="{row}">
           <RcButton
             variant="solid"
-            size="medium"
             :disabled="!row.isSupportedHarvester || !row.canCreateAndManageCluster"
             @click="$router.push(row.detailLocation)"
           >

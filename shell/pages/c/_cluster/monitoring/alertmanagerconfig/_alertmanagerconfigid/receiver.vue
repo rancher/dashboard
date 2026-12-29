@@ -198,7 +198,7 @@ export default {
       this.receiverActionMenuIsOpen = !this.receiverActionMenuIsOpen;
     },
     handleReceiverActionMenuClick(event) {
-      this.actionMenuTargetElement = this.$refs.actions;
+      this.actionMenuTargetElement = this.$refs.actions?.$el;
       this.actionMenuTargetEvent = event;
       this.toggleReceiverActionMenu();
     },

@@ -462,7 +462,6 @@ export default {
           >
             <RcButton
               variant="outline"
-              size="medium"
               class="mr-10 update"
               @click="promptUpdate"
             >

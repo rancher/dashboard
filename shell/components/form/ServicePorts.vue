@@ -314,7 +314,7 @@ export default {
   }
 
   .remove BUTTON {
-    padding: 0px;
+    --rc-button-padding: 0;
   }
 
   .ports-row {

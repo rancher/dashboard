@@ -422,7 +422,7 @@ export default {
     showActions() {
       this.$store.commit('action-menu/show', {
         resources: this.value,
-        elem:      this.$refs.actions,
+        elem:      this.$refs.actions?.$el,
       });
     },
 

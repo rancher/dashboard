@@ -413,8 +413,7 @@ export default {
   }
 
   .remove BUTTON {
-    --rc-button-padding: 0px;
-    padding: 0px;
+    --rc-button-padding: 0;
   }
 }
 

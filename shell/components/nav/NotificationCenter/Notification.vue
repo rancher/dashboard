@@ -2,7 +2,7 @@
 import day from 'dayjs';
 import { DATE_FORMAT, TIME_FORMAT } from '@shell/store/prefs';
 import { escapeHtml } from '@shell/utils/string';
-import { computed, inject, ref } from 'vue';
+import { computed, inject, ref, type ComponentPublicInstance } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
 import { useI18n } from '@shell/composables/useI18n';
@@ -39,8 +39,8 @@ const dropdownMenuItem = ref<HTMLElement>();
 
 // Refs to the 3 buttons that can be in the notification
 const readButton = ref<HTMLElement>();
-const primaryActionButton = ref<{ $el?: HTMLElement }>();
-const secondaryActionButton = ref<{ $el?: HTMLElement }>();
+const primaryActionButton = ref<ComponentPublicInstance>();
+const secondaryActionButton = ref<ComponentPublicInstance>();
 
 // These are the buttons in the notification that can be tabbed between when in the focus trap
 const tabItems = computed(() => {
@@ -307,7 +307,6 @@ const findNewIndex = (shouldAdvance: boolean, activeIndex: number, itemsArr: Ele
             v-if="item.primaryAction"
             ref="primaryActionButton"
             variant="solid"
-            size="medium"
             data-testid="notification-primary-action"
             @keydown.enter.space.stop="action(item.primaryAction)"
             @keydown.tab.stop="innerFocusNext($event)"
@@ -321,7 +320,6 @@ const findNewIndex = (shouldAdvance: boolean, activeIndex: number, itemsArr: Ele
             v-if="item.secondaryAction"
             ref="secondaryActionButton"
             variant="outline"
-            size="medium"
             data-testid="notification-secondary-action"
             @keydown.enter.space.stop="action(item.secondaryAction)"
             @keydown.tab.stop="innerFocusNext($event)"

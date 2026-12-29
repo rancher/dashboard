@@ -174,14 +174,12 @@ onBeforeUnmount(() => {
     <div class="modal-footer">
       <RcButton
         variant="outline"
-        size="medium"
         @click="closeModal"
       >
         {{ t('generic.cancel') }}
       </RcButton>
       <RcButton
         variant="solid"
-        size="medium"
         class="ml-10"
         :disabled="!isCronValid"
         @click="confirmCron"

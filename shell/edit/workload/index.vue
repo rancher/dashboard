@@ -276,7 +276,6 @@ export default {
                 <RcButton
                   v-if="allContainers.length > 1 && !isView && !containersImmutable"
                   variant="link"
-                  size="medium"
                   @click="removeContainer(tab)"
                 >
                   {{ t('workload.container.removeContainer') }}
@@ -692,7 +691,6 @@ export default {
             <RcButton
               v-if="!isView && !containersImmutable"
               variant="link"
-              size="medium"
               data-testid="workload-button-add-container"
               @click="addContainerBtn"
             >
@@ -747,22 +745,7 @@ export default {
 }
 
 .tablist-controls {
-  .variant-link {
-    --rc-button-padding: 10px 15px;
-    padding: 10px 15px;
-    min-height: unset;
-    line-height: unset;
-
-    &:focus {
-      background: none;
-      box-shadow: none;
-    }
-
-    &:hover {
-      border: none;
-    }
-  }
-
+  --rc-button-padding: 0 15px;
 }
 
 .deployment-tabs {

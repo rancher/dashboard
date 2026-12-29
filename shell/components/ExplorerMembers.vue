@@ -426,7 +426,6 @@ export default {
                 <RcButton
                   v-if="canManageProjectMembers && canAddProjectMember(group)"
                   variant="outline"
-                  size="medium"
                   class="mr-10 right"
                   :data-testid="`add-project-member-${getProjectLabel(group).replace(' ', '').toLowerCase()}`"
                   @click="addProjectMember(group)"

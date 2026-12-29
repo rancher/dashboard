@@ -312,7 +312,7 @@ export default {
   margin-bottom: 10px;
 }
 .remove BUTTON {
-  padding: 0px;
+  --rc-button-padding: 0;
 }
 .height-adjust-input {
   min-height: 42px;

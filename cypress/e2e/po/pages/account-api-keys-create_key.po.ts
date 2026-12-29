@@ -29,7 +29,7 @@ export default class CreateKeyPagePo extends PagePo {
   }
 
   cancelButton(): Cypress.Chainable {
-    return this.self().get('button.role-secondary');
+    return this.self().getId('footer-cancel');
   }
 
   doneButton(): AsyncButtonPo {

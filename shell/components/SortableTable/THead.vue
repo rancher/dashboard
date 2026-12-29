@@ -339,8 +339,7 @@ export default {
           class="table-options-group"
         >
           <RcButton
-            variant="outline"
-            size="small"
+            variant="ghost"
             class="table-options-btn"
             aria-haspopup="true"
             aria-expanded="false"
@@ -398,12 +397,14 @@ export default {
 
   <style lang="scss" scoped>
     .table-options-group {
+      .table-options-btn {
+        color: var(--primary);
 
-      .table-options-btn.role-multi-action {
-        background-color: transparent;
-        border: none;
-        font-size: 18px;
-        &:hover, &:focus {
+        > .icon {
+          font-size: 18px;
+        }
+
+        &:hover, &:focus-visible {
           background-color: var(--accent-btn);
           box-shadow: none;
         }

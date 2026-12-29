@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { RcButton } from '@components/RcButton';
 
 defineEmits(['click']);
@@ -9,22 +8,14 @@ type Props = {
   invisible?: boolean;
 }
 
-const props = defineProps<Props>();
-
-const buttonClass = computed(() => {
-  return {
-    borderless: props?.borderless,
-    invisible:  props?.invisible,
-  };
-});
+defineProps<Props>();
 </script>
 
 <template>
   <RcButton
-    variant="outline"
-    size="small"
+    :variant="borderless ? 'ghost' : 'outline'"
     class="actions"
-    :class="buttonClass"
+    :class="{ borderless, invisible }"
     @click="(e: Event) => $emit('click', e)"
   >
     <i
@@ -36,15 +27,13 @@ const buttonClass = computed(() => {
 
 <style lang="scss" scoped>
 .borderless {
-  background-color: transparent;
-  border: none;
+  color: var(--primary);
 
   &:focus-visible {
-    @include focus-outline;
     outline-offset: -2px;
   }
 
-  &:hover, &:focus {
+  &:hover, &:focus-visible {
     background-color: var(--accent-btn);
     box-shadow: none;
   }

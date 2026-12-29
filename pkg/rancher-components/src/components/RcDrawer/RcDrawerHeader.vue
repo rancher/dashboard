@@ -36,7 +36,7 @@ watchEffect(() => {
     <!-- @slot Icon buttons that act on the drawer's content, such as Dock to shell or Expand all, beside the close button. Size them like it, and give each an `aria-label` and a tooltip. -->
     <slot name="actions" />
     <RcButton
-      variant="link"
+      variant="ghost"
       size="small"
       class="close"
       :aria-label="closeAriaLabel"
@@ -64,9 +64,7 @@ watchEffect(() => {
 
 .close {
   --rc-button-padding: 0;
-  display: inline-flex;
   flex-shrink: 0;
-  justify-content: center;
   width: 24px;
   height: 24px;
   color: var(--body-text);

@@ -635,7 +635,6 @@ export default {
           <RcButton
             variant="link"
             size="inherit"
-            class="harvester-cluster-link"
             :aria-label="displayProvider"
             @click="goToHarvesterCluster"
           >
@@ -883,13 +882,6 @@ export default {
   grid-template-columns: repeat(auto-fit, minmax(calc((100%/3) - 40px), 1fr));
   grid-column-gap: 15px;
   grid-row-gap: 20px;
-}
-
-.harvester-cluster-link {
-  line-height: inherit;
-  min-height: inherit;
-  padding: 0;
-  vertical-align: bottom;
 }
 
 @media only screen and (max-width: map-get($breakpoints, "--viewport-9")) {

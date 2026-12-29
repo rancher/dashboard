@@ -115,7 +115,6 @@ export default {
             <RcButton
               variant="link"
               disabled
-              class="bg-transparent"
             >
               {{ t('generic.remove') }}
             </RcButton>

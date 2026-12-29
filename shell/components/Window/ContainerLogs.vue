@@ -615,7 +615,6 @@ export default {
         >
           <RcButton
             variant="solid"
-            size="medium"
             class="wm-btn"
             :aria-label="t('wm.containerLogs.follow')"
             :aria-disabled="isFollowing"
@@ -630,7 +629,6 @@ export default {
           </RcButton>
           <RcButton
             variant="solid"
-            size="medium"
             class="wm-btn"
             :aria-label="t('wm.containerLogs.clear')"
             @click="clear"
@@ -695,7 +693,6 @@ export default {
               >
                 <RcButton
                   variant="solid"
-                  size="medium"
                   class="btn-cog"
                   :aria-label="t('wm.containerLogs.options')"
                 >
@@ -855,7 +852,7 @@ export default {
     }
 
     .btn-cog {
-      padding: 0 5px;
+      --rc-button-padding: 0 5px;
       > i {
         margin: 0;
       }
@@ -904,7 +901,7 @@ export default {
   @media only screen and (max-width: 1060px) {
     .wm-button-bar {
       .wm-btn {
-        padding: 0 10px;
+        --rc-button-padding: 0 10px;
 
         .wm-btn-large {
           display: none;

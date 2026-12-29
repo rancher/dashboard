@@ -362,7 +362,6 @@ export default {
         <RcButton
           :disabled="mode==='view'"
           variant="outline"
-          size="medium"
           @click="row._showHost = true"
         >
           {{ t('workloadPorts.addHost') }}
@@ -488,7 +487,7 @@ $checkbox: 75;
 }
 
 .remove BUTTON {
-  padding: 0px;
+  --rc-button-padding: 0;
 }
 
 .ports-row INPUT {

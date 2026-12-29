@@ -2030,7 +2030,7 @@ $yaml-height: 200px;
   position: absolute;
   top: 10px;
   right: 10px;
-  padding: 0px;
+  --rc-button-padding: 0;
 }
 
 .bootOrder {

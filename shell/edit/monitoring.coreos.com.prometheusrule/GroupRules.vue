@@ -7,8 +7,8 @@ import ArrayListGrouped from '@shell/components/form/ArrayListGrouped';
 import AlertingRule from './AlertingRule';
 import RecordingRule from './RecordingRule';
 import { clone } from '@shell/utils/object';
-
 import { RcButton } from '@components/RcButton';
+
 export default {
   components: {
     ArrayListGrouped,

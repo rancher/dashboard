@@ -29,7 +29,7 @@ const dock = () => {
         <template #actions>
           <RcButton
             v-clean-tooltip="i18n.t('catalog.install.slideIn.dock')"
-            variant="link"
+            variant="ghost"
             size="small"
             class="dock"
             :aria-label="i18n.t('catalog.install.slideIn.dock')"
@@ -47,9 +47,8 @@ const dock = () => {
 
 <style lang="scss" scoped>
 .dock {
-  display: inline-flex;
+  --rc-button-padding: 0;
   flex-shrink: 0;
-  justify-content: center;
   width: 24px;
   height: 24px;
   color: var(--body-text);

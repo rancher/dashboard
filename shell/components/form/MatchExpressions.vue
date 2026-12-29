@@ -434,7 +434,7 @@ export default {
           v-if="!isView"
           variant="link"
           :size="useRc ? 'small' : 'medium'"
-          :style="useRc ? undefined : { '--rc-button-padding': '0px', padding: '0px' }"
+          :style="useRc ? undefined : { '--rc-button-padding': 0 }"
           :disabled="mode==='view'"
           :data-testid="`input-match-expression-remove-control-${index}`"
           @click="removeRule(row)"
@@ -450,13 +450,13 @@ export default {
       <RcButton
         :size="useRc ? 'small' : 'large'"
         variant="outline"
-        :class="[addClass, { add: !useRc }]"
+        :class="addClass"
         data-testid="input-match-expression-add-rule"
         @click="addRule"
       >
         <i
           v-if="addIcon"
-          class="mr-5 icon"
+          class="icon"
           :class="[addIcon]"
         /> {{ _addLabel }}
       </RcButton>

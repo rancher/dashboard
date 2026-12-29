@@ -135,7 +135,7 @@ defineExpose({ focusMatchExpression });
           :initial-empty-row="true"
           :label-key="t('fleet.clusterTargets.clusters.byLabel.labelKey')"
           :add-icon="'icon-plus'"
-          :add-class="'btn-sm'"
+          :use-rc="true"
           @update:value="emit('update-match-expressions', i, $event, selector.key)"
         />
         <RcButton

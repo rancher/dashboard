@@ -127,7 +127,6 @@ export default {
           v-if="mode!=='view'"
           id="remove-mount"
           variant="link"
-          size="medium"
           @click="remove(volumeMount)"
         >
           {{ t('generic.remove') }}
@@ -157,7 +156,7 @@ export default {
   align-items: center;
 
   .remove BUTTON {
-    padding: 0px;
+    --rc-button-padding: 0;
   }
 }
 

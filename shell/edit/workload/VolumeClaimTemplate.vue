@@ -5,8 +5,8 @@ import PersistentVolumeClaim from '@shell/edit/workload/storage/persistentVolume
 import { PVC } from '@shell/config/types';
 import { _VIEW } from '@shell/config/query-params';
 import ArrayListGrouped from '@shell/components/form/ArrayListGrouped';
-
 import { RcButton } from '@components/RcButton';
+
 export default {
   components: {
     ArrayListGrouped,

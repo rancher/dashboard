@@ -174,7 +174,7 @@ export default {
           <RcButton
             v-if="!busy && !noResource && definition"
             v-clean-tooltip="expandAll ? t('kubectl-explain.collapseAll') : t('kubectl-explain.expandAll')"
-            variant="link"
+            variant="ghost"
             size="small"
             class="expand-all"
             :aria-label="expandAll ? t('kubectl-explain.collapseAll') : t('kubectl-explain.expandAll')"
@@ -264,9 +264,8 @@ export default {
   }
 
   .expand-all {
-    display: inline-flex;
+    --rc-button-padding: 0;
     flex-shrink: 0;
-    justify-content: center;
     width: 24px;
     height: 24px;
     color: var(--body-text);

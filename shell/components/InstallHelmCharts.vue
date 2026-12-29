@@ -649,7 +649,6 @@ export default {
       <RcButton
         v-if="readyToInstall"
         variant="link"
-        size="medium"
         @click="goToInstall"
       >
         {{ t('catalog.install.button.customizeInstall') }}

@@ -755,7 +755,7 @@ export default defineComponent({
 
 <style scoped lang="scss">
 .advanced-toggle {
-  padding-left: 0px;
+  --rc-button-padding: 0;
   margin: 20px 0px 20px 0px;
 }
 

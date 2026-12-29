@@ -763,7 +763,6 @@ export default {
           </span>
           <RcButton
             variant="solid"
-            size="medium"
             class="ml-10"
             data-testid="extension-reload-banner-reload-btn"
             :aria-label="t('plugins.labels.reloadRancher')"
@@ -896,11 +895,6 @@ export default {
       color: var(--success);
       font-size: 14px;
       font-weight: bold;
-    }
-
-    > button {
-      line-height: 30px;
-      min-height: 30px;
     }
   }
 

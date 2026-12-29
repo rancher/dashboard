@@ -686,7 +686,6 @@ export default {
             v-if="showImportYaml"
             v-clean-tooltip="t('nav.import')"
             variant="ghost"
-            size="medium"
             class="header-btn"
             :disabled="!importEnabled"
             data-testid="header-action-import-yaml"
@@ -703,7 +702,6 @@ export default {
             v-clean-tooltip="t('nav.shellShortcut', {key: shellShortcut})"
             v-shortkey="{windows: ['ctrl', '`'], mac: ['meta', '`']}"
             variant="ghost"
-            size="medium"
             class="header-btn"
             :disabled="!shellEnabled"
             tabindex="0"
@@ -718,7 +716,6 @@ export default {
             v-if="showKubeConfig"
             v-clean-tooltip="t('nav.kubeconfig.download')"
             variant="ghost"
-            size="medium"
             class="header-btn"
             :disabled="!kubeConfigEnabled"
             data-testid="btn-download-kubeconfig"
@@ -733,7 +730,6 @@ export default {
             v-if="showCopyConfig"
             v-clean-tooltip="t('nav.kubeconfig.copy')"
             variant="ghost"
-            size="medium"
             class="header-btn"
             :disabled="!kubeConfigEnabled"
             data-testid="btn-copy-kubeconfig"
@@ -775,7 +771,6 @@ export default {
             v-clean-tooltip="handleExtensionTooltip(action, extensionHeaderActionsEnabled[i])"
             v-shortkey="action.shortcutKey"
             variant="ghost"
-            size="medium"
             class="header-btn"
             :disabled="!extensionHeaderActionsEnabled[i]"
             :data-testid="`extension-header-action-${ action.labelKey || action.label }`"
@@ -1100,7 +1095,6 @@ export default {
       }
 
       :deep() div .btn.role-tertiary, :deep() div .rc-button.btn.variant-tertiary, :deep() div .rc-button.header-btn {
-        --rc-button-padding: 0 10px;
         border: 1px solid var(--header-btn-bg);
         border: none;
         background: var(--tertiary-header, var(--header-btn-bg));

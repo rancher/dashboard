@@ -381,6 +381,14 @@ defineExpose({ focus });
       @include focus-outline;
       outline-offset: 2px;
     }
+
+    &:disabled {
+      &, &:hover, &:focus {
+        color: var(--disabled-text);
+        background: transparent;
+        cursor: not-allowed;
+      }
+    }
   }
 
   &.variant-multi-action {

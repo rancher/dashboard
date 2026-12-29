@@ -309,14 +309,14 @@ export default {
       <CopyToClipboard
         v-if="copy && !isBinary"
         :text="value"
-        class="role-tertiary"
+        class="role-secondary"
         action-color=""
         :aria-label="t('detailText.copyAriaLabel', {item: itemLabel })"
       />
       <AsyncButton
         v-if="paste"
         icon="icon-document"
-        class="role-tertiary"
+        class="role-secondary"
         action-color=""
         waiting-color="role-primary"
         success-color="role-primary"
@@ -388,7 +388,6 @@ export default {
 
       &.sensitive {
         margin-right: -1px;
-        padding: 12px 16px;
       }
     }
   }

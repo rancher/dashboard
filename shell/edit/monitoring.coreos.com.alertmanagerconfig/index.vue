@@ -14,8 +14,8 @@ import ResourceTable from '@shell/components/ResourceTable';
 import ActionMenu from '@shell/components/ActionMenu';
 import { _CREATE, _EDIT, _VIEW, _CONFIG } from '@shell/config/query-params';
 import { fetchAlertManagerConfigSpecs } from '@shell/utils/alertmanagerconfig';
-
 import { RcButton } from '@components/RcButton';
+
 export default {
   emits:      ['input'],
   components: {

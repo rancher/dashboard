@@ -489,14 +489,15 @@ export default {
           <RcButton
             :size="useRcButton ? 'small' : 'large'"
             variant="outline"
-            :class="[addClass, { add: !useRcButton }]"
+            :class="addClass"
             :disabled="loading || disableAdd"
             :data-testid="`${componentTestid}-button`"
             :aria-label="addBtnAriaLabel || _addLabel"
             @click="add()"
           >
             <i
-              class="mr-5 icon"
+              v-if="loading || addIcon"
+              class="icon"
               :class="loading ? ['icon-lg', 'icon-spinner','icon-spin']: [addIcon]"
             />
             {{ _addLabel }}

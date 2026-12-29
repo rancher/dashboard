@@ -184,7 +184,6 @@ export default {
     </div>
     <RcButton
       variant="link"
-      size="medium"
       class="col"
       @click="remove"
     >

@@ -933,14 +933,15 @@ export default {
           v-if="addAllowed"
           :size="useRcButton ? 'small' : 'medium'"
           variant="outline"
-          :class="[addClass, { add: !useRcButton }]"
+          :class="addClass"
           data-testid="add_row_item_button"
           :disabled="loading || disabled || (keyOptions && filteredKeyOptions.length === 0)"
           :aria-label="_addBtnAriaLabel"
           @click="add()"
         >
           <i
-            class="mr-5 icon"
+            v-if="loading || addIcon"
+            class="icon"
             :class="loading ? ['icon-lg', 'icon-spinner','icon-spin']: [addIcon]"
           /> {{ _addLabel }}
         </RcButton>
@@ -1022,8 +1023,7 @@ export default {
   .remove {
     text-align: center;
     BUTTON {
-      --rc-button-padding: 0px;
-      padding: 0px;
+      --rc-button-padding: 0;
     }
   }
   .title {

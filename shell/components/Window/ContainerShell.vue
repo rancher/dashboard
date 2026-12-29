@@ -560,7 +560,6 @@ export default {
       <div class="pull-left ml-5">
         <RcButton
           variant="solid"
-          size="medium"
           :aria-label="t('wm.containerShell.clear')"
           @click="clear"
         >

@@ -84,6 +84,7 @@ const handleScrollTo = (entry, event) => {
     list-style-type: none;
     margin: 0;
     padding: 0;
+    line-height: 1.3em;
   }
 
   li:not(:last-child) {
@@ -110,9 +111,6 @@ const handleScrollTo = (entry, event) => {
   }
 
   .accordion-link {
-    padding: 0px;
-    min-height: 0px;
-    line-height: 1.3em;
     white-space: normal;
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -130,7 +128,7 @@ const handleScrollTo = (entry, event) => {
     display: block;
   }
 
-  .toc-parent-link {
+  .toc-parent-link > span {
     font-weight: 700;
   }
 </style>

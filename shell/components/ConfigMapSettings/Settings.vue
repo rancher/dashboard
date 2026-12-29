@@ -263,7 +263,6 @@ export default {
                 :read-allowed="false"
                 :add-icon="'icon-plus'"
                 :add-label="display(item.name, 'add')"
-                :add-class="'btn-sm'"
                 @update:value="set(item, $event)"
               />
               <Taints
@@ -274,7 +273,6 @@ export default {
                 :mode="mode"
                 :title="' '"
                 :add-icon="'icon-plus'"
-                :add-class="'btn-sm'"
                 @update:value="set(item, $event)"
               />
             </template>

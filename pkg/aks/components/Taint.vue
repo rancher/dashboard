@@ -117,7 +117,6 @@ export default defineComponent({
       <RcButton
         v-if="isEdit"
         variant="link"
-        size="medium"
         @click="$emit('remove')"
       >
         {{ t('generic.remove') }}

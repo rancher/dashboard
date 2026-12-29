@@ -12,7 +12,6 @@ export type Styles = { [key: string]: string };
 
 export interface UseDynamicInput {
   dynamicContent: ComputedRef<Notification | undefined>;
-  primaryButtonStyle: ComputedRef<string>;
   primaryButtonVariant: ComputedRef<ButtonVariant>;
   styles: ComputedRef<Styles>;
   invokeAction: (action: NotificationAction) => void;
@@ -49,20 +48,8 @@ export const useDynamicContent = (props: DynamicInputProps, defaultLocation: str
     return res;
   });
 
-  const primaryButtonStyle = computed(() => {
-    const buttonStyle = styles.value.btn === 'link' ? 'tertiary' : styles.value.btn || 'primary';
-
-    return `role-${ buttonStyle }`;
-  });
-
   const primaryButtonVariant = computed<ButtonVariant>(() => {
-    const buttonStyle = styles.value.btn;
-
-    if (!buttonStyle || buttonStyle === 'primary') {
-      return 'solid';
-    }
-
-    return 'outline';
+    return (styles.value.btn || 'primary') === 'primary' ? 'solid' : 'outline';
   });
 
   // Invoke action (typically from either the primary or secondary buttons of a notification)
@@ -84,7 +71,6 @@ export const useDynamicContent = (props: DynamicInputProps, defaultLocation: str
   return {
     dynamicContent,
     invokeAction,
-    primaryButtonStyle,
     primaryButtonVariant,
     styles
   };
