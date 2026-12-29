@@ -31,11 +31,9 @@ export default {
   },
 
   data() {
-    const { type, localhostProfile } = this.value || {};
-
     return {
-      type:                                 type || 'None',
-      localhostProfile,
+      type:                                 this.value?.type || 'None',
+      localhostProfile:                     this.value?.localhostProfile,
       afterLocalhostProfileSelectedMessage: ''
     };
   },
