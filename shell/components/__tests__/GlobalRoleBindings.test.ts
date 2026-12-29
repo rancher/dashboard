@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import jsyaml from 'js-yaml';
 import { nextTick } from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import GlobalRoleBindings from '@shell/components/GlobalRoleBindings.vue';
@@ -191,5 +194,13 @@ describe('component: GlobalRoleBindings', () => {
       'users-manage':    { tooltip: 'rbac.globalRoles.groupRole', disabled: false },
       'clusters-create': { tooltip: 'rbac.globalRoles.groupRole', disabled: false },
     });
+  });
+
+  it.each(['en-us', 'zh-hans'])('describes the custom roles as created by administrators, and not by vendor, in %s', (locale) => {
+    const { rbac } = jsyaml.load(readFileSync(resolve(__dirname, `../../assets/translations/${ locale }.yaml`), 'utf8')) as { rbac: { globalRoles: { types: { custom: { description: string } }, role: { admin: { label: string } } } } };
+    const { types, role } = rbac.globalRoles;
+
+    expect(types.custom.description.toLowerCase()).toContain(role.admin.label.toLowerCase());
+    expect(types.custom.description).not.toMatch(/\{vendor\}|rancher/i);
   });
 });

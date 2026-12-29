@@ -4526,7 +4526,7 @@ rbac:
           other {组}} 管理整个 {appName} 安装的权限。
       custom:
         label: 自定义
-        description: '不是 {vendor} 创建的角色。'
+        description: 管理员创建的角色。
       builtin:
         label: 内置角色
         description: 用于实现更精细的权限模型的补充角色
