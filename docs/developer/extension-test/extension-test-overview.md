@@ -55,40 +55,60 @@ over the checkout's `branches-metadata.json`. Every `master` or `release-X.Y` en
 runs the same steps as `test-matrix` (shared through a YAML anchor). `master`'s line comes from
 its `milestone.version`; mid branch cut, while it still names the line just cut, only the release
 branch's row is kept. A line joins the test when its entry is added and leaves when it is marked
-`eol`.
+`eol`. Patch-branch entries (`release-2.17.1`, `release-2.7.patch1`) never make a row: Rancher's
+images and charts are per line.
 
-Each of those entries needs an `extension-compat` block:
+Every value of a row is derived from its line, so a branch cut adds no block:
+
+| Row value | Derived | Override in `extension-compat` |
+|---|---|---|
+| Rancher image tag | `head` on `master`, `vX.Y-head` on `release-X.Y` | `rancher-image.tag` (e.g. a commit-pinned image). `head` on a release line fails: that's master's image |
+| Registry | none (Docker Hub) | `rancher-image.registry`, e.g. `stgregistry.suse.com`. Not derivable: it depends on where an image was published |
+| Rancher chart channel | `https://charts.optimus.rancher.io/server-charts/release-X.Y` | `helm.repo-url` |
+| k3s | the newest k3s minor channel ([update.k3s.io](https://update.k3s.io/v1-release/channels)) whose latest release the Rancher chart's `kubeVersion` allows | `kube.version`, e.g. `v1.37.4+k3s1`. Fails if the chart doesn't allow it |
+| `skip` flags | the defaults in `extension-compat-matrix.sh` (`DEFAULT_SKIP`) | `skip.<flag>`, per flag, as a line ages |
+
+The `extension-compat` block exists only where a line is unusual, and holds only the fields it
+overrides, e.g.:
 
 ```json
 "extension-compat": {
-  "rancher-image": { "tag": "head" },
-  "helm": { "repo-url": "https://charts.optimus.rancher.io/server-charts/release-2.17" },
-  "kube": { "version": "v1.36.1+k3s1" },
-  "skip": {
-    "shell-api-tests": false,
-    "tab-resource-detail-page": false,
-    "table-hook": false,
-    "about-top": false,
-    "cluster-create-rke2": false,
-    "resource-detail-legacy": true,
-    "row-name-assert": false
-  }
+  "rancher-image": { "registry": "stgregistry.suse.com" },
+  "skip": { "row-name-assert": true }
 }
 ```
 
-- `rancher-image.registry` is optional (Docker Hub when absent).
-- `kube.version` is the k3s the line's **stock** Rancher image can run. It is not `e2e.kube.version`,
-  which is the k3s our own e2e runs the branch's Dashboard on, with the UI overridden.
-- The `skip` flags are the `skip_*` flags of the [correlation doc](./extension-test-correlation.md),
-  written by hand. All seven are required.
+The k3s is the one the line's **stock** Rancher image can run. It is not `e2e.kube.version`, which
+is the k3s our own e2e runs the branch's Dashboard on, with the UI overridden. `prepare-matrix`
+reads the chart's `kubeVersion` from the channel's `index.yaml` (a plain HTTP fetch, no cluster)
+and prints each row's k3s and where it came from. Because it's derived, a new k3s patch release
+changes the environment with no commit: Slack shows the k3s each release line ran on, so a row that
+goes red the morning a new k3s ships is easy to spot. To hold a line on a known-good k3s while it's
+looked into, pin `kube.version`.
 
-A selected line with no block, a missing field, an unknown or non-boolean skip flag, or a
-`release-X.Y` block whose image tag is `head` fails `prepare-matrix` with an error naming the
-branch, and Slack reports the run as failed. So when a `release-X.Y` entry is added at a branch
-cut, add its `extension-compat` block with it. A block copied from `master` keeps `head`, which is
-master's image: set the release line's own tag (e.g. `v2.17-head`), its chart channel and k3s. At
-the same time move `master`'s `helm.repo-url` on to the new line's chart channel and check its
-`kube.version` still suits Rancher `head`.
+Every problem is an error naming the branch, the run is reported as failed, and Slack lists the
+reasons. How much it stops depends on what went wrong:
+
+- **One line can't be resolved: only that line is dropped**, and the other release lines still run.
+  That's when:
+  - the line's chart index can't be fetched. **Expect this on `master` straight after a branch
+    cut**: master moves to the next line, whose chart channel (`release-2.18`, say) Rancher may not
+    have published yet. Set `master`'s `helm.repo-url` to the previous line's channel until it
+    exists, then remove the override
+  - the chart's `kubeVersion` can't be read, or no k3s channel fits it
+  - a pinned `kube.version` is outside the chart's `kubeVersion`
+  - the k3s channel list can't be fetched (drops only the lines that don't pin `kube.version`)
+- **An override is malformed: no release line runs**, since it's a mistake in the repo to fix
+  first. That's an unknown field or skip flag, a value of the wrong type, a `kube.version` that
+  isn't `vX.Y.Z+k3sN`, `head` as a release line's tag, or a `master` `milestone.version` that
+  doesn't give a line.
+
+`prepare-matrix` keeps the lines it resolved in its `matrix` output, lists the problems in
+`errors` and the dropped lines in `dropped`, then fails, so the run is red. `test-release-lines`
+still runs the lines in `matrix`.
+
+An `extension-compat` block on a patch-branch entry is ignored with a warning: put the override on
+the line's `release-X.Y` entry.
 
 ## How a run is assembled
 
@@ -161,22 +181,37 @@ runs are for debugging).
 - **Per-job status** is visible in the Actions run; a red row means that version failed.
 - **Artifacts:** `cypress-videos-<label>` (always) and `cypress-screenshots-<label>`
   (on failure), plus in-log cluster diagnostics (pods, events, Rancher logs) on failure.
-- **Slack:** after the matrix, the `notify-slack` job posts a one-line per-version table to
+- **Slack:** after the matrix, the `notify-slack` job posts a per-version status message to
   Slack (see [Slack notifications](#slack-notifications) below).
 
 ## Slack notifications
 
-After the matrix finishes, the `notify-slack` job collapses the per-version outcomes (the
-hand-written rows, then one per release line) into a single
-status line and posts it to Slack, so the daily result is visible without opening the Actions
-tab:
+After the matrix finishes, the `notify-slack` job collapses the per-version outcomes into a
+status message and posts it to Slack, so the daily result is visible without opening the Actions
+tab. The hand-written rows, which retire as their lines reach end of life, and the release-line
+rows, which will eventually be the only ones, are on separate lines. Each release line shows the
+k3s it ran on, since that's derived and can change between runs:
 
 ```
 ✅ Extension Compatibility Test — passed (Run #92, 2026-08-07)
-2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅  |  2.17 ✅
+Hard-coded rows (2.12–2.16, retiring): 2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅
+Release lines (2.17+): 2.17 ✅ (k3s v1.37.4+k3s1)
 Commit a1b2c3d (extension-test)
 https://github.com/<owner>/dashboard/actions/runs/<run_id>
 https://github.com/<owner>/dashboard/commit/<sha>
+```
+
+When `prepare-matrix` dropped a line, that line shows `not run ❌` next to the ones that ran,
+followed by the errors. When a problem stopped every release line (a malformed override), the
+release lines show just `not run ❌`:
+
+```
+❌ Extension Compatibility Test — failed (Run #93, 2027-01-04)
+Hard-coded rows (2.12–2.16, retiring): 2.12 ✅  |  …  |  2.16 ✅
+Release lines (2.17+): 2.17 ✅ (k3s v1.37.4+k3s1)  |  2.18 not run ❌
+Release line matrix failure:
+• master: could not fetch the Rancher chart index https://charts.optimus.rancher.io/server-charts/release-2.18/index.yaml (curl: (22) The requested URL returned error: 404). If the line's chart channel isn't published yet, set extension-compat.helm.repo-url in branches-metadata.json
+…
 ```
 
 If any version fails its cell shows `❌` and the header flips to `❌ … failed`. The `Commit`
@@ -196,9 +231,10 @@ the run's **job summary** and log.
 and `if: always()`, so it fires even when some rows fail (`always()` overrides the default "skip
 if a dependency failed"). It uses no artifacts: each matrix job is named `Rancher <version_label>`,
 and the job reads each one's `conclusion` from the GitHub API (`listJobsForWorkflowRun`, which is
-why it declares `permissions: actions: read`), then builds the table string. The release-line
-columns come from `prepare-matrix`'s `labels` output; if `prepare-matrix` itself failed, a
-`release lines ❌` cell is added and the run is reported as failed.
+why it declares `permissions: actions: read`), then builds the message. The release-line
+cells and their k3s come from `prepare-matrix`'s `matrix` output. If `prepare-matrix` failed, the
+run is reported as failed, the dropped lines come from its `dropped` output and the reasons from
+its `errors` output.
 
 **Delivery — Workflow Builder trigger.** The target is a Slack
 [Workflow Builder](https://slack.com/help/articles/17542172840595-Create-a-workflow-that-starts-with-a-webhook-in-Slack)
@@ -231,7 +267,8 @@ example body of `{ "text": "Example text" }` and content type `application/json`
 
 ```bash
 TEXT="✅ Extension Compatibility Test — passed (Run #0, test)
-2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅  |  2.17 ✅
+Hard-coded rows (2.12–2.16, retiring): 2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅
+Release lines (2.17+): 2.17 ✅ (k3s v1.37.4+k3s1)
 (test message)"
 jq -n --arg text "$TEXT" '{ text: $text }' \
   | curl -sS -X POST -H 'Content-Type: application/json' --data @- \
@@ -263,7 +300,8 @@ failure (a real extension-point regression) by which step is red.
 | Run the full matrix on demand | Actions → *Extension Compatibility Test (Cypress)* → **Run workflow** (leave `rancher_version` empty), or `gh workflow run extension-compatibility-test.yml --ref <branch>` |
 | Debug a single version | Run workflow with `rancher_version` = e.g. `v2.14-head` (no Slack post) |
 | Test an extension branch/PR | Set `extension_repo` / `extension_branch` inputs |
-| Add a release line (2.17+) | Add an `extension-compat` block to its `branches-metadata.json` entry ([Release-line rows](#release-line-rows-217-and-later)) |
+| Add a release line (2.17+) | Nothing beyond the branch cut's `branches-metadata.json` entry: the row is derived. If `master`'s next chart channel isn't published yet, override `master`'s `helm.repo-url` until it is ([Release-line rows](#release-line-rows-217-and-later)) |
+| Pin a release line's k3s or change a skip flag | Add that field to the line's `extension-compat` block ([Release-line rows](#release-line-rows-217-and-later)) |
 | Retire a release line (2.17+) | Set its `milestone.eol` to `true` |
 | Disable the whole workflow | Repo variable `DISABLE_EXTENSION_COMPAT_TEST=true` |
 | Disable only the Slack post | Repo variable `DISABLE_EXTENSION_COMPAT_SLACK=true` |

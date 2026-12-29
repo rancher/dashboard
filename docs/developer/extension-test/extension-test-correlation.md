@@ -128,9 +128,10 @@ spec — the test logic itself is shared across all versions.
 | `skip_shell_api_tests` → `skipShellApi` | 7.1–7.4 | 2.12, 2.13 |
 | `skip_row_name_assert` → `noRowNameAssert` | none: 6.1 and 6.2 check the filtered row count instead of the row's name | 2.15 |
 
-From 2.17 the rows aren't written in the workflow: each line's flags are its `extension-compat.skip`
-block in `branches-metadata.json`, named without the `skip_` prefix and with hyphens (e.g.
-`resource-detail-legacy`). See the overview's
+From 2.17 the rows aren't written in the workflow: every line starts from the defaults in
+`extension-compat-matrix.sh` (`DEFAULT_SKIP`), and a line overrides a flag in its
+`extension-compat.skip` block in `branches-metadata.json`. Both name the flags without the `skip_`
+prefix and with hyphens (e.g. `resource-detail-legacy`). A new flag needs a default there. See the overview's
 [Release-line rows](./extension-test-overview.md#release-line-rows-217-and-later).
 
 Boolean-ish `CYPRESS_*` env values are read with an `isSkip()` helper because Cypress coerces
