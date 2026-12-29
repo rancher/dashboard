@@ -16,6 +16,11 @@ import { KubeNode, KubeNodeTaint } from '@shell/types/resources/node';
 
 const parseNode = (node: string | KubeNode) => typeof node === 'string' ? node : node.id;
 
+const EXCLUDED_TAINT_KEYS = [
+  `node-role.kubernetes.io/control-plane`,
+  `node-role.kubernetes.io/etcd`
+];
+
 export default {
   components: {
     RadioGroup,
@@ -56,66 +61,12 @@ export default {
     nodeName: string;
     nodeAffinity: any;
     nodeSelector: any;
-    nodeSchedulingAllSettings: ResourceLabeledSelectSettings;
-    nodeSchedulingPaginationSettings: ResourceLabeledSelectPaginateSettings;
-    NODE: string;
     } {
-    const keys = [
-      `node-role.kubernetes.io/control-plane`,
-      `node-role.kubernetes.io/etcd`
-    ];
-
-    // Settings used by ResourceLabeledSelect when node pagination disabled
-    const nodeSchedulingAllSettings: ResourceLabeledSelectSettings = {
-      updateResources(nodes: (string | KubeNode)[]) {
-        return nodes
-          .filter((node) => {
-            if (typeof node === 'string') {
-              // Already passed check
-              return true;
-            }
-
-            const taints = node.spec?.taints || [];
-
-            return taints.every((taint: KubeNodeTaint) => !keys.includes(taint.key));
-          })
-          .map(parseNode);
-      },
-    };
-
-    // Settings used by ResourceLabeledSelect when node pagination enabled
-    const nodeSchedulingPaginationSettings: ResourceLabeledSelectPaginateSettings = {
-      updateResources(nodes: (string | KubeNode)[]) {
-        return nodes.map(parseNode);
-      },
-      requestSettings: (opts: LabelSelectPaginationFunctionOptions) => {
-        const { filter } = opts.opts;
-        const filters = !!filter ? [
-          PaginationParamFilter.createSingleField({
-            field: 'metadata.name', value: filter, exact: false
-          })
-        ] : [];
-
-        filters.push(...keys.map((k) => PaginationParamFilter.createSingleField( ({
-          field: 'spec.taints.key', value: k, equality: PaginationFilterEquality.NOT_CONTAINS
-        }))));
-
-        opts.filters = filters;
-        opts.groupByNamespace = false;
-        opts.sort = [{ asc: true, field: 'metadata.name' }];
-
-        return opts;
-      }
-    };
-
     return {
       selectNode:   null,
       nodeName:     '',
       nodeAffinity: {},
       nodeSelector: {},
-      nodeSchedulingAllSettings,
-      nodeSchedulingPaginationSettings,
-      NODE
     };
   },
 
@@ -153,6 +104,62 @@ export default {
 
   computed: {
     ...mapGetters({ t: 'i18n/t' }),
+
+    NODE(): string {
+      return NODE;
+    },
+
+    /**
+     * Settings used by ResourceLabeledSelect when node pagination disabled
+     */
+    nodeSchedulingAllSettings(): ResourceLabeledSelectSettings {
+      return {
+        updateResources(nodes: (string | KubeNode)[]) {
+          return nodes
+            .filter((node) => {
+              if (typeof node === 'string') {
+                // Already passed check
+                return true;
+              }
+
+              const taints = node.spec?.taints || [];
+
+              return taints.every((taint: KubeNodeTaint) => !EXCLUDED_TAINT_KEYS.includes(taint.key));
+            })
+            .map(parseNode);
+        },
+      };
+    },
+
+    /**
+     * Settings used by ResourceLabeledSelect when node pagination enabled
+     */
+    nodeSchedulingPaginationSettings(): ResourceLabeledSelectPaginateSettings {
+      return {
+        updateResources(nodes: (string | KubeNode)[]) {
+          return nodes.map(parseNode);
+        },
+        requestSettings: (opts: LabelSelectPaginationFunctionOptions) => {
+          const { filter } = opts.opts;
+          const filters = !!filter ? [
+            PaginationParamFilter.createSingleField({
+              field: 'metadata.name', value: filter, exact: false
+            })
+          ] : [];
+
+          filters.push(...EXCLUDED_TAINT_KEYS.map((k) => PaginationParamFilter.createSingleField( ({
+            field: 'spec.taints.key', value: k, equality: PaginationFilterEquality.NOT_CONTAINS
+          }))));
+
+          opts.filters = filters;
+          opts.groupByNamespace = false;
+          opts.sort = [{ asc: true, field: 'metadata.name' }];
+
+          return opts;
+        }
+      };
+    },
+
     isView() {
       return this.mode === _VIEW;
     },
