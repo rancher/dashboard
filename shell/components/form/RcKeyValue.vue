@@ -263,10 +263,8 @@ export default {
     }
   },
   data() {
-    const rows = this.getRows(this.value);
-
     return {
-      rows,
+      rows:            [],
       codeMirrorFocus: {},
       lastUpdated:     null
     };
@@ -327,6 +325,7 @@ export default {
     }
   },
   created() {
+    this.rows = this.getRows(this.value);
     this.queueUpdate = debounce(this.update, 500);
   },
   beforeUnmount() {
