@@ -50,8 +50,6 @@ export default {
     }
   },
   data() {
-    this.setRoleTemplateIds(this.value.permissionGroup);
-
     return {
       customPermissions: [
         {
@@ -199,6 +197,10 @@ export default {
       return this.customPermissions.map((item) => Object.assign(item, getRoleLockProps(item.key, this.roleTemplates, lockedTooltip)));
     }
   },
+  created() {
+    this.setRoleTemplateIds(this.value.permissionGroup);
+  },
+
   watch: {
     'value.permissionGroup'(newPermissionGroup) {
       this.setRoleTemplateIds(newPermissionGroup);
