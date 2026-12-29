@@ -1,0 +1,3514 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`page: UI plugins/Extensions [characterization] available should build the same extension list for an extension developer 1`] = `
+[
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/appversion-skew",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "appversion-skew description",
+    "displayVersion": "2.0.0",
+    "displayVersionLabel": "1.9.0 (2.0.0)",
+    "experimental": false,
+    "icon": "2.0.0-icon.svg",
+    "id": "official/appversion-skew",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "version": "2.0.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "0.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "version": "1.0.0",
+      },
+    ],
+    "installed": true,
+    "installedVersion": "2.0.0",
+    "installing": undefined,
+    "label": "appversion-skew",
+    "name": "appversion-skew",
+    "primeOnly": false,
+    "uiplugin": "cr:appversion-skew",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.0.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "0.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": true,
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": undefined,
+    "description": "builtin-ext loaded description",
+    "displayVersion": "1.0.0",
+    "displayVersionLabel": "1.0.0",
+    "experimental": false,
+    "icon": "builtin-ext-loaded.svg",
+    "id": "builtin-ext-1.0.0",
+    "installConflictMessage": "",
+    "installed": true,
+    "installedVersion": "1.0.0",
+    "label": "builtin-ext",
+    "name": "builtin-ext",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [
+      "vulnerability-scanner",
+      "installed-standalone",
+    ],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/conflicting-bundle",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "conflicting-bundle description",
+    "displayVersion": "2.0.0",
+    "displayVersionLabel": "2.0.0",
+    "experimental": false,
+    "icon": "2.0.0-icon.svg",
+    "id": "official/conflicting-bundle",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "plugins.conflict.bundleBlocked with {"names":"vulnerability-scanner, installed-standalone"}",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,installed-standalone",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "version": "2.0.0",
+      },
+    ],
+    "installed": false,
+    "label": "conflicting-bundle",
+    "name": "conflicting-bundle",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,installed-standalone",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/deprecated-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "deprecated-ext description",
+    "displayVersion": "3.0.0",
+    "displayVersionLabel": "3.0.0",
+    "experimental": false,
+    "icon": "3.0.0-icon.svg",
+    "id": "official/deprecated-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/deprecated": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "3.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.0.0-icon.svg",
+        "version": "3.0.0",
+      },
+    ],
+    "installed": false,
+    "installing": "install",
+    "label": "deprecated-ext",
+    "name": "deprecated-ext",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/deprecated": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "3.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "3.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": undefined,
+    "description": "dev-loaded CR description",
+    "displayVersion": "0.0.1",
+    "displayVersionLabel": "0.0.1",
+    "experimental": false,
+    "icon": undefined,
+    "id": "dev-loaded-0.0.1",
+    "installConflictMessage": "",
+    "installed": true,
+    "installedVersion": "0.0.1",
+    "installing": false,
+    "isDeveloper": true,
+    "label": "dev-loaded",
+    "name": "dev-loaded",
+    "originalRepoNameDisplay": null,
+    "primeOnly": false,
+    "uiplugin": "cr:dev-loaded",
+    "versions": [],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/experimental-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "experimental-ext description",
+    "displayVersion": "0.1.0",
+    "displayVersionLabel": "0.1.0",
+    "experimental": true,
+    "icon": "0.1.0-icon.svg",
+    "id": "official/experimental-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/experimental": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "0.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "0.1.0-icon.svg",
+        "version": "0.1.0",
+      },
+    ],
+    "installed": false,
+    "label": "experimental-ext",
+    "name": "experimental-ext",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/experimental": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "0.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "0.1.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "0.1.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/incompatible-latest",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "incompatible-latest description",
+    "displayVersion": "3.9.0",
+    "displayVersionLabel": "3.9.0",
+    "experimental": false,
+    "icon": "3.9.0-icon.svg",
+    "id": "official/incompatible-latest",
+    "incompatibilityMessage": "plugins.incompatibleRancherVersion with {"version":"4.0.0","required":">= 99.0.0"}",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "3.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.9.0-icon.svg",
+        "version": "3.9.0",
+      },
+    ],
+    "installed": false,
+    "label": "incompatible-latest",
+    "name": "incompatible-latest",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/rancher-version": ">= 99.0.0",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "4.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "4.0.0-icon.svg",
+        "isVersionCompatible": false,
+        "version": "4.0.0",
+        "versionIncompatibilityData": {
+          "cardMessageKey": "plugins.incompatibleRancherVersion",
+          "required": ">= 99.0.0",
+          "tooltipKey": "plugins.info.requiresRancherVersion",
+          "type": "uiVersion",
+        },
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "3.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.9.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "3.9.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/installed-standalone",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "installed-standalone description",
+    "displayVersion": "1.4.0",
+    "displayVersionLabel": "1.4.0",
+    "experimental": false,
+    "icon": "1.4.0-icon.svg",
+    "id": "official/installed-standalone",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.5.0-icon.svg",
+        "version": "1.5.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.4.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.4.0-icon.svg",
+        "version": "1.4.0",
+      },
+    ],
+    "installed": true,
+    "installedError": "plugins.error.api",
+    "installedVersion": "1.4.0",
+    "installing": undefined,
+    "label": "installed-standalone",
+    "name": "installed-standalone",
+    "primeOnly": false,
+    "uiplugin": "cr:installed-standalone",
+    "upgrade": "1.5.0",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.5.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.5.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.4.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.4.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.4.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/multi-repo-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "multi-repo-ext description",
+    "displayVersion": "1.2.0",
+    "displayVersionLabel": "1.2.0",
+    "experimental": false,
+    "icon": "1.2.0-icon.svg",
+    "id": "official/multi-repo-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.2.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.2.0-icon.svg",
+        "version": "1.2.0",
+      },
+    ],
+    "installed": false,
+    "label": "multi-repo-ext",
+    "name": "multi-repo-ext",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.2.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.2.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.2.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:partners/multi-repo-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "multi-repo-ext description",
+    "displayVersion": "1.2.0",
+    "displayVersionLabel": "1.2.0",
+    "experimental": false,
+    "helmError": true,
+    "icon": "1.2.0-icon.svg",
+    "id": "partners/multi-repo-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.2.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.2.0-icon.svg",
+        "version": "1.2.0",
+      },
+    ],
+    "installed": true,
+    "installedVersion": "1.2.0",
+    "installing": undefined,
+    "label": "multi-repo-ext",
+    "name": "multi-repo-ext",
+    "primeOnly": false,
+    "uiplugin": "cr:multi-repo-ext",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.2.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.2.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.2.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/noversion-app-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "noversion-app-ext description",
+    "displayVersion": "2.0.0",
+    "displayVersionLabel": "1.5.0 (2.0.0)",
+    "experimental": false,
+    "icon": "2.0.0-icon.svg",
+    "id": "official/noversion-app-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.0.0-icon.svg",
+        "version": "3.0.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "version": "2.0.0",
+      },
+    ],
+    "installed": true,
+    "installedVersion": "2.0.0",
+    "installing": undefined,
+    "label": "noversion-app-ext",
+    "name": "noversion-app-ext",
+    "primeOnly": false,
+    "uiplugin": "cr:noversion-app-ext",
+    "upgrade": "2.5.0 (3.0.0)",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "3.0.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": undefined,
+    "description": "orphan-ext app description",
+    "displayVersion": "5.0.0",
+    "displayVersionLabel": "5.0.0",
+    "experimental": false,
+    "icon": "orphan-ext-app.svg",
+    "id": "orphan-ext-5.0.0",
+    "installConflictMessage": "",
+    "installed": true,
+    "installedVersion": "5.0.0",
+    "installing": false,
+    "isDeveloper": undefined,
+    "label": "Orphaned Extension",
+    "name": "orphan-ext",
+    "originalRepoNameDisplay": "gone-repo",
+    "primeOnly": false,
+    "uiplugin": "cr:orphan-ext",
+    "versions": [],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/prime-only-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "prime-only-ext description",
+    "displayVersion": "1.0.0",
+    "displayVersionLabel": "1.0.0",
+    "experimental": false,
+    "icon": "prime-only-ext.svg",
+    "id": "official/prime-only-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [],
+    "installed": false,
+    "label": "prime-only-ext",
+    "name": "prime-only-ext",
+    "primeOnly": true,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/prime-only": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "isVersionCompatible": false,
+        "version": "1.0.0",
+        "versionIncompatibilityData": {
+          "cardMessageKey": "plugins.incompatiblePrimeOnly",
+          "required": true,
+          "tooltipKey": "plugins.info.requiresRancherPrime",
+          "type": "primeOnly",
+        },
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [
+      "vulnerability-scanner",
+      "runtime-enforcer",
+    ],
+    "bundleMembers": [
+      "vulnerability-scanner",
+      "runtime-enforcer",
+    ],
+    "certified": false,
+    "chart": "chart:official/security-bundle",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "security-bundle description",
+    "displayVersion": "1.0.0",
+    "displayVersionLabel": "1.0.0",
+    "experimental": false,
+    "icon": "1.0.0-icon.svg",
+    "id": "official/security-bundle",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/display-name": "SUSE Security",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,runtime-enforcer",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.1.0-icon.svg",
+        "version": "1.1.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,runtime-enforcer",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "version": "1.0.0",
+      },
+    ],
+    "installed": true,
+    "installedError": "runtime-enforcer: plugins.error.generic",
+    "installedVersion": "1.0.0",
+    "installing": undefined,
+    "isBundle": true,
+    "label": "SUSE Security",
+    "name": "security-bundle",
+    "primeOnly": false,
+    "uiplugin": "cr:vulnerability-scanner",
+    "upgrade": "1.1.0",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/display-name": "SUSE Security",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,runtime-enforcer",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.1.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.1.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,runtime-enforcer",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": true,
+    "chart": "chart:official/simple-available",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "A very wordy extension. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ip ...",
+    "displayVersion": "2.1.0",
+    "displayVersionLabel": "2.1.0",
+    "experimental": false,
+    "icon": "2.1.0-icon.svg",
+    "id": "official/simple-available",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/certified": "rancher",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.1.0-icon.svg",
+        "version": "2.1.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/certified": "rancher",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "version": "2.0.0",
+      },
+    ],
+    "installed": false,
+    "label": "simple-available",
+    "name": "simple-available",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/certified": "rancher",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.1.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.1.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/certified": "rancher",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+]
+`;
+
+exports[`page: UI plugins/Extensions [characterization] available should build the same extension list from a full world 1`] = `
+[
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/appversion-skew",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "appversion-skew description",
+    "displayVersion": "2.0.0",
+    "displayVersionLabel": "1.9.0 (2.0.0)",
+    "experimental": false,
+    "icon": "2.0.0-icon.svg",
+    "id": "official/appversion-skew",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "version": "2.0.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "0.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "version": "1.0.0",
+      },
+    ],
+    "installed": true,
+    "installedVersion": "2.0.0",
+    "installing": undefined,
+    "label": "appversion-skew",
+    "name": "appversion-skew",
+    "primeOnly": false,
+    "uiplugin": "cr:appversion-skew",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.0.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "0.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": true,
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": undefined,
+    "description": "builtin-ext loaded description",
+    "displayVersion": "1.0.0",
+    "displayVersionLabel": "1.0.0",
+    "experimental": false,
+    "icon": "builtin-ext-loaded.svg",
+    "id": "builtin-ext-1.0.0",
+    "installConflictMessage": "",
+    "installed": true,
+    "installedVersion": "1.0.0",
+    "label": "builtin-ext",
+    "name": "builtin-ext",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [
+      "vulnerability-scanner",
+      "installed-standalone",
+    ],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/conflicting-bundle",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "conflicting-bundle description",
+    "displayVersion": "2.0.0",
+    "displayVersionLabel": "2.0.0",
+    "experimental": false,
+    "icon": "2.0.0-icon.svg",
+    "id": "official/conflicting-bundle",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "plugins.conflict.bundleBlocked with {"names":"vulnerability-scanner, installed-standalone"}",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,installed-standalone",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "version": "2.0.0",
+      },
+    ],
+    "installed": false,
+    "label": "conflicting-bundle",
+    "name": "conflicting-bundle",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,installed-standalone",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/deprecated-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "deprecated-ext description",
+    "displayVersion": "3.0.0",
+    "displayVersionLabel": "3.0.0",
+    "experimental": false,
+    "icon": "3.0.0-icon.svg",
+    "id": "official/deprecated-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/deprecated": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "3.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.0.0-icon.svg",
+        "version": "3.0.0",
+      },
+    ],
+    "installed": false,
+    "installing": "install",
+    "label": "deprecated-ext",
+    "name": "deprecated-ext",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/deprecated": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "3.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "3.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": undefined,
+    "description": "dev-loaded CR description",
+    "displayVersion": "0.0.1",
+    "displayVersionLabel": "0.0.1",
+    "experimental": false,
+    "icon": undefined,
+    "id": "dev-loaded-0.0.1",
+    "installConflictMessage": "",
+    "installed": true,
+    "installedVersion": "0.0.1",
+    "installing": false,
+    "isDeveloper": true,
+    "label": "dev-loaded",
+    "name": "dev-loaded",
+    "originalRepoNameDisplay": null,
+    "primeOnly": false,
+    "uiplugin": "cr:dev-loaded",
+    "versions": [],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/experimental-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "experimental-ext description",
+    "displayVersion": "0.1.0",
+    "displayVersionLabel": "0.1.0",
+    "experimental": true,
+    "icon": "0.1.0-icon.svg",
+    "id": "official/experimental-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/experimental": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "0.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "0.1.0-icon.svg",
+        "version": "0.1.0",
+      },
+    ],
+    "installed": false,
+    "label": "experimental-ext",
+    "name": "experimental-ext",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/experimental": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "0.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "0.1.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "0.1.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/incompatible-latest",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "incompatible-latest description",
+    "displayVersion": "3.9.0",
+    "displayVersionLabel": "3.9.0",
+    "experimental": false,
+    "icon": "3.9.0-icon.svg",
+    "id": "official/incompatible-latest",
+    "incompatibilityMessage": "plugins.incompatibleRancherVersion with {"version":"4.0.0","required":">= 99.0.0"}",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "3.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.9.0-icon.svg",
+        "version": "3.9.0",
+      },
+    ],
+    "installed": false,
+    "label": "incompatible-latest",
+    "name": "incompatible-latest",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/rancher-version": ">= 99.0.0",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "4.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "4.0.0-icon.svg",
+        "isVersionCompatible": false,
+        "version": "4.0.0",
+        "versionIncompatibilityData": {
+          "cardMessageKey": "plugins.incompatibleRancherVersion",
+          "required": ">= 99.0.0",
+          "tooltipKey": "plugins.info.requiresRancherVersion",
+          "type": "uiVersion",
+        },
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "3.9.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.9.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "3.9.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/installed-standalone",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "installed-standalone description",
+    "displayVersion": "1.4.0",
+    "displayVersionLabel": "1.4.0",
+    "experimental": false,
+    "icon": "1.4.0-icon.svg",
+    "id": "official/installed-standalone",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.5.0-icon.svg",
+        "version": "1.5.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.4.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.4.0-icon.svg",
+        "version": "1.4.0",
+      },
+    ],
+    "installed": true,
+    "installedError": "plugins.error.api",
+    "installedVersion": "1.4.0",
+    "installing": undefined,
+    "label": "installed-standalone",
+    "name": "installed-standalone",
+    "primeOnly": false,
+    "uiplugin": "cr:installed-standalone",
+    "upgrade": "1.5.0",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.5.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.5.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.4.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.4.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.4.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/multi-repo-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "multi-repo-ext description",
+    "displayVersion": "1.2.0",
+    "displayVersionLabel": "1.2.0",
+    "experimental": false,
+    "icon": "1.2.0-icon.svg",
+    "id": "official/multi-repo-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.2.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.2.0-icon.svg",
+        "version": "1.2.0",
+      },
+    ],
+    "installed": false,
+    "label": "multi-repo-ext",
+    "name": "multi-repo-ext",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.2.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.2.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.2.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:partners/multi-repo-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "multi-repo-ext description",
+    "displayVersion": "1.2.0",
+    "displayVersionLabel": "1.2.0",
+    "experimental": false,
+    "helmError": true,
+    "icon": "1.2.0-icon.svg",
+    "id": "partners/multi-repo-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.2.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.2.0-icon.svg",
+        "version": "1.2.0",
+      },
+    ],
+    "installed": true,
+    "installedVersion": "1.2.0",
+    "installing": undefined,
+    "label": "multi-repo-ext",
+    "name": "multi-repo-ext",
+    "primeOnly": false,
+    "uiplugin": "cr:multi-repo-ext",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.2.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.2.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.2.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/noversion-app-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "noversion-app-ext description",
+    "displayVersion": "2.0.0",
+    "displayVersionLabel": "1.5.0 (2.0.0)",
+    "experimental": false,
+    "icon": "2.0.0-icon.svg",
+    "id": "official/noversion-app-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.0.0-icon.svg",
+        "version": "3.0.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "version": "2.0.0",
+      },
+    ],
+    "installed": true,
+    "installedVersion": "2.0.0",
+    "installing": undefined,
+    "label": "noversion-app-ext",
+    "name": "noversion-app-ext",
+    "primeOnly": false,
+    "uiplugin": "cr:noversion-app-ext",
+    "upgrade": "2.5.0 (3.0.0)",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "3.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "3.0.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.5.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": undefined,
+    "description": "orphan-ext app description",
+    "displayVersion": "5.0.0",
+    "displayVersionLabel": "5.0.0",
+    "experimental": false,
+    "icon": "orphan-ext-app.svg",
+    "id": "orphan-ext-5.0.0",
+    "installConflictMessage": "",
+    "installed": true,
+    "installedVersion": "5.0.0",
+    "installing": false,
+    "isDeveloper": undefined,
+    "label": "Orphaned Extension",
+    "name": "orphan-ext",
+    "originalRepoNameDisplay": "gone-repo",
+    "primeOnly": false,
+    "uiplugin": "cr:orphan-ext",
+    "versions": [],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": false,
+    "chart": "chart:official/prime-only-ext",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "prime-only-ext description",
+    "displayVersion": "1.0.0",
+    "displayVersionLabel": "1.0.0",
+    "experimental": false,
+    "icon": "prime-only-ext.svg",
+    "id": "official/prime-only-ext",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [],
+    "installed": false,
+    "label": "prime-only-ext",
+    "name": "prime-only-ext",
+    "primeOnly": true,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/prime-only": "true",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "isVersionCompatible": false,
+        "version": "1.0.0",
+        "versionIncompatibilityData": {
+          "cardMessageKey": "plugins.incompatiblePrimeOnly",
+          "required": true,
+          "tooltipKey": "plugins.info.requiresRancherPrime",
+          "type": "primeOnly",
+        },
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [
+      "vulnerability-scanner",
+      "runtime-enforcer",
+    ],
+    "bundleMembers": [
+      "vulnerability-scanner",
+      "runtime-enforcer",
+    ],
+    "certified": false,
+    "chart": "chart:official/security-bundle",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "security-bundle description",
+    "displayVersion": "1.0.0",
+    "displayVersionLabel": "1.0.0",
+    "experimental": false,
+    "icon": "1.0.0-icon.svg",
+    "id": "official/security-bundle",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/display-name": "SUSE Security",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,runtime-enforcer",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.1.0-icon.svg",
+        "version": "1.1.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,runtime-enforcer",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "version": "1.0.0",
+      },
+    ],
+    "installed": true,
+    "installedError": "runtime-enforcer: plugins.error.generic",
+    "installedVersion": "1.0.0",
+    "installing": undefined,
+    "isBundle": true,
+    "label": "SUSE Security",
+    "name": "security-bundle",
+    "primeOnly": false,
+    "uiplugin": "cr:vulnerability-scanner",
+    "upgrade": "1.1.0",
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/display-name": "SUSE Security",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,runtime-enforcer",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.1.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.1.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-bundle-members": "vulnerability-scanner,runtime-enforcer",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "1.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "1.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "1.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+  {
+    "builtin": false,
+    "bundleMemberNames": [],
+    "bundleMembers": undefined,
+    "certified": true,
+    "chart": "chart:official/simple-available",
+    "created": "2024-03-01T00:00:00Z",
+    "description": "A very wordy extension. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ip ...",
+    "displayVersion": "2.1.0",
+    "displayVersionLabel": "2.1.0",
+    "experimental": false,
+    "icon": "2.1.0-icon.svg",
+    "id": "official/simple-available",
+    "incompatibilityMessage": "",
+    "installConflictMessage": "",
+    "installableVersions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/certified": "rancher",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.1.0-icon.svg",
+        "version": "2.1.0",
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/certified": "rancher",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "version": "2.0.0",
+      },
+    ],
+    "installed": false,
+    "label": "simple-available",
+    "name": "simple-available",
+    "primeOnly": false,
+    "uiplugin": undefined,
+    "versions": [
+      {
+        "annotations": {
+          "catalog.cattle.io/certified": "rancher",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.1.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.1.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.1.0",
+        "versionIncompatibilityData": {},
+      },
+      {
+        "annotations": {
+          "catalog.cattle.io/certified": "rancher",
+          "catalog.cattle.io/ui-component": "plugins",
+          "catalog.cattle.io/ui-extensions-version": ">=1.0.0",
+        },
+        "appVersion": "2.0.0",
+        "created": "2024-03-01T00:00:00Z",
+        "icon": "2.0.0-icon.svg",
+        "isVersionCompatible": true,
+        "version": "2.0.0",
+        "versionIncompatibilityData": {},
+      },
+    ],
+  },
+]
+`;
+
+exports[`page: UI plugins/Extensions [characterization] derived state should keep the same conflicts 1`] = `
+[
+  {
+    "conflict": null,
+    "id": "official/appversion-skew",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "builtin-ext-1.0.0",
+    "message": "",
+  },
+  {
+    "conflict": {
+      "names": [
+        "vulnerability-scanner",
+        "installed-standalone",
+      ],
+      "type": "bundle",
+    },
+    "id": "official/conflicting-bundle",
+    "message": "plugins.conflict.bundleBlocked with {"names":"vulnerability-scanner, installed-standalone"}",
+  },
+  {
+    "conflict": null,
+    "id": "official/deprecated-ext",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "dev-loaded-0.0.1",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "official/experimental-ext",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "official/incompatible-latest",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "official/installed-standalone",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "official/multi-repo-ext",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "partners/multi-repo-ext",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "official/noversion-app-ext",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "orphan-ext-5.0.0",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "official/prime-only-ext",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "official/security-bundle",
+    "message": "",
+  },
+  {
+    "conflict": null,
+    "id": "official/simple-available",
+    "message": "",
+  },
+]
+`;
+
+exports[`page: UI plugins/Extensions [characterization] derived state should keep the same installed list and bundle bookkeeping 1`] = `
+{
+  "bundleMembership": {
+    "runtime-enforcer": "security-bundle",
+    "vulnerability-scanner": "security-bundle",
+  },
+  "bundledMemberNames": [
+    "runtime-enforcer",
+    "vulnerability-scanner",
+  ],
+  "installed": [
+    "official/appversion-skew",
+    "official/deprecated-ext",
+    "dev-loaded-0.0.1",
+    "official/installed-standalone",
+    "partners/multi-repo-ext",
+    "official/noversion-app-ext",
+    "orphan-ext-5.0.0",
+    "official/security-bundle",
+  ],
+  "installedNames": [
+    "appversion-skew",
+    "dev-loaded",
+    "installed-standalone",
+    "multi-repo-ext",
+    "noversion-app-ext",
+    "orphan-ext",
+    "runtime-enforcer",
+    "vulnerability-scanner",
+  ],
+}
+`;
+
+exports[`page: UI plugins/Extensions [characterization] pluginCards should build the same cards for the available tab 1`] = `
+[
+  {
+    "actions": [],
+    "content": {
+      "text": "conflicting-bundle description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "error",
+          "icon": "icon-alert-alt",
+          "tooltip": {
+            "text": "plugins.conflict.bundleBlocked with {"names":"vulnerability-scanner, installed-standalone"}",
+          },
+        },
+      ],
+      "title": {
+        "text": "conflicting-bundle",
+      },
+    },
+    "id": "official/conflicting-bundle",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "2.0.0-icon.svg",
+    },
+    "plugin": "item:official/conflicting-bundle",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "2.0.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "install",
+        "enabled": true,
+        "icon": "icon-plus",
+        "label": "plugins.install.label",
+      },
+    ],
+    "content": {
+      "text": "deprecated-ext description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "error",
+          "icon": "icon-alert-alt",
+          "tooltip": {
+            "text": "generic.deprecated",
+          },
+        },
+      ],
+      "title": {
+        "text": "deprecated-ext",
+      },
+    },
+    "id": "official/deprecated-ext",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "3.0.0-icon.svg",
+    },
+    "plugin": "item:official/deprecated-ext",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "3.0.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+      {
+        "icon": "icon-spinner icon-spin",
+        "iconTooltip": {
+          "key": "plugins.tooltips.installing",
+        },
+        "label": "plugins.labels.installing",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "install",
+        "enabled": true,
+        "icon": "icon-plus",
+        "label": "plugins.install.label",
+      },
+    ],
+    "content": {
+      "text": "experimental-ext description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+          "plugins.labels.experimental",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [],
+      "title": {
+        "text": "experimental-ext",
+      },
+    },
+    "id": "official/experimental-ext",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "0.1.0-icon.svg",
+    },
+    "plugin": "item:official/experimental-ext",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "0.1.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "install",
+        "enabled": true,
+        "icon": "icon-plus",
+        "label": "plugins.install.label",
+      },
+    ],
+    "content": {
+      "text": "incompatible-latest description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "error",
+          "icon": "icon-alert-alt",
+          "tooltip": {
+            "text": "plugins.incompatibleRancherVersion with {"version":"4.0.0","required":">= 99.0.0"}",
+          },
+        },
+      ],
+      "title": {
+        "text": "incompatible-latest",
+      },
+    },
+    "id": "official/incompatible-latest",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "3.9.0-icon.svg",
+    },
+    "plugin": "item:official/incompatible-latest",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "3.9.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "install",
+        "enabled": true,
+        "icon": "icon-plus",
+        "label": "plugins.install.label",
+      },
+    ],
+    "content": {
+      "text": "multi-repo-ext description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [],
+      "title": {
+        "text": "multi-repo-ext",
+      },
+    },
+    "id": "official/multi-repo-ext",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "1.2.0-icon.svg",
+    },
+    "plugin": "item:official/multi-repo-ext",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "1.2.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+  {
+    "actions": [],
+    "content": {
+      "text": "prime-only-ext description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.primeOnly",
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [],
+      "title": {
+        "text": "prime-only-ext",
+      },
+    },
+    "id": "official/prime-only-ext",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "prime-only-ext.svg",
+    },
+    "plugin": "item:official/prime-only-ext",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "1.0.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "install",
+        "enabled": true,
+        "icon": "icon-plus",
+        "label": "plugins.install.label",
+      },
+    ],
+    "content": {
+      "text": "A very wordy extension. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet. Lorem ip ...",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [],
+      "title": {
+        "text": "simple-available",
+      },
+    },
+    "id": "official/simple-available",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "2.1.0-icon.svg",
+    },
+    "plugin": "item:official/simple-available",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "2.1.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+]
+`;
+
+exports[`page: UI plugins/Extensions [characterization] pluginCards should build the same cards for the builtin tab 1`] = `
+[
+  {
+    "actions": [],
+    "content": {
+      "text": "builtin-ext loaded description",
+    },
+    "footerItems": [
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.builtin",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [],
+      "title": {
+        "text": "builtin-ext",
+      },
+    },
+    "id": "builtin-ext-1.0.0",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "builtin-ext-loaded.svg",
+    },
+    "plugin": "item:builtin-ext-1.0.0",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "1.0.0",
+      },
+    ],
+  },
+]
+`;
+
+exports[`page: UI plugins/Extensions [characterization] pluginCards should build the same cards for the installed tab 1`] = `
+[
+  {
+    "actions": [
+      {
+        "action": "downgrade",
+        "icon": "icon-downgrade-alt",
+        "label": "plugins.downgrade.label",
+      },
+      {
+        "divider": true,
+      },
+      {
+        "action": "uninstall",
+        "icon": "icon-delete",
+        "label": "plugins.uninstall.label",
+      },
+    ],
+    "content": {
+      "text": "appversion-skew description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "success",
+          "icon": "icon-confirmation-alt",
+          "tooltip": {
+            "text": "generic.installed (1.9.0 (2.0.0))",
+          },
+        },
+      ],
+      "title": {
+        "text": "appversion-skew",
+      },
+    },
+    "id": "official/appversion-skew",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "2.0.0-icon.svg",
+    },
+    "plugin": "item:official/appversion-skew",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "1.9.0 (2.0.0)",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "install",
+        "enabled": true,
+        "icon": "icon-plus",
+        "label": "plugins.install.label",
+      },
+    ],
+    "content": {
+      "text": "deprecated-ext description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "error",
+          "icon": "icon-alert-alt",
+          "tooltip": {
+            "text": "generic.deprecated",
+          },
+        },
+      ],
+      "title": {
+        "text": "deprecated-ext",
+      },
+    },
+    "id": "official/deprecated-ext",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "3.0.0-icon.svg",
+    },
+    "plugin": "item:official/deprecated-ext",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "3.0.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+      {
+        "icon": "icon-spinner icon-spin",
+        "iconTooltip": {
+          "key": "plugins.tooltips.installing",
+        },
+        "label": "plugins.labels.installing",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "uninstall",
+        "icon": "icon-delete",
+        "label": "plugins.uninstall.label",
+      },
+    ],
+    "content": {
+      "text": "dev-loaded CR description",
+    },
+    "footerItems": [
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.isDeveloper",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "success",
+          "icon": "icon-confirmation-alt",
+          "tooltip": {
+            "text": "generic.installed (0.0.1)",
+          },
+        },
+      ],
+      "title": {
+        "text": "dev-loaded",
+      },
+    },
+    "id": "dev-loaded-0.0.1",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": {
+        "getCacheKey": [Function],
+        "process": [Function],
+      },
+    },
+    "plugin": "item:dev-loaded-0.0.1",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "0.0.1",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "upgrade",
+        "icon": "icon-upgrade-alt",
+        "label": "plugins.upgrade.label",
+      },
+      {
+        "divider": true,
+      },
+      {
+        "action": "uninstall",
+        "icon": "icon-delete",
+        "label": "plugins.uninstall.label",
+      },
+    ],
+    "content": {
+      "text": "installed-standalone description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "error",
+          "icon": "icon-alert-alt",
+          "tooltip": {
+            "text": "plugins.error.api",
+          },
+        },
+        {
+          "color": "info",
+          "icon": "icon-upgrade-alt",
+          "tooltip": {
+            "text": "plugins.upgradeableTo with {"version":"1.5.0"}",
+          },
+        },
+        {
+          "color": "success",
+          "icon": "icon-confirmation-alt",
+          "tooltip": {
+            "text": "generic.installed (1.4.0)",
+          },
+        },
+      ],
+      "title": {
+        "text": "installed-standalone",
+      },
+    },
+    "id": "official/installed-standalone",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "1.4.0-icon.svg",
+    },
+    "plugin": "item:official/installed-standalone",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "1.4.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "uninstall",
+        "icon": "icon-delete",
+        "label": "plugins.uninstall.label",
+      },
+    ],
+    "content": {
+      "text": "multi-repo-ext description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Partners",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "error",
+          "icon": "icon-alert-alt",
+          "tooltip": {
+            "text": "plugins.helmError",
+          },
+        },
+        {
+          "color": "success",
+          "icon": "icon-confirmation-alt",
+          "tooltip": {
+            "text": "generic.installed (1.2.0)",
+          },
+        },
+      ],
+      "title": {
+        "text": "multi-repo-ext",
+      },
+    },
+    "id": "partners/multi-repo-ext",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "1.2.0-icon.svg",
+    },
+    "plugin": "item:partners/multi-repo-ext",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "1.2.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "upgrade",
+        "icon": "icon-upgrade-alt",
+        "label": "plugins.upgrade.label",
+      },
+      {
+        "divider": true,
+      },
+      {
+        "action": "uninstall",
+        "icon": "icon-delete",
+        "label": "plugins.uninstall.label",
+      },
+    ],
+    "content": {
+      "text": "noversion-app-ext description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "info",
+          "icon": "icon-upgrade-alt",
+          "tooltip": {
+            "text": "plugins.upgradeableTo with {"version":"2.5.0 (3.0.0)"}",
+          },
+        },
+        {
+          "color": "success",
+          "icon": "icon-confirmation-alt",
+          "tooltip": {
+            "text": "generic.installed (1.5.0 (2.0.0))",
+          },
+        },
+      ],
+      "title": {
+        "text": "noversion-app-ext",
+      },
+    },
+    "id": "official/noversion-app-ext",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "2.0.0-icon.svg",
+    },
+    "plugin": "item:official/noversion-app-ext",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "1.5.0 (2.0.0)",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "uninstall",
+        "icon": "icon-delete",
+        "label": "plugins.uninstall.label",
+      },
+    ],
+    "content": {
+      "text": "orphan-ext app description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "gone-repo",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "success",
+          "icon": "icon-confirmation-alt",
+          "tooltip": {
+            "text": "generic.installed (5.0.0)",
+          },
+        },
+      ],
+      "title": {
+        "text": "Orphaned Extension",
+      },
+    },
+    "id": "orphan-ext-5.0.0",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "orphan-ext-app.svg",
+    },
+    "plugin": "item:orphan-ext-5.0.0",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "5.0.0",
+      },
+    ],
+  },
+  {
+    "actions": [
+      {
+        "action": "upgrade",
+        "icon": "icon-upgrade-alt",
+        "label": "plugins.upgrade.label",
+      },
+      {
+        "divider": true,
+      },
+      {
+        "action": "uninstall",
+        "icon": "icon-delete",
+        "label": "plugins.uninstall.label",
+      },
+    ],
+    "content": {
+      "text": "security-bundle description",
+    },
+    "footerItems": [
+      {
+        "icon": "repository-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.repoName",
+        },
+        "labels": [
+          "Official",
+        ],
+      },
+      {
+        "icon": "tag-alt",
+        "iconTooltip": {
+          "key": "generic.tags",
+        },
+        "labels": [
+          "plugins.labels.third-party",
+        ],
+      },
+    ],
+    "header": {
+      "statuses": [
+        {
+          "color": "error",
+          "icon": "icon-alert-alt",
+          "tooltip": {
+            "text": "runtime-enforcer: plugins.error.generic",
+          },
+        },
+        {
+          "color": "info",
+          "icon": "icon-upgrade-alt",
+          "tooltip": {
+            "text": "plugins.upgradeableTo with {"version":"1.1.0"}",
+          },
+        },
+        {
+          "color": "success",
+          "icon": "icon-confirmation-alt",
+          "tooltip": {
+            "text": "generic.installed (1.0.0)",
+          },
+        },
+      ],
+      "title": {
+        "text": "SUSE Security",
+      },
+    },
+    "id": "official/security-bundle",
+    "image": {
+      "alt": {
+        "text": "",
+      },
+      "src": "1.0.0-icon.svg",
+    },
+    "plugin": "item:official/security-bundle",
+    "subHeaderItems": [
+      {
+        "icon": "icon-version-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.version",
+        },
+        "label": "1.0.0",
+      },
+      {
+        "icon": "icon-refresh-alt",
+        "iconTooltip": {
+          "key": "tableHeaders.lastUpdated",
+        },
+        "label": "Mar 1, 2024",
+      },
+    ],
+  },
+]
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when a reload is required 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <div class="plugin-reload-banner mmr-6" data-testid="extension-reload-banner"><i class="icon icon-checkmark mr-10"></i><span>plugins.reload</span><button class="ml-10 btn btn-sm role-primary" data-testid="extension-reload-banner-reload-btn" role="button" aria-label="plugins.labels.reloadRancher">generic.reload</button></div><!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <!--v-if-->
+    <!--v-if-->
+    <!--v-if-->
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <tab-stub name="installed" labelkey="plugins.tabs.installed" weight="20" error="false" erroricontooltip="" badge="8" data-testid="extension-tab-installed"></tab-stub>
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <!--v-if-->
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" tabindex="0">
+      <rc-item-card-stub id="official/appversion-skew" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/deprecated-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="dev-loaded-0.0.1" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/installed-standalone" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="partners/multi-repo-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/noversion-app-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="orphan-ext-5.0.0" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/security-bundle" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when a repository failed to download 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <!--v-if-->
+    <banner-stub color="error" closable="false" stacked="false" disabled="false" role="alert" class="mb-20" data-testid="extensions-failed-repos-banner">
+      <div class="pending-repos"><span>plugins.pendingRepos.failed</span>
+        <ul class="pending-repos__list">
+          <li><span class="pending-repos__name">partners</span>
+            <!-- Rancher appends ". Will retry after <duration>" to its own message when another
+               attempt is coming, so the banner does not need to say it a second time --><span> - dial tcp: lookup failed. Will retry after 5m</span>
+          </li>
+        </ul>
+      </div>
+    </banner-stub>
+    <!--v-if-->
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <tab-stub name="installed" labelkey="plugins.tabs.installed" weight="20" error="false" erroricontooltip="" badge="8" data-testid="extension-tab-installed"></tab-stub>
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <!--v-if-->
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" tabindex="0">
+      <rc-item-card-stub id="official/conflicting-bundle" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/deprecated-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/experimental-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/incompatible-latest" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/multi-repo-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/prime-only-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/simple-available" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when a repository is still downloading 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <!--v-if-->
+    <!--v-if-->
+    <banner-stub color="info" closable="false" stacked="false" disabled="false" role="status" class="mb-20" data-testid="extensions-downloading-repos-banner">
+      <div class="pending-repos">
+        <div>plugins.pendingRepos.downloading with {"names":"partners"}</div>
+        <div>plugins.pendingRepos.continue</div>
+      </div>
+    </banner-stub>
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <tab-stub name="installed" labelkey="plugins.tabs.installed" weight="20" error="false" erroricontooltip="" badge="8" data-testid="extension-tab-installed"></tab-stub>
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <!--v-if-->
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" tabindex="0">
+      <rc-item-card-stub id="official/conflicting-bundle" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/deprecated-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/experimental-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/incompatible-latest" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/multi-repo-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/prime-only-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/simple-available" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when a tab has been selected, so the panel is labelled by its button 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <!--v-if-->
+    <!--v-if-->
+    <!--v-if-->
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <tab-stub name="installed" labelkey="plugins.tabs.installed" weight="20" error="false" erroricontooltip="" badge="8" data-testid="extension-tab-installed"></tab-stub>
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <!--v-if-->
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" aria-labelledby="installed-tab-button" tabindex="0">
+      <rc-item-card-stub id="official/appversion-skew" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/deprecated-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="dev-loaded-0.0.1" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/installed-standalone" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="partners/multi-repo-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/noversion-app-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="orphan-ext-5.0.0" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/security-bundle" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when no extension matches the active tab 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <banner-stub color="warning" closable="false" stacked="false" disabled="false" role="status" class="add-repos-banner mb-20" data-testid="extensions-new-repos-banner"><span>plugins.addRepos.banner</span><button class="ml-10 btn btn-sm role-primary" data-testid="extensions-new-repos-banner-action-btn" role="button" aria-label="plugins.addRepos.bannerBtn">plugins.addRepos.bannerBtn</button></banner-stub>
+    <!--v-if-->
+    <!--v-if-->
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <!--v-if-->
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <!--v-if-->
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" tabindex="0">
+      <icon-message-stub icon="icon-extension" vertical="true" message="plugins.empty.installed" subtle="true" class="mmt-9"></icon-message-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when the add repositories banner has been dismissed 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <!--v-if-->
+    <!--v-if-->
+    <!--v-if-->
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <tab-stub name="installed" labelkey="plugins.tabs.installed" weight="20" error="false" erroricontooltip="" badge="8" data-testid="extension-tab-installed"></tab-stub>
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <!--v-if-->
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" tabindex="0">
+      <rc-item-card-stub id="official/conflicting-bundle" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/deprecated-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/experimental-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/incompatible-latest" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/multi-repo-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/prime-only-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/simple-available" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when the available tab is showing 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <!--v-if-->
+    <!--v-if-->
+    <!--v-if-->
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <tab-stub name="installed" labelkey="plugins.tabs.installed" weight="20" error="false" erroricontooltip="" badge="8" data-testid="extension-tab-installed"></tab-stub>
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <!--v-if-->
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" tabindex="0">
+      <rc-item-card-stub id="official/conflicting-bundle" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/deprecated-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/experimental-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/incompatible-latest" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/multi-repo-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/prime-only-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/simple-available" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when the builtin tab is showing 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <!--v-if-->
+    <!--v-if-->
+    <!--v-if-->
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <tab-stub name="installed" labelkey="plugins.tabs.installed" weight="20" error="false" erroricontooltip="" badge="8" data-testid="extension-tab-installed"></tab-stub>
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <tab-stub name="builtin" labelkey="plugins.tabs.builtin" weight="17" error="false" erroricontooltip="" badge="0"></tab-stub>
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" tabindex="0">
+      <rc-item-card-stub id="builtin-ext-1.0.0" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class="single-card"></rc-item-card-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when the feature flag is off 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <!--v-if-->
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <setup-u-i-plugins-stub hasfeatureflag="false" class="setup-message"></setup-u-i-plugins-stub>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when the feature flag is off and the page is still loading 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <!--v-if-->
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <div class="data-loading"><i class="icon-spin icon icon-spinner"></i><span k="generic.loading" raw="true"></span></div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when the installed tab is showing 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <!--v-if-->
+    <!--v-if-->
+    <!--v-if-->
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <tab-stub name="installed" labelkey="plugins.tabs.installed" weight="20" error="false" erroricontooltip="" badge="8" data-testid="extension-tab-installed"></tab-stub>
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <!--v-if-->
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" tabindex="0">
+      <rc-item-card-stub id="official/appversion-skew" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/deprecated-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="dev-loaded-0.0.1" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/installed-standalone" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="partners/multi-repo-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/noversion-app-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="orphan-ext-5.0.0" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/security-bundle" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object],[object Object],[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when the page is loading 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <!--v-if-->
+    <!--v-if-->
+    <!--v-if-->
+    <!--v-if-->
+    <div class="data-loading"><i class="icon-spin icon icon-spinner"></i><span k="generic.loading" raw="true"></span></div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] rendered DOM should render the same markup when the partners repository is missing 1`] = `
+<div id="extensions-main-page">
+  <div class="plugin-header">
+    <!-- normal extensions view header -->
+    <h2 data-testid="extensions-page-title">
+      <tab-title-stub breadcrumb="vendor-only" includevendor="true" showchild="true">plugins.title</tab-title-stub>
+    </h2>
+    <div class="actions-container">
+      <!-- extensions reload toast/notification -->
+      <!--v-if-->
+      <!-- extensions menu -->
+      <div>
+        <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
+      </div>
+    </div>
+  </div><!-- extensions not enabled by feature flag -->
+  <div>
+    <banner-stub color="warning" closable="false" stacked="false" disabled="false" role="status" class="add-repos-banner mb-20" data-testid="extensions-new-repos-banner"><span>plugins.addRepos.banner</span><button class="ml-10 btn btn-sm role-primary" data-testid="extensions-new-repos-banner-action-btn" role="button" aria-label="plugins.addRepos.bannerBtn">plugins.addRepos.bannerBtn</button></banner-stub>
+    <!--v-if-->
+    <!--v-if-->
+    <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
+      <tab-stub name="installed" labelkey="plugins.tabs.installed" weight="20" error="false" erroricontooltip="" badge="8" data-testid="extension-tab-installed"></tab-stub>
+      <tab-stub name="available" labelkey="plugins.tabs.available" weight="19" error="false" erroricontooltip="" badge="0" data-testid="extension-tab-available"></tab-stub>
+      <!--v-if-->
+    </tabbed-stub>
+    <!--
+        The tabs above are \`tabs-only\`, so this is the panel they control. It has to be associated
+        with them explicitly, otherwise the tab structure isn't programmatically complete.
+      -->
+    <div id="extensions-tab-panel" class="plugin-cards" role="tabpanel" tabindex="0">
+      <rc-item-card-stub id="official/conflicting-bundle" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/deprecated-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/experimental-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/incompatible-latest" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/multi-repo-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/prime-only-ext" header="[object Object]" image="[object Object]" content="[object Object]" actions="" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+      <rc-item-card-stub id="official/simple-available" header="[object Object]" image="[object Object]" content="[object Object]" actions="[object Object]" clickable="true" selected="false" disabled="false" class=""></rc-item-card-stub>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`page: UI plugins/Extensions [characterization] watchers should settle to the same install state when a bundle is being installed 1`] = `
+{
+  "errors": {
+    "official/security-bundle": false,
+  },
+  "installing": {
+    "builtin-ext-1.0.0": false,
+    "dev-loaded-0.0.1": false,
+    "official/appversion-skew": false,
+    "official/conflicting-bundle": false,
+    "official/deprecated-ext": false,
+    "official/experimental-ext": false,
+    "official/incompatible-latest": false,
+    "official/installed-standalone": false,
+    "official/multi-repo-ext": false,
+    "official/noversion-app-ext": false,
+    "official/prime-only-ext": false,
+    "official/security-bundle": "install",
+    "official/simple-available": false,
+    "orphan-ext-5.0.0": false,
+    "partners/multi-repo-ext": false,
+  },
+}
+`;
+
+exports[`page: UI plugins/Extensions [characterization] watchers should settle to the same install state when an install is in flight 1`] = `
+{
+  "errors": {
+    "official/installed-standalone": false,
+  },
+  "installing": {
+    "builtin-ext-1.0.0": false,
+    "dev-loaded-0.0.1": false,
+    "official/appversion-skew": false,
+    "official/conflicting-bundle": false,
+    "official/deprecated-ext": false,
+    "official/experimental-ext": false,
+    "official/incompatible-latest": false,
+    "official/installed-standalone": "install",
+    "official/multi-repo-ext": false,
+    "official/noversion-app-ext": false,
+    "official/prime-only-ext": false,
+    "official/security-bundle": false,
+    "official/simple-available": false,
+    "orphan-ext-5.0.0": false,
+    "partners/multi-repo-ext": false,
+  },
+}
+`;
+
+exports[`page: UI plugins/Extensions [characterization] watchers should settle to the same install state when an operation failed 1`] = `
+{
+  "errors": {
+    "official/installed-standalone": true,
+  },
+  "installing": {
+    "builtin-ext-1.0.0": false,
+    "dev-loaded-0.0.1": false,
+    "official/appversion-skew": false,
+    "official/conflicting-bundle": false,
+    "official/deprecated-ext": false,
+    "official/experimental-ext": false,
+    "official/incompatible-latest": false,
+    "official/installed-standalone": false,
+    "official/multi-repo-ext": false,
+    "official/noversion-app-ext": false,
+    "official/prime-only-ext": false,
+    "official/security-bundle": false,
+    "official/simple-available": false,
+    "orphan-ext-5.0.0": false,
+    "partners/multi-repo-ext": false,
+  },
+}
+`;
+
+exports[`page: UI plugins/Extensions [characterization] watchers should settle to the same install state when an uninstall has finished 1`] = `
+{
+  "errors": {
+    "official/installed-standalone": false,
+  },
+  "installing": {
+    "builtin-ext-1.0.0": false,
+    "dev-loaded-0.0.1": false,
+    "official/appversion-skew": false,
+    "official/conflicting-bundle": false,
+    "official/deprecated-ext": false,
+    "official/experimental-ext": false,
+    "official/incompatible-latest": false,
+    "official/installed-standalone": false,
+    "official/multi-repo-ext": false,
+    "official/noversion-app-ext": false,
+    "official/prime-only-ext": false,
+    "official/security-bundle": false,
+    "official/simple-available": false,
+    "orphan-ext-5.0.0": false,
+    "partners/multi-repo-ext": false,
+  },
+}
+`;
+
+exports[`page: UI plugins/Extensions [characterization] watchers should settle to the same install state when an upgrade is in flight 1`] = `
+{
+  "errors": {
+    "official/installed-standalone": false,
+  },
+  "installing": {
+    "builtin-ext-1.0.0": false,
+    "dev-loaded-0.0.1": false,
+    "official/appversion-skew": false,
+    "official/conflicting-bundle": false,
+    "official/deprecated-ext": false,
+    "official/experimental-ext": false,
+    "official/incompatible-latest": false,
+    "official/installed-standalone": "upgrade",
+    "official/multi-repo-ext": false,
+    "official/noversion-app-ext": false,
+    "official/prime-only-ext": false,
+    "official/security-bundle": false,
+    "official/simple-available": false,
+    "orphan-ext-5.0.0": false,
+    "partners/multi-repo-ext": false,
+  },
+}
+`;
+
+exports[`page: UI plugins/Extensions [characterization] watchers should settle to the same install state when nothing is happening 1`] = `
+{
+  "errors": {},
+  "installing": {
+    "builtin-ext-1.0.0": false,
+    "dev-loaded-0.0.1": false,
+    "official/appversion-skew": false,
+    "official/conflicting-bundle": false,
+    "official/deprecated-ext": false,
+    "official/experimental-ext": false,
+    "official/incompatible-latest": false,
+    "official/installed-standalone": false,
+    "official/multi-repo-ext": false,
+    "official/noversion-app-ext": false,
+    "official/prime-only-ext": false,
+    "official/security-bundle": false,
+    "official/simple-available": false,
+    "orphan-ext-5.0.0": false,
+    "partners/multi-repo-ext": false,
+  },
+}
+`;
+
+exports[`page: UI plugins/Extensions [characterization] watchers should settle to the same install state when two extensions are busy at once 1`] = `
+{
+  "errors": {
+    "official/installed-standalone": false,
+    "partners/multi-repo-ext": false,
+  },
+  "installing": {
+    "builtin-ext-1.0.0": false,
+    "dev-loaded-0.0.1": false,
+    "official/appversion-skew": false,
+    "official/conflicting-bundle": false,
+    "official/deprecated-ext": false,
+    "official/experimental-ext": false,
+    "official/incompatible-latest": false,
+    "official/installed-standalone": "upgrade",
+    "official/multi-repo-ext": false,
+    "official/noversion-app-ext": false,
+    "official/prime-only-ext": false,
+    "official/security-bundle": false,
+    "official/simple-available": false,
+    "orphan-ext-5.0.0": false,
+    "partners/multi-repo-ext": "install",
+  },
+}
+`;

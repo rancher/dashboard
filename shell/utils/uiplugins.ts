@@ -3,7 +3,7 @@ import { matchesSomeRegex } from '@shell/utils/string';
 import { CATALOG as CATALOG_ANNOTATIONS } from '@shell/config/labels-annotations';
 import { CATALOG } from '@shell/config/types';
 import { UI_PLUGIN_BASE_URL, isSupportedChartVersion, UI_PLUGIN_LABELS } from '@shell/config/uiplugins';
-import { Plugin, Version } from '@shell/types/uiplugins';
+import { ChartVersion, Plugin, Version } from '@shell/types/uiplugins';
 
 const MAX_RETRIES = 10;
 const RETRY_WAIT = 2500; // 2.5 seconds
@@ -422,7 +422,7 @@ export function getPluginChartVersion(plugin?: Plugin) {
   return plugin?.versions?.find((v) => pluginVersion === (v.appVersion ?? v.version))?.version ?? pluginVersion;
 }
 
-export function getPluginChartVersionLabel(version: Version) {
+export function getPluginChartVersionLabel(version: ChartVersion) {
   if (version.appVersion === version.version) return `${ version.version }`;
 
   return `${ version.appVersion } (${ version.version })`;
