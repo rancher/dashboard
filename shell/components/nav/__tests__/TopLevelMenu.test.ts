@@ -276,10 +276,6 @@ describe('topLevelMenu', () => {
 
   it('should show local cluster always on top of the list of clusters (pinned and mix ready/unready clusters)', async() => {
     const wrapper: VueWrapper<InstanceType<typeof TopLevelMenu>> = mount(TopLevelMenu, {
-      data: () => {
-        return { hasProvCluster: true, showPinClusters: true };
-      },
-
       global: {
         mocks: {
           $route: {},
