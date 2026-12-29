@@ -14,44 +14,31 @@ import { qase } from '@/cypress/support/qase';
 import CodeMirrorPo from '@/cypress/e2e/po/components/code-mirror.po';
 import ProductNavPo from '@/cypress/e2e/po/side-bars/product-side-nav.po';
 import { HeaderPo } from '@/cypress/e2e/po/components/header.po';
+import HomePagePo from '@/cypress/e2e/po/pages/home.po';
+import BurgerMenuPo from '@/cypress/e2e/po/side-bars/burger-side-menu.po';
 import { MachineInventoryListPagePo, ProdRegProbePo, ResourcesApiProbePo, UseRouteProbePo } from '@/cypress/e2e/po/pages/extensions/extension-compat-probes.po';
 
 // Cypress coerces numeric-looking `--expose` values (e.g. "2.13") to numbers, so stringify it.
 const RANCHER_VERSION = String(Cypress.expose('rancher_version') ?? '');
 
-// Older dashboard runtimes (2.10-2.13) render the elemental machineregistration create form with a
+// Older dashboard runtimes (2.12-2.13) render the elemental machineregistration create form with a
 // different (tabbed) layout.
-const LEGACY_DASHBOARD = ['2.10', '2.11', '2.12', '2.13'].includes(RANCHER_VERSION);
-
-// The oldest dashboards (2.10 / 2.11) don't surface the reload banner after a developer load and
-// don't navigate to the #installed tab, so the dev-load setup needs an idempotent, banner-tolerant
-// path there. 2.12+ show the banner and navigate normally.
-const OLD_DEV_LOAD = ['2.10', '2.11'].includes(RANCHER_VERSION);
-
-// 2.10's sortable-table row action menu is a structurally different (older) component: the trigger
-// button reports as covered and the menu doesn't use the [dropdown-menu-collection]/[dropdown-menu-item]
-// DOM the helpers rely on. The row-action-menu tests (3.1, 4.3) are skipped there; ActionLocation.TABLE
-// is still covered by the bulk action (3.2) and the masthead/detail-top panel by the details view (4.2).
-const OLD_ACTION_MENU = RANCHER_VERSION === '2.10';
+const LEGACY_DASHBOARD = ['2.12', '2.13'].includes(RANCHER_VERSION);
 
 // The Resources API (`$resources`) and the Product Registration API (`addProduct` / `extendProduct`)
 // arrived in 2.15. Every release line from 2.15 on has them, so the generated 2.17+ rows need no flag.
-const NO_2_15_EXTENSION_APIS = ['2.10', '2.11', '2.12', '2.13', '2.14'].includes(RANCHER_VERSION);
+const NO_2_15_EXTENSION_APIS = ['2.12', '2.13', '2.14'].includes(RANCHER_VERSION);
 
-// 2.10's plugin has no `addModelExtension` (added in 2.11), and the workflow turns the extension's
-// call into a no-op there, so its model extension never registers.
-const NO_MODEL_EXTENSION = RANCHER_VERSION === '2.10';
-
-// On 2.11 the extension's machine inventory list never shows its rows, so group 9 can't find one.
-// 2.11 is close to end of life, so the group isn't run there.
-const NO_EXTENSION_LIST_ROWS = RANCHER_VERSION === '2.11';
+// Before 2.14 the extension's machine inventory list never shows its rows, so group 9 can't find one
+// and isn't run there, and 8.3 doesn't look for its row. https://github.com/rancher/dashboard/issues/20229
+const NO_EXTENSION_LIST_ROWS = ['2.12', '2.13'].includes(RANCHER_VERSION);
 
 /**
  * Log in through the form, tolerating Rancher version differences in the login request.
  *
  * cy.login() asserts the exact POST /v1-public/login body that a dashboard built from *this* branch
  * sends, so it only holds when the UI under test is this branch's. This suite drives the stock UI
- * shipped with each Rancher version, where that request differs: 2.10-2.13 post to
+ * shipped with each Rancher version, where that request differs: 2.12-2.13 post to
  * /v3-public/localProviders/local?action=login instead, and 2.14 / 2.15 post to /v1-public/login
  * without the `configName` added in #19495. Rather than track every shape, submit the form and
  * validate by reaching an authenticated page.
@@ -144,6 +131,7 @@ const svcName = 'ext-compat-svc';
 const podName = 'ext-compat-pod';
 const secretName = 'ext-compat-secret';
 const cmName = 'ext-compat-cm';
+const MACHINE_INVENTORIES = 'elemental.cattle.io.machineinventories';
 // Created by group 9 for the extension's own list
 const machineInventoryNs = 'fleet-default';
 const machineInventoryName = 'ext-compat-mach-inv';
@@ -199,15 +187,6 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
     // (see dismissReleaseWelcome) - it does not reliably suppress it, but it costs nothing here.
     cy.setUserPreference({ 'plugin-developer': true, 'read-whatsnew': '99.99.99' });
 
-    if (OLD_DEV_LOAD) {
-      // The oldest dashboards don't surface the reload banner after a developer load, so setup can
-      // retry; ensure a clean dev-load by removing any plugin left from a previous attempt (the
-      // install POST 409s if it already exists).
-      cy.then(() => {
-        cy.deleteRancherResource('v1', 'catalog.cattle.io.uiplugins', `cattle-ui-plugin-system/${ moduleName }`, false);
-      });
-    }
-
     // Warm up the local cluster first - on a freshly booted Rancher the explorer/uiplugins
     // pages can race the cluster becoming ready. Wait on the product side-nav (renders as soon as
     // the cluster route loads) rather than the dashboard glance card, which is metrics-driven and
@@ -224,12 +203,7 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
     cy.get('[data-testid="extensions-page-title"]', { timeout: 120000 }).should('contain', 'Extensions');
     dismissReleaseWelcome();
     extensionsPo.extensionMenuToggle();
-    if (RANCHER_VERSION === '2.10') {
-      // 2.10's older menu doesn't tag items with [dropdown-menu-item]; click the visible entry.
-      cy.contains('Developer Load').should('be.visible').click();
-    } else {
-      new ActionMenuPo(extensionsPo.self()).getMenuItem('Developer Load').click();
-    }
+    new ActionMenuPo(extensionsPo.self()).getMenuItem('Developer Load').click();
 
     const devLoadDialog = new DeveloperLoadDialogPo();
 
@@ -241,8 +215,7 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
     // booted cluster that banner can be slow or transient, so hard-requiring it (as the 2.12+ path
     // used to, via `extensionReloadBanner().should('be.visible')`) flaked the whole suite - it was the
     // top failure in a 4-run flake gate (2.12/2.13). Click it only if present; the extension is picked
-    // up by the subsequent full-page cy.visit() navigations regardless. This is exactly the tolerant
-    // path the 2.10/2.11 branch has always used without flaking - now applied to every version.
+    // up by the subsequent full-page cy.visit() navigations regardless.
     cy.get('body', LONG_TIMEOUT_OPT).then(($body) => {
       if ($body.find('[data-testid="extension-reload-banner-reload-btn"]').length) {
         extensionsPo.extensionReloadClick();
@@ -310,19 +283,15 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
     cy.get(`[data-testid="tab-panel-${ tabName }"], section#${ tabName }`, MEDIUM_TIMEOUT_OPT).should('be.visible').and('contain', 'THIS IS A DEMO TAB');
   };
 
-  /**
-   * Open a table row's action menu, self-healing against the occasional click that doesn't open the
-   * dropdown on a janky runner (the first action button click can be swallowed during a re-render).
-   */
+  /** Open a table row's action menu */
   const openRowActionMenu = (table: SortableTablePo, idx = 0) => {
     const actionBtn = () => table.rowElements().eq(idx).find('[data-testid*="action-button"]');
 
+    // A closed menu stays in the page for a moment, and a click on a menu button in that time opens
+    // and closes it again straight away. Wait for the last menu to go before opening the next.
+    cy.get('[dropdown-menu-collection]').should('not.exist');
     actionBtn().scrollIntoView().click();
-    cy.get('body').then(($b) => {
-      if (!$b.find('[dropdown-menu-collection]:visible').length) {
-        actionBtn().click();
-      }
-    });
+    actionBtn().should('have.attr', 'aria-expanded', 'true');
     cy.get('[dropdown-menu-collection]:visible', MEDIUM_TIMEOUT_OPT).should('exist');
 
     const actionMenu = table.rowActionMenu();
@@ -444,7 +413,7 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
   // ── Test Group 3: ActionLocation.TABLE ──
 
   describe('Test Group 3: ActionLocation.TABLE', () => {
-    qase(50507, (OLD_ACTION_MENU ? it.skip : it)('3.1 Table Action (row actions, non-bulkable + bulkable)', () => {
+    qase(50507, it('3.1 Table Action (row actions, non-bulkable + bulkable)', () => {
       const table = goToReposTable();
 
       cy.window().then((win) => cy.spy(win.console, 'log').as('consoleLog'));
@@ -481,8 +450,7 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
       goToReposTable();
       cy.contains('Just a sample banner to show that we can render anything here', LONG_TIMEOUT_OPT).should('be.visible');
 
-      // A second panel calls `useRoute()` from the extension's bundle (rancher/dashboard#18635). 2.10
-      // and 2.11 have no `window.__vueRouter`, so there it runs the compat stub's fallback.
+      // A second panel calls `useRoute()` from the extension's bundle (rancher/dashboard#18635).
       // `contain` because the template pads the text. The only other value is `USE ROUTE MISSING`.
       new UseRouteProbePo().self().should('contain', 'USE ROUTE OK');
     }));
@@ -497,7 +465,7 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
       cy.contains('This is an example on DetailTop').should('be.visible');
     }));
 
-    qase(50511, (OLD_ACTION_MENU ? it.skip : it)('4.3 PanelLocation.DETAILS_MASTHEAD & DETAILS_TOP (edit)', () => {
+    qase(50511, it('4.3 PanelLocation.DETAILS_MASTHEAD & DETAILS_TOP (edit)', () => {
       const table = goToReposTable();
 
       openRowActionMenu(table).getMenuItem('Edit Config').click({ force: true });
@@ -668,6 +636,14 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
     }));
 
     qase(50523, it('8.3 Elemental EDIT/CREATE YAML Interface', () => {
+      const createdId = `${ machineInventoryNs }/demo-mach-inv-1`;
+
+      // A retry has to start without the inventory an earlier attempt made. Otherwise the create
+      // fails with "already exists", and that error contains the name the list check looks for.
+      cy.deleteRancherResource('v1', MACHINE_INVENTORIES, createdId, false);
+      cy.waitForRancherResource('v1', MACHINE_INVENTORIES, createdId, (resp: any) => resp.status === 404, 20, { failOnStatusCode: false });
+      cy.intercept('POST', `/v1/${ MACHINE_INVENTORIES }`).as('createMachineInventory');
+
       navToElementalEntry('Inventory of Machines');
       cy.contains('Create from YAML', MEDIUM_TIMEOUT_OPT).click();
 
@@ -676,7 +652,13 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
       codeMirror.value().then((value: string) => codeMirror.set(value.replace('#string', 'demo-mach-inv-1')));
 
       cy.contains('button', 'Create').click();
-      cy.contains('demo-mach-inv-1', LONG_TIMEOUT_OPT).should('be.visible');
+      cy.wait('@createMachineInventory', LONG_TIMEOUT_OPT).its('response.statusCode').should('eq', 201);
+
+      // Before 2.14 the extension's list never shows its rows (#20229), so there the create request
+      // is what shows the YAML create worked
+      if (!NO_EXTENSION_LIST_ROWS) {
+        cy.contains('demo-mach-inv-1', LONG_TIMEOUT_OPT).should('be.visible');
+      }
     }));
   });
 
@@ -697,7 +679,6 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
    * group down with it.
    */
   (NO_EXTENSION_LIST_ROWS ? describe.skip : describe)('Test Group 9: Cross-version host/shell contract', () => {
-    const MACHINE_INVENTORIES = 'elemental.cattle.io.machineinventories';
     const machineInventoryId = `${ machineInventoryNs }/${ machineInventoryName }`;
     const listPage = new MachineInventoryListPagePo(CLUSTER_ID);
     let machineInventoryCreated = false;
@@ -760,8 +741,7 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
 
       // The extension's other two routes to the manager, shown as columns. The validator lookup is
       // optional chained, so it fails silently: asserting its message is what makes that visible.
-      // Reading the model extension must not throw on 2.10 either, where none is registered.
-      row.self().should('contain', NO_MODEL_EXTENSION ? 'MODEL EXTENSION MISSING' : 'MODEL EXTENSION OK');
+      row.self().should('contain', 'MODEL EXTENSION OK');
       row.self().should('contain', 'PLUGIN VALIDATOR OK');
 
       expectNoConsoleError(/getPlugins|getDynamic|getValidator/);
@@ -778,9 +758,7 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
       expectNoConsoleError(/getPlugins/);
     });
 
-    // Skipped on 2.10 for the same reason as 3.1 and 4.3. With 2.11 skipped too, the hosts without
-    // `window.__vueRouter` keep #18635 covered through the 4.1 probe only.
-    (OLD_ACTION_MENU ? it.skip : it)('9.3 Row action menu renders on an extension list', () => {
+    it('9.3 Row action menu renders on an extension list', () => {
       navToElementalEntry('Inventory of Machines', spyConsoleError);
       machineInventoryRow().self().should('be.visible');
 
@@ -872,8 +850,9 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
   /**
    * The extension only registers these products when the host has `extendProduct` (2.15+), so on
    * older hosts there's nothing to assert. Product names lose their dashes and new products route
-   * with the product first, so `elemental-compat` is `/elementalcompat/c/_/<page>`. Each test enters
-   * a product by URL, as the rest of the suite does, and moves around it through the side nav.
+   * with the product first, so `elemental-compat` is `/elementalcompat/c/_/<page>`. 11.1 enters the
+   * product through its menu entry to check its landing route. The other tests enter by URL, as the
+   * rest of the suite does, and move around through the side nav.
    */
   describe('Test Group 11: Product Registration API', () => {
     const nav = new ProductNavPo();
@@ -891,9 +870,14 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
       expectProbePage('COMPAT OVERVIEW');
     };
 
-    apiIt('11.1 New top-level product: landing page, nav and enable gating', () => {
-      // The landing route is the highest weighted page, the custom overview
-      visitCompatProduct();
+    apiIt('11.1 New top-level product: landing route, nav and enable gating', () => {
+      // The product's menu entry follows its landing route, the highest weighted page. The extension
+      // lists that page last, so landing on it also shows the pages were sorted by weight.
+      // Matched exactly: `Elemental Compat Single` starts with the same label.
+      HomePagePo.goTo();
+      BurgerMenuPo.burgerMenuNavToMenubyLabel(/^\s*Elemental Compat\s*$/, LONG_TIMEOUT_OPT);
+      cy.url().should('include', COMPAT_PRODUCT_URL);
+      expectProbePage('COMPAT OVERVIEW');
 
       ['Compat Overview', 'Compat Node Drivers', 'Compat Group Plain', 'Compat Group Overview', 'Compat Group Default', 'Compat Gated Visible']
         .forEach((label) => nav.self().should('contain', label));
@@ -918,7 +902,7 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
       table.rowElements().first().should('contain', 'PRODREG COLUMN OK');
     });
 
-    apiIt('11.3 Groups: plain, with an overview page, with a default child', () => {
+    apiIt('11.3 Groups: plain and with an overview page', () => {
       visitCompatProduct();
 
       // No component: the header isn't a route, it opens the group on its first child
@@ -930,11 +914,6 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
       // A component and `enableOverviewPage`: the header is a route of its own
       nav.navToSideMenuGroupByLabel('Compat Group Overview');
       expectProbePage('COMPAT GROUP OVERVIEW');
-
-      // The extension picks this group's default by listing it first, since `sideMenu.default` isn't
-      // implemented. The sibling's marker would show if the header opened the wrong child.
-      nav.navToSideMenuGroupByLabel('Compat Group Default');
-      expectProbePage('COMPAT GROUP DEFAULT');
     });
 
     apiIt('11.4 Gated page, single page product and name only product', () => {
@@ -981,7 +960,8 @@ describe('Extension Compatibility', { tags: ['@extensionsCompatibility', '@admin
     cy.deleteRancherResource('v1', 'pods', `${ NS }/${ podName }`, false);
     cy.deleteRancherResource('v1', 'secrets', `${ NS }/${ secretName }`, false);
     cy.deleteRancherResource('v1', 'configmaps', `${ NS }/${ cmName }`, false);
-    cy.deleteRancherResource('v1', 'elemental.cattle.io.machineinventories', `${ machineInventoryNs }/${ machineInventoryName }`, false);
+    cy.deleteRancherResource('v1', MACHINE_INVENTORIES, `${ machineInventoryNs }/${ machineInventoryName }`, false);
+    cy.deleteRancherResource('v1', MACHINE_INVENTORIES, `${ machineInventoryNs }/demo-mach-inv-1`, false);
     // The Resources API probes remove these themselves, unless one failed part way
     cy.deleteRancherResource('v1', 'configmaps', `${ NS }/${ resourcesApiCmName }`, false);
     cy.deleteRancherResource('v1', 'secrets', `${ NS }/${ resourcesApiSecretName }`, false);

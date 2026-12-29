@@ -19,7 +19,8 @@ Rancher versions we support?**
 
 The key property is that it exercises the **stock dashboard UI shipped with each Rancher
 version** — the workflow never overrides the shipped UI. The same externally-built extension
-is dynamically loaded ("developer load") into 2.10 to 2.16, the lines on the old Shell format,
+is dynamically loaded ("developer load") into 2.12 to 2.16, the supported lines on the old Shell
+format (2.10 and 2.11 are end of life and no longer tested),
 and, from 2.17, into every live release line in `branches-metadata.json` (see
 [Release-line rows](#release-line-rows-217-and-later)). A Cypress spec drives every extension
 point (actions, tabs, panels, cards, table hooks/columns, and the Shell API).
@@ -32,8 +33,6 @@ extension points only exist from a given version) rather than by forking the spe
 
 | version_label | Rancher image tag | k3s (`KUBE_VERSION`) | Helm channel / registry |
 |---|---|---|---|
-| `2.10` | `v2.10-head` | `v1.31.1+k3s1` | release-2.10 / Docker Hub |
-| `2.11` | `v2.11-head` | `v1.32.13+k3s1` | release-2.11 / `stgregistry.suse.com` |
 | `2.12` | `v2.12-head` | `v1.33.12+k3s1` | release-2.12 / `stgregistry.suse.com` |
 | `2.13` | `v2.13-head` | `v1.34.8+k3s1` | release-2.13 / `stgregistry.suse.com` |
 | `2.14` | `v2.14-head` | `v1.35.5+k3s1` | release-2.14 / Docker Hub |
@@ -174,7 +173,7 @@ tab:
 
 ```
 ✅ Extension Compatibility Test — passed (Run #92, 2026-08-07)
-2.10 ✅  |  2.11 ✅  |  2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅  |  2.17 ✅
+2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅  |  2.17 ✅
 Commit a1b2c3d (extension-test)
 https://github.com/<owner>/dashboard/actions/runs/<run_id>
 https://github.com/<owner>/dashboard/commit/<sha>
@@ -232,7 +231,7 @@ example body of `{ "text": "Example text" }` and content type `application/json`
 
 ```bash
 TEXT="✅ Extension Compatibility Test — passed (Run #0, test)
-2.10 ✅  |  2.11 ✅  |  2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅  |  2.17 ✅
+2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅  |  2.17 ✅
 (test message)"
 jq -n --arg text "$TEXT" '{ text: $text }' \
   | curl -sS -X POST -H 'Content-Type: application/json' --data @- \
@@ -253,8 +252,7 @@ rows from the Actions UI ("Re-run failed jobs") or:
 gh run rerun <run_id> -R <owner>/dashboard --failed
 ```
 
-A failure at a **setup** step (commonly *Start Rancher (Helm on k3s)*, on the older
-`2.10`/`2.11` rows) is usually infra flake — a slow image pull tripping a
+A failure at a **setup** step (commonly *Start Rancher (Helm on k3s)*) is usually infra flake — a slow image pull tripping a
 `kubectl … --timeout` — not a product or test regression. Distinguish it from a **Cypress**
 failure (a real extension-point regression) by which step is red.
 
