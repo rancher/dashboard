@@ -31,8 +31,12 @@ export default class CreateEditViewPo extends ComponentPo {
     return new AsyncButtonPo(this.self().find('.cru-resource-footer .role-primary')).action('Save', 'Saved');
   }
 
+  nextButton() {
+    return this.self().find('.cru-resource-footer').contains('button', 'Next');
+  }
+
   nextPage() {
-    return this.self().find('.cru-resource-footer').contains('button', 'Next').click();
+    return this.nextButton().click();
   }
 
   previousPage() {
