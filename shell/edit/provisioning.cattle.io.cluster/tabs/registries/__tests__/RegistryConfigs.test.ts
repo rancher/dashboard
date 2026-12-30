@@ -195,5 +195,23 @@ describe('component: RegistryConfigs', () => {
 
       expect(wrapper.vm.allCaBundlesValid).toBe(true);
     });
+
+    it('should emit validation-changed immediately on mount for both valid and invalid initial configs', () => {
+      const validValue = clone(PROV_CLUSTER);
+
+      validValue.spec.rkeConfig.registries.configs = { 'reg1.example.com': { caBundle: VALID_BASE64_CERT } };
+      mountOptions.props.value = validValue;
+
+      wrapper = mount(RegistryConfigs, mountOptions);
+      expect(wrapper.emitted('validation-changed')).toStrictEqual([[true]]);
+
+      const invalidValue = clone(PROV_CLUSTER);
+
+      invalidValue.spec.rkeConfig.registries.configs = { 'reg1.example.com': { caBundle: 'not-valid!' } };
+      mountOptions.props.value = invalidValue;
+
+      wrapper = mount(RegistryConfigs, mountOptions);
+      expect(wrapper.emitted('validation-changed')).toStrictEqual([[true], [false]]);
+    });
   });
 });

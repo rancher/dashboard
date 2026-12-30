@@ -87,8 +87,11 @@ export default {
   },
 
   watch: {
-    allCaBundlesValid(valid) {
-      this.$emit('validation-changed', valid);
+    allCaBundlesValid: {
+      handler(valid) {
+        this.$emit('validation-changed', valid);
+      },
+      immediate: true,
     },
   },
 

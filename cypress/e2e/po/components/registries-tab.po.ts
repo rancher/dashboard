@@ -1,5 +1,6 @@
 import ComponentPo from '@/cypress/e2e/po/components/component.po';
 import RegistyConfigsPo from '@/cypress/e2e/po/components/registry-configs.po';
+import RegistryMirrorsPo from '@/cypress/e2e/po/components/registry-mirrors.po';
 import CheckboxInputPo from '@/cypress/e2e/po/components/checkbox-input.po';
 import LabeledInputPo from '@/cypress/e2e/po/components/labeled-input.po';
 import SelectOrCreateAuthPo from '@/cypress/e2e/po/components/select-or-create-auth.po';
@@ -35,6 +36,10 @@ export default class RegistriesTabPo extends ComponentPo {
 
   registryConfigs(): RegistyConfigsPo {
     return new RegistyConfigsPo(this.self());
+  }
+
+  registryMirrors(): RegistryMirrorsPo {
+    return new RegistryMirrorsPo(this.self());
   }
 
   registryAuthSelector(): SelectOrCreateAuthPo {
