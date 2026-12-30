@@ -1251,4 +1251,170 @@ describe('page: UI plugins/Extensions', () => {
       w.unmount();
     });
   });
+
+  describe('add repositories banner dismissal', () => {
+    interface BannerSetting {
+      value: string;
+      canUpdate: boolean;
+      save: jest.Mock;
+    }
+
+    const settingOf = (overrides: Partial<BannerSetting> = {}): BannerSetting => ({
+      value:     'true',
+      canUpdate: true,
+      save:      jest.fn().mockResolvedValue(undefined),
+      ...overrides,
+    });
+
+    const mountWithSetting = async(setting?: BannerSetting) => {
+      const dispatch = jest.fn().mockResolvedValue(undefined);
+      const store = {
+        getters: {
+          'prefs/get':         jest.fn(),
+          'catalog/rawCharts': [],
+          'uiplugins/plugins': [],
+          'uiplugins/errors':  {},
+          'management/all':    () => [],
+        },
+        dispatch,
+      };
+
+      const w: VueWrapper<any> = shallowMount(UiPluginsPage, {
+        global: {
+          mocks: { $store: store, t },
+          stubs: { ActionMenu: { template: '<div />' } }
+        }
+      });
+
+      w.vm.addExtensionReposBannerSetting = setting;
+      await w.setData({ loading: false });
+
+      return { wrapper: w, dispatch };
+    };
+
+    describe('opening the add repositories dialog', () => {
+      it.each([
+        ['showAddExtensionReposDialog()', (w: VueWrapper<any>) => w.vm.showAddExtensionReposDialog()],
+        ['the addRancherRepos menu action', (w: VueWrapper<any>) => w.vm.handleMenuAction({ action: 'addRancherRepos' })],
+      ])('should open the dialog from %s without dismissing the banner', async(_, open) => {
+        const setting = settingOf();
+        const { wrapper: w, dispatch } = await mountWithSetting(setting);
+
+        open(w);
+
+        expect(dispatch).toHaveBeenCalledWith(
+          'management/promptModal',
+          expect.objectContaining({ component: 'AddExtensionReposDialog' })
+        );
+        expect(setting.value).toStrictEqual('true');
+        expect(setting.save).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('dismissAddReposBanner', () => {
+      it('should save the setting as false', async() => {
+        const setting = settingOf();
+        const { wrapper: w } = await mountWithSetting(setting);
+
+        await w.vm.dismissAddReposBanner();
+
+        expect(setting.value).toStrictEqual('false');
+        expect(setting.save).toHaveBeenCalledWith();
+      });
+
+      it('should hide the add repositories banner', async() => {
+        const { wrapper: w } = await mountWithSetting(settingOf());
+
+        await w.vm.dismissAddReposBanner();
+
+        expect(w.vm.showAddReposBanner).toStrictEqual(false);
+      });
+
+      it('should move focus to the active tab button', async() => {
+        const tabButton = document.createElement('button');
+
+        tabButton.id = 'active-tab-button';
+        document.body.appendChild(tabButton);
+
+        const { wrapper: w } = await mountWithSetting(settingOf());
+
+        w.vm.tabChanged({ selectedName: 'installed', tabButtonId: tabButton.id });
+        await w.vm.dismissAddReposBanner();
+        await w.vm.$nextTick();
+
+        expect(document.activeElement).toStrictEqual(tabButton);
+
+        tabButton.remove();
+      });
+
+      describe('when the save fails', () => {
+        const error = new Error('forbidden');
+        let consoleError: jest.SpyInstance;
+
+        beforeEach(() => {
+          consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+        });
+
+        afterEach(() => {
+          consoleError.mockRestore();
+        });
+
+        const dismiss = async() => {
+          const setting = settingOf({ value: '', save: jest.fn().mockRejectedValue(error) });
+          const mounted = await mountWithSetting(setting);
+
+          await mounted.wrapper.vm.dismissAddReposBanner();
+
+          return { ...mounted, setting };
+        };
+
+        it('should put the previous value back', async() => {
+          const { setting } = await dismiss();
+
+          expect(setting.value).toStrictEqual('');
+        });
+
+        it('should show the error in a growl', async() => {
+          const { dispatch } = await dismiss();
+
+          expect(dispatch).toHaveBeenCalledWith('growl/fromError', { title: 'plugins.addRepos.dismissError', err: error });
+        });
+
+        it('should log the error', async() => {
+          await dismiss();
+
+          expect(consoleError).toHaveBeenCalledWith('Failed to dismiss the add extension repositories banner', error);
+        });
+      });
+    });
+
+    describe('canDismissAddReposBanner', () => {
+      it.each([
+        ['the setting can be updated', settingOf({ canUpdate: true }), true],
+        ['the setting cannot be updated', settingOf({ canUpdate: false }), false],
+        ['the setting is missing', undefined, false],
+      ])('should reflect whether %s', async(_, setting, expected) => {
+        const { wrapper: w } = await mountWithSetting(setting);
+
+        expect(w.vm.canDismissAddReposBanner).toStrictEqual(expected);
+      });
+    });
+
+    describe('ExtensionRepoBanners', () => {
+      it.each([true, false])('should be told the banner is dismissable: %s', async(canUpdate) => {
+        const { wrapper: w } = await mountWithSetting(settingOf({ canUpdate }));
+
+        expect(w.findComponent(ExtensionRepoBanners).props('addReposBannerDismissable')).toStrictEqual(canUpdate);
+      });
+
+      it('should dismiss the banner when it emits dismiss-add-repos', async() => {
+        const setting = settingOf();
+        const { wrapper: w } = await mountWithSetting(setting);
+
+        w.findComponent(ExtensionRepoBanners).vm.$emit('dismiss-add-repos');
+
+        expect(setting.save).toHaveBeenCalledWith();
+      });
+    });
+  });
 });
