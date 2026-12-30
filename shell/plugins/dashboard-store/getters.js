@@ -13,6 +13,7 @@ import { lookup } from './model-loader';
 import garbageCollect from '@shell/utils/gc/gc';
 import paginationUtils from '@shell/utils/pagination-utils';
 import { labelSelectorToSelector } from '@shell/utils/selector-typed';
+import { parseBrandSetting } from '@shell/utils/brand';
 
 /**
  * opt: ActionFindPageArgs
@@ -210,17 +211,17 @@ export default {
   },
 
   brand: (state, getters) => {
-    const brand = getters['byId'](MANAGEMENT.SETTING, SETTING.BRAND);
+    const { brand } = parseBrandSetting(getters['byId'](MANAGEMENT.SETTING, SETTING.BRAND)?.value);
 
-    if (!brand?.value) {
+    if (!brand) {
       return undefined;
     }
 
-    if ([BRAND.FEDERAL, BRAND.RGS].includes(brand.value)) {
+    if ([BRAND.FEDERAL, BRAND.RGS].includes(brand)) {
       return BRAND.SUSE;
     }
 
-    return brand.value;
+    return brand;
   },
 
   /**

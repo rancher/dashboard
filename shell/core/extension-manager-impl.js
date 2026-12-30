@@ -340,6 +340,15 @@ export const createExtensionManager = (context) => {
 
     // Apply the plugin based on its metadata
     applyPlugin(plugin) {
+      // Themes - the last registration of a key wins, so warn when another extension already provides it
+      plugin.themes.forEach(({ key }) => {
+        const other = Object.values(plugins).find((p) => p !== plugin && p.themes.some((t) => t.key === key));
+
+        if (other) {
+          console.warn(`Extension "${ plugin.name }" provides theme "${ key }", which extension "${ other.name }" already provides. The theme from "${ plugin.name }" will be used`); // eslint-disable-line no-console
+        }
+      });
+
     // Types
       Object.keys(plugin.types).forEach((typ) => {
         Object.keys(plugin.types[typ]).forEach((name) => {
