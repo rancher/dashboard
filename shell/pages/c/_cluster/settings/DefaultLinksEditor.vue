@@ -72,7 +72,7 @@ export default {
           class="kv-item value"
           :class="{'link-hidden': !row.enabled}"
         >
-          <span>{{ row.value }}</span>
+          <span :title="row.value">{{ row.value }}</span>
         </div>
 
         <div
@@ -115,6 +115,9 @@ export default {
       height: 40px;
       line-height: 40px;
       padding: 0 10px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
 
       &.link-hidden {
         color: var(--disabled-text);
