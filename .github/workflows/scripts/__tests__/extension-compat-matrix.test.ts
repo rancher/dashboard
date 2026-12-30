@@ -1023,13 +1023,13 @@ describe('extension-compatibility-test.yml Slack message', () => {
   const script = workflow.jobs['notify-slack'].steps[0].with?.script;
   const AsyncFunction = Object.getPrototypeOf(async() => {}).constructor;
 
-  const HARD_CODED = ['2.10', '2.11', '2.12', '2.13', '2.14', '2.15', '2.16'];
+  const HARD_CODED = ['2.12', '2.13', '2.14', '2.15', '2.16'];
   const ROWS = [
     { version_label: '2.17', kube_version: 'v1.37.4+k3s1' },
     { version_label: '2.18', kube_version: 'v1.38.1+k3s1' }
   ];
   const GREEN: Record<string, string | null> = Object.fromEntries([...HARD_CODED, '2.17', '2.18'].map((label) => [label, 'success']));
-  const HARD_CODED_GREEN = 'Hard-coded rows (2.10–2.16, retiring): 2.10 ✅  |  2.11 ✅  |  2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅';
+  const HARD_CODED_GREEN = 'Hard-coded rows (2.12–2.16, retiring): 2.12 ✅  |  2.13 ✅  |  2.14 ✅  |  2.15 ✅  |  2.16 ✅';
   const PASSED = /^✅ Extension Compatibility Test — passed \(Run #7, /;
   const FAILED = /^❌ Extension Compatibility Test — failed \(Run #7, /;
 
