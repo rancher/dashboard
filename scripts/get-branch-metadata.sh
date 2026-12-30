@@ -44,7 +44,7 @@ if [ "$USE_LOCAL" = "true" ]; then
   METADATA_JSON=$(cat branches-metadata.json)
 else
   METADATA_JSON_URL=https://raw.githubusercontent.com/rancher/dashboard/master/branches-metadata.json
-  METADATA_JSON=$(curl -s -f -L $METADATA_JSON_URL) || {
+  METADATA_JSON=$(curl -s -f -L --retry 5 $METADATA_JSON_URL) || {
     echo "Error: Failed to download $METADATA_JSON_URL" >&2
     exit 1
   }

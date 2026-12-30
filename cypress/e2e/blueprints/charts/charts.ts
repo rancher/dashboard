@@ -1,3 +1,5 @@
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
+
 const annotationsBase = { 'catalog.cattle.io/certified': 'rancher' };
 
 const chartBase = {
@@ -39,7 +41,7 @@ const deprecatedAndExperimentalChart = {
 
 export function generateDeprecatedAndExperimentalCharts(): Cypress.Chainable<Response> {
   return cy.intercept('GET', 'v1/catalog.cattle.io.clusterrepos/rancher-charts?link=index', (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       res.send({
         ...res.body,
         entries: {

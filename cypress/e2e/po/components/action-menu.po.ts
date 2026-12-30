@@ -33,10 +33,20 @@ export default class ActionMenuPo extends ComponentPo {
       }
 
       // Not present - close the menu so a follow-up interaction starts from a closed state.
-      cy.get('body').type('{esc}');
+      this.close();
 
       return cy.wrap(false, { log: false });
     });
+  }
+
+  /**
+   * Close the menu with Escape. The menu only listens while it has the focus, which it takes a moment after its
+   * items are on screen
+   */
+  close() {
+    cy.focused().closest('[dropdown-menu-collection]').should('exist');
+
+    return cy.get('body').type('{esc}');
   }
 
   static checkNoActionMenuIsVisible() {

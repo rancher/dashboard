@@ -14,16 +14,19 @@ let rancherVersion: Cypress.RancherVersion | undefined;
 const minorOf = (version?: string): number[] | undefined => version?.match(/^"?v?(\d+)\.(\d+)/)?.slice(1, 3).map(Number);
 
 /**
- * The welcome modal opens after login on a new minor version and would cover the page under test.
- * Persist `read-whatsnew` to the running minor once per user session via the API (rather than
- * intercepting GET /v1/userpreferences* with req.continue, which fails under Cypress 16 CDP Fetch
- * whenever a navigation cancels an in-flight request), unless a spec opts in with
- * `Cypress.expose('showReleaseWelcome', true)`.
+ * The welcome modal opens after login on a new minor version and would cover the page under test. Mark it as read,
+ * unless a spec opts in with `Cypress.expose('showReleaseWelcome', true)`.
+ *
+ * Call it with the login page open and before the browser logs in. Any other page would make requests without a session,
+ * and the dashboard saves back all the preferences it read while loading, which would undo this. Don't log its token
+ * out: that also clears the browser's session cookie.
  */
-const markReleaseWelcomeRead = () => {
+const markReleaseWelcomeRead = (username: string, password: string) => {
   if (Cypress.expose('showReleaseWelcome')) {
     return;
   }
+
+  const api = Cypress.expose('api');
 
   cy.getRancherVersion().then(({ Version }) => {
     const running = minorOf(Version);
@@ -32,12 +35,43 @@ const markReleaseWelcomeRead = () => {
       return;
     }
 
-    cy.getRancherResource('v1', 'userpreferences').then((resp: Cypress.Response<any>) => {
-      const read = minorOf(resp.body?.data?.[0]?.data?.['read-whatsnew']);
-
-      if (!read || read[0] < running[0] || (read[0] === running[0] && read[1] < running[1])) {
-        cy.setUserPreference({ 'read-whatsnew': `"${ running[0] }.${ running[1] }"` });
+    cy.request({
+      method:  'POST',
+      url:     `${ api }/v1-public/login`,
+      headers: { Accept: 'application/json' },
+      body:    {
+        type: 'localProvider', username, password, description: 'Cypress preferences', responseType: 'json'
+      },
+      failOnStatusCode: false,
+      log:              false,
+    }).then(({ status, body }) => {
+      if (status >= 400) {
+        return;
       }
+
+      const headers = { Accept: 'application/json', Authorization: `Bearer ${ body.token }` };
+
+      cy.request({ url: `${ api }/v1/userpreferences`, headers }).then((resp) => {
+        const preferences = resp.body?.data?.[0];
+        const read = minorOf(preferences?.data?.['read-whatsnew']);
+
+        if (!preferences || (read && (read[0] > running[0] || (read[0] === running[0] && read[1] >= running[1])))) {
+          return;
+        }
+
+        delete preferences.links;
+        preferences.data = { ...preferences.data, 'read-whatsnew': `"${ running[0] }.${ running[1] }"` };
+
+        // Rancher sets this cookie on the read above and refuses a write that sends it without the header
+        cy.getCookie('CSRF').then((csrf) => {
+          cy.request({
+            method:  'PUT',
+            url:     `${ api }/v1/userpreferences/${ preferences.id }`,
+            headers: { ...headers, ...(csrf && { 'x-api-csrf': csrf.value }) },
+            body:    preferences
+          });
+        });
+      });
     });
   });
 };
@@ -71,6 +105,9 @@ Cypress.Commands.add('login', (
     if (!skipNavigation) {
       LoginPagePo.goTo(); // Needs to happen before the page element is created/located
     }
+
+    markReleaseWelcomeRead(username, password);
+
     const loginPage = new LoginPagePo();
 
     // Guard the shared login flow against the login page hanging on its loading spinner (see
@@ -121,7 +158,6 @@ Cypress.Commands.add('login', (
       if (interception.response?.statusCode && interception.response.statusCode < 400) {
         cy.getCookie('CSRF').then((c) => {
           token = c;
-          markReleaseWelcomeRead();
         });
       }
     });
@@ -178,22 +214,9 @@ Cypress.Commands.add('createUser', (params: CreateUserParams, options = { }) => 
         }
         expect(resp.status).to.eq(201);
 
-        // Wait for the user to be fully created before proceeding with next steps
-        // seen some weirdness where we don't have principalIds available immediately after user creation,
-        // which causes subsequent API calls to fail, so adding a wait here to mitigate that
-        cy.wait(200); // eslint-disable-line cypress/no-unnecessary-waiting
-
-        // we now need to do a GET to the user to get the principalId to set the role bindings
-        // in v1/management.cattle.io.users response, principalIds is not included, but we need it to set the role bindings
-        // and also create the user password as secret, which is required for login
-        cy.getRancherResource('v1', 'management.cattle.io.users', resp.body.id)
+        // The create response has no principalIds, a controller adds them to the user afterwards. They are needed to set the role bindings
+        cy.waitForRancherResource<any>('v1', 'management.cattle.io.users', resp.body.id, (userResp) => !!userResp.body.principalIds?.length, 100, { returnResource: true, retryDelay: 200 })
           .then((userDataResp) => {
-            if (userDataResp.status !== 200) {
-              cy.log('ERROR: Failed to get user data', { status: userDataResp.status, body: userDataResp.body });
-              // eslint-disable-next-line no-console
-              console.error('ERROR: Failed to get user data', { status: userDataResp.status, body: userDataResp.body });
-            }
-
             const userPrincipalId = userDataResp.body.principalIds[0];
 
             return cy.env(['password'])
@@ -518,8 +541,8 @@ Cypress.Commands.add('userPreferences', (preferences: Partial<UserPreferences> =
             'last-visited':      '',
             'ns-by-cluster':     '',
             provisioner:         '',
-            'read-whatsnew':     '2.x.x',
-            'seen-whatsnew':     '2.x.x',
+            'read-whatsnew':     '"99.99.99"',
+            'seen-whatsnew':     '"99.99.99"',
             theme:               '',
             ...preferences,
           },
@@ -700,7 +723,7 @@ Cypress.Commands.add('waitForRancherResource', (prefix, resourceType, resourceId
 
             return Promise.resolve(false);
           }
-          cy.wait(1500); // eslint-disable-line cypress/no-unnecessary-waiting
+          cy.wait(config?.retryDelay ?? 1500); // eslint-disable-line cypress/no-unnecessary-waiting
 
           return retry();
         }
@@ -1570,18 +1593,14 @@ Cypress.Commands.add('createManyNamespacedResources', ({
 });
 
 Cypress.Commands.add('deleteNamespace', (namespaces: string[]) => {
-  for (let i = 0; i < namespaces.length; i++) {
-    const ns = namespaces[i];
+  const toDelete = namespaces.filter((ns) => !!ns);
 
-    if (!ns) {
-      cy.log('deleteNamespace command supplied an undefined namespace, skipping');
-
-      return;
-    }
-
-    cy.deleteRancherResource('v1', 'namespaces', ns);
-    cy.waitForRancherResource('v1', 'namespaces', ns, (resp) => resp.status === 404, 20, { failOnStatusCode: false });
+  if (toDelete.length < namespaces.length) {
+    cy.log('deleteNamespace command supplied an undefined namespace, skipping');
   }
+
+  toDelete.forEach((ns) => cy.deleteRancherResource('v1', 'namespaces', ns));
+  toDelete.forEach((ns) => cy.waitForRancherResource('v1', 'namespaces', ns, (resp) => resp.status === 404, 20, { failOnStatusCode: false }));
 });
 
 Cypress.Commands.add('deleteManyResources', <T = any>({ toDelete, deleteFn, wait = MEDIUM_API_DELAY }: {

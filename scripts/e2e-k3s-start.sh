@@ -107,10 +107,78 @@ RANCHER_AUDIT_LOG_LEVEL=3
 # ----------------------- Setup Env
 # ---------------------------------
 
+RANCHER_HELM_REPO_NAME=rancher-helm
+
+retry() {
+  local try
+
+  for try in 1 2 3 4 5; do
+    "$@" && return 0
+    echo "Failed (try $try of 5): $*"
+    [ $try -lt 5 ] && sleep $((try * 3))
+  done
+
+  return 1
+}
+
+# Usage: helm_install <release> <namespace> <chart> [helm arguments]
+helm_install() {
+  local release="$1" namespace="$2" chart="$3"
+  shift 3
+
+  helm upgrade --install "$release" "$chart" --namespace "$namespace" --create-namespace "$@" && return 0
+
+  # Helm refuses to try again while a release it could not finish is there
+  helm uninstall "$release" --namespace "$namespace" --ignore-not-found --no-hooks
+  return 1
+}
+
+report_k3s_restarts() {
+  local restarts
+  restarts=$(systemctl show k3s -p NRestarts --value 2>/dev/null)
+
+  if [ "${restarts:-0}" -gt 0 ]; then
+    echo "k3s stopped and was restarted $restarts time(s):"
+    sudo journalctl -u k3s --no-pager 2>/dev/null | grep -m 1 -B 40 'Scheduled restart job'
+  fi
+}
+
+install_helm() {
+  echo "Installing helm.........."
+  # Pin the get-helm-3 installer to a fixed release tag rather than `main`. `main` is a moving ref, so
+  # whenever upstream updates this script the download drifts away from HELM_CHECKSUM and the guard below
+  # fails on every run (not just a flake). The v4.2.3 tag is immutable and already matches HELM_CHECKSUM.
+  export HELM_CHECKSUM=38b65f882d9cae3891755bdb03becc6a01ae6f9cb24826c191f219ddfee70a5d
+  retry curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/v4.2.3/scripts/get-helm-3
+
+  DOWNLOADED_CHECKSUM=$(sha256sum get_helm.sh | awk '{print $1}')
+  if [ "$DOWNLOADED_CHECKSUM" != "${HELM_CHECKSUM}" ]; then
+    echo "Error: Helm checksum mismatch! Expected ${HELM_CHECKSUM} but got $DOWNLOADED_CHECKSUM"
+    exit 1
+  fi
+
+  chmod 700 get_helm.sh
+  retry ./get_helm.sh
+}
+
+add_helm_repos() {
+  retry helm repo add jetstack https://charts.jetstack.io
+  retry helm repo add $RANCHER_HELM_REPO_NAME $RANCHER_HELM_REPO_URL
+  helm repo update
+  helm search repo $RANCHER_HELM_REPO_NAME --devel
+}
+
 if [ "$KUBE_TYPE" = "K3S" ]; then
+  # Every pod that starts or stops adds or removes a network interface with an IPv6 link-local address on this host,
+  # and the test browser then fails each connection it is still setting up (ERR_NETWORK_CHANGED)
+  sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
+
+  (install_helm && add_helm_repos) &
+  HELM_PID=$!
+
   echo "Installing k3s (with kubectl).........."
   export K3S_CHECKSUM=8598e002e61d658fed7b7542fc6d2c66d8da6eae69e088830105d2ee1ffb6d91
-  curl -sfL -o k3s-script https://raw.githubusercontent.com/k3s-io/k3s/v1.35.3%2Bk3s1/install.sh
+  retry curl -fsSL -o k3s-script https://raw.githubusercontent.com/k3s-io/k3s/v1.35.3%2Bk3s1/install.sh
 
   DOWNLOADED_CHECKSUM=$(sha256sum k3s-script | awk '{print $1}')
   if [ "$DOWNLOADED_CHECKSUM" != "${K3S_CHECKSUM}" ]; then
@@ -119,7 +187,7 @@ if [ "$KUBE_TYPE" = "K3S" ]; then
   fi
 
   # --cluster-init runs k3s on embedded etcd in place of the default sqlite datastore
-  INSTALL_K3S_VERSION="$KUBE_VERSION" INSTALL_K3S_EXEC="server --cluster-init" sh k3s-script
+  retry env INSTALL_K3S_VERSION="$KUBE_VERSION" INSTALL_K3S_EXEC="server --cluster-init" sh k3s-script
   export KUBECONFIG=~/.kube/config
   mkdir ~/.kube 2> /dev/null
   sudo k3s kubectl config view --raw > "$KUBECONFIG"
@@ -132,78 +200,66 @@ if [ "$KUBE_TYPE" = "K3S" ]; then
     okay=$((okay+1))
     sleep 2
   done
-  
-  echo "Installing helm.........."
-  # Pin the get-helm-3 installer to a fixed release tag rather than `main`. `main` is a moving ref, so
-  # whenever upstream updates this script the download drifts away from HELM_CHECKSUM and the guard below
-  # fails on every run (not just a flake). The v4.2.3 tag is immutable and already matches HELM_CHECKSUM.
-  export HELM_CHECKSUM=38b65f882d9cae3891755bdb03becc6a01ae6f9cb24826c191f219ddfee70a5d
-  curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/v4.2.3/scripts/get-helm-3
-
-  DOWNLOADED_CHECKSUM=$(sha256sum get_helm.sh | awk '{print $1}')
-  if [ "$DOWNLOADED_CHECKSUM" != "${HELM_CHECKSUM}" ]; then
-    echo "Error: Helm checksum mismatch! Expected ${HELM_CHECKSUM} but got $DOWNLOADED_CHECKSUM"
-    exit 1
-  fi
-
-  chmod 700 get_helm.sh
-  ./get_helm.sh
 elif [ "$KUBE_TYPE" = "K3D" ]; then
   # This is more for internal dev purposes, requires further testing
   # To use in CI install of k3d + kubectl + helm is required (could be optional if using dev machine)
   K3D_VERSION=${KUBE_VERSION/+/-}
   k3d cluster delete e2e 
   k3d cluster create e2e --image rancher/k3s:$K3D_VERSION -p 80:80@loadbalancer -p 443:443@loadbalancer --agents 1
+  add_helm_repos
 else
   echo "Error: Unknown KUBE_TYPE '$KUBE_TYPE' (expected K3S or K3D)"
   exit 1
 fi
 
+RANCHER_HELM_ARGS=(
+  --devel
+  --set hostname="$DASHBOARD_URL"
+  --set replicas="1"
+  --set systemDefaultRegistry="$RANCHER_IMG_REGISTRY"
+  --set image.repository="$RANCHER_IMG_REPO"
+  --set image.tag="$RANCHER_IMG_TAG"
+  --set image.pullPolicy="Always"
+  --set auditLog.enabled=true
+  --set auditLog.level="$RANCHER_AUDIT_LOG_LEVEL"
+  --set extraEnv\[0\].name="CATTLE_AGENT_IMAGE"
+  --set-string extraEnv\[0\].value="$RANCHER_AGENT_IMG"
+  --set extraEnv\[1\].name="CATTLE_UI_OFFLINE_PREFERRED"
+  --set-string extraEnv\[1\].value="true"
+  --set extraEnv\[2\].name="CATTLE_BOOTSTRAP_PASSWORD"
+  --set-string extraEnv\[2\].value="password"
+  --set extraEnv\[3\].name="CATTLE_PASSWORD_MIN_LENGTH"
+  --set-string extraEnv\[3\].value="3"
+  --set 'extraEnv[4].name=CATTLE_FEATURES'
+  --set 'extraEnv[4].value=oidc-provider=true'
+  --set startupProbe.periodSeconds=2
+  --set startupProbe.failureThreshold=60
+)
+
+prepull_rancher_images() {
+  helm template rancher $RANCHER_HELM_REPO_NAME/rancher "${RANCHER_HELM_ARGS[@]}" --kube-version "$KUBE_VERSION" \
+    | sed -nE 's/^ *(- )?image: *"?([^" ]+)"?$/\2/p' | sort -u \
+    | xargs -r -P 4 -I{} sudo k3s crictl pull {}
+}
+
+if [ "$KUBE_TYPE" = "K3S" ]; then
+  wait $HELM_PID || { echo "Error: Failed to install helm or add its repos"; exit 1; }
+  prepull_rancher_images &
+fi
+
 echo "Installing cert-manager.........."
-kubectl apply -f https://github.com/jetstack/cert-manager/releases/download/v1.7.1/cert-manager.crds.yaml
-helm repo add jetstack https://charts.jetstack.io
-helm repo update
-helm install cert-manager jetstack/cert-manager \
-  --namespace cert-manager \
-  --create-namespace \
-  --version v1.7.1
+retry kubectl apply -f https://github.com/jetstack/cert-manager/releases/download/v1.7.1/cert-manager.crds.yaml
+retry helm_install cert-manager cert-manager jetstack/cert-manager --version v1.7.1
 
 echo "Cert manager pods should be up"
 kubectl get pods --namespace cert-manager
-
-echo "Setting up Rancher Repo.........."
-RANCHER_HELM_REPO_NAME=rancher-helm
-helm repo add $RANCHER_HELM_REPO_NAME $RANCHER_HELM_REPO_URL
-helm repo update
-helm search repo $RANCHER_HELM_REPO_NAME --devel
 
 # ---------------------------------------
 # ----------------------- Install Rancher
 # ---------------------------------------
 
 echo "Installing Rancher.........."
-kubectl create ns $RANCHER_NAMESPACE
-helm install rancher $RANCHER_HELM_REPO_NAME/rancher \
-  --namespace cattle-system \
-  --devel \
-  --set hostname=$DASHBOARD_URL \
-  --set replicas="1" \
-  --set systemDefaultRegistry=$RANCHER_IMG_REGISTRY \
-  --set image.repository="$RANCHER_IMG_REPO" \
-  --set image.tag="$RANCHER_IMG_TAG" \
-  --set image.pullPolicy="Always" \
-  --set auditLog.enabled=true \
-  --set auditLog.level=$RANCHER_AUDIT_LOG_LEVEL \
-  --set extraEnv\[0\].name="CATTLE_AGENT_IMAGE" \
-  --set-string extraEnv\[0\].value="$RANCHER_AGENT_IMG" \
-  --set extraEnv\[1\].name="CATTLE_UI_OFFLINE_PREFERRED" \
-  --set-string extraEnv\[1\].value="true" \
-  --set extraEnv\[2\].name="CATTLE_BOOTSTRAP_PASSWORD" \
-  --set-string extraEnv\[2\].value="password" \
-  --set extraEnv\[3\].name="CATTLE_PASSWORD_MIN_LENGTH" \
-  --set-string extraEnv\[3\].value="3" \
-  --set 'extraEnv[4].name=CATTLE_FEATURES' \
-  --set 'extraEnv[4].value=oidc-provider=true'
+retry helm_install rancher $RANCHER_NAMESPACE $RANCHER_HELM_REPO_NAME/rancher "${RANCHER_HELM_ARGS[@]}"
 
 # ----------------------------------------------------
 # ----------------------- Wait for Rancher to be ready
@@ -218,6 +274,8 @@ helm install rancher $RANCHER_HELM_REPO_NAME/rancher \
 # dashboard-availability waits below can rebuild rather than hang or hard-exit.
 reprovision() {
   local reason="$1"
+
+  report_k3s_restarts
 
   if [ "$PROVISION_ROLL" -ge "$PROVISION_MAX" ]; then
     echo "$reason - and Rancher never converged after $PROVISION_MAX full rebuilds. Failing the step."
@@ -252,6 +310,26 @@ reprovision() {
 
   echo "Re-running provisioning from scratch..."
   exec env PROVISION_ROLL=$((PROVISION_ROLL + 1)) bash "$0" "${SCRIPT_ARGS[@]}"
+}
+
+wait_until() {
+  local start=$SECONDS timeout="$1" reported=0
+  shift
+
+  until "$@"; do
+    if [ $((SECONDS - start)) -ge "$timeout" ]; then
+      return 1
+    fi
+
+    if [ $((SECONDS - start - reported)) -ge 10 ]; then
+      reported=$((SECONDS - start))
+      echo "Still waiting (${reported}s)..."
+    fi
+
+    sleep 1
+  done
+
+  echo "Ready after $((SECONDS - start))s"
 }
 
 echo "Waiting for Rancher to come up.........."
@@ -323,61 +401,32 @@ fi
 
 echo "Dashboard UI is ready"
 
-# wait 10 minutes (sleep 10 seconds * 60 iteration = 600 seconds = 10 minutes)
 # if it regularly takes 10 minutes we have problems...
-wait=60
+READY_TIMEOUT=600
+
+webhook_running() {
+  kubectl -n cattle-system get po -l app=rancher-webhook 2> /dev/null | grep -q '1/1.*Running'
+}
+
+capi_service_exists() {
+  kubectl -n cattle-capi-system get service capi-webhook-service 2> /dev/null | grep '443/TCP'
+}
+
+imperative_api_available() {
+  [ "$(kubectl get apiservice v1.ext.cattle.io -o jsonpath='{.status.conditions[?(@.type=="Available")].status}' 2> /dev/null)" = "True" ]
+}
 
 echo "Waiting for rancher-webhook to be running..."
-okay=0
-while [ $okay -lt $wait ] ; do
-  if kubectl -n cattle-system get po -l app=rancher-webhook | grep -q '1/1.*Running' ; then
-    break
-  else
-    echo "Webhook not ready, checking again in 10s (total time waited: $((okay * 10))s)..."
-    okay=$((okay+1))
-    sleep 10
-  fi
-done
-
-if [ $okay -eq $wait ]; then
-  reprovision "Rancher webhook did not become ready in a reasonable time"
-fi
+wait_until $READY_TIMEOUT webhook_running || reprovision "Rancher webhook did not become ready in a reasonable time"
 
 echo "Waiting for capi-webhook-service to exist..."
-okay=0
-while [ $okay -lt $wait ] ; do
-  if kubectl -n cattle-capi-system get service capi-webhook-service | grep '443/TCP' ; then
-    break
-  else
-    echo "capi-webhook-service does not exist, checking again in 10s (total time waited: $((okay * 10))s)..."
-    kubectl get service --all-namespaces
-    kubectl -n cattle-capi-system describe service capi-webhook-service
-    okay=$((okay+1))
-    sleep 10
-  fi
-done
-
-if [ $okay -eq $wait ]; then
+if ! wait_until $READY_TIMEOUT capi_service_exists; then
+  kubectl get service --all-namespaces
   reprovision "CAPI webhook service did not become available in a reasonable time"
 fi
 
 echo "Waiting for rancher imperative api to be running..."
-okay=0
-while [ $okay -lt $wait ] ; do
-  STATUS=$(kubectl get apiservice v1.ext.cattle.io -o jsonpath='{.status.conditions[?(@.type=="Available")].status}' 2>/dev/null)
-
-  if [ "$STATUS" = "True" ]; then
-    break
-  else
-    echo "Rancher imperative api not ready, checking again in 10s (total time waited: $((okay * 10))s)..."
-    okay=$((okay+1))
-    sleep 10
-  fi
-done
-
-if [ $okay -eq $wait ]; then
-  reprovision "Rancher imperative api did not become ready in a reasonable time"
-fi
+wait_until $READY_TIMEOUT imperative_api_available || reprovision "Rancher imperative api did not become ready in a reasonable time"
 
 # --- Final active readiness probe ---------------------------------------------------------------
 # The passive pod-Running waits above are necessary but not sufficient: steve's SQL cache and the
@@ -433,4 +482,5 @@ else
   reprovision "Steve/RBAC wedged - login or authenticated GET never converged"
 fi
 
+report_k3s_restarts
 echo "Rancher is ready"

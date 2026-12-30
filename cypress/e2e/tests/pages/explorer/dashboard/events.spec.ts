@@ -59,6 +59,7 @@ describe('Events', { testIsolation: false, tags: ['@explorer', '@adminUser'] }, 
         cy.request({
           method:           'GET',
           url:              `${ Cypress.expose('api') }/v1/events?filter=${ filter }`,
+          headers:          { Accept: 'application/json' },
           failOnStatusCode: false,
         }).then((resp) => {
           const hasEvent = resp.status === 200 && (resp.body?.data || []).some(
@@ -108,6 +109,8 @@ describe('Events', { testIsolation: false, tags: ['@explorer', '@adminUser'] }, 
           // Both searches the tests run ('filter events' filters by namespace, then by name) must return it
           waitForUniquePodEvent(`metadata.namespace=${ nsName2 }`);
           waitForUniquePodEvent(`metadata.name=${ uniquePod }`);
+
+          cy.waitForStableFilteredResourceCount('v1', 'events', [nsName1, nsName2], { minCount: 2 * podCount, stableReads: 3 });
         });
     });
 

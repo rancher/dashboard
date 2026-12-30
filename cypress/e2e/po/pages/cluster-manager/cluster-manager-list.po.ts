@@ -1,6 +1,7 @@
 import { BaseListPagePo } from '@/cypress/e2e/po/pages/base/base-list-page.po';
 import ProvClusterListPo from '@/cypress/e2e/po/lists/provisioning.cattle.io.cluster.po';
 import BurgerMenuPo from '@/cypress/e2e/po/side-bars/burger-side-menu.po';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 /**
  * List page for management.cattle.io.cluster resources
@@ -8,7 +9,7 @@ import BurgerMenuPo from '@/cypress/e2e/po/side-bars/burger-side-menu.po';
 export default class ClusterManagerListPagePo extends BaseListPagePo {
   public static supplementListRequests(provCluster: any, mgmtCluster: any) {
     cy.intercept('GET', `/v1/management.cattle.io.clusters?*`, (req) => {
-      req.continue((res) => {
+      continueWithResponse(req, (res) => {
         res.body.data.push(mgmtCluster);
         res.send(res.body);
       });
@@ -18,7 +19,7 @@ export default class ClusterManagerListPagePo extends BaseListPagePo {
       method:   'GET',
       pathname: '/v1/provisioning.cattle.io.clusters',
     }, (req) => {
-      req.continue((res) => {
+      continueWithResponse(req, (res) => {
         res.body.data.push(provCluster);
 
         res.send(res.body);

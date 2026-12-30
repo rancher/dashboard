@@ -10,6 +10,7 @@ import HomePagePo from '@/cypress/e2e/po/pages/home.po';
 import FixedBannerPo from '@/cypress/e2e/po/components/fixed-banner.po';
 import { USERS_BASE_URL } from '@/cypress/support/utils/api-endpoints';
 import ExportModalPo from '@/cypress/e2e/po/prompts/exportModal.po';
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
 
 const usersPo = new UsersPo('_');
 const userCreate = usersPo.createEdit();
@@ -154,7 +155,7 @@ describe('Users', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
   it('shows global roles in specific order', () => {
     // Intercept roles request and change the order
     cy.intercept('GET', `/v1/management.cattle.io.globalroles?*`, (req) => {
-      req.continue((res) => {
+      continueWithResponse(req, (res) => {
         // Move the Administrator role to the end of the list
         const adminIndex = res.body.data.findIndex((item) => item.id === 'admin');
         const adminRole = res.body.data[adminIndex];
@@ -192,6 +193,13 @@ describe('Users', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
 
   describe('Action Menu', () => {
     it('can Deactivate and Activate user', () => {
+      // An earlier attempt can have left the user disabled
+      cy.getRancherResource('v1', 'management.cattle.io.users', userId).then(({ body }: any) => {
+        if (body.enabled === false) {
+          cy.setRancherResource('v1', 'management.cattle.io.users', userId, { ...body, enabled: true });
+        }
+      });
+
       cy.intercept('GET', '/v1/management.cattle.io.users?*').as('getUsers');
       usersPo.goTo();
       usersPo.waitForPage();
@@ -344,14 +352,7 @@ describe('Users', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
     before('set up', () => {
       cy.login();
       cy.getRancherResource('v1', 'management.cattle.io.users').then((resp: Cypress.Response<any>) => {
-        // we need to filter out system users here, as they are not shown in the UI
-        const filteredUsersNotSystem = resp.body.data.filter((item: any) => {
-          const res = item.principalIds.filter((fp: string) => fp.startsWith('system://'));
-
-          return res.length === 0;
-        });
-
-        initialCount = filteredUsersNotSystem.length - 1;
+        initialCount = resp.body.count;
       });
       cy.tableRowsPerPageAndNamespaceFilter(10, 'local', 'none', '{\"local\":[]}', { delay: true });
 
@@ -380,8 +381,6 @@ describe('Users', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
     });
 
     it('pagination is visible and user is able to navigate through users data', () => {
-      usersPo.goTo();
-      usersPo.waitForPage();
       const count = initialCount + 26;
 
       // check users count
@@ -394,6 +393,9 @@ describe('Users', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
         });
 
         const count = filteredUsersNotSystem.length;
+
+        usersPo.goTo();
+        usersPo.waitForPage();
 
         cy.get('tbody tr:last-of-type').scrollIntoView();
 
@@ -424,10 +426,7 @@ describe('Users', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
 
         // check text before navigation
         usersPo.list().resourceTable().sortableTable().pagination()
-          .paginationText()
-          .then((el) => {
-            expect(el.trim()).to.eq(`1 - 10 of ${ count } Users`);
-          });
+          .checkPaginationTextEquals(`1 - 10 of ${ count } Users`);
 
         // navigate to next page - right button
         usersPo.list().resourceTable().sortableTable().pagination()

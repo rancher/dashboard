@@ -9,9 +9,9 @@ describe('Cluster List', { tags: ['@manager', '@adminUser'] }, () => {
 
   let nsName = '';
   let customClusterName = '';
-  let deleteNs = false;
+  const createdNamespaces: string[] = [];
 
-  before(() => {
+  beforeEach(() => {
     cy.login();
 
     cy.createE2EResourceName('namespace').then((name) => {
@@ -28,7 +28,7 @@ describe('Cluster List', { tags: ['@manager', '@adminUser'] }, () => {
 
     // create ns
     cy.createNamespace(nsName).then(() => {
-      deleteNs = true;
+      createdNamespaces.push(nsName);
     });
 
     clusterList.goTo();
@@ -50,7 +50,7 @@ describe('Cluster List', { tags: ['@manager', '@adminUser'] }, () => {
     createRKE2ClusterPage.resourceDetail().createEditView().editClusterAsYaml();
     promptModal().checkVisible();
     promptModal().clickActionButton('Save and Continue');
-    createRKE2ClusterPage.waitForPage('type=custom&rkeType=rke2', 'basic');
+    createRKE2ClusterPage.waitForPage('type=custom&rkeType=rke2&as=yaml');
     // provision cluster into a custom namespace
     createRKE2ClusterPage.resourceDetail().resourceYaml().codeMirror().value()
       .then((val) => {
@@ -87,9 +87,7 @@ describe('Cluster List', { tags: ['@manager', '@adminUser'] }, () => {
   });
 
   after('clean up', () => {
-    if (deleteNs) {
-      cy.deleteRancherResource('v1', 'namespaces', nsName);
-    }
+    createdNamespaces.forEach((name) => cy.deleteRancherResource('v1', 'namespaces', name));
     cy.updateNamespaceFilter('local', 'none', '{"local":["all://user"]}');
   });
 });

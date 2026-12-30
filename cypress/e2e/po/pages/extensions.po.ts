@@ -248,8 +248,11 @@ export default class ExtensionsPagePo extends PagePo {
     const card = this.extensionCard(extensionTitle, LONG_TIMEOUT_OPT);
 
     card.self().should('be.visible');
-    card.openActionMenu().getMenuItem(actionLabel, LONG_TIMEOUT_OPT).should('exist');
-    cy.get('body').type('{esc}');
+
+    const menu = card.openActionMenu();
+
+    menu.getMenuItem(actionLabel, LONG_TIMEOUT_OPT).should('exist');
+    menu.close();
     ActionMenuPo.checkNoActionMenuIsVisible();
   }
 

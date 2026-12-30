@@ -2,6 +2,7 @@ import { shallowMount } from '@vue/test-utils';
 import Charts from '@shell/pages/c/_cluster/apps/charts/index.vue';
 import AsyncButton from '@shell/components/AsyncButton';
 import FailWhale from '@shell/components/FailWhale.vue';
+import FilterPanel from '@shell/components/FilterPanel.vue';
 import { UI_PLUGIN_ANNOTATION } from '@shell/config/uiplugins';
 import { SETTING } from '@shell/config/settings';
 import { CATALOG } from '@shell/config/types';
@@ -253,6 +254,71 @@ describe('page: Charts Index', () => {
 
       // The cancelled timer must not have fired — count stays at the reset value.
       expect(ctx.visibleChartsCount).toBe(30);
+    });
+  });
+
+  describe('method: resetAllFilters', () => {
+    const noFilters = {
+      repos: [], categories: [], statuses: [], tags: []
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const mountCharts = () => shallowMount(Charts, {
+      global: {
+        mocks: {
+          t:           (key: string) => key,
+          $fetchState: { pending: false },
+          $route:      { params: { cluster: 'c-1' }, query: {} },
+          $router:     { applyQuery: jest.fn() },
+          $store:      {
+            dispatch: jest.fn(),
+            getters:  {
+              currentCluster:      { status: { provider: 'other' }, workerOSs: [] },
+              'cluster/canList':   () => true,
+              'catalog/charts':    [],
+              'catalog/errors':    [],
+              'catalog/repos':     [],
+              'prefs/get':         () => false,
+              'i18n/withFallback': (_key: string, _fallback: any, val: string) => val,
+            },
+          },
+        },
+        directives: { shortkey: () => {} },
+      },
+    });
+
+    it('should clear the filters that were applied', () => {
+      const wrapper = mountCharts();
+
+      wrapper.findComponent(FilterPanel).vm.$emit('update:modelValue', { ...noFilters, categories: ['paas'] });
+      jest.runAllTimers();
+      expect(wrapper.vm.filters).toStrictEqual({ ...noFilters, categories: ['paas'] });
+
+      wrapper.vm.resetAllFilters();
+      jest.runAllTimers();
+
+      expect(wrapper.vm.filters).toStrictEqual(noFilters);
+      expect(wrapper.vm.internalFilters).toStrictEqual(noFilters);
+      expect(wrapper.vm.isFilterUpdating).toBe(false);
+    });
+
+    it('should not bring back a filter change that was still waiting to be applied', () => {
+      const wrapper = mountCharts();
+
+      wrapper.findComponent(FilterPanel).vm.$emit('update:modelValue', { ...noFilters, statuses: ['installed'] });
+      wrapper.vm.resetAllFilters();
+      jest.runAllTimers();
+
+      expect(wrapper.vm.filters).toStrictEqual(noFilters);
+      expect(wrapper.vm.internalFilters).toStrictEqual(noFilters);
+      expect(wrapper.vm.isFilterUpdating).toBe(false);
     });
   });
 

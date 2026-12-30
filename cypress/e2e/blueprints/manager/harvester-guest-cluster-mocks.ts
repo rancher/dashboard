@@ -1,3 +1,5 @@
+import { continueWithResponse } from '@/cypress/support/utils/intercept';
+
 export const HARVESTER_GUEST = {
   namespace:          'fleet-default',
   name:               'harvester-guest',
@@ -195,7 +197,7 @@ export function interceptHarvesterGuestCluster() {
   cy.intercept({ method: 'PUT', pathname: machineConfigPath }, (req) => req.reply({ statusCode: 200, body: req.body }));
 
   cy.intercept({ method: 'GET', pathname: '/v3/cloudcredentials' }, (req) => {
-    req.continue((res) => {
+    continueWithResponse(req, (res) => {
       res.body.data.push(harvesterCloudCredential);
       res.send(res.body);
     });

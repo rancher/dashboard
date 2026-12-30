@@ -247,6 +247,9 @@ describe('Pods', { testIsolation: false, tags: ['@explorer2', '@adminUser'] }, (
     it('should count the All tab again as a pod is created and deleted', () => {
       const sortableTable = workloadsPodPage.list().resourceTable().sortableTable();
 
+      cy.tableRowsPerPageAndNamespaceFilter(10, localCluster, 'none', `{\"local\":[\"ns://${ nsName2 }\"]}`);
+      ClusterDashboardPagePo.goToAndConfirmNsValues(localCluster, { nsProject: { values: [nsName2] } });
+
       WorkloadsPodsListPagePo.navTo();
       workloadsPodPage.waitForPage();
       sortableTable.checkLoadingIndicatorNotVisible();
@@ -254,7 +257,7 @@ describe('Pods', { testIsolation: false, tags: ['@explorer2', '@adminUser'] }, (
       sortableTable.allViewTab().should('contain.text', '(').invoke('text').then((text) => {
         const before = Number(/\((\d+)\)/.exec(text)?.[1]);
 
-        cy.createPod(nsName2, 'tab-count', SMALL_CONTAINER.image).then(({ body }) => {
+        cy.createPod(nsName2, Cypress._.uniqueId('tab-count-'), SMALL_CONTAINER.image).then(({ body }) => {
           sortableTable.allViewTab({ timeout: 30000 }).should('contain.text', `(${ before + 1 })`);
 
           cy.deleteRancherResource('v1', 'pods', `${ nsName2 }/${ body.metadata.name }`);
@@ -273,12 +276,46 @@ describe('Pods', { testIsolation: false, tags: ['@explorer2', '@adminUser'] }, (
   });
 
   describe('Should open a terminal', () => {
+    let podName: string;
+
+    before(() => {
+      cy.createE2EResourceName('pod-shell').then((name) => {
+        podName = name;
+
+        cy.createRancherResource('v1', 'pods', JSON.stringify({
+          apiVersion: 'v1',
+          kind:       'Pod',
+          metadata:   { name, namespace: 'default' },
+          spec:       {
+            containers: [{
+              name: 'shell', image: 'busybox:1.36', command: ['sleep', '3600']
+            }]
+          }
+        }));
+
+        cy.waitForRancherResource('v1', 'pods', `default/${ name }`, (resp: any) => resp.body?.status?.phase === 'Running', 30, { failOnStatusCode: false })
+          .should('eq', true);
+      });
+    });
+
+    after(() => {
+      if (podName) {
+        cy.deleteRancherResource('v1', 'pods', `default/${ podName }`, false);
+      }
+    });
+
     beforeEach(() => {
       workloadsPodPage.goTo();
     });
 
     qase(3967, it('should open a pod shell', () => {
       const shellPodPo = new PodPo();
+      const sortableTable = () => workloadsPodPage.list().resourceTable().sortableTable();
+
+      sortableTable().checkLoadingIndicatorNotVisible();
+      sortableTable().filter(podName);
+      sortableTable().checkRowCount(false, 1);
+      sortableTable().rowWithName(podName).checkExists();
 
       shellPodPo.openPodShell();
     }));
