@@ -1,6 +1,7 @@
 import { reactive } from 'vue';
 import { shallowMount, VueWrapper } from '@vue/test-utils';
 import ExtensionRepoBanners from '@shell/pages/c/_cluster/uiplugins/ExtensionRepoBanners.vue';
+import Banner from '@components/Banner/Banner.vue';
 import { UI_PLUGINS_REPOS } from '@shell/config/uiplugins';
 
 /**
@@ -302,6 +303,33 @@ describe('component: ExtensionRepoBanners', () => {
       await w.find('[data-testid="extensions-new-repos-banner-action-btn"]').trigger('click');
 
       expect(w.emitted('add-repos')).toStrictEqual([[]]);
+    });
+
+    it.each([
+      ['not be closable by default', {}, false],
+      ['be closable when the page says it can be dismissed', { addReposBannerDismissable: true }, true],
+    ])('should %s', (_label, props, closable) => {
+      const w = shallowMount(ExtensionRepoBanners, {
+        props: {
+          repos: [], showAddReposBanner: true, ...props
+        },
+        global: { mocks: { t } },
+      });
+
+      expect(w.findComponent(Banner).props('closable')).toStrictEqual(closable);
+    });
+
+    it('should ask the page to dismiss the banner when it is closed', () => {
+      const w = shallowMount(ExtensionRepoBanners, {
+        props: {
+          repos: [], showAddReposBanner: true, addReposBannerDismissable: true
+        },
+        global: { mocks: { t } },
+      });
+
+      w.findComponent(Banner).vm.$emit('close');
+
+      expect(w.emitted('dismiss-add-repos')).toStrictEqual([[]]);
     });
   });
 });

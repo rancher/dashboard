@@ -30,9 +30,15 @@ export default {
       type:    Boolean,
       default: false,
     },
+
+    /** Whether the add repositories banner can be closed, which emits `dismiss-add-repos`. */
+    addReposBannerDismissable: {
+      type:    Boolean,
+      default: false,
+    },
   },
 
-  emits: ['add-repos'],
+  emits: ['add-repos', 'dismiss-add-repos'],
 
   computed: {
     /**
@@ -74,6 +80,8 @@ export default {
     role="status"
     class="add-repos-banner mb-20"
     data-testid="extensions-new-repos-banner"
+    :closable="addReposBannerDismissable"
+    @close="$emit('dismiss-add-repos')"
   >
     <span>{{ t('plugins.addRepos.banner', {}, true) }}</span>
     <button

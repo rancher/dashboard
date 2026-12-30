@@ -374,6 +374,10 @@ export default class ExtensionsPagePo extends PagePo {
     return new BannersPo('[data-testid="extensions-new-repos-banner"]', this.self());
   }
 
+  repoBannerAddReposClick(): Cypress.Chainable {
+    return this.repoBanner().self().find('[data-testid="extensions-new-repos-banner-action-btn"]').click();
+  }
+
   // ------------------ extension menu ------------------
   private extensionMenu() {
     return this.self().get('[data-testid="extensions-page-menu"]', LONG_TIMEOUT_OPT);
@@ -402,6 +406,10 @@ export default class ExtensionsPagePo extends PagePo {
 
   addReposModalAddClick(): Cypress.Chainable {
     return this.addReposModal().get('.dialog-buttons button:last-child').should('be.visible').click();
+  }
+
+  addReposModalCancelClick(): Cypress.Chainable {
+    return this.addReposModal().getId('add-extensions-repos-modal-cancel').should('be.visible').click();
   }
 
   // ------------------ Import Extension Catalog modal ------------------
