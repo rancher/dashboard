@@ -6,7 +6,7 @@ export function roleTemplateRules(rules = [], getters, errors, validatorArgs = [
     errors.push(getters['i18n/t']('validation.roleTemplate.roleTemplateRules.missingVerb'));
   }
 
-  if (rules.some((rule) => rule.resources?.length && rule.nonResourceURLs?.length)) {
+  if (rules.some((rule) => (rule.resources?.length || rule.resourceNames?.length) && rule.nonResourceURLs?.length)) {
     errors.push(getters['i18n/t']('validation.roleTemplate.roleTemplateRules.noResourceAndNonResource'));
   }
 

@@ -155,6 +155,12 @@ export default {
         if (defaultKey) {
           this.value[defaultKey] = !!this.defaultValue;
         }
+
+        this.value.rules?.forEach((rule) => {
+          if (rule.resourceNames) {
+            rule.resourceNames = rule.resourceNames.map((name) => name.trim()).filter((name) => name);
+          }
+        });
       });
     }
 
@@ -339,7 +345,7 @@ export default {
       return this.value.listLocation;
     },
     ruleClass() {
-      return `col ${ this.isNamespaced ? 'span-4' : 'span-3' }`;
+      return `col ${ this.isNamespaced ? 'span-3' : 'span-2-of-10' }`;
     },
     // Detail View
     rules() {
@@ -368,6 +374,12 @@ export default {
           name:      'resources',
           labelKey:  'tableHeaders.resources',
           value:     'resources',
+          formatter: 'list',
+        },
+        {
+          name:      'resourceNames',
+          labelKey:  'tableHeaders.resourceNames',
+          value:     'resourceNames',
           formatter: 'list',
         },
         {
@@ -457,6 +469,10 @@ export default {
         }
         break;
 
+      case 'resourceNames':
+        rule['resourceNames'] = event ? event.split(',') : [];
+        break;
+
       default:
         break;
       }
@@ -505,6 +521,7 @@ export default {
           index:           i,
           apiGroups:       rule.apiGroups || [''],
           resources:       rule.resources || [],
+          resourceNames:   rule.resourceNames || [],
           nonResourceURLs: rule.nonResourceURLs || [],
           verbs:           rule.verbs,
         };
@@ -569,6 +586,7 @@ export default {
   >
     <template v-if="isDetail">
       <SortableTable
+        component-testid="role-rules"
         key-field="index"
         :rows="rules"
         :headers="ruleHeaders"
@@ -715,6 +733,18 @@ export default {
                   </div>
                   <div
                     :class="ruleClass"
+                    data-testid="grant-resources-header-resource-names"
+                  >
+                    <span class="text-label">
+                      {{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.resourceNames') }}
+                      <i
+                        v-clean-tooltip="t('rbac.roletemplate.tabs.grantResources.resourceNamesInfo')"
+                        class="icon icon-info"
+                      />
+                    </span>
+                  </div>
+                  <div
+                    :class="ruleClass"
                     data-testid="grant-resources-header-api-groups"
                   >
                     <span class="text-label">{{ t('rbac.roletemplate.tabs.grantResources.tableHeaders.apiGroups') }}</span>
@@ -769,6 +799,19 @@ export default {
                     :data-testid="`grant-resources-resources${props.i}`"
                     @update:value="setRule('resources', props.row.value, $event)"
                     @createdListItem="setRule('resources', props.row.value, $event)"
+                  />
+                </div>
+                <div
+                  :class="ruleClass"
+                  :data-testid="`grant-resources-column-resource-names${props.i}`"
+                >
+                  <LabeledInput
+                    :value="props.row.value.resourceNames?.join(',')"
+                    :disabled="isBuiltin"
+                    :mode="mode"
+                    :aria-label="t('rbac.roletemplate.tabs.grantResources.tableHeaders.resourceNames')"
+                    :data-testid="`grant-resources-resource-names${props.i}`"
+                    @input="setRule('resourceNames', props.row.value, $event.target.value)"
                   />
                 </div>
                 <div

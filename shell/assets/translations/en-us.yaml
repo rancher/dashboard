@@ -6669,9 +6669,11 @@ rbac:
           labelNamespaceScoped: NeuVector, Namespaced
         deprecatedLabel: (deprecated)
         resourceOptionInfo: The resource options are not a complete list of every resource available in every Rancher-managed Kubernetes cluster. Resources and API groups may need to be manually entered in advanced use cases.
+        resourceNamesInfo: Only grant access to the resources with these names, separated by commas. Leave empty to grant access to all of them. Kubernetes cannot limit some verbs by name, such as create.
         tableHeaders:
           verbs: Verbs
           resources: Resource
+          resourceNames: Resource Names
           nonResourceUrls: Non-Resource URLs
           apiGroups: API Groups
         psaWarning: Granting Project Roles the ability to amend PSA labels could lead to a weaker security posture and allow for privilege escalation. This is only recommended for advanced users who understand the risks involved.
@@ -7919,6 +7921,7 @@ tableHeaders:
   replicas: Replicas
   reqRate: Req Rate
   resource: Resource
+  resourceNames: Resource Names
   resources: Resources
   resourcesReady: Resources Ready
   restarts: Restarts
@@ -8198,7 +8201,7 @@ validation:
       missingResource: You must specify a Resource for each resource grant
       missingApiGroup: You must specify an API Group for each resource grant
       missingOneResource: You must specify at least one Resource, Non-Resource URL or API Group for each resource grant
-      noResourceAndNonResource: Each rule may contain Resources or Non-Resource URLs but not both
+      noResourceAndNonResource: A rule with Non-Resource URLs cannot also contain Resources or Resource Names
   semanticVersion: Version must be a valid version number or a semantic versioning constraint (e.g. 2.x.x, < 1.0)
   service:
     externalName:

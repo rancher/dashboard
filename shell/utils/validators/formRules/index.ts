@@ -522,7 +522,7 @@ export default function(
       return t('validation.roleTemplate.roleTemplateRules.missingVerb');
     }
 
-    if (val.some((rule: any) => rule.resources?.length && rule.nonResourceURLs?.length)) {
+    if (val.some((rule: any) => (rule.resources?.length || rule.resourceNames?.length) && rule.nonResourceURLs?.length)) {
       return t('validation.roleTemplate.roleTemplateRules.noResourceAndNonResource');
     }
 

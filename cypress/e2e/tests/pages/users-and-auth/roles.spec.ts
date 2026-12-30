@@ -96,8 +96,8 @@ describe('Roles Templates', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
       const createGlobalRole = roles.createGlobal();
 
       createGlobalRole.waitForPage('roleContext=GLOBAL', 'grant-resources');
-      createGlobalRole.grantResourcesHeaders().should('have.length', 4).then(($headers) => {
-        createGlobalRole.grantResourcesColumns(0).should('have.length', 4).then(($columns) => {
+      createGlobalRole.grantResourcesHeaders().should('have.length', 5).then(($headers) => {
+        createGlobalRole.grantResourcesColumns(0).should('have.length', 5).then(($columns) => {
           $headers.each((index, headerEl) => {
             const headerRect = headerEl.getBoundingClientRect();
             const columnRect = $columns[index].getBoundingClientRect();
@@ -278,6 +278,48 @@ describe('Roles Templates', { tags: ['@usersAndAuths', '@adminUser'] }, () => {
         cy.contains(`Project/Namespaces - ${ projectRoleName }`);
       });
     }));
+
+    it('can limit a role to named resources and shows the names on its detail page', () => {
+      const fragment = 'CLUSTER';
+
+      cy.createE2EResourceName(`named-resources-${ Date.now() }`).then((name) => {
+        roles.goTo(undefined, fragment);
+        roles.waitForPage(undefined, fragment);
+        roles.listCreate('Create Cluster Role');
+
+        const createRole = roles.createRole();
+
+        createRole.waitForPage('roleContext=CLUSTER', 'grant-resources');
+        createRole.name().set(name);
+        createRole.selectVerbs(0, 3);
+        createRole.resourceNames(0).set('first-name, second-name,');
+
+        createRole.nonResourceUrls(0).set('/healthz');
+        createRole.saveCreateForm().expectToBeDisabled();
+        createRole.nonResourceUrls(0).clear();
+        createRole.selectResourcesByLabelValue(0, 'ConfigMaps');
+
+        createRole.saveAndWaitForRequests('POST', '/v3/roletemplates').then(({ request, response }) => {
+          roleTemplatesToDelete.push(response?.body.id);
+
+          expect(request.body.rules).to.have.length(1);
+          expect(request.body.rules[0].resourceNames).to.deep.eq(['first-name', 'second-name']);
+          expect(response?.statusCode).to.eq(201);
+          expect(response?.body.rules[0].resourceNames).to.deep.eq(['first-name', 'second-name']);
+
+          roles.waitForPage(undefined, fragment);
+          roles.list(fragment).resourceTable().sortableTable().filter(`${ name }{enter}`);
+          roles.list(fragment).resourceTable().sortableTable().checkRowCount(false, 1);
+          roles.list(fragment).details(name, 2).find('a').click();
+
+          const roleDetails = roles.detailRole(response?.body.id);
+
+          roleDetails.waitForPage();
+          roleDetails.rules().tableHeaderRow().self().should('contain.text', 'Resource Names');
+          roleDetails.rules().row(0).self().should('contain.text', 'first-name, second-name');
+        });
+      });
+    });
 
     qase(4024, it('can Download YAML', () => {
     // Download YAML and verify file exists

@@ -775,6 +775,17 @@ describe('formRules', () => {
     expect(formRuleResult).toStrictEqual(expectedResult);
   });
 
+  it.each([
+    ['returns correct message when a rule defines both resourceNames and nonResourceURLs', ['my-secret'], JSON.stringify({ message: 'validation.roleTemplate.roleTemplateRules.noResourceAndNonResource' })],
+    ['returns undefined when a rule defines nonResourceURLs and an empty resourceNames', [], undefined],
+  ])('"roleTemplateRules" : %s', (_, resourceNames, expected) => {
+    const testValue = [{
+      verbs: ['verb1'], resourceNames, nonResourceURLs: ['nonResourceUrl1']
+    }];
+
+    expect(formRules.roleTemplateRules('nonrbactype')(testValue)).toStrictEqual(expected);
+  });
+
   it('"roleTemplateRules" : returns correct message when type is RBAC role and value is missing apiGroups', () => {
     const testValue: [{}] = [
       {
