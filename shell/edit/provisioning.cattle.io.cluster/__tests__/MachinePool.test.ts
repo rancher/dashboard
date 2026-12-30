@@ -216,3 +216,117 @@ describe('component: MachinePool', () => {
     });
   });
 });
+
+describe('component: MachinePool - Windows machine pools', () => {
+  const { handler } = (MachinePool as any).watch.isWindows;
+  const { setWindowsHostnameLengthLimit } = (MachinePool as any).methods;
+
+  const ctx = ({
+    machineOS, create = true, provider = 'harvester', defaultHostnameLengthLimit, hostnameLengthLimit
+  }: any = {}) => {
+    const c: any = {
+      provider,
+      cluster:                       { defaultHostnameLengthLimit },
+      windowsHostnameLengthLimitSet: false,
+      value:                         {
+        create,
+        pool: {
+          etcdRole: true, controlPlaneRole: true, workerRole: true, machineOS, hostnameLengthLimit
+        }
+      },
+    };
+
+    c.setWindowsHostnameLengthLimit = setWindowsHostnameLengthLimit.bind(c);
+
+    return c;
+  };
+
+  it('should run on init, so a pool that starts with a Windows config gets machineOS', () => {
+    expect((MachinePool as any).watch.isWindows.immediate).toBe(true);
+
+    const c = ctx();
+
+    handler.call(c, true);
+
+    expect(c.value.pool.machineOS).toBe('windows');
+    expect(c.value.pool.etcdRole).toBe(false);
+    expect(c.value.pool.controlPlaneRole).toBe(false);
+  });
+
+  it('should leave a Linux pool without machineOS untouched on init', () => {
+    const c = ctx();
+
+    handler.call(c, false);
+
+    expect(c.value.pool.machineOS).toBeUndefined();
+    expect(c.value.pool.hostnameLengthLimit).toBeUndefined();
+  });
+
+  it('should set machineOS back to linux when switching from Windows', () => {
+    const c = ctx();
+
+    handler.call(c, true);
+    handler.call(c, false);
+
+    expect(c.value.pool.machineOS).toBe('linux');
+  });
+
+  it('should limit the hostnames of a new Harvester Windows pool to 15 characters, and undo it for Linux', () => {
+    const c = ctx();
+
+    handler.call(c, true);
+    expect(c.value.pool.hostnameLengthLimit).toBe(15);
+
+    handler.call(c, false);
+    expect(c.value.pool.hostnameLengthLimit).toBeUndefined();
+  });
+
+  it('should limit the hostnames of the pool even when the cluster truncates hostnames, so unticking that option later keeps the limit', () => {
+    const c = ctx({ defaultHostnameLengthLimit: 15 });
+
+    handler.call(c, true);
+
+    expect(c.value.pool.hostnameLengthLimit).toBe(15);
+  });
+
+  it.each([
+    ['the pool already has a limit', { hostnameLengthLimit: 12 }, 12],
+    ['the pool already exists', { create: false }, undefined],
+    ['the provider is not Harvester', { provider: 'vmwarevsphere' }, undefined],
+  ])('should not set the hostname length limit when %s', (_, opts, expected) => {
+    const c = ctx(opts);
+
+    handler.call(c, true);
+
+    expect(c.value.pool.hostnameLengthLimit).toStrictEqual(expected);
+  });
+});
+
+describe('component: MachinePool - hostname truncation banner', () => {
+  const { isWindowsHostnameLengthLimit, truncationPoolMessage } = (MachinePool as any).computed;
+
+  const ctx = ({ isWindows = true, provider = 'harvester', hostnameLengthLimit = 15 }: any = {}) => {
+    const c: any = {
+      isWindows,
+      provider,
+      value: { pool: { hostnameLengthLimit } },
+      t:     (key: string, args: any) => `${ key }:${ args.limit }`,
+    };
+
+    c.isWindowsHostnameLengthLimit = isWindowsHostnameLengthLimit.call(c);
+
+    return c;
+  };
+
+  it('should explain the limit of a Harvester Windows pool instead of reporting it as manually configured', () => {
+    expect(truncationPoolMessage.call(ctx())).toStrictEqual('cluster.machinePool.truncationWindowsPool:15');
+  });
+
+  it.each([
+    ['a Linux pool', { isWindows: false }, 15],
+    ['a vSphere Windows pool', { provider: 'vmwarevsphere' }, 15],
+    ['a different limit', { hostnameLengthLimit: 12 }, 12],
+  ])('should keep the manually configured message for %s', (_, opts, limit) => {
+    expect(truncationPoolMessage.call(ctx(opts))).toStrictEqual(`cluster.machinePool.truncationPool:${ limit }`);
+  });
+});
