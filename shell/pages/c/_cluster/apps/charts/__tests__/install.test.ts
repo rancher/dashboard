@@ -1518,12 +1518,14 @@ describe('page: Install', () => {
       expect((wrapper.vm as any).showTolerationsStep).toBe(false);
     });
 
-    it('omits toleration fields from actionInput when showTolerationsStep is false', () => {
+    it('omits toleration fields from actionInput when showTolerationsStep is false', async() => {
       const wrapper = createTolerationWrapper();
 
-      wrapper.vm.automaticCPTolerations = true;
-      wrapper.vm.operationTolerations = [{ key: 'k', operator: 'Exists' }];
-      wrapper.vm.showTolerationsStep = false;
+      await wrapper.setData({
+        automaticCPTolerations: true,
+        operationTolerations:   [{ key: 'k', operator: 'Exists' }],
+        showTolerationsStep:    false,
+      });
 
       const { input } = (wrapper.vm as any).actionInput(false);
 
@@ -1531,24 +1533,26 @@ describe('page: Install', () => {
       expect(input.operationTolerations).toBeUndefined();
     });
 
-    it('includes automaticCPTolerations and sanitized operationTolerations in actionInput when enabled', () => {
+    it('includes automaticCPTolerations and sanitized operationTolerations in actionInput when enabled', async() => {
       const wrapper = createTolerationWrapper();
 
-      wrapper.vm.showTolerationsStep = true;
-      wrapper.vm.automaticCPTolerations = true;
-      wrapper.vm.operationTolerations = [
-        null,
-        {},
-        { tolerationSeconds: null },
-        { tolerationSeconds: '' },
-        {
-          key: 'gpu', operator: 'Equal', value: 'true', effect: 'NoSchedule', tolerationSeconds: null
-        },
-        { operator: 'Exists' },
-        {
-          key: 'evict', effect: 'NoExecute', tolerationSeconds: 0
-        },
-      ];
+      await wrapper.setData({
+        showTolerationsStep:    true,
+        automaticCPTolerations: true,
+        operationTolerations:   [
+          null,
+          {},
+          { tolerationSeconds: null },
+          { tolerationSeconds: '' },
+          {
+            key: 'gpu', operator: 'Equal', value: 'true', effect: 'NoSchedule', tolerationSeconds: null
+          },
+          { operator: 'Exists' },
+          {
+            key: 'evict', effect: 'NoExecute', tolerationSeconds: 0
+          },
+        ],
+      });
 
       const { input } = (wrapper.vm as any).actionInput(false);
 
@@ -1564,12 +1568,14 @@ describe('page: Install', () => {
       ]);
     });
 
-    it('omits operationTolerations when showTolerationsStep is true but no non-empty tolerations exist', () => {
+    it('omits operationTolerations when showTolerationsStep is true but no non-empty tolerations exist', async() => {
       const wrapper = createTolerationWrapper();
 
-      wrapper.vm.showTolerationsStep = true;
-      wrapper.vm.automaticCPTolerations = false;
-      wrapper.vm.operationTolerations = [{}, { tolerationSeconds: '' }];
+      await wrapper.setData({
+        showTolerationsStep:    true,
+        automaticCPTolerations: false,
+        operationTolerations:   [{}, { tolerationSeconds: '' }],
+      });
 
       const { input } = (wrapper.vm as any).actionInput(true);
 
