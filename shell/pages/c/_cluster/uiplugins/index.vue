@@ -179,6 +179,11 @@ export default {
       return this.addReposBannerEnabled && (uiPluginsRepoNotFound || uiPluginsPartnersRepoNotFound);
     },
 
+    // Dismissing the banner hides it for every admin, so only offer it to users who can change the setting
+    canDismissAddReposBanner() {
+      return !!this.addExtensionReposBannerSetting?.canUpdate;
+    },
+
     menuActions() {
       const menuActions = [
         // Link to go to the Repos view of the local cluster
@@ -532,7 +537,6 @@ export default {
     },
 
     showAddExtensionReposDialog() {
-      this.updateAddReposSetting();
       this.refreshCharts(true);
 
       this.$store.dispatch('management/promptModal', {
@@ -729,10 +733,21 @@ export default {
       }
     },
 
-    updateAddReposSetting() {
-      if (this.addReposBannerEnabled) {
-        this.addExtensionReposBannerSetting.value = 'false';
-        this.addExtensionReposBannerSetting.save();
+    async dismissAddReposBanner() {
+      const setting = this.addExtensionReposBannerSetting;
+      const previous = setting.value;
+
+      setting.value = 'false';
+
+      // The focused close button has just gone with the banner
+      this.$nextTick(() => document.getElementById(this.activeTabButtonId)?.focus());
+
+      try {
+        await setting.save();
+      } catch (err) {
+        setting.value = previous;
+        console.error('Failed to dismiss the add extension repositories banner', err); // eslint-disable-line no-console
+        this.$store.dispatch('growl/fromError', { title: this.t('plugins.addRepos.dismissError'), err });
       }
     }
   }
@@ -807,7 +822,9 @@ export default {
         :repos="repos"
         :loading="loading"
         :show-add-repos-banner="showAddReposBanner"
+        :add-repos-banner-dismissable="canDismissAddReposBanner"
         @add-repos="showAddExtensionReposDialog()"
+        @dismiss-add-repos="dismissAddReposBanner()"
       />
 
       <Tabbed

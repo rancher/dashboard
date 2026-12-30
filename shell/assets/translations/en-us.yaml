@@ -6240,6 +6240,7 @@ plugins:
   addRepos:
     banner: There are new extensions repositories available. To enable these repositories, click the button on the right.
     bannerBtn: Add repositories
+    dismissError: Could not hide the extensions repositories banner
     title: Add Extensions repositories
     prompt: Enable additional repositories to access more extensions
   pendingRepos:

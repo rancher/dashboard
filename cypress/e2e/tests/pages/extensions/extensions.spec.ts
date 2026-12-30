@@ -258,7 +258,7 @@ describe('Extensions page', { tags: ['@extensions', '@adminUser'] }, () => {
     appRepoList.sortableTable().rowElementWithName(UI_PLUGINS_PARTNERS_REPO_URL).should('exist');
   }));
 
-  qase(1494, it('New repos banner should only appear once (after dismiss should NOT appear again)', () => {
+  qase(1494, it('New repos banner should stay after the add repositories dialog is cancelled, and NOT appear again once dismissed', () => {
     cy.getRancherResource('v3', 'setting', 'display-add-extension-repos-banner').then((resp: Cypress.Response<any>) => {
       const notFound = resp.status === 404;
       const requiredValue = resp.body?.value === 'true';
@@ -310,7 +310,21 @@ describe('Extensions page', { tags: ['@extensions', '@adminUser'] }, () => {
     extensionsPo.loading().should('not.exist');
 
     extensionsPo.repoBanner().checkVisible();
-    extensionsPo.repoBanner().self().find('[data-testid="extensions-new-repos-banner-action-btn"]').click();
+
+    // opening the dialog and cancelling it is not a dismissal (https://github.com/rancher/dashboard/issues/20025)
+    extensionsPo.repoBannerAddReposClick();
+    extensionsPo.addReposModal().should('be.visible');
+    extensionsPo.addReposModalCancelClick();
+    extensionsPo.addReposModal().should('not.exist');
+    extensionsPo.repoBanner().checkVisible();
+
+    extensionsPo.goTo();
+    extensionsPo.waitForPage();
+    extensionsPo.waitForTitle();
+    extensionsPo.loading().should('not.exist');
+    extensionsPo.repoBanner().checkVisible();
+
+    extensionsPo.repoBanner().closeButton();
     extensionsPo.repoBanner().checkNotExists();
 
     // let's refresh the page to make sure it doesn't appear again...

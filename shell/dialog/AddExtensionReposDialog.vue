@@ -191,6 +191,7 @@ export default {
       <rc-button
         variant="outline"
         size="large"
+        data-testid="add-extensions-repos-modal-cancel"
         @click="$emit('close')"
       >
         {{ t('generic.cancel') }}
