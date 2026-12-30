@@ -67,6 +67,7 @@ export type ProductModule = { init: ProductFunction };
 export class Plugin implements IPlugin {
   public id: string;
   public name: string;
+  public packageName: string;
   public topLevelProducts: Set<string> = new Set();
   public startRouteWithProductByProduct: Record<string, boolean> = {};
   public types: ExtensionManagerTypes = {};
@@ -96,9 +97,10 @@ export class Plugin implements IPlugin {
   // Uninstall hooks
   public uninstallHooks: Function[] = [];
 
-  constructor(id: string) {
+  constructor(id: string, packageName?: string) {
     this.id = id;
     this.name = id;
+    this.packageName = packageName || id;
 
     // Initialize uiConfig for all of the possible enum values
     Object.values(ExtensionPoint).forEach((v) => {
@@ -271,7 +273,11 @@ export class Plugin implements IPlugin {
     const locationConfig = (typeof when === 'string') ? { resource: when } : when;
 
     this.uiConfig[type][where] = this.uiConfig[type][where] || [];
-    this.uiConfig[type][where].push({ ...config, locationConfig });
+    this.uiConfig[type][where].push({
+      ...config,
+      locationConfig,
+      extension: this.packageName,
+    });
   }
 
   /**

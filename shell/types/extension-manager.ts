@@ -9,7 +9,7 @@ export type ExtensionManagerTypes =
 export type ExtensionManager = {
   internal(): any;
   loadPluginAsync(plugin: any): Promise<void>;
-  loadAsync(id: string, mainFile: string): Promise<void>;
+  loadAsync(id: string, mainFile: string, packageName?: string): Promise<void>;
   loadBuiltinExtensions(): void;
   registerBuiltinExtension(id: string, module: any): void;
   initBuiltinExtension(id: string, module: any): void;

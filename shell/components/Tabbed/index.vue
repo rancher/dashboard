@@ -147,13 +147,54 @@ export default {
   },
 
   data() {
-    const location = this.getInitialTabLocation();
-    let extensionTabs = this.showExtensionTabs ? getApplicableExtensionEnhancements(this, ExtensionPoint.TAB, location, this.$route, this, this.extensionParams) || [] : [];
-    const legacyExtensionTabs = this.showExtensionTabs ? getApplicableExtensionEnhancements(this, ExtensionPoint.TAB, TabLocation.RESOURCE_DETAIL, this.$route, this, this.extensionParams) || [] : [];
+    let extensionTabs = [];
 
-    if (!extensionTabs.length) {
-      // Support legacy tabs for RESOURCE_DETAIL location
-      extensionTabs = legacyExtensionTabs;
+    if (this.showExtensionTabs) {
+      const location = this.getInitialTabLocation();
+      const locationTabs = getApplicableExtensionEnhancements(this, ExtensionPoint.TAB, location, this.$route, this, this.extensionParams) || [];
+      const alwaysIncludeLegacy = location === TabLocation.RESOURCE_DETAIL_PAGE || location === TabLocation.OTHER;
+      const fallbackToLegacy = (location === TabLocation.RESOURCE_CREATE_PAGE || location === TabLocation.RESOURCE_EDIT_PAGE) && !locationTabs.length;
+      const legacyExtensionTabs = (alwaysIncludeLegacy || fallbackToLegacy) ? getApplicableExtensionEnhancements(this, ExtensionPoint.TAB, TabLocation.RESOURCE_DETAIL, this.$route, this, this.extensionParams) || [] : [];
+
+      const filteredLegacyTabs = legacyExtensionTabs.filter(
+        (legacyTab) => !legacyTab.name || !locationTabs.some(
+          (locTab) => locTab.name === legacyTab.name && locTab.extension === legacyTab.extension
+        )
+      );
+
+      const candidates = [
+        ...locationTabs.map((tab) => ({ tab, isCurrent: true })),
+        ...filteredLegacyTabs.map((tab) => ({ tab, isCurrent: false })),
+      ];
+
+      const winnersByName = new Map();
+
+      candidates.forEach((candidate) => {
+        const { name, extension = '' } = candidate.tab;
+
+        if (!name) {
+          return;
+        }
+
+        const current = winnersByName.get(name);
+
+        if (!current || (candidate.isCurrent === current.isCurrent && extension < (current.tab.extension || ''))) {
+          winnersByName.set(name, candidate);
+        }
+      });
+
+      extensionTabs = candidates.map((candidate) => {
+        const { tab } = candidate;
+
+        if (tab.name && winnersByName.get(tab.name) !== candidate && tab.extension) {
+          return {
+            ...tab,
+            name: `${ tab.extension }-${ tab.name }`,
+          };
+        }
+
+        return tab;
+      });
     }
 
     const parsedExtTabs = extensionTabs.map((item) => {
