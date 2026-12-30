@@ -53,7 +53,7 @@ export default {
   },
 
   data() {
-    return { label: '-' };
+    return { label: '-', isJustNow: false };
   },
 
   computed: {
@@ -78,7 +78,7 @@ export default {
 
       let out = this.label || '';
 
-      if (out && this.addSuffix) {
+      if (out && this.addSuffix && !this.isJustNow) {
         const exists = this.$store.getters['i18n/exists'];
         const suffixKey = `suffix.${ this.suffix }`;
         const suffix = exists(suffixKey) ? this.t(suffixKey) : this.suffix;
@@ -123,10 +123,14 @@ export default {
       const diff = diffFrom(this.dayValue, now);
       const prefix = (diff.diff < 0 || !this.addPrefix ? '' : '-');
 
+      this.isJustNow = diff.diff === 0;
+
       let label = diff.label;
 
-      if ( diff.diff === 0 ) {
-        label = 'Just now';
+      if ( this.isJustNow ) {
+        const exists = this.$store.getters['i18n/exists'];
+
+        label = exists('generic.justNow') ? this.t('generic.justNow') : 'Just now';
       } else {
         label += ` ${ prefix }${ this.t(diff.unitsKey, { count: diff.label }) }`;
         label = label.trim();

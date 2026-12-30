@@ -45,6 +45,10 @@ export default class MgmtUsersListPo extends BaseResourceList {
     return this.resourceTable().sortableTable().rowWithName(name).column(index);
   }
 
+  lastLogin(name: string) {
+    return this.resourceTable().sortableTable().rowWithName(name).cell(5);
+  }
+
   clickRowActionMenuItem(name: string, itemLabel:string) {
     return this.resourceTable().sortableTable().rowActionMenuOpen(name).getMenuItem(itemLabel)
       .click();
