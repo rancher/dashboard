@@ -94,12 +94,12 @@ export default class PagePo extends ComponentPo {
     });
   }
 
-  mastheadTitle() {
-    return this.self().find('.title-bar h1.title, .title-bar h1.title, .primaryheader h1').invoke('text');
+  mastheadTitle(options?: any) {
+    return this.self().find('.title-bar h1.title, .title-bar h1.title, .primaryheader h1', options).invoke('text');
   }
 
-  waitForMastheadTitle(title: string) {
-    return this.mastheadTitle().should('contain', title);
+  waitForMastheadTitle(title: string, options?: any) {
+    return this.mastheadTitle(options).should('contain', title);
   }
 
   navToMenuEntry(label: string) {

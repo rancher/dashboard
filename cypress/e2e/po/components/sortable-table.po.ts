@@ -402,10 +402,9 @@ export default class SortableTablePo extends ComponentPo {
    * For a row with the given name open it's action menu and return the drop down
    */
   rowActionMenuOpen(name: string, skipNoActionAvailableCheck?: boolean, resourceRowsOnly = false) {
-    this.rowWithName(name, resourceRowsOnly).actionBtn()
-      .click().then((el) => {
-        expect(el).to.have.attr('aria-expanded', 'true');
-      });
+    this.rowWithName(name, resourceRowsOnly).actionBtn().click();
+    // re-query and retry: the button can re-render right after the click, so a one-shot expect is flaky
+    this.rowWithName(name, resourceRowsOnly).actionBtn().should('have.attr', 'aria-expanded', 'true');
 
     const actionMenu = this.rowActionMenu();
 
