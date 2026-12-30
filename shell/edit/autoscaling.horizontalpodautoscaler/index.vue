@@ -14,6 +14,7 @@ import MetricsRow from '@shell/edit/autoscaling.horizontalpodautoscaler/metrics-
 import ArrayListGrouped from '@shell/components/form/ArrayListGrouped.vue';
 import { DEFAULT_RESOURCE_METRIC } from '@shell/edit/autoscaling.horizontalpodautoscaler/resource-metric.vue';
 import { Checkbox } from '@components/Form/Checkbox';
+import { RcButton } from '@components/RcButton';
 
 import { API_SERVICE, SCALABLE_WORKLOAD_TYPES, WORKLOAD_KIND_TO_TYPE_MAPPING } from '@shell/config/types';
 import isEmpty from 'lodash/isEmpty';
@@ -65,6 +66,7 @@ export default {
     Loading,
     NameNsDescription,
     MetricsRow,
+    RcButton,
     Tab,
     Tabbed,
   },
@@ -346,14 +348,15 @@ export default {
             :initial-empty-row="true"
           >
             <template #remove-button="removeProps">
-              <button
+              <RcButton
                 v-if="value.spec.metrics.length > 1"
-                type="button"
-                class="btn role-link close btn-sm"
+                variant="link"
+                size="small"
+                class="close"
                 @click="removeProps.remove"
               >
                 <i class="icon icon-x" />
-              </button>
+              </RcButton>
               <span v-else />
             </template>
             <template #default="props">

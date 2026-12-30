@@ -9,6 +9,7 @@ import { Banner } from '@components/Banner';
 import { CAPI } from '@shell/config/labels-annotations';
 import { clear } from '@shell/utils/array';
 import cloneDeep from 'lodash/cloneDeep';
+import { RcButton } from '@components/RcButton';
 
 const _NEW = '_NEW';
 const _NONE = '_NONE';
@@ -17,7 +18,7 @@ export default {
   emits: ['update:value', 'credential-created'],
 
   components: {
-    Loading, LabeledSelect, CruResource, NameNsDescription, Banner
+    Loading, LabeledSelect, CruResource, NameNsDescription, Banner, RcButton
   },
 
   mixins: [CreateEditView],
@@ -416,12 +417,13 @@ export default {
       v-if="showSelectExisting"
       #footer-prefix
     >
-      <button
-        class="btn role-secondary"
+      <RcButton
+        variant="outline"
+        size="large"
         @click="backToExisting()"
       >
         {{ t('cluster.credential.selectExisting.label') }}
-      </button>
+      </RcButton>
     </template>
 
     <template

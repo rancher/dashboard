@@ -3,6 +3,7 @@ import { Card } from '@components/Card';
 import { Banner } from '@components/Banner';
 import AsyncButton from '@shell/components/AsyncButton';
 import AppModal from '@shell/components/AppModal.vue';
+import { RcButton } from '@components/RcButton';
 
 export default {
   name: 'ModalWithCard',
@@ -10,7 +11,7 @@ export default {
   emits: ['close', 'finish'],
 
   components: {
-    Card, Banner, AsyncButton, AppModal
+    Card, Banner, AsyncButton, AppModal, RcButton
   },
 
   props: {
@@ -96,12 +97,14 @@ export default {
       <template #actions>
         <slot name="footer">
           <div class="footer">
-            <button
-              class="btn role-secondary mr-20"
+            <RcButton
+              variant="outline"
+              size="large"
+              class="mr-20"
               @click.prevent="hide"
             >
               {{ closeText }}
-            </button>
+            </RcButton>
 
             <AsyncButton
               :mode="saveText"

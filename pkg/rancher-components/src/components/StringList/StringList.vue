@@ -2,6 +2,7 @@
 import { PropType, defineComponent } from 'vue';
 import { findStringIndex, hasDuplicatedStrings } from '@shell/utils/array';
 import LabeledInput from '@components/Form/LabeledInput/LabeledInput.vue';
+import { RcButton } from '@components/RcButton';
 
 type Error = 'duplicate';
 type ErrorMessages = Record<Error, string>;
@@ -30,7 +31,7 @@ const CLASS = {
  */
 export default defineComponent({
   name:       'StringList',
-  components: { LabeledInput },
+  components: { LabeledInput, RcButton },
   props:      {
     /**
      * The items source
@@ -486,22 +487,26 @@ export default defineComponent({
         data-testid="div-action-buttons"
         class="action-buttons"
       >
-        <button
+        <RcButton
           data-testid="button-remove"
-          class="btn btn-sm role-tertiary remove-button"
+          variant="outline"
+          size="small"
+          class="remove-button"
           :disabled="!selected && !isCreateItem && !editedItem"
           @mousedown.prevent="onClickMinusButton"
         >
           <span class="icon icon-minus icon-sm" />
-        </button>
-        <button
+        </RcButton>
+        <RcButton
           data-testid="button-add"
-          class="btn btn-sm role-tertiary add-button"
+          variant="outline"
+          size="small"
+          class="add-button"
           :disabled="!!isCreateItem || !!editedItem"
           @click.prevent="onClickPlusButton"
         >
           <span class="icon icon-plus icon-sm" />
-        </button>
+        </RcButton>
       </div>
       <div class="messages">
         <i

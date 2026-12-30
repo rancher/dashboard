@@ -2858,7 +2858,9 @@ exports[`page: UI plugins/Extensions [characterization] rendered DOM should rend
     </h2>
     <div class="actions-container">
       <!-- extensions reload toast/notification -->
-      <div class="plugin-reload-banner mmr-6" data-testid="extension-reload-banner"><i class="icon icon-checkmark mr-10"></i><span>plugins.reload</span><button class="ml-10 btn btn-sm role-primary" data-testid="extension-reload-banner-reload-btn" role="button" aria-label="plugins.labels.reloadRancher">generic.reload</button></div><!-- extensions menu -->
+      <div class="plugin-reload-banner mmr-6" data-testid="extension-reload-banner"><i class="icon icon-checkmark mr-10"></i><span>plugins.reload</span>
+        <rc-button-stub primary="false" secondary="false" tertiary="false" link="false" multiaction="false" ghost="false" small="false" variant="solid" size="medium" color="primary" class="ml-10" data-testid="extension-reload-banner-reload-btn" aria-label="plugins.labels.reloadRancher">generic.reload</rc-button-stub>
+      </div><!-- extensions menu -->
       <div>
         <action-menu-stub datatestid="extensions-page-menu" buttonvariant="tertiary" buttonarialabel="plugins.labels.menu" customactions="[object Object],[object Object],[object Object]" open="false"></action-menu-stub>
       </div>
@@ -3049,7 +3051,9 @@ exports[`page: UI plugins/Extensions [characterization] rendered DOM should rend
     </div>
   </div><!-- extensions not enabled by feature flag -->
   <div>
-    <banner-stub color="warning" closable="false" stacked="false" disabled="false" role="status" class="add-repos-banner mb-20" data-testid="extensions-new-repos-banner"><span>plugins.addRepos.banner</span><button class="ml-10 btn btn-sm role-primary" data-testid="extensions-new-repos-banner-action-btn" role="button" aria-label="plugins.addRepos.bannerBtn">plugins.addRepos.bannerBtn</button></banner-stub>
+    <banner-stub color="warning" closable="false" stacked="false" disabled="false" role="status" class="add-repos-banner mb-20" data-testid="extensions-new-repos-banner"><span>plugins.addRepos.banner</span>
+      <rc-button-stub primary="false" secondary="false" tertiary="false" link="false" multiaction="false" ghost="false" small="false" variant="solid" size="medium" color="primary" class="ml-10" data-testid="extensions-new-repos-banner-action-btn" aria-label="plugins.addRepos.bannerBtn">plugins.addRepos.bannerBtn</rc-button-stub>
+    </banner-stub>
     <!--v-if-->
     <!--v-if-->
     <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">
@@ -3314,7 +3318,9 @@ exports[`page: UI plugins/Extensions [characterization] rendered DOM should rend
     </div>
   </div><!-- extensions not enabled by feature flag -->
   <div>
-    <banner-stub color="warning" closable="false" stacked="false" disabled="false" role="status" class="add-repos-banner mb-20" data-testid="extensions-new-repos-banner"><span>plugins.addRepos.banner</span><button class="ml-10 btn btn-sm role-primary" data-testid="extensions-new-repos-banner-action-btn" role="button" aria-label="plugins.addRepos.bannerBtn">plugins.addRepos.bannerBtn</button></banner-stub>
+    <banner-stub color="warning" closable="false" stacked="false" disabled="false" role="status" class="add-repos-banner mb-20" data-testid="extensions-new-repos-banner"><span>plugins.addRepos.banner</span>
+      <rc-button-stub primary="false" secondary="false" tertiary="false" link="false" multiaction="false" ghost="false" small="false" variant="solid" size="medium" color="primary" class="ml-10" data-testid="extensions-new-repos-banner-action-btn" aria-label="plugins.addRepos.bannerBtn">plugins.addRepos.bannerBtn</rc-button-stub>
+    </banner-stub>
     <!--v-if-->
     <!--v-if-->
     <tabbed-stub sidetabs="false" hidesingletab="false" showtabsaddremove="false" scrollonchange="false" usehash="true" nocontent="false" flat="false" tabsonly="true" showextensiontabs="true" componenttestid="tabbed" removeborders="false" externalpanelid="extensions-tab-panel" data-testid="extension-tabs">

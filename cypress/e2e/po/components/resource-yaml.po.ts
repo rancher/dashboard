@@ -21,7 +21,7 @@ export default class ResourceYamlPo extends ComponentPo {
   }
 
   cancel(): Cypress.Chainable {
-    return this.self().find('button.role-secondary');
+    return this.self().find('[data-testid="footer-cancel"]');
   }
 
   saveOrCreate(): AsyncButtonPo {

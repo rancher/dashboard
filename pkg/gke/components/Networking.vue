@@ -14,6 +14,7 @@ import type {
 } from '@shell/components/google/types/gcp';
 import debounce from 'lodash/debounce';
 import Banner from '@components/Banner/Banner.vue';
+import { RcButton } from '@components/RcButton';
 import { GKENetworkOption, GKESubnetworkOption, GKESecondaryRangeOption } from '@shell/components/google/types';
 import { formatSharedNetworks, formatNetworkOptions, formatSubnetworkOptions } from '@shell/components/google/util/formatter';
 
@@ -25,7 +26,7 @@ export default defineComponent({
   emits: ['update:network', 'update:subnetwork', 'update:servicesSecondaryRangeName', 'update:servicesIpv4CidrBlock', 'update:clusterSecondaryRangeName', 'update:clusterIpv4CidrBlock', 'update:enableMasterAuthorizedNetwork', 'update:enablePrivateEndpoint', 'update:masterIpv4CidrBlock', 'update:masterAuthorizedNetworkCidrBlocks', 'update:createSubnetwork', 'error', 'update:networkPolicyEnabled', 'update:networkPolicyConfig', 'update:enableNetworkPolicy', 'update:subnetwork', 'update:clusterSecondaryRangeName', 'update:clusterIpv4CidrBlock', 'update:servicesSecondaryRangeName', 'update:servicesIpv4CidrBlock', 'update:clusterIpv4Cidr', 'update:subnetworkName', 'update:nodeIpv4CidrBlock', 'update:useIpAliases', 'update:enablePrivateNodes', 'update:masterIpv4CidrBlock'],
 
   components: {
-    LabeledSelect, Checkbox, Banner, LabeledInput, KeyValue
+    LabeledSelect, Checkbox, Banner, LabeledInput, KeyValue, RcButton
   },
 
   props: {
@@ -668,13 +669,13 @@ export default defineComponent({
     </div>
 
     <div>
-      <button
-        type="button"
-        class="btn role-link advanced-toggle mb-0"
+      <RcButton
+        variant="link"
+        class="advanced-toggle mb-0"
         @click="toggleAdvanced"
       >
         {{ showAdvanced ? t('gke.hideAdvanced') : t('gke.showAdvanced') }}
-      </button>
+      </RcButton>
     </div>
     <template v-if="showAdvanced">
       <Banner
@@ -754,7 +755,7 @@ export default defineComponent({
 
 <style scoped lang="scss">
 .advanced-toggle {
-  padding-left: 0px;
+  --rc-button-padding: 0;
   margin: 20px 0px 20px 0px;
 }
 

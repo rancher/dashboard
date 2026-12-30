@@ -1,4 +1,5 @@
 <script>
+import { RcButton } from '@components/RcButton';
 import { Banner } from '@components/Banner';
 import CreateEditView from '@shell/mixins/create-edit-view';
 import CruResource from '@shell/components/CruResource';
@@ -44,6 +45,7 @@ export default {
   emits: ['input'],
 
   components: {
+    RcButton,
     Banner,
     CruResource,
     LabeledSelect,
@@ -450,20 +452,22 @@ export default {
             />
           </template>
           <template #add>
-            <button
-              class="btn role-tertiary add"
-              type="button"
+            <RcButton
+              variant="outline"
+              size="large"
+              class="add"
               @click="addMatch(true)"
             >
               {{ t('logging.flow.matches.addSelect') }}
-            </button>
-            <button
-              class="btn role-tertiary add"
-              type="button"
+            </RcButton>
+            <RcButton
+              variant="outline"
+              size="large"
+              class="add"
               @click="addMatch(false)"
             >
               {{ t('logging.flow.matches.addExclude') }}
-            </button>
+            </RcButton>
           </template>
         </ArrayListGrouped>
       </Tab>

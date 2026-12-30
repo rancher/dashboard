@@ -1,10 +1,11 @@
 <script>
 import AppModal from '@shell/components/AppModal.vue';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['cancel-cancel', 'confirm-cancel'],
 
-  components: { AppModal },
+  components: { AppModal, RcButton },
 
   props: {
     isCancelModal: {
@@ -81,21 +82,21 @@ export default {
         </p>
       </div>
       <div class="footer">
-        <button
-          type="button"
-          class="btn role-secondary"
+        <RcButton
+          variant="outline"
+          size="large"
           @click="cancelCancel"
         >
           {{ isForm ? t("cruResource.reviewForm") : t("cruResource.reviewYaml") }}
-        </button>
-        <button
-          type="button"
-          class="btn role-primary"
+        </RcButton>
+        <RcButton
+          variant="solid"
+          size="large"
           @click="confirmCancel"
         >
           <span v-if="isCancelModal">{{ t("cruResource.confirmCancel") }}</span>
           <span v-else>{{ t("cruResource.confirmBack") }}</span>
-        </button>
+        </RcButton>
       </div>
     </template>
   </app-modal>

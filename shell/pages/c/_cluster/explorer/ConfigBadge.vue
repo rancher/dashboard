@@ -1,7 +1,9 @@
 <script>
 import { _EDIT } from '@shell/config/query-params';
+import { RcButton } from '@components/RcButton';
 export default {
-  props: {
+  components: { RcButton },
+  props:      {
     cluster: {
       type:     Object,
       required: true,
@@ -26,16 +28,17 @@ export default {
 <template>
   <div class="config-badge">
     <div>
-      <button
+      <RcButton
         v-clean-tooltip="{content: tooltip, triggers: ['hover', 'touch', 'focus'] }"
         v-stripped-aria-label="tooltip"
-        class="badge-install btn btn-sm role-secondary"
+        variant="outline"
+        size="small"
+        class="badge-install"
         data-testid="add-custom-cluster-badge"
-        role="button"
         @click="customBadgeDialog"
       >
         <i class="icon icon-brush-icon" />
-      </button>
+      </RcButton>
     </div>
   </div>
 </template>

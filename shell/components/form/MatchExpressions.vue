@@ -310,14 +310,15 @@ export default {
       :aria-label="t('generic.remove')"
       @click="$emit('remove')"
     />
-    <button
+    <RcButton
       v-else-if="showRemove && !isView"
-      type="button"
-      class="btn role-link remove-expression"
+      variant="link"
+      class="remove-expression"
+      :aria-label="t('generic.remove')"
       @click="$emit('remove')"
     >
       <i class="icon icon-x" />
-    </button>
+    </RcButton>
 
     <div
       v-if="rules.length"
@@ -430,27 +431,16 @@ export default {
         class="remove-container"
       >
         <RcButton
-          v-if="!isView && useRc"
+          v-if="!isView"
           variant="link"
-          size="small"
+          :size="useRc ? 'small' : 'medium'"
+          :style="useRc ? undefined : { '--rc-button-padding': 0 }"
           :disabled="mode==='view'"
           :data-testid="`input-match-expression-remove-control-${index}`"
           @click="removeRule(row)"
         >
           <t k="generic.remove" />
         </RcButton>
-        <button
-          v-else-if="!isView"
-          type="button"
-          class="btn role-link"
-          :style="{padding:'0px'}"
-
-          :disabled="mode==='view'"
-          :data-testid="`input-match-expression-remove-control-${index}`"
-          @click="removeRule(row)"
-        >
-          <t k="generic.remove" />
-        </button>
       </div>
     </div>
     <div
@@ -458,33 +448,18 @@ export default {
       class="mmt-4"
     >
       <RcButton
-        v-if="useRc"
-        size="small"
-        variant="secondary"
-        :class="[addClass]"
+        :size="useRc ? 'small' : 'large'"
+        variant="outline"
+        :class="addClass"
         data-testid="input-match-expression-add-rule"
         @click="addRule"
       >
         <i
           v-if="addIcon"
-          class="mr-5 icon"
+          class="icon"
           :class="[addIcon]"
         /> {{ _addLabel }}
       </RcButton>
-      <button
-        v-else
-        type="button"
-        class="btn role-tertiary add"
-        :class="[addClass]"
-        data-testid="input-match-expression-add-rule"
-        @click="addRule"
-      >
-        <i
-          v-if="addIcon"
-          class="mr-5 icon"
-          :class="[addIcon]"
-        /> {{ _addLabel }}
-      </button>
     </div>
   </div>
 </template>

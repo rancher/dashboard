@@ -276,14 +276,13 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
         LabeledInputPo.byLabel(cy.get('body'), 'Repository URL', LONG_TIMEOUT_OPT).checkVisible();
         gitRepoCreatePage.setBranchName(repoInfo.branch);
         gitRepoCreatePage.setGitRepoUrl('git@gitlab.local:/fleet/fleet-local.git');
-        gitRepoCreatePage.resourceDetail().createEditView().saveButtonPo().self()
-          .should('be.disabled');
+        gitRepoCreatePage.resourceDetail().createEditView().nextButton().should('be.disabled');
 
         gitRepoCreatePage.setGitRepoUrl(scpStyleRepo);
-        gitRepoCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
+        gitRepoCreatePage.resourceDetail().createEditView().nextButton().should('be.enabled');
 
         gitRepoCreatePage.setGitRepoUrl(sshSchemeRepo);
-        gitRepoCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
+        gitRepoCreatePage.resourceDetail().createEditView().nextButton().should('be.enabled');
         gitRepoCreatePage.resourceDetail().createEditView().nextPage();
 
         gitRepoCreatePage.targetClusterOptions().set(noClustersTargetOption);
@@ -617,7 +616,11 @@ describe('Git Repo', { testIsolation: false, tags: ['@fleet', '@adminUser'] }, (
         .description()
         .set(description);
       gitRepoEditPage.resourceDetail().createEditView().nextPage();
+      gitRepoEditPage.resourceDetail().createEditView().nextPage();
+      gitRepoEditPage.resourceDetail().createEditView().nextPage();
       gitRepoEditPage.resourceDetail().createEditView().save();
+
+      listPage.waitForPage();
     });
   });
 

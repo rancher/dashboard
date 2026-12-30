@@ -33,6 +33,7 @@ import Tab from '@shell/components/Tabbed/Tab';
 import { allDashboardsExist } from '@shell/utils/grafana';
 import EtcdInfoBanner from '@shell/components/EtcdInfoBanner';
 import metricPoller from '@shell/mixins/metric-poller';
+import { RcButton } from '@components/RcButton';
 import HardwareResourceGauge from '@shell/components/HardwareResourceGauge';
 import ConfigBadge from './ConfigBadge';
 import EventsTable from './EventsTable';
@@ -88,6 +89,7 @@ export default {
     Banner,
     ConfigBadge,
     EventsTable,
+    RcButton,
     SimpleBox,
     Certificates,
     TabTitle
@@ -630,14 +632,14 @@ export default {
       <div data-testid="clusterProvider__label">
         <label>{{ t('glance.provider') }}: </label>
         <span v-if="isHarvesterCluster">
-          <button
-            class="btn role-link harvester-cluster-link"
-            role="button"
+          <RcButton
+            variant="link"
+            size="inherit"
             :aria-label="displayProvider"
             @click="goToHarvesterCluster"
           >
             {{ displayProvider }}
-          </button>
+          </RcButton>
         </span>
         <span v-else>
           {{ displayProvider }}
@@ -880,13 +882,6 @@ export default {
   grid-template-columns: repeat(auto-fit, minmax(calc((100%/3) - 40px), 1fr));
   grid-column-gap: 15px;
   grid-row-gap: 20px;
-}
-
-.harvester-cluster-link {
-  line-height: inherit;
-  min-height: inherit;
-  padding: 0;
-  vertical-align: bottom;
 }
 
 @media only screen and (max-width: map-get($breakpoints, "--viewport-9")) {

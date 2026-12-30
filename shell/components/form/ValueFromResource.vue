@@ -5,13 +5,15 @@ import { _VIEW } from '@shell/config/query-params';
 import LabeledSelect from '@shell/components/form/LabeledSelect';
 import { LabeledInput } from '@components/Form/LabeledInput';
 import { ref, watch } from 'vue';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['update:value', 'remove'],
 
   components: {
     LabeledSelect,
-    LabeledInput
+    LabeledInput,
+    RcButton
   },
 
   props: {
@@ -387,14 +389,13 @@ export default {
       </div>
     </template>
     <div class="remove">
-      <button
+      <RcButton
         v-if="!isView"
-        type="button"
-        class="btn role-link"
+        variant="link"
         @click.stop="$emit('remove')"
       >
         {{ t('generic.remove') }}
-      </button>
+      </RcButton>
     </div>
   </div>
 </template>
@@ -412,7 +413,7 @@ export default {
   }
 
   .remove BUTTON {
-    padding: 0px;
+    --rc-button-padding: 0;
   }
 }
 

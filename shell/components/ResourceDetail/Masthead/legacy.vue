@@ -17,6 +17,7 @@ import TabTitle from '@shell/components/TabTitle';
 import ActionMenu from '@shell/components/ActionMenuShell.vue';
 import { useRuntimeFlag } from '@shell/composables/useRuntimeFlag';
 import { useStore } from 'vuex';
+import { RcButton } from '@components/RcButton';
 
 // i18n-uses resourceDetail.header.*
 
@@ -37,6 +38,7 @@ export default {
     ExtensionPanel,
     TabTitle,
     ActionMenu,
+    RcButton,
   },
   props: {
     value: {
@@ -420,7 +422,7 @@ export default {
     showActions() {
       this.$store.commit('action-menu/show', {
         resources: this.value,
-        elem:      this.$refs.actions,
+        elem:      this.$refs.actions?.$el,
       });
     },
 
@@ -537,15 +539,16 @@ export default {
       <slot name="right">
         <div class="actions-container align-start">
           <div class="actions">
-            <button
+            <RcButton
               v-if="detailsAction && currentView === DETAIL_VIEW && isView"
-              type="button"
-              class="btn role-primary actions mr-10"
+              variant="solid"
+              size="large"
+              class="actions mr-10"
               :disabled="!detailsAction.enabled"
               @click="invokeDetailsAction"
             >
               {{ detailsAction.label }}
-            </button>
+            </RcButton>
             <ButtonGroup
               v-if="showSensitiveToggle"
               :value="!!hideSensitiveData"
@@ -572,17 +575,18 @@ export default {
               />
             </template>
             <template v-else>
-              <button
+              <RcButton
                 v-if="isView"
                 ref="actions"
+                variant="outline"
+                size="large"
+                class="actions"
                 data-testid="masthead-action-menu"
                 aria-haspopup="true"
-                type="button"
-                class="btn role-multi-action actions"
                 @click="showActions"
               >
                 <i class="icon icon-actions" />
-              </button>
+              </RcButton>
             </template>
           </div>
         </div>

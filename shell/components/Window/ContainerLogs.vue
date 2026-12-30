@@ -26,6 +26,7 @@ import Socket, {
   EVENT_CONNECT_ERROR
 } from '@shell/utils/socket';
 import Window from './Window';
+import { RcButton } from '@components/RcButton';
 
 let lastId = 1;
 const ansiup = new AnsiUp();
@@ -94,6 +95,7 @@ export default {
     AsyncButton,
     VirtualList,
     ContainerLogsActions,
+    RcButton,
   },
 
   props: {
@@ -611,9 +613,9 @@ export default {
           class="log-action log-action-group ml-5"
           data-testid="log-action-buttons"
         >
-          <button
-            class="btn role-primary wm-btn"
-            role="button"
+          <RcButton
+            variant="solid"
+            class="wm-btn"
             :aria-label="t('wm.containerLogs.follow')"
             :aria-disabled="isFollowing"
             :disabled="isFollowing"
@@ -624,10 +626,10 @@ export default {
               k="wm.containerLogs.follow"
             />
             <i class="wm-btn-small icon icon-chevron-end" />
-          </button>
-          <button
-            class="btn role-primary wm-btn"
-            role="button"
+          </RcButton>
+          <RcButton
+            variant="solid"
+            class="wm-btn"
             :aria-label="t('wm.containerLogs.clear')"
             @click="clear"
           >
@@ -636,7 +638,7 @@ export default {
               k="wm.containerLogs.clear"
             />
             <i class="wm-btn-small icon icon-close" />
-          </button>
+          </RcButton>
           <AsyncButton
             mode="download"
             role="button"
@@ -689,9 +691,9 @@ export default {
                 :container="false"
                 @focus.capture="openContainerMenu"
               >
-                <button
-                  class="btn role-primary btn-cog"
-                  role="button"
+                <RcButton
+                  variant="solid"
+                  class="btn-cog"
                   :aria-label="t('wm.containerLogs.options')"
                 >
                   <i
@@ -702,7 +704,7 @@ export default {
                     class="icon icon-chevron-up"
                     :alt="t('wm.containerLogs.expand')"
                   />
-                </button>
+                </RcButton>
 
                 <template #popper>
                   <div class="filter-popup">
@@ -850,7 +852,7 @@ export default {
     }
 
     .btn-cog {
-      padding: 0 5px;
+      --rc-button-padding: 0 5px;
       > i {
         margin: 0;
       }
@@ -899,7 +901,7 @@ export default {
   @media only screen and (max-width: 1060px) {
     .wm-button-bar {
       .wm-btn {
-        padding: 0 10px;
+        --rc-button-padding: 0 10px;
 
         .wm-btn-large {
           display: none;

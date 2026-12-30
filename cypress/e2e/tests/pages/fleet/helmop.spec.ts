@@ -344,7 +344,7 @@ describe('Fleet HelmOps', { testIsolation: false, tags: ['@fleet', '@adminUser']
       helmOpCreatePage.sourceType().toggle();
       helmOpCreatePage.sourceType().clickOptionWithLabel('OCI Registry');
       helmOpCreatePage.setOciRegistryUrl(ociChartUrl);
-      helmOpCreatePage.resourceDetail().createEditView().saveButtonPo().expectToBeEnabled();
+      helmOpCreatePage.resourceDetail().createEditView().nextButton().should('be.enabled');
       helmOpCreatePage.resourceDetail().createEditView().nextPage();
       helmOpCreatePage.resourceDetail().createEditView().nextPage();
 

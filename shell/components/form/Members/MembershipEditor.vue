@@ -7,6 +7,7 @@ import { _CREATE, _VIEW } from '@shell/config/query-params';
 import { get, set } from '@shell/utils/object';
 import { fetchProjectMembershipPermissions } from '@shell/utils/project-permissions';
 import { canViewMembershipEditor } from '@shell/utils/membership-permissions';
+import { RcButton } from '@components/RcButton';
 
 export { canViewMembershipEditor, canViewMembershipEditorList } from '@shell/utils/membership-permissions';
 
@@ -18,7 +19,7 @@ export default {
   emits: ['membership-update'],
 
   components: {
-    ArrayList, Loading, Principal
+    ArrayList, Loading, Principal, RcButton
   },
 
   props: {
@@ -279,29 +280,29 @@ export default {
       </div>
     </template>
     <template #add>
-      <button
-        type="button"
-        class="btn role-primary mt-10"
+      <RcButton
+        variant="solid"
+        size="large"
+        class="mt-10"
         data-testid="add-item"
         @click="addMember"
       >
         {{ t('generic.add') }}
-      </button>
+      </RcButton>
     </template>
     <template #remove-button="{remove, i}">
       <!-- Hide Remove on an EXISTING binding (a saved row has an id) when the user lacks
            delete permission; newly-added, unsaved rows stay removable. -->
       <span v-if="(isCreate && i === 0) || isView || !canManageMembers || (!canRemoveMember && !!bindings[i]?.id)" />
-      <button
+      <RcButton
         v-else
-        type="button"
+        variant="link"
         :disabled="isView"
-        class="btn role-link"
         :data-testid="`remove-item-${i}`"
         @click="remove"
       >
         {{ t('generic.remove') }}
-      </button>
+      </RcButton>
     </template>
   </ArrayList>
 </template>

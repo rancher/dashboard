@@ -6,11 +6,12 @@ import { mapGetters } from 'vuex';
 import { FORM_TYPES } from '@shell/components/form/Security';
 import { NODE, POD } from '@shell/config/types';
 import { RcIconTooltip } from '@components/RcIconTooltip';
+import { RcButton } from '@components/RcButton';
 
 export default {
   name:       'Workload',
   emits:      ['input'],
-  components: { RcIconTooltip },
+  components: { RcIconTooltip, RcButton },
   mixins:     [CreateEditView, FormValidation, WorkLoadMixin], // The order here is important since WorkLoadMixin contains some FormValidation configuration
   props:      {
     value: {
@@ -272,14 +273,13 @@ export default {
               <template
                 #tab-header-right
               >
-                <button
+                <RcButton
                   v-if="allContainers.length > 1 && !isView && !containersImmutable"
-                  type="button"
-                  class="btn-sm role-link"
+                  variant="link"
                   @click="removeContainer(tab)"
                 >
                   {{ t('workload.container.removeContainer') }}
-                </button>
+                </RcButton>
               </template>
               <div>
                 <div
@@ -688,15 +688,14 @@ export default {
         </Tab>
         <template #tab-row-extras>
           <div class="tablist-controls">
-            <button
+            <RcButton
               v-if="!isView && !containersImmutable"
-              type="button"
-              class="btn-sm role-link"
+              variant="link"
               data-testid="workload-button-add-container"
               @click="addContainerBtn"
             >
               <i class="icon icon-plus pr-5" /> {{ t('workload.container.addContainer') }}
-            </button>
+            </RcButton>
           </div>
         </template>
       </Tabbed>
@@ -746,21 +745,7 @@ export default {
 }
 
 .tablist-controls {
-  .role-link {
-    padding: 10px 15px;
-    min-height: unset;
-    line-height: unset;
-
-    &:focus {
-      background: none;
-      box-shadow: none;
-    }
-
-    &:hover {
-      border: none;
-    }
-  }
-
+  --rc-button-padding: 0 15px;
 }
 
 .deployment-tabs {

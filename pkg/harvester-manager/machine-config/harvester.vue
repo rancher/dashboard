@@ -16,6 +16,7 @@ import UnitInput from '@shell/components/form/UnitInput';
 import YamlEditor from '@shell/components/YamlEditor';
 import { Checkbox } from '@components/Form/Checkbox';
 import { Banner } from '@components/Banner';
+import { RcButton } from '@components/RcButton';
 import { clone, get } from '@shell/utils/object';
 import { uniq, removeObject } from '@shell/utils/array';
 import paginationUtils from '@shell/utils/pagination-utils';
@@ -90,7 +91,7 @@ export default {
   name: 'ConfigComponentHarvester',
 
   components: {
-    ArrayListSelect, Checkbox, draggable, Loading, LabeledSelect, LabeledInput, UnitInput, Banner, YamlEditor, NodeAffinity, PodAffinity, InfoBox, RcSeparator, DiskStorageOptions, VmStorageOptions
+    ArrayListSelect, Checkbox, draggable, Loading, LabeledSelect, LabeledInput, UnitInput, Banner, YamlEditor, NodeAffinity, PodAffinity, InfoBox, RcSeparator, DiskStorageOptions, VmStorageOptions, RcButton
   },
 
   mixins: [CreateEditView],
@@ -1612,14 +1613,15 @@ export default {
               class="box"
               :class="[disks.length === i +1 ? 'mb-10' : 'mb-20']"
             >
-              <button
-                type="button"
-                class="role-link btn btn-sm remove"
+              <RcButton
+                variant="link"
+                size="small"
+                class="remove"
                 :disabled="i === 0"
                 @click="removeVolume(disk)"
               >
                 <i class="icon icon-x" />
-              </button>
+              </RcButton>
 
               <h4>
                 {{ headerFor(disk) }}
@@ -1682,21 +1684,23 @@ export default {
                 <div
                   class="mr-15"
                 >
-                  <button
+                  <RcButton
+                    variant="solid"
+                    size="small"
                     :disabled="i === 0"
-                    class="btn btn-sm role-primary"
                     @click.prevent="changeSort(i, false)"
                   >
                     <i class="icon icon-lg icon-chevron-up" />
-                  </button>
+                  </RcButton>
 
-                  <button
+                  <RcButton
+                    variant="solid"
+                    size="small"
                     :disabled="i === disks.length -1"
-                    class="btn btn-sm role-primary"
                     @click.prevent="changeSort(i, true)"
                   >
                     <i class="icon icon-lg icon-chevron-down" />
-                  </button>
+                  </RcButton>
                 </div>
 
                 <div class="text-muted">
@@ -1737,14 +1741,15 @@ export default {
           class="box"
           :class="[interfaces.length === i +1 ? 'mb-10' : 'mb-20']"
         >
-          <button
-            type="button"
-            class="role-link btn btn-sm remove"
+          <RcButton
+            variant="link"
+            size="small"
+            class="remove"
             :disabled="i === 0"
             @click="removeNetwork(network)"
           >
             <i class="icon icon-x" />
-          </button>
+          </RcButton>
 
           <h4>
             <span>
@@ -2025,7 +2030,7 @@ $yaml-height: 200px;
   position: absolute;
   top: 10px;
   right: 10px;
-  padding: 0px;
+  --rc-button-padding: 0;
 }
 
 .bootOrder {

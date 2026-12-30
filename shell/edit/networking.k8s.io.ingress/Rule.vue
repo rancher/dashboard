@@ -2,11 +2,14 @@
 import RulePath from '@shell/edit/networking.k8s.io.ingress/RulePath';
 import { LabeledInput } from '@components/Form/LabeledInput';
 import { random32 } from '@shell/utils/string';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits:      ['update:value', 'remove'],
-  components: { RulePath, LabeledInput },
-  props:      {
+  components: {
+    RulePath, LabeledInput, RcButton
+  },
+  props: {
     value: {
       type:    Object,
       default: () => {
@@ -158,14 +161,15 @@ export default {
         @update:value="update"
       />
     </template>
-    <button
+    <RcButton
       v-if="ruleMode === 'setHost'"
-      type="button"
-      class="btn role-tertiary add"
+      variant="outline"
+      size="large"
+      class="add"
       @click="addPath"
     >
       {{ t("ingress.rules.addPath") }}
-    </button>
+    </RcButton>
   </div>
 </template>
 

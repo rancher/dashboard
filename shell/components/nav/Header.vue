@@ -32,10 +32,12 @@ import {
 } from '@components/RcDropdown';
 import { CLUSTER_SHELL } from '@shell/store/features';
 import { openReleaseWelcome, releaseWelcomeVersion } from '@shell/utils/release-welcome';
+import { RcButton } from '@components/RcButton';
 
 export default {
 
   components: {
+    RcButton,
     NamespaceFilter,
     WorkspaceSwitcher,
     TopLevelMenu,
@@ -680,61 +682,57 @@ export default {
         class="header-buttons"
       >
         <template v-if="currentProduct && currentProduct.showClusterSwitcher">
-          <button
+          <RcButton
             v-if="showImportYaml"
             v-clean-tooltip="t('nav.import')"
+            variant="ghost"
+            class="header-btn"
             :disabled="!importEnabled"
-            type="button"
-            class="btn header-btn role-tertiary"
             data-testid="header-action-import-yaml"
-            role="button"
             tabindex="0"
             :aria-label="t('nav.import')"
             @click="openImport()"
           >
             <i class="icon icon-upload icon-lg" />
-          </button>
+          </RcButton>
 
-          <button
+          <RcButton
             v-if="showKubeShell && shellFeatureEnabled"
             id="btn-kubectl"
             v-clean-tooltip="t('nav.shellShortcut', {key: shellShortcut})"
             v-shortkey="{windows: ['ctrl', '`'], mac: ['meta', '`']}"
+            variant="ghost"
+            class="header-btn"
             :disabled="!shellEnabled"
-            type="button"
-            class="btn header-btn role-tertiary"
-            role="button"
             tabindex="0"
             :aria-label="t('nav.shellShortcut', {key:''})"
             @shortkey="currentCluster.openShell()"
             @click="currentCluster.openShell()"
           >
             <i class="icon icon-terminal icon-lg" />
-          </button>
+          </RcButton>
 
-          <button
+          <RcButton
             v-if="showKubeConfig"
             v-clean-tooltip="t('nav.kubeconfig.download')"
+            variant="ghost"
+            class="header-btn"
             :disabled="!kubeConfigEnabled"
-            type="button"
-            class="btn header-btn role-tertiary"
             data-testid="btn-download-kubeconfig"
-            role="button"
             tabindex="0"
             :aria-label="t('nav.kubeconfig.download')"
             @click="currentCluster.downloadKubeConfig()"
           >
             <i class="icon icon-file icon-lg" />
-          </button>
+          </RcButton>
 
-          <button
+          <RcButton
             v-if="showCopyConfig"
             v-clean-tooltip="t('nav.kubeconfig.copy')"
+            variant="ghost"
+            class="header-btn"
             :disabled="!kubeConfigEnabled"
-            type="button"
-            class="btn header-btn role-tertiary"
             data-testid="btn-copy-kubeconfig"
-            role="button"
             tabindex="0"
             :aria-label="t('nav.kubeconfig.copy')"
             @click="copyKubeConfig($event)"
@@ -747,7 +745,7 @@ export default {
               v-else
               class="icon icon-copy icon-lg"
             />
-          </button>
+          </RcButton>
         </template>
       </div>
 
@@ -768,15 +766,14 @@ export default {
             :data-testid="`extension-header-shortcut-${ action.labelKey || action.label }`"
             @shortkey="handleExtensionAction(action, $event)"
           />
-          <button
+          <RcButton
             v-else
             v-clean-tooltip="handleExtensionTooltip(action, extensionHeaderActionsEnabled[i])"
             v-shortkey="action.shortcutKey"
+            variant="ghost"
+            class="header-btn"
             :disabled="!extensionHeaderActionsEnabled[i]"
-            type="button"
-            class="btn header-btn role-tertiary"
             :data-testid="`extension-header-action-${ action.labelKey || action.label }`"
-            role="button"
             tabindex="0"
             :aria-label="action.labelKey ? t(action.labelKey) : action.label"
             :aria-expanded="extensionHeaderActionsAriaExpanded[i]"
@@ -796,7 +793,7 @@ export default {
                 class="extension-action-icon-container-notification-indicator"
               />
             </div>
-          </button>
+          </RcButton>
         </template>
       </div>
 
@@ -1097,7 +1094,7 @@ export default {
         width: 40px;
       }
 
-      :deep() div .btn.role-tertiary, :deep() div .rc-button.btn.variant-tertiary  {
+      :deep() div .btn.role-tertiary, :deep() div .rc-button.btn.variant-tertiary, :deep() div .rc-button.header-btn {
         border: 1px solid var(--header-btn-bg);
         border: none;
         background: var(--tertiary-header, var(--header-btn-bg));

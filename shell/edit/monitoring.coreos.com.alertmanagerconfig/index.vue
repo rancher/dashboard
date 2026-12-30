@@ -14,10 +14,12 @@ import ResourceTable from '@shell/components/ResourceTable';
 import ActionMenu from '@shell/components/ActionMenu';
 import { _CREATE, _EDIT, _VIEW, _CONFIG } from '@shell/config/query-params';
 import { fetchAlertManagerConfigSpecs } from '@shell/utils/alertmanagerconfig';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits:      ['input'],
   components: {
+    RcButton,
     ActionMenu,
     CruResource,
     Loading,
@@ -253,8 +255,9 @@ export default {
               v-if="createReceiverLink && createReceiverLink.name"
               :to="mode !== create ? createReceiverLink : {}"
             >
-              <button
-                class="btn role-primary"
+              <RcButton
+                variant="solid"
+                size="large"
                 :disabled="mode === create"
                 :tooltip="t('monitoring.alertmanagerConfig.disabledReceiverButton')"
                 data-testid="v2-monitoring-add-receiver"
@@ -265,7 +268,7 @@ export default {
                   v-clean-tooltip="t('monitoring.alertmanagerConfig.disabledReceiverButton')"
                   class="icon icon-info"
                 />
-              </button>
+              </RcButton>
             </router-link>
           </template>
         </ResourceTable>

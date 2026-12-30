@@ -3,13 +3,16 @@ import LabeledSelect from '@shell/components/form/LabeledSelect';
 import { Banner } from '@components/Banner';
 import { _VIEW } from '@shell/config/query-params';
 import { computed } from 'vue';
+import { RcButton } from '@components/RcButton';
 
 export default {
   inheritAttrs: false,
 
   emits: ['update:value'],
 
-  components: { LabeledSelect, Banner },
+  components: {
+    LabeledSelect, Banner, RcButton
+  },
 
   props: {
     disabled: {
@@ -148,15 +151,15 @@ export default {
         :loading="loading"
         @update:value="changeSelected"
       />
-      <button
+      <RcButton
         v-if="!isView"
-        type="button"
-        class="btn role-secondary"
+        variant="outline"
+        size="large"
         data-testid="clear-search"
         @click="clearSearch($event)"
       >
         {{ t("generic.clear") }}
-      </button>
+      </RcButton>
     </div>
     <template v-if="serviceNameNew">
       <div class="row span-6">

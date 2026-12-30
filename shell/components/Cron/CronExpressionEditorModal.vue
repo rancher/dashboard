@@ -6,6 +6,7 @@ import { useStore } from 'vuex';
 import { useI18n } from '@shell/composables/useI18n';
 import AppModal from '@shell/components/AppModal.vue';
 import CronExpressionEditor from './CronExpressionEditor.vue';
+import { RcButton } from '@components/RcButton';
 
 const props = defineProps<{
   /**
@@ -171,19 +172,20 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="modal-footer">
-      <button
-        class="btn btn-sm role-secondary"
+      <RcButton
+        variant="outline"
         @click="closeModal"
       >
         {{ t('generic.cancel') }}
-      </button>
-      <button
-        class="btn btn-sm role-primary ml-10"
+      </RcButton>
+      <RcButton
+        variant="solid"
+        class="ml-10"
         :disabled="!isCronValid"
         @click="confirmCron"
       >
         {{ t('generic.confirm') }}
-      </button>
+      </RcButton>
     </div>
   </AppModal>
 </template>

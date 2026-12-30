@@ -6,12 +6,13 @@ import { computed, ComputedRef } from 'vue';
 import { useStore } from 'vuex';
 import { Notification, StoredNotification, NotificationAction } from '@shell/types/notifications';
 import { useRouter } from 'vue-router';
+import type { ButtonVariant } from '@components/RcButton/types';
 
 export type Styles = { [key: string]: string };
 
 export interface UseDynamicInput {
   dynamicContent: ComputedRef<Notification | undefined>;
-  primaryButtonStyle: ComputedRef<string>;
+  primaryButtonVariant: ComputedRef<ButtonVariant>;
   styles: ComputedRef<Styles>;
   invokeAction: (action: NotificationAction) => void;
 }
@@ -47,10 +48,8 @@ export const useDynamicContent = (props: DynamicInputProps, defaultLocation: str
     return res;
   });
 
-  const primaryButtonStyle = computed(() => {
-    const buttonStyle = styles.value.btn === 'link' ? 'tertiary' : styles.value.btn || 'primary';
-
-    return `role-${ buttonStyle }`;
+  const primaryButtonVariant = computed<ButtonVariant>(() => {
+    return (styles.value.btn || 'primary') === 'primary' ? 'solid' : 'outline';
   });
 
   // Invoke action (typically from either the primary or secondary buttons of a notification)
@@ -72,7 +71,7 @@ export const useDynamicContent = (props: DynamicInputProps, defaultLocation: str
   return {
     dynamicContent,
     invokeAction,
-    primaryButtonStyle,
+    primaryButtonVariant,
     styles
   };
 };

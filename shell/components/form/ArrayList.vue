@@ -447,17 +447,15 @@ export default {
               :i="idx"
               :row="row"
             >
-              <button
-                type="button"
+              <RcButton
+                variant="link"
                 :disabled="isView"
-                class="btn role-link"
                 :data-testid="`${componentTestid}-remove-item-${idx}`"
                 :aria-label="t('generic.ariaLabel.remove', {index: idx+1})"
-                role="button"
                 @click="remove(row, idx)"
               >
                 {{ _removeLabel }}
-              </button>
+              </RcButton>
             </slot>
           </div>
           <slot
@@ -489,38 +487,21 @@ export default {
           :add="add"
         >
           <RcButton
-            v-if="useRcButton"
-            size="small"
-            variant="secondary"
-            :class="[addClass]"
-            :data-testid="`${componentTestid}-button`"
-            :disabled="loading || disableAdd"
-            role="button"
-            :aria-label="_addLabel"
-            @click="add()"
-          >
-            <i
-              class="mr-5 icon"
-              :class="loading ? ['icon-lg', 'icon-spinner','icon-spin']: [addIcon]"
-            /> {{ _addLabel }}
-          </RcButton>
-          <button
-            v-else
-            type="button"
-            class="btn role-tertiary add"
-            :class="[addClass]"
+            :size="useRcButton ? 'small' : 'large'"
+            variant="outline"
+            :class="addClass"
             :disabled="loading || disableAdd"
             :data-testid="`${componentTestid}-button`"
             :aria-label="addBtnAriaLabel || _addLabel"
-            role="button"
             @click="add()"
           >
             <i
-              class="mr-5 icon"
+              v-if="loading || addIcon"
+              class="icon"
               :class="loading ? ['icon-lg', 'icon-spinner','icon-spin']: [addIcon]"
             />
             {{ _addLabel }}
-          </button>
+          </RcButton>
         </slot>
       </div>
     </div>

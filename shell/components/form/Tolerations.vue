@@ -5,6 +5,7 @@ import Select from '@shell/components/form/Select';
 import UnitInput from '@shell/components/form/UnitInput';
 import { _VIEW } from '@shell/config/query-params';
 import { random32 } from '@shell/utils/string';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['update:value'],
@@ -13,7 +14,8 @@ export default {
     LabeledInput,
     Select,
     // SortableTable,
-    UnitInput
+    UnitInput,
+    RcButton
   },
   props: {
     // pod tolerations array
@@ -263,27 +265,26 @@ export default {
         />
       </div>
       <div class="col remove">
-        <button
+        <RcButton
           v-if="!isView"
-          type="button"
-          class="btn role-link"
+          variant="link"
           :disabled="mode==='view'"
           :data-testid="`toleration-remove-index${ index }`"
           @click="remove(rule)"
         >
           <t k="generic.remove" />
-        </button>
+        </RcButton>
       </div>
     </div>
-    <button
+    <RcButton
       v-if="!isView"
-      type="button"
-      class="btn role-tertiary"
+      variant="outline"
+      size="large"
       data-testid="add-toleration-btn"
       @click="addToleration"
     >
       <t k="workload.scheduling.tolerations.addToleration" />
-    </button>
+    </RcButton>
   </div>
 </template>
 
@@ -311,7 +312,7 @@ export default {
   margin-bottom: 10px;
 }
 .remove BUTTON {
-  padding: 0px;
+  --rc-button-padding: 0;
 }
 .height-adjust-input {
   min-height: 42px;

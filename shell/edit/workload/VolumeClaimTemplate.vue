@@ -5,12 +5,14 @@ import PersistentVolumeClaim from '@shell/edit/workload/storage/persistentVolume
 import { PVC } from '@shell/config/types';
 import { _VIEW } from '@shell/config/query-params';
 import ArrayListGrouped from '@shell/components/form/ArrayListGrouped';
+import { RcButton } from '@components/RcButton';
 
 export default {
   components: {
     ArrayListGrouped,
     Mount,
-    PersistentVolumeClaim
+    PersistentVolumeClaim,
+    RcButton
   },
 
   props: {
@@ -128,14 +130,15 @@ export default {
           />
         </template>
         <template #add>
-          <button
+          <RcButton
             v-if="!isView"
-            type="button"
-            class="btn role-tertiary add"
+            variant="outline"
+            size="large"
+            class="add"
             @click="addPVC"
           >
             {{ t('volumeClaimTemplate.add.label') }}
-          </button>
+          </RcButton>
         </template>
       </ArrayListGrouped>
     </div>

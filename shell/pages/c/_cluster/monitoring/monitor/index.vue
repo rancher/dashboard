@@ -7,9 +7,10 @@ import TypeDescription from '@shell/components/TypeDescription';
 import ResourceTable from '@shell/components/ResourceTable';
 import { MONITORING } from '@shell/config/types';
 import { allHash } from '@shell/utils/promise';
+import { RcButton } from '@components/RcButton';
 export default {
   components: {
-    Loading, Tabbed, Tab, ResourceTable, TypeDescription
+    Loading, Tabbed, Tab, ResourceTable, TypeDescription, RcButton
   },
 
   async fetch() {
@@ -53,12 +54,14 @@ export default {
     <div class="row header mb-40">
       <h1>  {{ t('monitoring.monitors') }}</h1>
       <div>
-        <button
-          class="btn btn-lg role-primary float right"
+        <RcButton
+          variant="solid"
+          size="large"
+          class="float right"
           @click="$router.push(createRoute)"
         >
           {{ t('resourceList.head.createFromYaml') }}
-        </button>
+        </RcButton>
       </div>
     </div>
     <Tabbed

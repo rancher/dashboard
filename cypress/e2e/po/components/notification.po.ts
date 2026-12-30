@@ -18,10 +18,10 @@ export class NotificationPo extends ComponentPo {
   }
 
   primaryActionButton() {
-    return this.self().find('.role-primary');
+    return this.self().find('[data-testid="notification-primary-action"]');
   }
 
   secondaryActionButton() {
-    return this.self().find('.role-secondary');
+    return this.self().find('[data-testid="notification-secondary-action"]');
   }
 }

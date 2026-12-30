@@ -24,15 +24,19 @@ export default class CreateEditViewPo extends ComponentPo {
   }
 
   cancel() {
-    return new AsyncButtonPo(this.self().find('.cru-resource-footer .variant-secondary')).click();
+    return new AsyncButtonPo(this.self().find('#cru-cancel')).click();
   }
 
   saveAndWait() {
     return new AsyncButtonPo(this.self().find('.cru-resource-footer .role-primary')).action('Save', 'Saved');
   }
 
+  nextButton() {
+    return this.self().find('.cru-resource-footer').contains('button', 'Next');
+  }
+
   nextPage() {
-    return new AsyncButtonPo(this.self().find('.cru-resource-footer .role-primary')).click();
+    return this.nextButton().click();
   }
 
   previousPage() {

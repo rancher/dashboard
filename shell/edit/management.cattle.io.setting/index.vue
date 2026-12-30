@@ -1,4 +1,5 @@
 <script>
+import { RcButton } from '@components/RcButton';
 import CruResource from '@shell/components/CruResource';
 import { LabeledInput } from '@components/Form/LabeledInput';
 import LabeledSelect from '@shell/components/form/LabeledSelect';
@@ -32,7 +33,8 @@ export default {
     LabeledSelect,
     RadioGroup,
     TextAreaAutoGrow,
-    Banner
+    Banner,
+    RcButton
   },
 
   inheritAttrs: false,
@@ -218,15 +220,15 @@ export default {
     />
     <div class="edit-change mt-20">
       <h5 v-t="'advancedSettings.edit.changeSetting'" />
-      <button
+      <RcButton
+        variant="solid"
+        size="large"
         data-testid="advanced_settings_use_default"
         :disabled="!canReset"
-        type="button"
-        class="btn role-primary"
         @click="useDefault"
       >
         {{ t('advancedSettings.edit.useDefault') }}
-      </button>
+      </RcButton>
     </div>
 
     <Banner

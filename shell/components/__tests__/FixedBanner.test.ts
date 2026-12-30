@@ -69,7 +69,10 @@ describe('component: FixedBanner', () => {
   it('should render CONSENT as a DIALOG correctly', async() => {
     const wrapper = shallowMount(FixedBanner, {
       props:  { consent: true },
-      global: { mocks: { $store: { getters: { 'management/byId': jest.fn(), 'management/all': () => [{ id: SETTING.BANNERS, ...SETTING_WITH_CONSENT }] } } } }
+      global: {
+        stubs: { RcButton: false },
+        mocks: { $store: { getters: { 'management/byId': jest.fn(), 'management/all': () => [{ id: SETTING.BANNERS, ...SETTING_WITH_CONSENT }] } } }
+      }
     });
 
     expect(wrapper.vm.bannerStyle).toStrictEqual(parsedBannerStyle);
@@ -96,7 +99,10 @@ describe('component: FixedBanner', () => {
   it('clicking dialog button should hide dialog', async() => {
     const wrapper = shallowMount(FixedBanner, {
       props:  { consent: true },
-      global: { mocks: { $store: { getters: { 'management/byId': jest.fn(), 'management/all': () => [{ id: SETTING.BANNERS, ...SETTING_WITH_CONSENT }] } } } }
+      global: {
+        stubs: { RcButton: false },
+        mocks: { $store: { getters: { 'management/byId': jest.fn(), 'management/all': () => [{ id: SETTING.BANNERS, ...SETTING_WITH_CONSENT }] } } }
+      }
     });
 
     const buttonDialog = wrapper.find('.banner-dialog button');

@@ -24,6 +24,7 @@ import { BEFORE_SAVE_HOOKS } from '@shell/mixins/child-hook';
 import Wizard from '@shell/components/Wizard';
 import { RcSeparator } from '@components/RcSeparator';
 import { RcHeading } from '@components/RcHeading';
+import { RcButton } from '@components/RcButton';
 
 export const CONTEXT_HOOK_EDIT_YAML = 'show-preview-yaml';
 
@@ -42,6 +43,7 @@ export default {
     TableOfContents,
     RcSeparator,
     RcHeading,
+    RcButton,
   },
 
   props: {
@@ -852,25 +854,25 @@ export default {
                   </template>
                 </template>
                 <div class="controls-steps">
-                  <button
+                  <RcButton
                     v-if="showYaml"
-                    type="button"
-                    class="btn role-secondary"
+                    variant="outline"
+                    size="large"
                     @click="showPreviewYaml"
                   >
                     <t k="cruResource.previewYaml" />
-                  </button>
+                  </RcButton>
                   <template
                     v-if="showPrevious"
                     name="back"
                   >
-                    <button
-                      type="button"
-                      class="btn role-secondary"
+                    <RcButton
+                      variant="outline"
+                      size="large"
                       @click="back()"
                     >
                       <t k="wizard.previous" />
-                    </button>
+                    </RcButton>
                   </template>
                   <template
                     v-if="activeStepIndex === visibleSteps.length-1"
@@ -888,14 +890,14 @@ export default {
                     v-else
                     name="next"
                   >
-                    <button
+                    <RcButton
+                      variant="solid"
+                      size="large"
                       :disabled="!canNext || nextValidating"
-                      type="button"
-                      class="btn role-primary"
                       @click="handleNext(next, activeStep)"
                     >
                       <t k="wizard.next" />
-                    </button>
+                    </RcButton>
                   </template>
                 </div>
               </CruResourceFooter>
@@ -950,15 +952,15 @@ export default {
               #default
             >
               <div>
-                <button
+                <RcButton
                   v-if="showYaml"
+                  variant="outline"
+                  size="large"
                   :data-testid="componentTestid + '-yaml'"
-                  type="button"
-                  class="btn role-secondary"
                   @click="showPreviewYaml"
                 >
                   <t k="cruResource.previewYaml" />
-                </button>
+                </RcButton>
                 <AsyncButton
                   v-if="!showSubtypeSelection"
                   ref="save"
@@ -1003,38 +1005,38 @@ export default {
               >
                 <template #default="{checkCancel}">
                   <div class="controls-middle">
-                    <button
+                    <RcButton
                       v-if="showPreview"
-                      type="button"
-                      class="btn role-secondary"
+                      variant="outline"
+                      size="large"
                       :data-testid="componentTestid + '-yaml-yaml'"
                       @click="yamlUnpreview"
                     >
                       <t k="resourceYaml.buttons.continue" />
-                    </button>
-                    <button
+                    </RcButton>
+                    <RcButton
                       v-if="!showPreview && isEdit"
+                      variant="outline"
+                      size="large"
                       :data-testid="componentTestid + '-yaml-yaml-preview'"
                       :disabled="!canDiff"
-                      type="button"
-                      class="btn role-secondary"
                       @click="yamlPreview"
                     >
                       <t k="resourceYaml.buttons.diff" />
-                    </button>
+                    </RcButton>
                   </div>
                   <div
                     v-if="_selectedSubtype || !subtypes.length"
                     class="controls-right"
                   >
-                    <button
+                    <RcButton
+                      variant="outline"
+                      size="large"
                       :data-testid="componentTestid + '-yaml-cancel'"
-                      type="button"
-                      class="btn role-secondary"
                       @click="checkCancel(false)"
                     >
                       <t k="cruResource.backToForm" />
-                    </button>
+                    </RcButton>
                     <AsyncButton
                       v-if="!showSubtypeSelection"
                       :data-testid="componentTestid + '-yaml-save'"

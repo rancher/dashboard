@@ -13,6 +13,7 @@ import Loading from '@shell/components/Loading';
 import { isPrerelease } from '@shell/utils/version';
 import { set } from '@shell/utils/object';
 import { defaultCmdOpts as defaultOpts } from '@shell/pages/c/_cluster/apps/charts/install.vue';
+import { RcButton } from '@components/RcButton';
 
 /**
  * Assumptions made by this component
@@ -33,7 +34,9 @@ const RETRY_WAIT = 500;
 export default {
   name: 'InstallHelmCharts',
 
-  components: { AsyncButton, Loading },
+  components: {
+    AsyncButton, Loading, RcButton
+  },
 
   emits: ['done'],
 
@@ -643,14 +646,13 @@ export default {
       @click="cb=>{btnCb=cb;stages[buttonStage].action()}"
     />
     <div>
-      <button
+      <RcButton
         v-if="readyToInstall"
-        type="button"
-        class="btn btn-sm role-link"
+        variant="link"
         @click="goToInstall"
       >
         {{ t('catalog.install.button.customizeInstall') }}
-      </button>
+      </RcButton>
     </div>
   </div>
 </template>

@@ -3,10 +3,13 @@ import { LabeledInput } from '@components/Form/LabeledInput';
 import { Checkbox } from '@components/Form/Checkbox';
 import { mapGetters } from 'vuex';
 import { removeObject } from '@shell/utils/array';
+import { RcButton } from '@components/RcButton';
 export default {
   name:       'Mount',
-  components: { LabeledInput, Checkbox },
-  props:      {
+  components: {
+    LabeledInput, Checkbox, RcButton
+  },
+  props: {
     mode: {
       type:    String,
       default: 'create'
@@ -120,27 +123,26 @@ export default {
         />
       </div>
       <div class="remove">
-        <button
+        <RcButton
           v-if="mode!=='view'"
           id="remove-mount"
-          type="button"
-          class="btn btn-sm role-link"
+          variant="link"
           @click="remove(volumeMount)"
         >
           {{ t('generic.remove') }}
-        </button>
+        </RcButton>
       </div>
     </div>
     <div class="row">
-      <button
+      <RcButton
         v-if="mode!=='view'"
         id="add-mount"
-        type="button"
-        class="btn role-tertiary"
+        variant="outline"
+        size="large"
         @click="add()"
       >
         {{ t('workload.storage.addMount') }}
-      </button>
+      </RcButton>
     </div>
   </div>
 </template>
@@ -154,7 +156,7 @@ export default {
   align-items: center;
 
   .remove BUTTON {
-    padding: 0px;
+    --rc-button-padding: 0;
   }
 }
 

@@ -5,13 +5,14 @@
 import DynamicContentIcon from './DynamicContentIcon.vue';
 import DynamicContentCloseButton from './DynamicContentCloseButton.vue';
 import Markdown from '@shell/components/Markdown.vue';
+import { RcButton } from '@components/RcButton';
 import { useDynamicContent, DynamicInputProps } from './content';
 
 const props = defineProps<DynamicInputProps>();
 const {
   dynamicContent,
   invokeAction,
-  primaryButtonStyle,
+  primaryButtonVariant,
 } = useDynamicContent(props, 'banner');
 
 </script>
@@ -39,25 +40,22 @@ const {
       </div>
     </div>
     <div class="dc-actions">
-      <button
+      <RcButton
         v-if="dynamicContent.primaryAction"
-        role="button"
-        class="btn btn-sm"
+        :variant="primaryButtonVariant"
         :aria-label="t('dynamicContent.action.openPrimary')"
-        :class="primaryButtonStyle"
         @click.stop.prevent="invokeAction(dynamicContent.primaryAction)"
       >
         {{ dynamicContent.primaryAction.label }}
-      </button>
-      <button
+      </RcButton>
+      <RcButton
         v-if="dynamicContent.secondaryAction"
-        role="button"
-        class="btn btn-sm role-secondary"
+        variant="outline"
         :aria-label="t('dynamicContent.action.openSecondary')"
         @click.stop.prevent="invokeAction(dynamicContent.secondaryAction)"
       >
         {{ dynamicContent.secondaryAction.label }}
-      </button>
+      </RcButton>
       <DynamicContentCloseButton
         :id="dynamicContent.id"
         class="dc-close-button"

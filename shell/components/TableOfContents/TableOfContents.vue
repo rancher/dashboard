@@ -1,5 +1,6 @@
 <script setup>
 import RcIcon from '@components/RcIcon/RcIcon.vue';
+import { RcButton } from '@components/RcButton';
 
 const props = defineProps({
   accordions: {
@@ -26,10 +27,11 @@ const handleScrollTo = (entry, event) => {
           :key="i"
           :data-testid="`toc-list-item-${i}`"
         >
-          <button
+          <RcButton
             v-if="acc.scrollTo"
-            type="button"
-            class="btn role-link accordion-link toc-parent-link"
+            variant="link"
+            size="inherit"
+            class="accordion-link toc-parent-link"
             @click="handleScrollTo(acc, $event)"
           >
             <span>{{ acc.label }}</span>
@@ -41,7 +43,7 @@ const handleScrollTo = (entry, event) => {
               status="error"
               data-testid="toc-invalid-fields"
             />
-          </button>
+          </RcButton>
           <span v-else>{{ acc.label }}</span>
           <template v-if="acc?.children?.length">
             <ul data-testid="toc-list">
@@ -50,10 +52,11 @@ const handleScrollTo = (entry, event) => {
                 :key="j"
                 :data-testid="`toc-list-item-${i}-${j}`"
               >
-                <button
+                <RcButton
                   v-if="childAcc.scrollTo"
-                  type="button"
-                  class="btn role-link accordion-link toc-child-link"
+                  variant="link"
+                  size="inherit"
+                  class="accordion-link toc-child-link"
                   @click="handleScrollTo(childAcc, $event)"
                 >
                   <span>{{ childAcc.label }}</span>
@@ -65,7 +68,7 @@ const handleScrollTo = (entry, event) => {
                     status="error"
                     data-testid="toc-invalid-fields"
                   />
-                </button>
+                </RcButton>
                 <span v-else>{{ childAcc.label }}</span>
               </li>
             </ul>
@@ -81,6 +84,7 @@ const handleScrollTo = (entry, event) => {
     list-style-type: none;
     margin: 0;
     padding: 0;
+    line-height: 1.3em;
   }
 
   li:not(:last-child) {
@@ -107,9 +111,6 @@ const handleScrollTo = (entry, event) => {
   }
 
   .accordion-link {
-    padding: 0px;
-    min-height: 0px;
-    line-height: 1.3em;
     white-space: normal;
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -127,7 +128,7 @@ const handleScrollTo = (entry, event) => {
     display: block;
   }
 
-  .toc-parent-link {
+  .toc-parent-link > span {
     font-weight: 700;
   }
 </style>

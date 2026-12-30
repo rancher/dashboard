@@ -10,6 +10,7 @@ import { HCI as HCI_LABELS_ANNOTATIONS } from '@shell/config/labels-annotations'
 import { isHarvesterSatisfiesVersion } from '@shell/utils/cluster';
 import { HARVESTER_NAME as HARVESTER } from '@shell/config/features';
 import { CAPI, SERVICE } from '@shell/config/types';
+import { RcButton } from '@components/RcButton';
 
 export default {
   emits: ['update:value'],
@@ -17,6 +18,7 @@ export default {
   components: {
     LabeledInput,
     LabeledSelect,
+    RcButton,
   },
 
   props: {
@@ -357,14 +359,13 @@ export default {
         v-if="!row._showHost && row._serviceType !== 'LoadBalancer' && row._serviceType !== 'NodePort'"
         class="add-host"
       >
-        <button
+        <RcButton
           :disabled="mode==='view'"
-          type="button"
-          class="btn btn-sm role-tertiary"
+          variant="outline"
           @click="row._showHost = true"
         >
           {{ t('workloadPorts.addHost') }}
-        </button>
+        </RcButton>
       </div>
 
       <div v-if="row._serviceType === 'LoadBalancer' || row._serviceType === 'NodePort'">
@@ -406,26 +407,26 @@ export default {
         v-if="showRemove"
         class="remove"
       >
-        <button
-          type="button"
-          class="btn role-link"
+        <RcButton
+          variant="link"
           @click="remove(idx)"
         >
           {{ t('workloadPorts.remove') }}
-        </button>
+        </RcButton>
       </div>
     </div>
     <div
       v-if="showAdd"
       class="footer"
     >
-      <button
-        type="button"
-        class="btn role-tertiary add"
+      <RcButton
+        variant="outline"
+        size="large"
+        class="add"
         @click="add()"
       >
         {{ t('workloadPorts.addPort') }}
-      </button>
+      </RcButton>
     </div>
   </div>
 </template>
@@ -486,7 +487,7 @@ $checkbox: 75;
 }
 
 .remove BUTTON {
-  padding: 0px;
+  --rc-button-padding: 0;
 }
 
 .ports-row INPUT {

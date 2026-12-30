@@ -3,12 +3,13 @@ import { mapGetters } from 'vuex';
 import ArrayList from '@shell/components/form/ArrayList';
 import InfoBox from '@shell/components/InfoBox';
 import { _EDIT, _VIEW } from '@shell/config/query-params';
+import { RcButton } from '@components/RcButton';
 import { RcSection, RcSectionActions } from '@components/RcSection';
 
 export default {
   name:       'ArrayListGrouped',
   components: {
-    ArrayList, InfoBox, RcSection, RcSectionActions
+    ArrayList, InfoBox, RcButton, RcSection, RcSectionActions
   },
   props: {
     /**
@@ -153,15 +154,17 @@ export default {
     </template>
     <template v-slot:remove-button="scope">
       <!-- when useRc is set the remove action is rendered in the RcSection header instead -->
-      <button
+      <RcButton
         v-if="!useRc && canRemoveRow(scope.row, scope.i)"
-        type="button"
-        class="btn role-link close btn-sm"
+        variant="link"
+        size="small"
+        class="close"
         :data-testid="`remove-item-${scope.i}`"
+        :aria-label="t('generic.ariaLabel.remove', { index: scope.i + 1 })"
         @click="scope.remove"
       >
         <i class="icon icon-x" />
-      </button>
+      </RcButton>
       <span v-else />
     </template>
     <!-- Pass down templates provided by the caller -->

@@ -4,6 +4,7 @@ import { useStore } from 'vuex';
 import ChartReadme from '@shell/components/ChartReadme.vue';
 import { RcDrawer, RcDrawerHeader } from '@components/RcDrawer';
 import { useI18n } from '@shell/composables/useI18n';
+import { RcButton } from '@components/RcButton';
 
 defineProps<{ versionInfo: Record<string, any> }>();
 const emit = defineEmits(['close', 'dock']);
@@ -26,16 +27,17 @@ const dock = () => {
     <template #header>
       <RcDrawerHeader :title="title">
         <template #actions>
-          <button
+          <RcButton
             v-clean-tooltip="i18n.t('catalog.install.slideIn.dock')"
-            type="button"
-            class="btn role-link dock"
+            variant="ghost"
+            size="small"
+            class="dock"
             :aria-label="i18n.t('catalog.install.slideIn.dock')"
             data-testid="chart-info-dock"
             @click="dock"
           >
             <i class="icon icon-dock" />
-          </button>
+          </RcButton>
         </template>
       </RcDrawerHeader>
     </template>
@@ -45,9 +47,8 @@ const dock = () => {
 
 <style lang="scss" scoped>
 .dock {
-  display: inline-flex;
+  --rc-button-padding: 0;
   flex-shrink: 0;
-  justify-content: center;
   width: 24px;
   height: 24px;
   color: var(--body-text);

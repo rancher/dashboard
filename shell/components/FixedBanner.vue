@@ -3,8 +3,11 @@ import { MANAGEMENT } from '@shell/config/types';
 import { SETTING } from '@shell/config/settings';
 import isEmpty from 'lodash/isEmpty';
 import { getIndividualBanners, overlayIndividualBanners } from '@shell/utils/banners';
+import { RcButton } from '@components/RcButton';
 
 export default {
+  components: { RcButton },
+
   props: {
     header: {
       type:    Boolean,
@@ -221,13 +224,14 @@ export default {
               class="single-row"
             />
           </div>
-          <button
+          <RcButton
+            variant="solid"
+            size="large"
             data-testid="login-confirmation-accept-button"
-            class="btn role-primary"
             @click="hideDialog()"
           >
             {{ banner.button }}
-          </button>
+          </RcButton>
         </div>
       </div>
     </div>

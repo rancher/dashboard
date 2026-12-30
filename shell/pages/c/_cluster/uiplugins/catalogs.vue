@@ -1,10 +1,11 @@
 
 <script>
 import CatalogList from './CatalogList/index.vue';
+import { RcButton } from '@components/RcButton';
 
 export default {
   name:       'ExtensionsAirgappedView',
-  components: { CatalogList },
+  components: { CatalogList, RcButton },
   data() {
     return {
       extensionsPageLink: {
@@ -80,15 +81,15 @@ export default {
           <span>
             {{ t('plugins.reload') }}
           </span>
-          <button
-            class="ml-10 btn btn-sm role-primary"
+          <RcButton
+            variant="solid"
+            class="ml-10"
             data-testid="extension-reload-banner-reload-btn"
-            role="button"
             :aria-label="t('plugins.labels.reloadRancher')"
             @click="reload()"
           >
             {{ t('generic.reload') }}
-          </button>
+          </RcButton>
         </div>
       </div>
     </div>
@@ -137,11 +138,6 @@ export default {
       color: var(--success);
       font-size: 14px;
       font-weight: bold;
-    }
-
-    > button {
-      line-height: 30px;
-      min-height: 30px;
     }
   }
 </style>

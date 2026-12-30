@@ -16,6 +16,7 @@ import Socket, {
 import { readTextFromClipboard } from '@shell/utils/clipboard';
 import Window from './Window';
 import dayjs from 'dayjs';
+import { RcButton } from '@components/RcButton';
 
 const commands = {
   linux: [
@@ -30,7 +31,9 @@ const commands = {
 const MIDDLE_BUTTON = 1;
 
 export default {
-  components: { Window, Select },
+  components: {
+    Window, Select, RcButton
+  },
 
   props: {
     // The definition of the tab itself
@@ -555,9 +558,8 @@ export default {
         </template>
       </Select>
       <div class="pull-left ml-5">
-        <button
-          class="btn btn-sm role-primary"
-          role="button"
+        <RcButton
+          variant="solid"
           :aria-label="t('wm.containerShell.clear')"
           @click="clear"
         >
@@ -565,7 +567,7 @@ export default {
             data-testid="shell-clear-button-label"
             k="wm.containerShell.clear"
           />
-        </button>
+        </RcButton>
       </div>
       <div class="status pull-left">
         <t
