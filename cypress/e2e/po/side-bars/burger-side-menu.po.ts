@@ -19,7 +19,7 @@ export default class BurgerMenuPo extends ComponentPo {
    * Navigates to a top-level side menu entry by label (non-cluster)
    * @returns {Cypress.Chainable}
    */
-  static burgerMenuNavToMenubyLabel(label: string, options?: GetOptions): Cypress.Chainable {
+  static burgerMenuNavToMenubyLabel(label: string | RegExp, options?: GetOptions): Cypress.Chainable {
     return this.sideMenu().should('exist').find('.option').contains(label, options)
       .click({ force: true });
   }
