@@ -21,12 +21,17 @@ export const RcDropdownItem: DefineComponent;
 export const RcDropdownSeparator: DefineComponent;
 export const RcDropdownTrigger: DefineComponent;
 export const RcItemCard: DefineComponent;
+export const RcLink: DefineComponent;
 export const RcModal: DefineComponent;
 export const RcProgressBar: DefineComponent;
 export const RcSegmentationBar: DefineComponent;
 export const RcSeparator: DefineComponent;
 
 export type RcModalSize = 'small' | 'medium' | 'large';
+
+export type RcLinkType = 'primary' | 'secondary';
+
+export type RcLinkSize = 'small' | 'medium' | 'large' | 'inherit';
 
 export type RcSegmentationBarSize = 'small' | 'medium';
 

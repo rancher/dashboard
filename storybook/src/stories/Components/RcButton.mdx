@@ -5,7 +5,7 @@ import * as RcButtonStories from './RcButton.stories';
 
 # RcButton
 
-Use RcButton for performing actions, such as submitting forms or opening dialogs. The button component supports different visual styles (variants), sizes, and can include icons.
+Use RcButton for performing actions, such as submitting forms or opening dialogs. To take the user somewhere, use RcLink. The button component supports different visual styles (variants), sizes, and can include icons.
 
 <Canvas of={RcButtonStories.Default} layout="centered" />
 
@@ -54,7 +54,7 @@ Buttons are available in three sizes: small, medium (default), and large:
 
 ## Inherit Size
 
-`size="inherit"` takes the size of the surrounding text instead of a fixed height and padding. Used for actions that sit in a sentence, a field header, or inside an input. It needs `variant="ghost"` or `variant="link"`. Any other variant renders at the medium size instead and logs a warning.
+`size="inherit"` takes the size of the surrounding text instead of a fixed height and padding. Used for actions that sit in a sentence, a field header, or inside an input. It needs `variant="ghost"`, though the deprecated `link` still works. Any other variant renders at the medium size instead and logs a warning.
 
 <Canvas of={RcButtonStories.InheritSize} />
 

@@ -7,17 +7,18 @@ const meta: Meta<typeof RcButton> = {
   component: RcButton,
   argTypes:  {
     variant: {
-      options: ['solid', 'outline', 'link', 'ghost', 'primary', 'secondary', 'tertiary', 'multiAction'] as (ButtonVariant | DeprecatedButtonVariant)[],
+      options: ['solid', 'outline', 'ghost', 'primary', 'secondary', 'tertiary', 'link', 'multiAction'] as (ButtonVariant | DeprecatedButtonVariant)[],
       control: {
         type:   'select',
         labels: {
           primary:     'primary (deprecated, use solid)',
           secondary:   'secondary (deprecated, use outline)',
           tertiary:    'tertiary (deprecated)',
+          link:        'link (deprecated, use RcLink for navigation)',
           multiAction: 'multiAction (deprecated)',
         }
       },
-      description: 'Determines the shape of the button. Solid for main actions, outline for supporting actions, link for navigation, and ghost for transparent buttons or ones that carry their own styling where they are used. The values primary, secondary, tertiary and multiAction are deprecated, see the Deprecated Variants story.'
+      description: 'Determines the shape of the button. Solid for main actions, outline for supporting actions, and ghost for transparent buttons or ones that carry their own styling where they are used. For navigation, use RcLink. The values primary, secondary, tertiary, link and multiAction are deprecated, see the Deprecated Variants story.'
     },
     color: {
       options:     ['primary', 'destructive'] as ButtonColor[],
@@ -27,7 +28,7 @@ const meta: Meta<typeof RcButton> = {
     size: {
       options:     ['small', 'medium', 'large', 'inherit'],
       control:     { type: 'select' },
-      description: 'Determines the size of the button. Medium is the default size for most use cases. `inherit` takes the size of the surrounding text, and needs the `ghost` or `link` variant. Other variants fall back to medium.'
+      description: 'Determines the size of the button. Medium is the default size for most use cases. `inherit` takes the size of the surrounding text, and needs the `ghost` variant, though the deprecated `link` still works. Other variants fall back to medium.'
     },
     leftIcon: {
       options:     ['', ...Object.keys(RcIconTypeToClass)],
@@ -73,7 +74,7 @@ export const AllVariants: Story = {
   render: () => ({
     components: { RcButton },
     setup() {
-      const variants: ButtonVariant[] = ['solid', 'outline', 'link', 'ghost'];
+      const variants: ButtonVariant[] = ['solid', 'outline', 'ghost'];
 
       return { variants };
     },
@@ -90,7 +91,6 @@ export const AllVariants: Story = {
       source: {
         code: `<RcButton variant="solid">Solid</RcButton>
 <RcButton variant="outline">Outline</RcButton>
-<RcButton variant="link">Link</RcButton>
 <RcButton variant="ghost">Ghost</RcButton>`,
         language: 'html',
       }
@@ -102,7 +102,7 @@ export const DisabledVariants: Story = {
   render: () => ({
     components: { RcButton },
     setup() {
-      const variants: ButtonVariant[] = ['solid', 'outline', 'link', 'ghost'];
+      const variants: ButtonVariant[] = ['solid', 'outline', 'ghost'];
 
       return { variants };
     },
@@ -119,7 +119,6 @@ export const DisabledVariants: Story = {
       source: {
         code: `<RcButton variant="solid" :disabled="true">Solid</RcButton>
 <RcButton variant="outline" :disabled="true">Outline</RcButton>
-<RcButton variant="link" :disabled="true">Link</RcButton>
 <RcButton variant="ghost" :disabled="true">Ghost</RcButton>`,
         language: 'html',
       }
@@ -175,6 +174,9 @@ export const DeprecatedVariants: Story = {
           variant: 'secondary', replacement: '<RcButton variant="outline" color="primary">', note: 'Only ever an outlined primary button.'
         },
         { variant: 'tertiary', note: 'No replacement yet. Still renders exactly as it always has.' },
+        {
+          variant: 'link', replacement: '<RcLink to="...">', note: 'Use RcLink for navigation. No replacement yet for an action.'
+        },
         { variant: 'multiAction', note: 'No replacement yet. Still renders exactly as it always has.' },
       ];
 
@@ -207,6 +209,7 @@ export const DeprecatedVariants: Story = {
 <RcButton variant="primary">     <RcButton variant="solid" color="primary">
 <RcButton variant="secondary">   <RcButton variant="outline" color="primary">
 <RcButton variant="tertiary">    no replacement yet
+<RcButton variant="link">        <RcLink to="..."> for navigation, no replacement yet for an action
 <RcButton variant="multiAction"> no replacement yet`,
         language: 'html',
       }
@@ -218,7 +221,7 @@ export const AsRouterLink: Story = {
   render: () => ({
     components: { RcButton },
     setup() {
-      const variants: ButtonVariant[] = ['solid', 'outline', 'link'];
+      const variants: ButtonVariant[] = ['solid', 'outline'];
 
       return { variants };
     },
@@ -323,9 +326,7 @@ export const InheritSize: Story = {
     template: `
       <div style="display: flex; flex-direction: column; gap: 16px;">
         <p v-for="line in lines" :key="line.label" :style="line.style + ' margin: 0; color: var(--body-text);'">
-          {{ line.label }} text with an inline
-          <RcButton variant="link" size="inherit">link button</RcButton>
-          and a ghost icon button
+          {{ line.label }} text with an inline ghost icon button
           <RcButton variant="ghost" size="inherit" aria-label="Copy" left-icon="copy" />
           on the same line.
         </p>
@@ -335,8 +336,7 @@ export const InheritSize: Story = {
     controls: { disabled: true },
     docs:     {
       source: {
-        code: `<RcButton variant="link" size="inherit" @click="reset">Reset</RcButton>
-<RcButton variant="ghost" size="inherit" aria-label="Copy" left-icon="copy" />`,
+        code:     '<RcButton variant="ghost" size="inherit" aria-label="Copy" left-icon="copy" />',
         language: 'html',
       }
     }

@@ -892,12 +892,13 @@ An accessible button component with variant and size control. Use for synchronou
 **Best practices:**
 - One `primary` button per visible section maximum
 - Use `secondary` for Cancel and other reversible actions
-- Use `tertiary` or `link` for low-priority supplementary actions
+- Use `tertiary` for low-priority supplementary actions
 - Use verb-first labels: "Save changes", "Delete cluster", not "OK" or "Submit"
 - Minimum 44×44 px touch target; ensure keyboard focus ring is visible
 
 **Anti-patterns:**
 - Don't use `RcButton` for async operations — use `AsyncButton`
+- Don't use the deprecated `link` variant for navigation. Use `RcLink` instead
 - Don't use `ghost` for primary actions — it lacks sufficient visual weight
 
 ---

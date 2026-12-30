@@ -19,4 +19,4 @@ export const warnOnce = (message: string) => {
  * gets one line covering the migration rather than one per deprecated name.
  */
 export const DEPRECATED_API_WARNING =
-  '[RcButton] Deprecated props or variants are in use. Use variant="solid" or variant="outline" with color="primary" in place of primary and secondary. See https://github.com/rancher/dashboard/issues/19913.';
+  '[RcButton] Deprecated props or variants are in use. Use variant="solid" or variant="outline" with color="primary" in place of primary and secondary, and RcLink in place of link for navigation. See https://github.com/rancher/dashboard/issues/19913 and https://github.com/rancher/dashboard/issues/20235.';

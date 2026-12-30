@@ -1,5 +1,6 @@
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import RcButton from './RcButton.vue';
+import * as deprecation from './deprecation';
 import { DeprecatedButtonVariant } from './types';
 
 describe('rcButton.vue', () => {
@@ -111,13 +112,6 @@ describe('rcButton.vue', () => {
       expect(button.classes()).toContain('variant-secondary');
     });
 
-    it('applies variant-link class when variant="link"', () => {
-      const wrapper = mount(RcButton, { props: { variant: 'link' } });
-      const button = wrapper.find('button');
-
-      expect(button.classes()).toContain('variant-link');
-    });
-
     it('applies variant-ghost class when variant="ghost"', () => {
       const wrapper = mount(RcButton, { props: { variant: 'ghost' } });
       const button = wrapper.find('button');
@@ -175,18 +169,20 @@ describe('rcButton.vue', () => {
       ['primary', 'variant-primary'],
       ['secondary', 'variant-secondary'],
       ['tertiary', 'variant-tertiary'],
+      ['link', 'variant-link'],
       ['multiAction', 'variant-multi-action'],
-    ] as [DeprecatedButtonVariant, string][])('still renders variant="%s"', (deprecated, className) => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    ] as [DeprecatedButtonVariant, string][])('still renders variant="%s" and warns', (deprecated, className) => {
+      const warnOnce = jest.spyOn(deprecation, 'warnOnce').mockImplementation(() => undefined);
       const wrapper = mount(RcButton, { props: { variant: deprecated } });
 
       expect(wrapper.find('button').classes()).toContain(className);
-      warn.mockRestore();
+      expect(warnOnce).toHaveBeenCalledWith(deprecation.DEPRECATED_API_WARNING);
+      warnOnce.mockRestore();
     });
   });
 
   describe('inherit size', () => {
-    const INHERIT_WARNING = '[RcButton] size="inherit" needs variant="ghost" or variant="link". Using size="medium" instead.';
+    const INHERIT_WARNING = '[RcButton] size="inherit" needs variant="ghost". Using size="medium" instead.';
 
     it.each(['ghost', 'link'] as const)('applies btn-inherit with variant="%s"', (variant) => {
       const wrapper = mount(RcButton, { props: { variant, size: 'inherit' } });
