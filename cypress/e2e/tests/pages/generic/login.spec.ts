@@ -90,6 +90,46 @@ describe('Local authentication', { tags: ['@generic', '@adminUser', '@standardUs
     loginPage.providerList().checkNotExists();
   });
 
+  it('Shows Rancher Prime in the page title on Prime when ui-pl is empty', () => {
+    cy.intercept('GET', '/rancherversion', {
+      statusCode: 200,
+      body:       {
+        Version:      '9bf6631da',
+        GitCommit:    '9bf6631da',
+        RancherPrime: 'true',
+      },
+    }).as('rancherVersion');
+
+    cy.intercept('GET', '/v1/management.cattle.io.settings*', (req) => {
+      req.continue((res) => {
+        const patch = (setting: { id?: string; value?: string; default?: string }) => {
+          if (setting.id === 'ui-brand') {
+            setting.value = 'suse';
+          }
+          if (setting.id === 'ui-pl') {
+            setting.value = '';
+            setting.default = 'rancher';
+          }
+        };
+
+        if (Array.isArray(res.body?.data)) {
+          res.body.data.forEach(patch);
+        } else if (res.body?.id) {
+          patch(res.body);
+        }
+      });
+    }).as('settingsReq');
+
+    LoginPagePo.goTo();
+    cy.wait('@rancherVersion');
+    cy.wait('@settingsReq');
+
+    const loginPage = new LoginPagePo();
+
+    loginPage.waitForPage();
+    cy.title().should('eq', 'Rancher Prime - Login');
+  });
+
   describe('Multiple authentication providers', () => {
     // Several IDPs can't be configured from a test, so the public provider list
     // is stubbed. Everything under test here is client side.

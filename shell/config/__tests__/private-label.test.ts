@@ -36,6 +36,24 @@ describe('fx: getVendor', () => {
     expect(getVendor()).toBe('Rancher Community');
   });
 
+  it('should be Rancher Prime before any ui-pl setting has been read on Prime', () => {
+    setVersionData({ RancherPrime: 'true' });
+
+    expect(getVendor()).toBe('Rancher Prime');
+  });
+
+  it.each([
+    ['', 'false', 'Rancher Community'],
+    [null, 'false', 'Rancher Community'],
+    ['', 'true', 'Rancher Prime'],
+    [null, 'true', 'Rancher Prime'],
+  ])('should fall back when ui-pl is %p and RancherPrime is %s', (vendor, isPrime, expected) => {
+    setVersionData({ RancherPrime: isPrime });
+    setVendor(vendor);
+
+    expect(getVendor()).toBe(expected);
+  });
+
   it('should be Rancher Community when ui-pl is rancher and this is not Prime', () => {
     setVendor('rancher');
 
@@ -141,6 +159,12 @@ describe('an extension with its own copy of the module', () => {
   it('should show Rancher Prime on a Prime Rancher', () => {
     setVersionData({ RancherPrime: 'true' });
     setVendor('rancher');
+
+    expect(extensionCopy().getVendor()).toBe('Rancher Prime');
+  });
+
+  it('should show Rancher Prime on a Prime Rancher before setVendor is called', () => {
+    setVersionData({ RancherPrime: 'true' });
 
     expect(extensionCopy().getVendor()).toBe('Rancher Prime');
   });
