@@ -1,0 +1,458 @@
+{
+  "extensionsSidebar": [
+    {
+      "type": "category",
+      "label": "Extensions",
+      "link": {
+        "type": "doc",
+        "id": "home"
+      },
+      "items": [
+        "introduction",
+        "changelog",
+        "support-matrix",
+        "extensions-getting-started",
+        "building-with-ai",
+        "folder-structure",
+        "configuration",
+        "unit-testing",
+        "linting",
+        {
+          "type": "category",
+          "label": "Performance",
+          "items": [
+            "performance/overview",
+            {
+              "type": "category",
+              "label": "Resource Scaling",
+              "items": [
+                "performance/scaling/overview",
+                {
+                  "type": "doc",
+                  "id": "performance/scaling/global-config",
+                  "label": "Update Global Config"
+                },
+                {
+                  "type": "doc",
+                  "id": "performance/scaling/lists",
+                  "label": "Update Lists"
+                },
+                {
+                  "type": "doc",
+                  "id": "performance/scaling/selects",
+                  "label": "Update Select Components"
+                },
+                {
+                  "type": "doc",
+                  "id": "performance/scaling/requests",
+                  "label": "Update Requests"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Shell API",
+          "link": {
+            "type": "doc",
+            "id": "shell-api"
+          },
+          "items": [
+            {
+              "type": "category",
+              "label": "Enumerations",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "shell-api/enumerations/NotificationLevel",
+                  "label": "NotificationLevel"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Interfaces",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/ModalApi",
+                  "label": "ModalApi"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/ModalConfig",
+                  "label": "ModalConfig"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/NotificationAction",
+                  "label": "NotificationAction"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/NotificationApi",
+                  "label": "NotificationApi"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/NotificationConfig",
+                  "label": "NotificationConfig"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/NotificationHandler",
+                  "label": "NotificationHandler"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/NotificationPreference",
+                  "label": "NotificationPreference"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/SlideInApi",
+                  "label": "SlideInApi"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/SlideInConfig",
+                  "label": "SlideInConfig"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/interfaces/SystemApi",
+                  "label": "SystemApi"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Type Aliases",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "shell-api/type-aliases/EncryptedNotification",
+                  "label": "EncryptedNotification"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/type-aliases/Notification",
+                  "label": "Notification"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/type-aliases/SlideInHeight",
+                  "label": "SlideInHeight"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/type-aliases/SlideInWidth",
+                  "label": "SlideInWidth"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/type-aliases/StoredNotification",
+                  "label": "StoredNotification"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Variables",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "shell-api/variables/ENCRYPTED_FIELDS",
+                  "label": "ENCRYPTED_FIELDS"
+                },
+                {
+                  "type": "doc",
+                  "id": "shell-api/variables/NotificationHandlerExtensionName",
+                  "label": "NotificationHandlerExtensionName"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Resources API (Experimental)",
+          "link": {
+            "type": "doc",
+            "id": "resources-api"
+          },
+          "items": [
+            {
+              "type": "category",
+              "label": "Classes",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "resources-api/classes/PaginationFilterField",
+                  "label": "PaginationFilterField"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/classes/PaginationParamFilter",
+                  "label": "PaginationParamFilter"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/classes/PaginationParamProjectOrNamespace",
+                  "label": "PaginationParamProjectOrNamespace"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Interfaces",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/ClusterApi",
+                  "label": "ClusterApi"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/CreateResourceData",
+                  "label": "CreateResourceData"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/FindAllMethodOptions",
+                  "label": "FindAllMethodOptions"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/FindFilteredLabelSelectorOptions",
+                  "label": "FindFilteredLabelSelectorOptions"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/FindFilteredLabelSelectorResponse",
+                  "label": "FindFilteredLabelSelectorResponse"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/FindFilteredPageOptions",
+                  "label": "FindFilteredPageOptions"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/FindFilteredPageResponse",
+                  "label": "FindFilteredPageResponse"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/FindMethodOptions",
+                  "label": "FindMethodOptions"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/KubeLabelSelector",
+                  "label": "KubeLabelSelector"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/KubeLabelSelectorExpression",
+                  "label": "KubeLabelSelectorExpression"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/MgmtApi",
+                  "label": "MgmtApi"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/PaginationSort",
+                  "label": "PaginationSort"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/ResourceInstanceApi",
+                  "label": "ResourceInstanceApi"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/ResourcesApi",
+                  "label": "ResourcesApi"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/ResourceType",
+                  "label": "ResourceType"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/SteveList",
+                  "label": "SteveList"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/interfaces/SteveResource",
+                  "label": "SteveResource"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Type Aliases",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "resources-api/type-aliases/K8SResourceType",
+                  "label": "K8SResourceType"
+                },
+                {
+                  "type": "doc",
+                  "id": "resources-api/type-aliases/ResourceInstance",
+                  "label": "ResourceInstance"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Variables",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "resources-api/variables/K8S",
+                  "label": "K8S"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Extensions API",
+          "link": {
+            "type": "doc",
+            "id": "api/overview"
+          },
+          "items": [
+            "api/concepts",
+            "api/metadata",
+            {
+              "type": "category",
+              "label": "Navigation & Pages",
+              "items": [
+                "api/nav/products",
+                "api/nav/custom-page",
+                "api/nav/resource-page",
+                "api/nav/side-menu",
+                "api/nav/routing",
+                "api/nav/templates"
+              ]
+            },
+            "api/actions",
+            "api/cards",
+            "api/panels",
+            "api/tabs",
+            "api/table-columns",
+            "api/table",
+            {
+              "type": "category",
+              "label": "Components",
+              "link": {
+                "type": "doc",
+                "id": "api/components/components"
+              },
+              "items": [
+                "api/components/resources",
+                "api/components/auto-import"
+              ]
+            },
+            "api/common",
+            {
+              "type": "doc",
+              "id": "api/nav/product-registration",
+              "label": "Product Registration (Experimental)"
+            }
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Cluster Provisioning",
+          "link": {
+            "type": "doc",
+            "id": "provisioning/overview"
+          },
+          "items": [
+            {
+              "type": "category",
+              "label": "Custom Node Driver UI",
+              "link": {
+                "type": "doc",
+                "id": "provisioning/node-driver/overview"
+              },
+              "items": [
+                "provisioning/node-driver/about-drivers",
+                "provisioning/node-driver/machine-config",
+                "provisioning/node-driver/advanced",
+                "provisioning/node-driver/proxying",
+                "provisioning/node-driver/about-example"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Custom Hosted Provider UI",
+              "link": {
+                "type": "doc",
+                "id": "provisioning/hosted-provider/overview"
+              },
+              "items": [
+                "provisioning/hosted-provider/structure",
+                "provisioning/hosted-provider/components",
+                "provisioning/hosted-provider/cluster"
+              ]
+            },
+            "provisioning/capi-provisioner",
+            "provisioning/provider-icon",
+            "provisioning/localization",
+            "provisioning/cloud-credential"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Advanced",
+          "items": [
+            "advanced/create-page-in-an-existing-product",
+            "advanced/air-gapped-environments",
+            "advanced/localization",
+            "advanced/prime-translations",
+            "advanced/hooks",
+            "advanced/stores",
+            "advanced/version-compatibility",
+            "advanced/bundling-extensions",
+            "advanced/safe-mode",
+            "advanced/yarn-link"
+          ]
+        },
+        "publishing",
+        "troubleshooting",
+        "catalog",
+        {
+          "type": "category",
+          "label": "Use cases/Examples",
+          "link": {
+            "type": "doc",
+            "id": "usecases/overview"
+          },
+          "items": [
+            "usecases/top-level-product",
+            "usecases/cluster-level-product",
+            "usecases/node-driver",
+            "usecases/hosted-provider",
+            {
+              "type": "doc",
+              "id": "usecases/product-registration-examples",
+              "label": "Product Registration Examples (Experimental)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

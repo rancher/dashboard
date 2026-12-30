@@ -38,6 +38,9 @@ source "${SCRIPT_DIR}/release-line.sh"
 # Whether a line is the one currently GA: the topmost non-eol release-2.x in
 # branches-metadata.json. That file is only authoritative on master — a release branch may carry
 # a stale inherited copy — so master's is the one read.
+#
+# docusaurus/plugins/release-lines/release-lines.js applies the same rule to the release line
+# table in the extension docs. Keep the two in step, or the docs show `latest` on another line.
 function is_ga_line() {
   local line="$1"
   local metadata

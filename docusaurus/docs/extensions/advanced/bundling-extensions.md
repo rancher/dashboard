@@ -1,4 +1,4 @@
-# Bundling Extensions (requires Shell 3.0.15 or greater + Rancher 2.17 or later)
+# Bundling Extensions (requires Rancher 2.17 or later)
 
 :::warning
 Bundles require **Rancher 2.17 or later**. Earlier versions can install an umbrella
@@ -58,7 +58,7 @@ extension repository — not in the per-package `package.json` files.
         ],
         "annotations": {
           "catalog.cattle.io/rancher-version": ">= v2.17.0-0",
-          "catalog.cattle.io/ui-extensions-version": ">= 3.0.0 < 4.0.0",
+          "catalog.cattle.io/ui-shell-version": ">= 217.0.0 < 220.0.0",
           "catalog.cattle.io/kube-version": ">= v1.16.0-0"
         }
       }
@@ -104,7 +104,7 @@ bundle must declare its own ranges:
 ```json
 "annotations": {
   "catalog.cattle.io/rancher-version": ">= v2.17.0-0",
-  "catalog.cattle.io/ui-extensions-version": ">= 3.0.15 < 4.0.0",
+  "catalog.cattle.io/ui-shell-version": ">= 217.0.0 < 220.0.0",
   "catalog.cattle.io/kube-version": ">= v1.16.0-0",
   "catalog.cattle.io/prime-only": "true"
 }

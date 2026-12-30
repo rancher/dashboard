@@ -1,6 +1,6 @@
 # Linting (ESLint)
 
-`@rancher/shell` provides the ESLint toolchain that extensions use. As of Shell v3.1, that toolchain moved from ESLint 7 (legacy `.eslintrc.*` config) to **ESLint 10 with flat config** (`eslint.config.mjs`).
+`@rancher/shell` provides the ESLint toolchain that extensions use. As of Shell 3.0.12, that toolchain moved from ESLint 7 (legacy `.eslintrc.*` config) to **ESLint 10 with flat config** (`eslint.config.mjs`).
 
 ESLint 10 cannot read a legacy `.eslintrc.*` file at all, so this would normally be a breaking change for every published extension. To avoid that, `@rancher/shell` ships **both** ESLint toolchains and selects the right one for your project automatically.
 

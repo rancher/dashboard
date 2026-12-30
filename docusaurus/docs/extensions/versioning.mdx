@@ -1,0 +1,90 @@
+# Versioning and compatibility
+
+import ReleaseLines from '../../plugins/release-lines/ReleaseLines.tsx'
+
+From Rancher 2.17, the Shell package (`@rancher/shell`) and the extension creators package (`@rancher/extension`) are versioned by Rancher release line. The major version is the Rancher version without the dot: **Shell `217.x.y` is for Rancher 2.17**, `218.x.y` for Rancher 2.18, and so on. Each line is built and published from its own release branch in the [rancher/dashboard](https://github.com/rancher/dashboard) repository.
+
+Rancher 2.16 and earlier use the Shell 3.x line; their documentation is the [v3 version of this site](/extensions/v3/home).
+
+If you have an extension that needs to move to the new scheme, see [Migrating to release-line Shell](./migrating-to-release-lines.md).
+
+## Release lines
+
+This table is generated from [`branches-metadata.json`](https://github.com/rancher/dashboard/blob/master/branches-metadata.json) every time this site is published, so it always reflects the current state of each line.
+
+<ReleaseLines />
+
+- **In development**: the next Rancher line, built from `master`. Only release candidates are published for it.
+- **Supported (GA)**: the newest supported Rancher line. `latest` points at it.
+- **Supported**: an older line that still receives fixes.
+- **End of life**: the line is retired and gets no more releases. Nothing is unpublished, so existing builds keep installing.
+
+A line that has only just been cut gets its `rancher-2.N` tag, and `latest` if it's the GA line, with the first stable Shell published from its new branch. Until then, `latest` stays on the previous line.
+
+**Shell versions** and **Rancher versions** are the ranges the creators package writes into a new extension's `catalog.cattle.io/ui-shell-version` and `catalog.cattle.io/rancher-version` annotations for that line. Lines from before 2.17 show their 3.x Shell range and have no line tag.
+
+## Which annotation Rancher checks
+
+Every extension declares which Shell it was built for, in its chart annotations (`rancher.annotations` in the extension's `package.json`, see [Configuration](./configuration.md#annotations)). Which annotation Rancher reads depends on the Rancher version:
+
+| Rancher | Annotation compared | If it's missing |
+| --- | --- | --- |
+| 2.10 up to and including 2.16 | `catalog.cattle.io/ui-extensions-version` | The extension is refused |
+| 2.17 onwards | `catalog.cattle.io/ui-shell-version` | See [the grace period](#the-grace-period-ends-at-rancher-220) |
+
+From 2.17, `ui-extensions-version` is not compared at all, and on 2.16 and earlier `ui-shell-version` is not compared at all.
+
+**One build can't load on both 2.16 and 2.17.** A build against Shell 217 is refused by 2.16 (see below), and a build against Shell 3.x loads on 2.17 to 2.19 through [the grace period](#the-grace-period-ends-at-rancher-220). To support both, either stay on a 3.x build until Rancher 2.20, or publish a 3.x release for Rancher 2.16 and earlier alongside a 217 release for 2.17 onwards.
+
+An extension scaffolded by the 2.17 creators package carries:
+
+```json
+"catalog.cattle.io/rancher-version": ">= 2.17.0-0",
+"catalog.cattle.io/ui-shell-version": ">= 217.0.0 < 220.0.0",
+"catalog.cattle.io/ui-extensions-version": ">= 217.0.0 < 220.0.0"
+```
+
+`ui-extensions-version` carries the same 217 range on purpose: a Rancher 2.16 compares it against its 3.x Shell, sees that it doesn't match, and refuses an extension that would otherwise load and then fail in the browser.
+
+:::warning
+Don't put a 2NN range in `ui-extensions-version` alone. From 2.17, an extension with only `"catalog.cattle.io/ui-extensions-version": ">= 217.0.0 < 218.0.0"` is refused, because that range doesn't include 3.x (see below). Declare `ui-shell-version`.
+:::
+
+## The grace period ends at Rancher 2.20
+
+Extensions published before 2.17 have no `ui-shell-version`. So that they keep working, Rancher 2.17 onwards treats them as follows:
+
+| The extension carries | Rancher 2.17 onwards treats it as |
+| --- | --- |
+| `ui-shell-version` | Exactly what it declares |
+| Only `ui-extensions-version`, with a range that includes 3.x (e.g. `>= 3.0.0 < 4.0.0`) | `ui-shell-version: >= 217.0.0 < 220.0.0`, so it loads on **2.17, 2.18 and 2.19** with no change |
+| Only `ui-extensions-version`, with a range that never included 3.x (e.g. `< 3.0.0`, `>= 2.0.0 < 3.0.0`, `>= 4.0.0`) | Refused, reported against `ui-extensions-version` with its own range |
+| Neither annotation | Refused, as missing the mandatory `ui-shell-version` |
+
+**Extensions that rely on this stop loading on Rancher 2.20.** Rebuild them for a 2NN Shell, with `ui-shell-version`, before then.
+
+An extension whose `ui-extensions-version` never included 3.x won't load. A range below 3 means it was built for the Vue 2 era Shell. `>= 4.0.0` is refused too: it looks newer, but no 4.x Shell was ever published. Adding `ui-shell-version` to either won't make it run: it needs rebuilding.
+
+A refused extension is greyed out in the Extensions catalog with the reason, and isn't loaded if it's already installed.
+
+## npm dist-tags
+
+`@rancher/shell` and `@rancher/extension` are tagged the same way:
+
+| Published from | Version | Dist-tag |
+| --- | --- | --- |
+| A release branch, e.g. `release-2.17` | `217.0.1` | `rancher-2.17`, plus `latest` if it's the GA line |
+| A release branch, e.g. `release-2.17` | `217.1.0-rc.1` | `rancher-2.17-pre-release` |
+| `master` | `218.0.0-rc.1` | `latest-pre-release` |
+
+No two branches share a tag, so a release candidate from a release branch and one from `master` never overwrite each other. `latest` always means the newest supported line, which moves when a new line goes GA. To stay on one line, use its tag:
+
+```sh
+npm init @rancher/extension@rancher-2.17 my-app
+```
+
+If your extension depends on `@rancher/shell` with a range such as `>= 3.0.0 < 4.0.0` or `^3.0.0`, it won't pick up any 2NN Shell. Pin the Shell for your line instead; [`--update`](./migrating-to-release-lines.md#moving-to-a-new-rancher-line) does it for you.
+
+## Deprecated incompatibility types
+
+The `EXTENSIONS_INCOMPATIBILITY_TYPES.EXTENSIONS_API` and `EXTENSIONS_INCOMPATIBILITY_TYPES.EXTENSIONS_API_MISSING` values exported from `@shell/config/uiplugins` are deprecated in favour of `SHELL` and `SHELL_MISSING`. Both are still exported and marked `@deprecated`. `EXTENSIONS_API` is still reported for an extension whose `ui-extensions-version` never included 3.x.
