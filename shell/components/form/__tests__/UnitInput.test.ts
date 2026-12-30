@@ -1,3 +1,8 @@
+import fs from 'fs';
+import path from 'path';
+import { compileString } from 'sass';
+import postcss from 'postcss';
+import { compileStyle, parse } from '@vue/compiler-sfc';
 import { mount } from '@vue/test-utils';
 import { UNITS } from '@shell/utils/units';
 import UnitInput from '@shell/components/form/UnitInput.vue';
@@ -331,6 +336,79 @@ describe('component: UnitInput', () => {
       await wrapper.vm.$nextTick();
 
       expect(wrapper.find('.addon').classes()).not.toContain('with-error');
+    });
+  });
+
+  describe('unit suffix padding', () => {
+    const SCOPE_ID = 'data-v-unit-input';
+    const failingRule = () => 'Invalid';
+    let styleTag: HTMLStyleElement;
+
+    beforeAll(() => {
+      const filename = path.resolve(__dirname, '../UnitInput.vue');
+      const [style] = parse(fs.readFileSync(filename, 'utf8'), { filename }).descriptor.styles;
+      const { code: unitInputCss, errors } = compileStyle({
+        id: SCOPE_ID, filename, source: style.content, scoped: style.scoped, preprocessLang: 'scss'
+      });
+      const globalCss = compileString(
+        '@import "base/variables"; @import "base/functions"; @import "base/color"; @import "themes/modern"; @import "global/labeled-input";',
+        {
+          loadPaths:           [path.resolve(__dirname, '../../../assets/styles')],
+          quietDeps:           true,
+          silenceDeprecations: ['import', 'global-builtin', 'color-functions'],
+        }
+      ).css;
+
+      if (errors.length) {
+        throw errors[0];
+      }
+
+      const rules: { css: string, specificity: number }[] = [];
+
+      postcss.parse(`${ unitInputCss }\n${ globalCss }`).walkRules(/\.addon/, (rule) => {
+        rule.selectors.forEach((selector) => rules.push({
+          css:         rule.clone({ selector }).toString(),
+          specificity: selector.match(/\.[\w-]+|\[[^\]]+\]/g)?.length || 0
+        }));
+      });
+
+      const rulesInCascadeOrder = rules.sort((a, b) => a.specificity - b.specificity);
+
+      styleTag = document.createElement('style');
+      styleTag.textContent = rulesInCascadeOrder.map(({ css }) => css).join('\n');
+      document.head.appendChild(styleTag);
+    });
+
+    afterAll(() => {
+      styleTag.remove();
+    });
+
+    it.each([
+      ['the default padding without a tooltip or an error', {}, '12px', '12px'],
+      ['room for the icon with a tooltip', { tooltip: 'More about this field' }, '12px', '42px'],
+      ['room for the icon with a tooltip key', { tooltipKey: 'some.key' }, '12px', '42px'],
+      ['room for the icon with an error', { rules: [failingRule], requireDirty: false }, '6px', '20px'],
+      ['room for both icons with a tooltip and an error', {
+        tooltip: 'More about this field', rules: [failingRule], requireDirty: false
+      }, '6px', '42px'],
+    ])('should have %s when the global styles load last', async(_, props, paddingLeft, paddingRight) => {
+      const wrapper = mount(UnitInput, {
+        props: {
+          value: 1, suffix: 'Seconds', ...props
+        },
+        attachTo: document.body
+      });
+
+      await wrapper.vm.$nextTick();
+
+      const suffix = wrapper.find('[data-testid="unit-input-suffix"]').element;
+
+      suffix.setAttribute(SCOPE_ID, '');
+
+      expect(window.getComputedStyle(suffix).paddingLeft).toStrictEqual(paddingLeft);
+      expect(window.getComputedStyle(suffix).paddingRight).toStrictEqual(paddingRight);
+
+      wrapper.unmount();
     });
   });
 });
