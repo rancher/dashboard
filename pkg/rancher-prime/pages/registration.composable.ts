@@ -8,6 +8,7 @@ import {
   REGISTRATION_NOTIFICATION_ID
 } from '../config/constants';
 import { SECRET } from '@shell/config/types';
+import { FilterArgs, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
 import { dateTimeFormat } from '@shell/utils/time';
 import { useI18n } from '@shell/composables/useI18n';
 
@@ -271,7 +272,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
     const originalHash = secretHash.value;
 
     secret.value = await createSecret('online', registrationCode.value);
-    registration.value = await pollResource(originalHash, findRegistration, mapRegistration);
+    registration.value = await pollResource(originalHash, () => findNewRegistration(originalHash), mapRegistration, undefined, 1000);
     registrationStatus.value = registration.value ? 'registered' : null;
     store.dispatch('notifications/remove', REGISTRATION_NOTIFICATION_ID);
     asyncButtonResolution(true);
@@ -284,14 +285,16 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
   const registerOffline = async(certificate: string) => {
     registrationStatus.value = 'registering-offline';
     registrationCode.value = null;
-    const originalHash = secretHash.value;
 
     await preRegistration(true);
+    // The hash of the secret just read: a secret saved earlier on this page, as the request's, has no watch to update it
+    const originalHash = secretHash.value;
+
     offlineRegistrationCertificate.value = certificate ? atob(certificate) : null;
 
     try {
       updateSecret(secret.value, offlineRegistrationCertificate.value);
-      registration.value = await pollResource(originalHash, findRegistration, mapRegistration);
+      registration.value = await pollResource(originalHash, () => findNewRegistration(originalHash), mapRegistration, undefined, 1000);
       registrationStatus.value = registration.value ? 'registered' : null;
       store.dispatch('notifications/remove', REGISTRATION_NOTIFICATION_ID);
     } catch (error) {
@@ -327,7 +330,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
     registrationCode.value = null;
 
     // Offline request generation can take longer while the SCC operator prepares resources
-    return await pollResource(originalHash, findOfflineRequest, getRegistrationRequest, undefined, 250, 60000);
+    return await pollResource(originalHash, findOfflineRequest, getRegistrationRequest, undefined, 2000, 60000);
   };
 
   /**
@@ -402,11 +405,41 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
   };
 
   /**
+   * Get the registration of the secret's new hash, set by the SCC operator after the secret is saved.
+   * The secret is read without a watch, so it is read again until its hash changes; each read goes to the server,
+   * so the registration is polled once a second. With no secret, saving it failed: a secret read then would be an old one
+   * @param originalHash hash of the secret before it was saved
+   */
+  const findNewRegistration = async(originalHash: string | null): Promise<PartialRegistration | undefined> => {
+    if (secret.value && secretHash.value === originalHash) {
+      secret.value = await getSecret() ?? secret.value;
+    }
+
+    return await findRegistration(secretHash.value);
+  };
+
+  /**
+   * The secrets of the registration namespace, read without storing them: loading them into the store would replace
+   * a page of secrets a list is showing (Fleet > Secrets, Project Secrets)
+   */
+  const findRegistrationSecrets = async(): Promise<PartialSecret[]> => {
+    const result = await store.dispatch('management/findPage', {
+      type: SECRET,
+      opt:  {
+        transient:  true,
+        pagination: new FilterArgs({ projectsOrNamespaces: [new PaginationParamProjectOrNamespace({ projectOrNamespace: [REGISTRATION_NAMESPACE] })] }),
+      }
+    }).catch(() => undefined);
+
+    return result?.data || [];
+  };
+
+  /**
    * Get offline request secret matching the hash and name prefix
    * @param hash current registration hash
    */
   const findOfflineRequest = async(hash: string | null): Promise<PartialSecret | null> => {
-    const secrets: PartialSecret[] = await store.dispatch('management/findAll', { type: SECRET, opt: { namespaced: REGISTRATION_NAMESPACE } }).catch(() => []) || [];
+    const secrets = await findRegistrationSecrets();
     const request = secrets.find((secret) => secret.metadata?.namespace === REGISTRATION_NAMESPACE &&
       secret.metadata?.name.startsWith(REGISTRATION_REQUEST_PREFIX)) ?? null;
 
@@ -474,8 +507,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
    * Get unique secret code with hardcoded namespace and name
    */
   const getSecret = async(): Promise<PartialSecret | null> => {
-    const result = await store.dispatch('management/findAll', { type: SECRET, opt: { namespaced: REGISTRATION_NAMESPACE } }).catch(() => []) || [];
-    const secrets: PartialSecret[] = Array.isArray(result) ? result : [];
+    const secrets = await findRegistrationSecrets();
 
     return secrets.find((secret) => secret.metadata?.namespace === REGISTRATION_NAMESPACE &&
       secret.metadata?.name === REGISTRATION_SECRET) ?? null;
@@ -520,9 +552,10 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
   /**
    * Wait until the cluster entrypoint secret is gone so a follow-up create does not
    * hit AlreadyExists/409 while finalizers run. Only invoked after an actual remove.
+   * Each check reads the server, so it checks once a second and only after the previous read returned.
    * The backing setTimeout is tracked and cleared on completion.
    */
-  const waitForSecretDeleted = async(timeoutMs = 30000): Promise<void> => {
+  const waitForSecretDeleted = async(timeoutMs = 30000, frequency = 1000): Promise<void> => {
     const start = Date.now();
 
     return new Promise<void>((resolve) => {
@@ -539,7 +572,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
           return;
         }
 
-        deleteWaitTimer = setTimeout(check, 250);
+        deleteWaitTimer = setTimeout(check, frequency);
       };
 
       check();
@@ -670,7 +703,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
  * Polls periodically until a condition is met or timeout is reached.
  * @param fetchFn Function to fetch the resource (e.g., findRegistration or findOfflineRequest)
  * @param mapResult Function to map the result before resolving
- * @param frequency Polling frequency in ms
+ * @param frequency Polling frequency in ms. A poll is skipped while the previous fetch is pending
  * @param timeout Timeout in ms
  * @param extraConditionFn Optional function to apply additional conditions on the resource; it must return true to resolve
  * @return Promise that resolves with the mapped result
@@ -685,6 +718,7 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
   ): Promise<T> => {
     return new Promise<T>((resolve, reject) => {
       const startTime = Date.now();
+      let fetching = false;
 
       const interval = setInterval(async() => {
         if (Date.now() - startTime > timeout) {
@@ -694,9 +728,17 @@ export const usePrimeRegistration = (storeArg?: Store<any>) => {
           return;
         }
 
+        if (fetching) {
+          return;
+        }
+
         // Get resource with matching hash
         const hash = secretHash.value;
-        const resource = await fetchFn(hash);
+
+        fetching = true;
+        const resource = await fetchFn(hash).finally(() => {
+          fetching = false;
+        });
         const newHash: string = resource?.metadata?.labels[REGISTRATION_LABEL];
 
         const passExtraConditions = (!extraConditionFn || extraConditionFn(resource)); // Run further conditions, default none

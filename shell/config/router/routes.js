@@ -549,6 +549,10 @@ export default [
         component: () => interopDefault(import(`@shell/pages/c/_cluster/explorer/${ VIRTUAL_TYPES.PROJECT_SECRETS }.vue`)),
         name:      `c-cluster-product-${ VIRTUAL_TYPES.PROJECT_SECRETS }-namespace-id`,
       }, {
+        path:      `/c/:cluster/:product/:resource(${ VIRTUAL_TYPES.FLEET_SECRETS })/:namespace/:id`,
+        component: () => interopDefault(import(`@shell/pages/c/_cluster/fleet/${ VIRTUAL_TYPES.FLEET_SECRETS }.vue`)),
+        name:      `c-cluster-product-${ VIRTUAL_TYPES.FLEET_SECRETS }-namespace-id`,
+      }, {
         path:      '/c/:cluster/:product/:resource/:namespace/:id',
         component: () => interopDefault(import('@shell/pages/c/_cluster/_product/_resource/_namespace/_id.vue')),
         name:      'c-cluster-product-resource-namespace-id',

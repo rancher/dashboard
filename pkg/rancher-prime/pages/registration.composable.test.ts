@@ -24,7 +24,7 @@ const createStore = (schemaFor = jest.fn().mockReturnValue({})): any => ({
 jest.mock('@shell/utils/download', () => ({ downloadFile: (...args: any) => downloadSpy(...args) }));
 
 /**
- * Fake clock helper for pollResource (250ms interval, 60s timeout).
+ * Fake clock helper for pollResource (60s timeout for an offline request, polled every 2s).
  * Install before starting the polled flow, then advance past the timeout,
  * then restore. Keeps timer-driving logic out of the individual test bodies.
  *
@@ -49,8 +49,8 @@ const useFakePollClock = () => {
     advance: async() => {
       // Let the flow progress to pollResource so startTime is captured at `now`
       await flushMicrotasks();
-      // 245 ticks * 250ms = 61.25s, past the 60s poll timeout
-      for (let i = 0; i < 245; i++) {
+      // 250 ticks * 250ms = 62.5s, past the first poll after the 60s timeout
+      for (let i = 0; i < 250; i++) {
         now += 250;
         jest.advanceTimersByTime(250);
         await flushMicrotasks();
@@ -61,6 +61,49 @@ const useFakePollClock = () => {
       spy.mockRestore();
     }
   };
+};
+
+/**
+ * The registration secret, with the hash the SCC operator sets after it is saved
+ */
+const registrationSecretWith = (hash?: string) => ({
+  metadata: {
+    namespace: REGISTRATION_NAMESPACE,
+    name:      REGISTRATION_SECRET,
+    labels:    hash ? { [REGISTRATION_LABEL]: hash } : {}
+  },
+  data:   {},
+  save:   () => Promise.resolve(),
+  remove: () => Promise.resolve(),
+});
+
+/**
+ * Mock a server whose secrets are read without a watch: each read of the registration secrets returns the next
+ * of `secretReads` (the last one from then on), and there is a completed registration for each of the hashes
+ * @returns how many times the secrets were read
+ */
+const mockHashSetLater = (secretReads: object[][], registrationHashes: string[], mode = 'online') => {
+  let reads = 0;
+
+  dispatchSpy = jest.fn().mockImplementation((action: string) => {
+    switch (action) {
+    case 'management/findPage':
+      return Promise.resolve({ data: secretReads[Math.min(reads++, secretReads.length - 1)] });
+    case 'management/create':
+      return Promise.resolve(registrationSecretWith());
+    case 'management/findAll':
+      return Promise.resolve(registrationHashes.map((hash) => ({
+        spec:     { mode },
+        metadata: { labels: { [REGISTRATION_LABEL]: hash } },
+        links:    { view: '123' },
+        status:   { activationStatus: { activated: true }, currentCondition: { type: 'Done' } },
+      })));
+    default:
+      return Promise.resolve();
+    }
+  });
+
+  return () => reads;
 };
 
 describe('registration composable', () => {
@@ -95,7 +138,7 @@ describe('registration composable', () => {
       }];
 
       dispatchSpy = jest.fn()
-        .mockReturnValueOnce(Promise.resolve(secrets))
+        .mockReturnValueOnce(Promise.resolve({ data: secrets }))
         .mockReturnValue(Promise.resolve(registrations));
       const store = createStore();
       const {
@@ -109,6 +152,20 @@ describe('registration composable', () => {
       expect(registration.value.active).toStrictEqual(true);
       expect(registration.value.resourceLink).toStrictEqual('123');
       expect(registrationStatus.value).toStrictEqual('registered');
+    });
+
+    // Loading them into the store would replace any page of secrets a list is showing
+    it('should read the registration secrets without storing them', async() => {
+      const { initRegistration } = usePrimeRegistration(createStore());
+
+      await initRegistration();
+
+      const [, args] = dispatchSpy.mock.calls.find(([action]) => action === 'management/findPage');
+
+      expect(args.type).toStrictEqual('secret');
+      expect(args.opt.transient).toStrictEqual(true);
+      expect(args.opt.pagination.projectsOrNamespaces[0].fields[0].value).toStrictEqual(REGISTRATION_NAMESPACE);
+      expect(dispatchSpy).not.toHaveBeenCalledWith('management/findAll', expect.objectContaining({ type: 'secret' }));
     });
 
     it('should display the correct error message, prioritizing conditions without Failure', async() => {
@@ -142,7 +199,7 @@ describe('registration composable', () => {
       }];
 
       dispatchSpy = jest.fn()
-        .mockReturnValueOnce(Promise.resolve(secrets))
+        .mockReturnValueOnce(Promise.resolve({ data: secrets }))
         .mockReturnValue(Promise.resolve(registrations));
       const store = createStore();
       const { initRegistration, errors } = usePrimeRegistration(store);
@@ -193,13 +250,17 @@ describe('registration composable', () => {
         .mockReturnValueOnce(Promise.resolve(/** Ensure namespace */))
         .mockReturnValueOnce(Promise.resolve([])) // deleteSecret → getSecret (none)
         .mockReturnValueOnce(Promise.resolve(createdSecret)) // createSecret
-        .mockReturnValueOnce(Promise.resolve(secrets)) // poll findOfflineRequest
+        .mockReturnValueOnce(Promise.resolve({ data: secrets })) // poll findOfflineRequest
         .mockReturnValue(Promise.resolve(registrations));
       const store = createStore();
       const { downloadOfflineRequest } = usePrimeRegistration(store);
 
-      await downloadOfflineRequest(() => { });
-      jest.setTimeout(0);
+      const clock = useFakePollClock();
+      const downloadPromise = downloadOfflineRequest(() => { });
+
+      await clock.advance();
+      await downloadPromise;
+      clock.restore();
 
       expect(downloadSpy).toHaveBeenCalledWith(REGISTRATION_REQUEST_FILENAME, expectation, 'application/json');
     });
@@ -238,6 +299,43 @@ describe('registration composable', () => {
       expect(resolved).toBe(false);
       expect(errors.value[0]).toStrictEqual(expectation);
     }, 15000);
+
+    describe('while the request secret is not ready', () => {
+      const isRead = ([action]: [string]) => action === 'management/findPage';
+
+      const pollsUntilTimeout = async(poll: () => Promise<any>) => {
+        dispatchSpy = jest.fn().mockImplementation((action: string) => {
+          if (action === 'management/findPage') {
+            return dispatchSpy.mock.calls.filter(isRead).length === 1 ? Promise.resolve({ data: [] }) : poll();
+          }
+
+          return Promise.resolve(action === 'management/create' ? {
+            metadata: { labels: {} }, save: () => Promise.resolve(), remove: () => Promise.resolve()
+          } : undefined);
+        });
+
+        const { downloadOfflineRequest } = usePrimeRegistration(createStore());
+        const asyncButtonResolution = jest.fn();
+        const clock = useFakePollClock();
+        const downloadPromise = downloadOfflineRequest(asyncButtonResolution);
+
+        await clock.advance();
+        await downloadPromise;
+        clock.restore();
+
+        expect(asyncButtonResolution).toHaveBeenCalledWith(false);
+
+        return dispatchSpy.mock.calls.filter(isRead).length - 1;
+      };
+
+      it('should read the secrets every two seconds', async() => {
+        expect(await pollsUntilTimeout(() => Promise.resolve({ data: [] }))).toStrictEqual(30);
+      });
+
+      it('should not read them again while a read is pending', async() => {
+        expect(await pollsUntilTimeout(() => new Promise(() => {}))).toStrictEqual(1);
+      });
+    });
   });
 
   describe('changing registration type', () => {
@@ -350,9 +448,112 @@ describe('registration composable', () => {
       expect(dispatchSpy).toHaveBeenCalledWith('notifications/remove', REGISTRATION_NOTIFICATION_ID);
       expect(registration.value.active).toStrictEqual(true);
     });
+
+    it('should find the registration given the saved secret gets its hash later', async() => {
+      // Read before the save, on the first poll, then with the hash
+      const secretReads = mockHashSetLater([[], [registrationSecretWith()], [registrationSecretWith('new')]], ['new']);
+      const { registrationCode, registerOnline, registration } = usePrimeRegistration(createStore());
+      const asyncButtonResolution = jest.fn();
+      const clock = useFakePollClock();
+
+      registrationCode.value = 'test-code';
+      const registerPromise = registerOnline(asyncButtonResolution);
+
+      await clock.advance();
+      await registerPromise;
+      clock.restore();
+
+      expect(asyncButtonResolution).toHaveBeenCalledWith(true);
+      expect(registration.value.active).toStrictEqual(true);
+      expect(secretReads()).toStrictEqual(3);
+    });
+
+    it('should not take the old registration for the new one given the new secret cannot be saved', async() => {
+      // The old secret stays, so saving the new one fails
+      mockHashSetLater([[registrationSecretWith('old')]], ['old']);
+      const serve = dispatchSpy.getMockImplementation() as (action: string) => Promise<unknown>;
+
+      dispatchSpy.mockImplementation((action: string) => (action === 'management/create' ? Promise.resolve({
+        ...registrationSecretWith(),
+        save: () => Promise.reject(new Error('already exists'))
+      }) : serve(action)));
+      const {
+        registrationCode, registerOnline, registration, errors
+      } = usePrimeRegistration(createStore());
+      const asyncButtonResolution = jest.fn();
+      const clock = useFakePollClock();
+
+      registrationCode.value = 'test-code';
+      const registerPromise = registerOnline(asyncButtonResolution).catch(() => undefined);
+
+      await clock.advance();
+      await registerPromise;
+      clock.restore();
+
+      expect(asyncButtonResolution).not.toHaveBeenCalledWith(true);
+      expect(registration.value.active).toStrictEqual(false);
+      expect(errors.value).toContain('already exists');
+    });
   });
 
   describe('registering offline', () => {
+    it('should find the registration given the updated secret gets its new hash later', async() => {
+      // Read when the page opens, before the update and on the first poll, then with the new hash
+      const secretReads = mockHashSetLater([
+        [registrationSecretWith('old')], [registrationSecretWith('old')], [registrationSecretWith('old')], [registrationSecretWith('new')]
+      ], ['old', 'new'], 'offline');
+      const {
+        initRegistration, registerOffline, registration, registrationStatus
+      } = usePrimeRegistration(createStore());
+
+      await initRegistration();
+      const clock = useFakePollClock();
+      const registerPromise = registerOffline(btoa('the certificate'));
+
+      await clock.advance();
+      await registerPromise;
+      clock.restore();
+
+      expect(registrationStatus.value).toStrictEqual('registered');
+      expect(registration.value.code).toStrictEqual('new');
+      expect(secretReads()).toStrictEqual(4);
+    });
+
+    it('should find the registration given the certificate is uploaded after downloading the request on the same page', async() => {
+      const request = {
+        metadata: {
+          namespace: REGISTRATION_NAMESPACE, name: `${ REGISTRATION_REQUEST_PREFIX }abc`, labels: { [REGISTRATION_LABEL]: 'request' }
+        },
+        data: { request: btoa('{}') },
+      };
+      // Read before the download and for the request, then before the update and on the first poll, then with the new hash
+      const secretReads = mockHashSetLater([
+        [], [registrationSecretWith('request'), request], [registrationSecretWith('request')], [registrationSecretWith('request')], [registrationSecretWith('new')]
+      ], ['new'], 'offline');
+      const {
+        downloadOfflineRequest, registerOffline, registration, registrationStatus
+      } = usePrimeRegistration(createStore());
+      const downloaded = jest.fn();
+      const downloadClock = useFakePollClock();
+      const downloadPromise = downloadOfflineRequest(downloaded);
+
+      await downloadClock.advance();
+      await downloadPromise;
+      downloadClock.restore();
+
+      const registerClock = useFakePollClock();
+      const registerPromise = registerOffline(btoa('the certificate'));
+
+      await registerClock.advance();
+      await registerPromise;
+      registerClock.restore();
+
+      expect(downloaded).toHaveBeenCalledWith(true);
+      expect(registrationStatus.value).toStrictEqual('registered');
+      expect(registration.value.code).toStrictEqual('new');
+      expect(secretReads()).toStrictEqual(5);
+    });
+
     it('should set status offline', async() => {
       const {
         registerOffline,
@@ -371,11 +572,12 @@ describe('registration composable', () => {
         metadata: {
           namespace: REGISTRATION_NAMESPACE,
           name:      REGISTRATION_SECRET,
-          labels:    { [REGISTRATION_LABEL]: hash }
+          labels:    { [REGISTRATION_LABEL]: 'before the certificate' }
         },
         data: {},
         save: () => {},
       }];
+      const updatedSecrets = [{ ...secrets[0], metadata: { ...secrets[0].metadata, labels: { [REGISTRATION_LABEL]: hash } } }];
       const registrations = [{
         spec:     { mode: 'offline' },
         metadata: { labels: { [REGISTRATION_LABEL]: hash } },
@@ -388,7 +590,8 @@ describe('registration composable', () => {
 
       dispatchSpy = jest.fn()
         .mockReturnValueOnce(Promise.resolve(/** Ensure namespace */))
-        .mockReturnValueOnce(Promise.resolve(secrets))
+        .mockReturnValueOnce(Promise.resolve({ data: secrets }))
+        .mockReturnValueOnce(Promise.resolve({ data: updatedSecrets })) // with the hash the SCC operator set for the certificate
         .mockReturnValueOnce(Promise.resolve(registrations));
       const {
         registerOffline,
@@ -397,7 +600,7 @@ describe('registration composable', () => {
 
       await registerOffline(certificate);
 
-      expect(dispatchSpy).toHaveBeenCalledTimes(4);
+      expect(dispatchSpy).toHaveBeenCalledTimes(5);
       expect(dispatchSpy).toHaveBeenCalledWith('management/find', namespaceRequest);
       expect(dispatchSpy).toHaveBeenCalledWith('management/findAll', { type: 'scc.cattle.io.registration' });
       expect(dispatchSpy).toHaveBeenCalledWith('notifications/remove', REGISTRATION_NOTIFICATION_ID);
@@ -417,6 +620,46 @@ describe('registration composable', () => {
   });
 
   describe('deregistering', () => {
+    describe('while the deleted secret is still there', () => {
+      const isRead = ([action]: [string]) => action === 'management/findPage';
+      const registrationSecret = {
+        metadata: { namespace: REGISTRATION_NAMESPACE, name: REGISTRATION_SECRET },
+        remove:   () => Promise.resolve(),
+      };
+
+      // The first read finds the secret to delete, the others wait for it to be gone
+      const readsWhileWaiting = async(readsBeforeGone = Infinity) => {
+        dispatchSpy = jest.fn().mockImplementation((action: string) => {
+          if (action === 'management/findPage') {
+            return Promise.resolve({ data: dispatchSpy.mock.calls.filter(isRead).length <= readsBeforeGone ? [registrationSecret] : [] });
+          }
+
+          return Promise.resolve(undefined);
+        });
+
+        const { deregister } = usePrimeRegistration(createStore());
+        const asyncButtonResolution = jest.fn();
+        const clock = useFakePollClock();
+        const deregisterPromise = deregister(asyncButtonResolution);
+
+        await clock.advance();
+        await deregisterPromise;
+        clock.restore();
+
+        expect(asyncButtonResolution).toHaveBeenCalledWith(true);
+
+        return dispatchSpy.mock.calls.filter(isRead).length - 1;
+      };
+
+      it('should read the secrets once a second, for at most 30 seconds', async() => {
+        expect(await readsWhileWaiting()).toStrictEqual(31);
+      });
+
+      it('should stop reading them once the secret is gone', async() => {
+        expect(await readsWhileWaiting(2)).toStrictEqual(2);
+      });
+    });
+
     it('should reset all the values', async() => {
       const {
         registerOffline,
@@ -446,7 +689,7 @@ describe('registration composable', () => {
       const registrations = [] as any[];
 
       dispatchSpy = jest.fn()
-        .mockReturnValueOnce(Promise.resolve(secrets))
+        .mockReturnValueOnce(Promise.resolve({ data: secrets }))
         .mockReturnValue(Promise.resolve(registrations));
       const store = createStore();
       const { initRegistration, errors } = usePrimeRegistration(store);
@@ -509,7 +752,7 @@ describe('registration composable', () => {
           return findResult();
         }
 
-        return Promise.resolve(type === 'secret' ? secrets : []);
+        return Promise.resolve(type === 'secret' ? { data: secrets } : []);
       });
     };
 

@@ -210,6 +210,18 @@ export default class GitRepo extends FleetApplication {
     };
   }
 
+  get secretReferences() {
+    const spec = this.spec || {};
+
+    return [
+      { labelKey: 'fleet.gitRepo.auth.git', name: spec.clientSecretName },
+      { labelKey: 'fleet.gitRepo.auth.helm', name: spec.helmSecretName },
+      { labelKey: 'fleet.secrets.reference.helmForPaths', name: spec.helmSecretNameForPaths },
+      { labelKey: 'fleet.gitRepo.ociStorageSecret.label', name: spec.ociRegistrySecret },
+      { labelKey: 'fleet.secrets.reference.webhook', name: spec.webhookSecret },
+    ].filter(({ name }) => !!name);
+  }
+
   get fullDetailPageOverride() {
     return true;
   }

@@ -1,5 +1,7 @@
+import { shallowMount } from '@vue/test-utils';
 import paginationMixin, { parseNameFilter, parseStateFilter } from '@shell/mixins/resource-fetch-api-pagination';
-import { PaginationFilterEquality, PaginationFilterField } from '@shell/types/store/pagination.types';
+import { PaginationFilterEquality, PaginationFilterField, PaginationParamProjectOrNamespace } from '@shell/types/store/pagination.types';
+import stevePaginationUtils from '@shell/plugins/steve/steve-pagination-utils';
 
 describe('parseStateFilter', () => {
   it('should return null for null input', () => {
@@ -175,6 +177,106 @@ describe('paginationChanged', () => {
 
   it('should leave the linked name to the table views when they are on', () => {
     expect(nameFieldsFor(true, { nameFilter: 'nginx' })).toStrictEqual([]);
+  });
+});
+
+describe('workspace', () => {
+  const FLEET = { showWorkspaceSwitcher: true };
+  const EXPLORER = { showNamespaceFilter: true };
+
+  const workspaceOf = (currentProduct: object) => paginationMixin.computed.paginationWorkspace.call({
+    currentProduct,
+    $store: { getters: { workspace: 'fleet-default' } },
+  });
+
+  const requestFor = (ctx: Record<string, unknown>, workspace?: string) => {
+    // What the header's namespace filter left there, as the watcher finds it
+    const requestFilters: { filters: unknown[], projectsOrNamespaces: unknown[] } = { filters: [{ fields: [] }], projectsOrNamespaces: ['from-the-header'] };
+
+    paginationMixin.watch.paginationWorkspace.handler.call({
+      canPaginate:    true,
+      isNamespaced:   true,
+      isResourceList: false,
+      currentProduct: FLEET,
+      requestFilters,
+      ...ctx,
+    }, workspace);
+
+    return requestFilters;
+  };
+
+  it('should be the workspace in a product with a workspace switcher', () => {
+    expect(workspaceOf(FLEET)).toStrictEqual('fleet-default');
+  });
+
+  it('should not exist in a product with a namespace filter', () => {
+    expect(workspaceOf(EXPLORER)).toBeUndefined();
+  });
+
+  it('should ask for the workspace instead of the header filter', () => {
+    const { filters, projectsOrNamespaces } = requestFor({}, 'fleet-default');
+
+    expect(filters).toStrictEqual([]);
+    expect(projectsOrNamespaces).toHaveLength(1);
+    expect(projectsOrNamespaces[0]).toBeInstanceOf(PaginationParamProjectOrNamespace);
+    // As the request sends it: &projectsornamespaces=fleet-default
+    expect(stevePaginationUtils.createParamsForPagination({
+      schema: undefined,
+      opt:    {
+        pagination: {
+          page: 1, sort: [], filters: [], projectsOrNamespaces: projectsOrNamespaces as PaginationParamProjectOrNamespace[]
+        }
+      }
+    })).toContain('projectsornamespaces=fleet-default');
+  });
+
+  it('should ask for the workspace from the first request of the list', () => {
+    const list = shallowMount({
+      mixins:   [paginationMixin],
+      template: '<div />',
+      data:     () => ({ resource: 'secret', inStore: 'management' }),
+    } as any, {
+      props:  { namespaced: true },
+      global: {
+        mocks: {
+          $route: { query: {} },
+          $store: {
+            dispatch: jest.fn(),
+            getters:  {
+              currentProduct:                 FLEET,
+              workspace:                      'fleet-default',
+              namespaceFilters:               [],
+              'features/get':                 () => false,
+              'prefs/get':                    () => false,
+              'management/byId':              () => undefined,
+              'management/havePage':          () => undefined,
+              'management/paginationEnabled': () => true,
+            }
+          }
+        }
+      }
+    }) as any;
+
+    list.vm.paginationChanged({
+      page: 1, perPage: 10, filter: { searchFields: [] }, sort: [], descending: false
+    });
+    list.vm.debouncedSetPagination.flush();
+
+    expect(list.vm.pagination.projectsOrNamespaces).toStrictEqual([new PaginationParamProjectOrNamespace({ projectOrNamespace: ['fleet-default'] })]);
+  });
+
+  it('should leave a product without a workspace switcher to the header filter', () => {
+    expect(requestFor({ currentProduct: EXPLORER }, undefined)).toStrictEqual({ filters: [{ fields: [] }], projectsOrNamespaces: ['from-the-header'] });
+  });
+
+  it('should leave lists of resources outside namespaces alone', () => {
+    expect(requestFor({ isNamespaced: false }, 'fleet-default').projectsOrNamespaces).toStrictEqual(['from-the-header']);
+  });
+
+  it('should not ask for a filter the header cannot change', () => {
+    expect(paginationMixin.computed.paginationNsFilterRequired.call({
+      currentProduct: FLEET, canPaginate: true, __validPaginationNsFilter: false
+    })).toBe(false);
   });
 });
 

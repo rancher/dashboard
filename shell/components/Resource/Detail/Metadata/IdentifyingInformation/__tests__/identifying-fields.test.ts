@@ -239,6 +239,17 @@ describe('composables: IdentifyingFields', () => {
       expect(result?.value[0].valueOverride?.props).toStrictEqual({ value: resource.details[0].content, ...resource.details[0].formatterOpts });
     });
 
+    it('should pass the detail link through to the row', () => {
+      const to = { name: 'some-route', params: { id: 'CONTENT' } };
+      const result = useResourceDetails({
+        details: [{
+          label: 'LABEL', content: 'CONTENT', to
+        }]
+      });
+
+      expect(result?.value[0].to).toStrictEqual(to);
+    });
+
     it('should pass the detail dataTestid through to the row', () => {
       const resource = {
         details: [{

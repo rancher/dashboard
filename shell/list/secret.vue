@@ -8,7 +8,7 @@ import { TableColumn } from '@shell/types/store/type-map';
 import ResourceFetch from '@shell/mixins/resource-fetch';
 import { mapGetters } from 'vuex';
 import { PagTableFetchPageSecondaryResourcesOpts } from '@shell/types/components/paginatedResourceTable';
-import { SECRET_ORIGIN } from '@shell/config/table-headers';
+import { NAMESPACE as NAMESPACE_COL, SECRET_ORIGIN } from '@shell/config/table-headers';
 import { STEVE_SECRET_ORIGIN } from '@shell/config/pagination-table-headers';
 
 export default {
@@ -30,6 +30,14 @@ export default {
     },
 
     useQueryParamsForSimpleFiltering: {
+      type:    Boolean,
+      default: false
+    },
+
+    /**
+     * Leave out the namespace column and grouping, for a list whose rows are all in one namespace (Fleet > Secrets: the header's workspace)
+     */
+    hideNamespace: {
       type:    Boolean,
       default: false
     }
@@ -69,8 +77,10 @@ export default {
     headers.push(this.namespacedHeaders[this.namespacedHeaders.length - 1]);
     headersSSP.push(this.namespacedHeadersSsp[this.namespacedHeadersSsp.length - 1]);
 
-    this.namespacedHeaders = headers;
-    this.namespacedHeadersSsp = headersSSP;
+    const shown = (header: TableColumn) => !this.hideNamespace || header.name !== NAMESPACE_COL.name;
+
+    this.namespacedHeaders = headers.filter(shown);
+    this.namespacedHeadersSsp = headersSSP.filter(shown);
   },
 
   computed: {
@@ -117,6 +127,7 @@ export default {
       :headers="namespacedHeaders"
       :pagination-headers="namespacedHeadersSsp"
       :use-query-params-for-simple-filtering="useQueryParamsForSimpleFiltering"
+      :groupable="hideNamespace ? false : null"
 
       :fetchPageSecondaryResources="fetchPageSecondaryResources"
     />
