@@ -35,7 +35,7 @@ export default class HciCluster extends ProvCluster {
     const out = super._availableActions;
 
     if (!this.canCreateAndManageCluster) {
-      const allowActions = ['goToViewYaml', 'download', 'viewInApi'];
+      const allowActions = ['goToViewYaml', 'download'];
 
       return out.filter((action) => allowActions.includes(action.action));
     }

@@ -3,7 +3,6 @@ import { MANAGEMENT } from '@shell/config/types';
 import { ALLOWED_SETTINGS, PROVISIONING_SETTINGS } from '@shell/config/settings';
 import { Banner } from '@components/Banner';
 import Loading from '@shell/components/Loading';
-import { VIEW_IN_API } from '@shell/store/prefs';
 import Setting from '@shell/components/Setting';
 import { mapGetters } from 'vuex';
 import { RcHeading } from '@components/RcHeading';
@@ -14,7 +13,6 @@ export default {
   },
 
   async fetch() {
-    const viewInApi = this.$store.getters['prefs/get'](VIEW_IN_API);
     const rows = await this.$store.dispatch(`management/findAll`, { type: MANAGEMENT.SETTING });
     const t = this.$store.getters['i18n/t'];
     // Map settings from array to object keyed by id
@@ -56,9 +54,9 @@ export default {
 
         s.enum = `advancedSettings.enum.${ id }.${ key }`;
       }
-      // There are only 2 actions that can be enabled - Edit Setting or View in API
+      // There are only 2 actions that can be enabled - Edit Setting or View in API (an extension's)
       // If neither is available for this setting then we hide the action menu button
-      s.hasActions = (!s.readOnly || viewInApi) && setting.availableActions?.length;
+      s.hasActions = (!s.readOnly || setting.canViewInApi) && setting.availableActions?.length;
 
       if (PROVISIONING_SETTINGS.includes(s.id) ) {
         provisioningSettings.push(s);

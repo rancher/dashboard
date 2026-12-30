@@ -121,8 +121,8 @@ describe('component: RcDropdownSubmenu.vue', () => {
 
     /** Lays out the menu's top, the row's foot and the submenu's height, as jsdom has no layout */
     const openAt = async({
-      menuTop, rowBottom, height, windowHeight
-    }: { menuTop: number, rowBottom: number, height: number, windowHeight: number }) => {
+      menuTop, rowBottom, height, windowHeight, itemTop = 0
+    }: { menuTop: number, rowBottom: number, height: number, windowHeight: number, itemTop?: number }) => {
       await openMenu();
       Object.defineProperty(window, 'innerHeight', { value: windowHeight, configurable: true });
 
@@ -137,6 +137,8 @@ describe('component: RcDropdownSubmenu.vue', () => {
       row.click();
       await nextTick();
       byId(row.getAttribute('aria-controls') as string).getBoundingClientRect = rect(0, height);
+      // The submenu's top is 0, so the item's top is how far its own padding pushes it down
+      byId('radio-a').getBoundingClientRect = rect(itemTop, itemTop + 30);
       poppers(wrapper)[1].vm.$emit('apply-show');
       await nextTick();
 
@@ -166,7 +168,8 @@ describe('component: RcDropdownSubmenu.vue', () => {
         menuTop: 100, rowBottom: 140, height: 400, windowHeight: 700
       });
 
-      expect(submenu.props('skidding') || 0).toBe(0);
+      // Level with its row, 10px below the menu's top
+      expect(submenu.props('skidding')).toBe(10);
 
       // The page scrolls the menu down to 500: it now runs 216px past the page's foot
       const menu = byId('command').closest('[dropdown-menu-collection]') as HTMLElement;
@@ -225,12 +228,22 @@ describe('component: RcDropdownSubmenu.vue', () => {
       expect(await resize(700)).toBe('668px');
     });
 
-    it('should stay at the menu\'s top when it fits, never lower', async() => {
+    it('should line up with its row when it fits', async() => {
       const submenu = await openAt({
-        menuTop: 100, rowBottom: 140, height: 200, windowHeight: 900
+        menuTop: 100, rowBottom: 240, height: 200, windowHeight: 900
       });
 
-      expect(submenu.props('skidding') || 0).toBe(0);
+      // The row's top is 210, 110px below the menu's
+      expect(submenu.props('skidding')).toBe(110);
+    });
+
+    it('should line its first item up with its row, not the padding above it', async() => {
+      const submenu = await openAt({
+        menuTop: 100, rowBottom: 240, height: 200, windowHeight: 900, itemTop: 8
+      });
+
+      // The row's top is 210: the submenu starts 8px higher so that its first item is level with it
+      expect(submenu.props('skidding')).toBe(102);
     });
   });
 

@@ -26,7 +26,6 @@ const RKE1_ALLOWED_ACTIONS = [
   'downloadKubeConfig',
   'copyKubeConfig',
   'download',
-  'viewInApi'
 ];
 
 const AUTOSCALER_STATUS = {

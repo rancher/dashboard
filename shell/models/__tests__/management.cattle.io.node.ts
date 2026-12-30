@@ -1,6 +1,17 @@
 import MgmtNode from '@shell/models/management.cattle.io.node';
+import Resource from '@shell/plugins/dashboard-store/resource-class.js';
 import { MANAGEMENT_NODE } from '@shell/config/labels-annotations';
 import { sortBy } from '@shell/utils/sort';
+
+jest.mock('@shell/config/version', () => ({ getVersionData: () => ({ Version: 'v2.13.0' }) }));
+
+const extensionBlock = [
+  { divider: true },
+  {
+    action: 'viewInApi', id: 'view-in-api', enabled: true
+  },
+  { id: 'extension-action', enabled: true },
+];
 
 describe('class MgmtNode', () => {
   const foo = 'foo';
@@ -231,6 +242,59 @@ describe('class MgmtNode', () => {
       const mgmtNode = new MgmtNode({ metadata: { labels: {} } });
 
       expect(mgmtNode.kubeNodeNameSort).toStrictEqual('');
+    });
+  });
+
+  describe('_availableActions (RKE1)', () => {
+    const createNode = () => new MgmtNode({
+      id:    'c-abc/m-def',
+      links: { view: '/v1/view', remove: '/v1/remove' },
+    }, {
+      getters:     { schemaFor: () => ({ linkFor: jest.fn() }) },
+      dispatch:    jest.fn(),
+      rootState:   {},
+      rootGetters: {
+        'i18n/t':                 (key: string) => key,
+        'type-map/hasCustomEdit': () => false,
+        'type-map/optionsFor':    () => ({
+          isEditable: false, isRemovable: true, isCreatable: false
+        }),
+        'rancher/byId': () => undefined,
+        'prefs/get':    () => false,
+      },
+    });
+
+    const withExtensions = (actions: any[]) => {
+      jest.spyOn(Resource.prototype, 'extensionTableActions', 'get').mockReturnValue(actions);
+
+      return createNode();
+    };
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('keeps only the actions an RKE1 node allows, with no View in API of its own', () => {
+      const actions = withExtensions([])._availableActions.filter((a: any) => !a.divider);
+
+      expect(actions.map((a: any) => a.action)).toStrictEqual(['showConfiguration', 'goToViewYaml', 'download']);
+    });
+
+    it('drops a View in API entry, and an extension\'s action, which are not in its allow-list', () => {
+      const actions = withExtensions(extensionBlock)._availableActions;
+
+      expect(actions.some((a: any) => a.action === 'viewInApi' || a.id === 'extension-action')).toStrictEqual(false);
+    });
+
+    it('leaves no divider at the end of the list shown, though the extensions\' divider has nothing after it', () => {
+      const actions = withExtensions(extensionBlock).availableActions;
+
+      expect(actions.length).toBeGreaterThan(0);
+      expect(actions[actions.length - 1].divider).toBeUndefined();
+    });
+
+    it('keeps the extensions\' divider in the list it builds, with none of their actions after it', () => {
+      const actions = withExtensions(extensionBlock)._availableActions;
+
+      expect(actions[actions.length - 1]).toStrictEqual({ divider: true });
     });
   });
 });

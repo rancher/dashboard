@@ -84,6 +84,7 @@ const meta: Meta<typeof RcCodeMirror> = {
       description: 'Returns the document\'s problems, which are underlined. The editor variant also marks their lines in a gutter.'
     },
     keymapIndicator: { control: 'boolean', description: 'Shows an indicator when the Vim or Emacs keymap is active. Selecting it hides it until the editor is remounted.' },
+    foldActions:     { control: 'boolean', description: 'Shows Collapse all and Expand all buttons in the top-right corner (Ctrl-Alt-[ and Ctrl-Alt-]). `true` folds with CodeMirror\'s `foldAll` / `unfoldAll`; pass `{ foldAll, unfoldAll }` to fold another way. Not for the input variant.' },
     foldOptions:     {
       control:     'object',
       description: 'Fold strategy (`language`, `indent` or `bracket`) plus an optional custom fold extension. Only read on mount.'
@@ -151,6 +152,11 @@ export const Json: Story = {
 export const ReadOnly: Story = {
   ...Default,
   args: { readOnly: true },
+};
+
+export const FoldActions: Story = {
+  ...Default,
+  args: { foldActions: true },
 };
 
 export const KeymapIndicator: Story = {

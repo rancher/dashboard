@@ -2,7 +2,6 @@ import { SettingsPagePo } from '@/cypress/e2e/po/pages/global-settings/settings.
 import HomePagePo from '@/cypress/e2e/po/pages/home.po';
 import BurgerMenuPo from '@/cypress/e2e/po/side-bars/burger-side-menu.po';
 import ClusterManagerCreateRke2CustomPagePo from '@/cypress/e2e/po/edit/provisioning.cattle.io.cluster/create/cluster-create-rke2-custom.po';
-import AccountPagePo from '@/cypress/e2e/po/pages/account-api-keys.po';
 import ClusterManagerListPagePo from '@/cypress/e2e/po/pages/cluster-manager/cluster-manager-list.po';
 import {
   settings, serverUrlLocalhostCases, urlWithTrailingForwardSlash, httpUrl, nonUrlCases
@@ -12,7 +11,6 @@ import {
 const settingsClusterId = '_';
 const settingsPage = new SettingsPagePo(settingsClusterId);
 const homePage = new HomePagePo();
-const accountPage = new AccountPagePo();
 const clusterList = new ClusterManagerListPagePo();
 const burgerMenu = new BurgerMenuPo();
 const settingsOriginal = {};
@@ -64,12 +62,6 @@ describe('Settings', { testIsolation: false }, () => {
       });
       settingsPage.waitForUrlPathWithoutContext();
       settingsPage.settingsValue('server-url').contains(value);
-
-      // Check Account and API Keys page
-      AccountPagePo.navTo();
-      accountPage.waitForUrlPathWithoutContext();
-      accountPage.isCurrentPage();
-      cy.contains(value).should('be.visible');
 
       // Check reset button disabled
       SettingsPagePo.navTo();

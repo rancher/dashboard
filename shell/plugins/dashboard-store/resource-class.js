@@ -38,7 +38,7 @@ import isString from 'lodash/isString';
 import { defineAsyncComponent, markRaw } from 'vue';
 
 import { handleConflict } from '@shell/plugins/dashboard-store/normalize';
-import { ExtensionPoint, ActionLocation } from '@shell/core/types';
+import { ExtensionPoint, ActionLocation, TABLE_ROW_ACTION_ID } from '@shell/core/types';
 import { getApplicableExtensionEnhancements } from '@shell/core/plugin-helpers';
 import { parse } from '@shell/utils/selector';
 import { useResourceCardRow, useResourceCardRowFromRelationships } from '@shell/components/Resource/Detail/Card/StateCard/composables';
@@ -957,12 +957,54 @@ export default class Resource {
     }, { root: true });
   }
 
-  // You can add custom actions by overriding your own availableActions (and probably reading super._availableActions)
-  get _availableActions() {
-    // get menu actions available by plugins configuration
+  /**
+   * The row actions extensions add (`ActionLocation.TABLE`) that apply to this resource on the current route, each
+   * with `enabled` worked out for it.
+   *
+   * `_availableActions` ends with these. A model that builds its own list instead of extending
+   * `super._availableActions` should add them at its end, or extension actions won't show for it (e.g. node and
+   * kontainer drivers). A model that keeps only some actions by their `action` name drops them, as the shell names
+   * extension actions itself: keep one by its `id` (`TABLE_ROW_ACTION_ID`) instead.
+   *
+   * @returns a divider then the actions, or an empty list when no extension adds one
+   */
+  get extensionTableActions() {
     const currentRoute = this.currentRouter().currentRoute.value;
     const extensionMenuActions = getApplicableExtensionEnhancements(this.$rootState, ExtensionPoint.ACTION, ActionLocation.TABLE, currentRoute, this);
 
+    if (!extensionMenuActions.length) {
+      return [];
+    }
+
+    return [{ divider: true }, ...extensionMenuActions.map((action) => {
+      const newActionInstance = { ...action };
+
+      const enabledFn = newActionInstance.enabled;
+      const typeofEnabled = typeof enabledFn;
+
+      switch (typeofEnabled) {
+      case 'undefined':
+        newActionInstance.enabled = true;
+        break;
+      case 'function':
+        Object.defineProperty(newActionInstance, 'enabled', { get: () => enabledFn(this) });
+        break;
+      case 'boolean':
+        // no op, just use it directly
+        break;
+      default:
+        // unsupported value
+        console.warn(`Unsupported 'enabled' property type for action: ${ action.label || action.labelKey }` ); // eslint-disable-line no-console
+        delete newActionInstance.enabled;
+        break;
+      }
+
+      return newActionInstance;
+    })];
+  }
+
+  // You can add custom actions by overriding your own availableActions (and probably reading super._availableActions)
+  get _availableActions() {
     const currRancherVersionData = getVersionData();
     const parsedRancherVersion = parseRancherVersion(currRancherVersionData.Version);
 
@@ -1012,12 +1054,6 @@ export default class Resource {
         weight:     -9,
       },
       {
-        action:  'viewInApi',
-        label:   this.t('action.viewInApi'),
-        icon:    'icon icon-external-link',
-        enabled: this.canViewInApi,
-      },
-      {
         action:     'promptRemove',
         altAction:  'remove',
         label:      this.t('action.remove'),
@@ -1027,39 +1063,9 @@ export default class Resource {
         bulkAction: 'promptRemove',
         weight:     -10, // Delete always goes last
       },
+      // Extension actions go at the end
+      ...this.extensionTableActions,
     ];
-
-    // Extension actions get added to the end, so add a divider if there are any
-    if (extensionMenuActions.length) {
-      // Add a divider first
-      all.push({ divider: true });
-
-      extensionMenuActions.forEach((action) => {
-        const newActionInstance = { ...action };
-
-        const enabledFn = newActionInstance.enabled;
-        const typeofEnabled = typeof enabledFn;
-
-        switch (typeofEnabled) {
-        case 'undefined':
-          newActionInstance.enabled = true;
-          break;
-        case 'function':
-          Object.defineProperty(newActionInstance, 'enabled', { get: () => enabledFn(this) });
-          break;
-        case 'boolean':
-          // no op, just use it directly
-          break;
-        default:
-          // unsupported value
-          console.warn(`Unsupported 'enabled' property type for action: ${ action.label || action.labelKey }` ); // eslint-disable-line no-console
-          delete newActionInstance.enabled;
-          break;
-        }
-
-        all.push(newActionInstance);
-      });
-    }
 
     return all;
   }
@@ -1094,12 +1100,21 @@ export default class Resource {
     return this.$rootGetters['type-map/optionsFor'](this.type).isCreatable;
   }
 
+  /**
+   * Whether `viewInApi()` can show this resource: it has a self link, the View in API preference is on, and an extension
+   * provides the action (`TABLE_ROW_ACTION_ID.VIEW_IN_API`)
+   */
   get canViewInApi() {
+    let enabled;
+
     try {
-      return this.hasLink('self') && this.$rootGetters['prefs/get'](VIEW_IN_API);
+      enabled = this.$rootGetters['prefs/get'](VIEW_IN_API);
     } catch {
-      return this.hasLink('self') && this.$rootGetters['prefs/get'](DEV);
+      enabled = this.$rootGetters['prefs/get'](DEV);
     }
+
+    // Only the action's id is read, not its `enabled`, which asks this
+    return !!enabled && this.hasLink('self') && this.extensionTableActions.some((a) => a.id === TABLE_ROW_ACTION_ID.VIEW_IN_API);
   }
 
   get canYaml() {
@@ -1723,8 +1738,15 @@ export default class Resource {
     downloadFile('resources.zip', zip, 'application/zip');
   }
 
+  /**
+   * Runs the View in API action an extension provides (`TABLE_ROW_ACTION_ID.VIEW_IN_API`), if one does
+   */
   viewInApi() {
-    window.open(this.links.self, '_blank');
+    const action = this.extensionTableActions.find((a) => a.id === TABLE_ROW_ACTION_ID.VIEW_IN_API);
+
+    if (action?.enabled) {
+      action.invoke({ action }, [this]);
+    }
   }
 
   promptRemove(resources) {

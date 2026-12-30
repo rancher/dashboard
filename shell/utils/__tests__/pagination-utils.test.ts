@@ -10,6 +10,8 @@ import {
 import { PAGINATION_SETTINGS_STORE_DEFAULTS } from '@shell/plugins/steve/steve-pagination-utils';
 import { PaginationSettings } from '@shell/types/resources/settings';
 import { PaginationArgs, PaginationFilterField, PaginationParam } from '@shell/types/store/pagination.types';
+import { MANAGEMENT } from '@shell/config/types';
+import { EXT_IDS } from '@shell/core/plugin';
 
 /** Helper to build a plain PaginationParam-shaped object for testing */
 const makeParam = (param: string, equals: boolean, fields: any[]): PaginationParam => ({
@@ -316,6 +318,43 @@ describe('paginationUtils', () => {
       });
 
       expect(paginationUtils.paginationEqual(a, b)).toStrictEqual(true);
+    });
+  });
+
+  describe('isEnabled for the management cluster type by context', () => {
+    const rootGetters: any = {
+      'management/byId':                      jest.fn().mockReturnValue(null),
+      'type-map/configuredHeaders':           jest.fn().mockReturnValue(false),
+      'type-map/configuredPaginationHeaders': jest.fn().mockReturnValue(false),
+      'type-map/hasCustomList':               jest.fn().mockReturnValue(false),
+    };
+    const extensionConfig = { management: { resources: { enableSome: { enabled: [{ resource: MANAGEMENT.CLUSTER, context: ['internal-api-ui'] }] } } } };
+    const noExtension: any = { getAll: () => ({}) };
+    const withExtension: any = { getAll: () => ({ [EXT_IDS.SERVER_SIDE_PAGINATION_RESOURCES]: { 'internal-api-ui': () => extensionConfig } }) };
+    const isEnabled = ($extension: any, context?: string) => paginationUtils.isEnabled(
+      { rootGetters, $extension },
+      { store: 'management', resource: { id: MANAGEMENT.CLUSTER, context } }
+    );
+
+    it('is true for context token with the shell defaults', () => {
+      expect(isEnabled(noExtension, 'token')).toStrictEqual(true);
+    });
+
+    it('is false for context internal-api-ui with the shell defaults only', () => {
+      expect(isEnabled(noExtension, 'internal-api-ui')).toStrictEqual(false);
+    });
+
+    it('is true for context internal-api-ui when an extension enables it', () => {
+      expect(isEnabled(withExtension, 'internal-api-ui')).toStrictEqual(true);
+    });
+
+    it('is false for no context, with or without the extension', () => {
+      expect(isEnabled(noExtension)).toStrictEqual(false);
+      expect(isEnabled(withExtension)).toStrictEqual(false);
+    });
+
+    it('is still false for another context when an extension enables only its own', () => {
+      expect(isEnabled(withExtension, 'other')).toStrictEqual(false);
     });
   });
 

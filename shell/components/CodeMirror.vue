@@ -197,6 +197,8 @@ export default defineComponent({
       const translations: [string, string, Record<string, string>?][] = [
         ['Fold line', 'codeMirror.foldLine'],
         ['Unfold line', 'codeMirror.unfoldLine'],
+        ['Collapse all', 'codeMirror.collapseAll'],
+        ['Expand all', 'codeMirror.expandAll'],
         ['Press Escape, then Tab to leave the editor', 'codeMirror.leaveEditor'],
         // The search panel opened with Mod-F
         ['Find', 'codeMirror.search.find'],

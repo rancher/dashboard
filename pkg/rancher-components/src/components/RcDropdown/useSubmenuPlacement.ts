@@ -25,17 +25,17 @@ const visibleArea = (el: Element) => {
 };
 
 /**
- * Where an RcDropdown's submenu sits: at its menu's top, raised to fit the page but never past the
- * row it opened from, and worked out again whenever the menu moves. Left to the popper, it would be
- * kept on screen at any cost and stay behind as the menu scrolls away
+ * Where an RcDropdown's submenu sits: its first item level with the row it opened from, raised to fit
+ * the page but never so far its foot is above that row, and worked out again whenever the menu moves.
+ * Left to the popper, it would be kept on screen at any cost and stay behind as the menu scrolls away
  */
 export const useSubmenuPlacement = (
   menuBox: () => Element | null | undefined,
   shownSubmenu: Ref<DropdownSubmenu | null>,
   submenuTarget: Ref<HTMLElement | null>
 ) => {
-  /** How far the submenu is raised above the menu's top: its popper's skidding, negated */
-  const submenuLift = ref(0);
+  /** How far the submenu's top is below the menu's top (above, when negative): its popper's skidding */
+  const submenuOffset = ref(0);
 
   const parts = () => {
     const box = menuBox();
@@ -61,28 +61,33 @@ export const useSubmenuPlacement = (
     found.popper.querySelector<HTMLElement>('.v-popper__inner')?.style.setProperty('max-height', `${ foot - area.top - EDGE_GAP }px`);
   };
 
-  const lift = () => {
+  const align = () => {
     const found = parts();
 
     if (!found) {
-      submenuLift.value = 0;
+      submenuOffset.value = 0;
 
       return;
     }
 
     const area = visibleArea(found.popper);
-    const { top } = found.box.getBoundingClientRect();
-    const { height } = found.popper.getBoundingClientRect();
+    const { top: menuTop } = found.box.getBoundingClientRect();
+    const { top: popperTop, height } = found.popper.getBoundingClientRect();
+    const row = found.row.getBoundingClientRect();
+    // The submenu's own padding above its first item, so that item rather than the box lines up with the row
+    const firstItem = found.popper.querySelector('[dropdown-menu-item]')?.getBoundingClientRect();
+    const inset = firstItem ? Math.max(0, firstItem.top - popperTop) : 0;
 
-    submenuLift.value = Math.max(0, Math.min(
-      top + height + EDGE_GAP - area.bottom,
-      top + height - found.row.getBoundingClientRect().bottom
-    ));
+    const level = row.top - inset;
+    const fits = area.bottom - EDGE_GAP - height;
+    const highest = row.bottom - height;
+
+    submenuOffset.value = Math.max(highest, Math.min(level, fits)) - menuTop;
   };
 
   const place = () => {
     size();
-    lift();
+    align();
   };
 
   let resizeFrame = 0;
@@ -98,7 +103,7 @@ export const useSubmenuPlacement = (
 
   const stop = () => {
     cancelAnimationFrame(resizeFrame);
-    document.removeEventListener('scroll', lift, true);
+    document.removeEventListener('scroll', align, true);
     window.removeEventListener('resize', onWindowResize);
   };
 
@@ -106,7 +111,7 @@ export const useSubmenuPlacement = (
     place();
     stop();
     // A scroll doesn't bubble, but is captured
-    document.addEventListener('scroll', lift, { capture: true, passive: true });
+    document.addEventListener('scroll', align, { capture: true, passive: true });
     window.addEventListener('resize', onWindowResize, { passive: true });
   };
 
@@ -120,6 +125,6 @@ export const useSubmenuPlacement = (
   });
 
   return {
-    submenuLift, start, stop
+    submenuOffset, start, stop
   };
 };

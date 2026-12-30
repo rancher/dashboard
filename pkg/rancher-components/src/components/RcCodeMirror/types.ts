@@ -1,4 +1,5 @@
 import type { Extension } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
 import type { LintSource } from '@codemirror/lint';
 import type { FoldOptions } from './extensions/fold';
 
@@ -14,6 +15,14 @@ export type RcCodeMirrorTheme = 'rancher' | 'none';
  *   and styled like the other form inputs. Line breaks are marked, so values with them are distinguishable
  */
 export type RcCodeMirrorVariant = 'editor' | 'input';
+
+/**
+ * What the editor's Collapse all and Expand all run
+ */
+export interface RcCodeMirrorFoldActions {
+  collapseAll: (view: EditorView) => void;
+  expandAll: (view: EditorView) => void;
+}
 
 export interface RcCodeMirrorProps {
   modelValue?: string;
@@ -42,4 +51,9 @@ export interface RcCodeMirrorProps {
    * input variant.
    */
   searchOpen?: boolean;
+  /**
+   * Show Collapse all and Expand all buttons in the top-right corner, also run by Ctrl-Alt-[ and Ctrl-Alt-]. `true` uses
+   * CodeMirror's `foldAll` and `unfoldAll`; give the functions to fold another way. Not for the input variant.
+   */
+  foldActions?: boolean | RcCodeMirrorFoldActions;
 }

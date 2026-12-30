@@ -768,6 +768,54 @@ describe('class ProvCluster', () => {
     });
   });
 
+  describe('RKE1 allow-list and the extensions\' actions', () => {
+    const viewInApi = {
+      action: 'viewInApi', id: 'view-in-api', enabled: true
+    };
+    const base = (extra: any[]) => [
+      { action: 'download', enabled: true },
+      viewInApi,
+      { divider: true },
+      { id: 'extension-action', enabled: true },
+      ...extra,
+    ];
+
+    const rke1Cluster = (extra: any[] = []) => {
+      const cluster = new ProvCluster({}, {
+        getters:     { schemaFor: jest.fn(() => ({})) },
+        rootGetters: { 'i18n/t': (key: string) => key },
+        dispatch:    jest.fn(),
+      });
+
+      jest.spyOn(cluster, 'mgmt', 'get').mockReturnValue({
+        links: {}, hasAction: () => false, t: (key: string) => key, clusterPinActions: MgmtCluster.prototype.clusterPinActions, pinned: false, isLocal: false
+      } as any);
+      jest.spyOn(cluster, 'isRke1', 'get').mockReturnValue(true);
+      jest.spyOn(cluster, 'customProvisionerHelper', 'get').mockReturnValue(undefined);
+      jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(cluster)), '_availableActions', 'get').mockReturnValue(base(extra));
+
+      return cluster;
+    };
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('should leave View in API and the extensions\' actions disabled, which are not in its allow-list', () => {
+      const actions = rke1Cluster()._availableActions;
+
+      expect(actions.filter((a: any) => a.action === 'viewInApi' || a.id === 'extension-action').map((a: any) => a.enabled)).toStrictEqual([false, false]);
+    });
+
+    it('should keep the actions it allows', () => {
+      expect(rke1Cluster()._availableActions.find((a: any) => a.action === 'download').enabled).toBe(true);
+    });
+
+    it('should leave no divider at the end of the list shown, though the extensions\' divider has nothing after it', () => {
+      const actions = rke1Cluster().availableActions;
+
+      expect(actions[actions.length - 1].divider).toBeUndefined();
+    });
+  });
+
   describe('copyKubeConfigBulk', () => {
     it('should delegate to mgmt cluster copyKubeConfigBulk method', async() => {
       const mockCopyKubeConfigBulk = jest.fn().mockResolvedValue(undefined);

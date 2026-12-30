@@ -5,6 +5,7 @@ export type {
   RcCodeMirrorKeymap,
   RcCodeMirrorTheme,
   RcCodeMirrorVariant,
+  RcCodeMirrorFoldActions,
 } from './types';
 export type { FoldOptions, FoldServiceFn } from './extensions/fold';
 export {

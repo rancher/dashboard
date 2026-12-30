@@ -84,6 +84,10 @@ This story folds `spec` and `metadata.labels` on load. Changing its fold strateg
 
 <Canvas of={RcCodeMirrorStories.CustomFolding} />
 
+Set `fold-actions` to show Collapse all and Expand all buttons in the top-right corner, whose tooltips name their shortcuts (Ctrl-Alt-[ and Ctrl-Alt-]). `true` folds with CodeMirror's `foldAll` and `unfoldAll`. To fold differently, for example to keep the top level open, pass `{ foldAll, unfoldAll }` functions that take the editor's view. They are not shown in the input variant.
+
+<Canvas of={RcCodeMirrorStories.FoldActions} />
+
 The JSON example compares bracket folding with language folding. The string value `"}"` must not close the outer object.
 
 <Canvas of={RcCodeMirrorStories.BracketFolding} />

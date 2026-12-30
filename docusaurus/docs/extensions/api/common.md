@@ -9,6 +9,7 @@ The admissable string values for the `where` are:
 | Key | Type | Rancher Version | Description |
 |---|---|---|---|
 |`ActionLocation.HEADER`| String | 2.7.2 | Location for an action on the Header of Rancher Dashboard. Check [screenshot](./actions/#actionlocationheader-options) for location. |
+|`ActionLocation.HEADER_MENU`| String | 2.17 | Location for an entry in the three dot menu of the Header of Rancher Dashboard. Check [actions](./actions/#actionlocationheader_menu-options) for the options. |
 |`ActionLocation.TABLE`| String | 2.7.2 | Location for an action on a List View Table of Rancher Dashboard. Check [screenshot](./actions/#actionlocationtable-options) for location. |
 |`TabLocation.RESOURCE_SHOW_CONFIGURATION`| String | 2.12.6, 2.13.2, 2.14.0 | Location for a Tab on the "Show configuration" slide-in panel in Resource Detail page. Check [screenshot](./tabs/#tablocationresource_show_configuration-options) for location. |
 |`TabLocation.RESOURCE_CREATE_PAGE`| String | 2.12.6, 2.13.2, 2.14.0 | Location for a Tab on a Resource Create page. Check [screenshot](./tabs/#tablocationresource_create_page-options) for location. |

@@ -197,6 +197,52 @@ describe('managementSetting - Scroll Behavior', () => {
   });
 });
 
+describe('managementSetting - action menu', () => {
+  const editable = SETTING.CLUSTER_AGENT_DEFAULT_PRIORITY_CLASS;
+  const readOnly = SETTING.CA_CERTS;
+
+  // The View in API preference is on everywhere: the setting's own `canViewInApi` is what counts
+  it.each([
+    ['a read-only setting that can be viewed in the API', readOnly, true, ['edit'], true],
+    ['a read-only setting that can\'t be viewed in the API', readOnly, false, ['edit'], false],
+    ['a read-only setting that can be viewed in the API, but has no actions', readOnly, true, [], false],
+    ['a setting that can be edited, whatever the API says', editable, false, ['edit'], true],
+    ['a setting that can be edited, but has no actions', editable, false, [], false],
+  ])('should show the action menu for %s', async(_, id, canViewInApi, availableActions, expected) => {
+    const store = {
+      getters: {
+        'prefs/get': () => true,
+        'i18n/t':    (key: string) => key,
+      },
+      dispatch: jest.fn().mockResolvedValue([{
+        id, value: '{}', default: '{}', canViewInApi, availableActions
+      }]),
+    };
+    const wrapper: any = mount(ManagementSetting, {
+      global: {
+        mocks: {
+          $store:      store,
+          $route:      mockRoute,
+          $router:     mockRouter,
+          $fetchState: { pending: false }
+        },
+        stubs: {
+          Loading: true,
+          Banner:  true,
+          Setting: true
+        }
+      }
+    });
+
+    await wrapper.vm.$options.fetch.call(wrapper.vm);
+
+    const shown = [...wrapper.vm.settings, ...wrapper.vm.provisioningSettings].find((setting: { id: string }) => setting.id === id);
+
+    expect(!!shown.hasActions).toBe(expected);
+    wrapper.unmount();
+  });
+});
+
 describe('managementSetting - enum values', () => {
   it.each([
     [SETTING.UI_APPCO_ENABLED, 'true', 'advancedSettings.enum.ui-appco-enabled.true'],
