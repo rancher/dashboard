@@ -5,17 +5,17 @@ import { _CREATE, _EDIT } from '@shell/config/query-params';
 import { Selector } from '@shell/types/fleet';
 import { FLEET } from '@shell/config/types';
 
-const mockedStore = () => {
+const mockedStore = (areHarvesterHostsVisible = false) => {
   return {
     getters: {
       'i18n/t':       (text: string) => text,
-      'features/get': () => false,
+      'features/get': () => areHarvesterHostsVisible,
     },
   };
 };
 
-const requiredSetup = () => {
-  return { global: { mocks: { $store: mockedStore() } } };
+const requiredSetup = (areHarvesterHostsVisible = false) => {
+  return { global: { mocks: { $store: mockedStore(areHarvesterHostsVisible) } } };
 };
 
 describe('component: FleetClusterTargets', () => {
@@ -252,7 +252,7 @@ describe('component: FleetClusterTargets', () => {
         expect(clusterSelectors).toStrictEqual([]);
       });
 
-      it('should filter out harvester rule and leave others', () => {
+      it('should keep harvester rule and others', () => {
         const target1 = {
           clusterSelector: {
             matchExpressions: [{
@@ -286,11 +286,36 @@ describe('component: FleetClusterTargets', () => {
           key:              0,
           matchLabels:      undefined,
           matchExpressions: [{
+            key:      'provider.cattle.io',
+            operator: 'NotIn',
+            values:   ['harvester']
+          }, {
             key:      'foo',
             operator: 'In',
             values:   ['bar']
           }]
         }]);
+      });
+
+      it('should set targetMode to "all" and no clusterSelector for include all rule as stored by the API', () => {
+        const target1 = { clusterSelector: {}, name: 'simple-target' };
+
+        const wrapper = mount(FleetClusterTargets, {
+          ...requiredSetup(),
+          props: {
+            targets:   [target1],
+            namespace: 'fleet-default',
+            mode
+          },
+        });
+
+        const targetMode = wrapper.vm.targetMode;
+        const selectedClusters = wrapper.vm.selectedClusters;
+        const clusterSelectors = wrapper.vm.clusterSelectors as Selector[];
+
+        expect(targetMode).toBe('all');
+        expect(selectedClusters).toStrictEqual([]);
+        expect(clusterSelectors).toStrictEqual([]);
       });
 
       it('should correctly process targets when targetMode is "all" and no clusterName or clusterSelector is present', () => {
@@ -543,7 +568,7 @@ describe('component: FleetClusterTargets', () => {
         expect(wrapper.emitted('update:value')?.[0][0]).toStrictEqual([{ clusterSelector: { matchLabels: { foo: 'true' } } }]);
       });
 
-      it('should emit custom targets filtering out harvester rule', async() => {
+      it('should emit custom targets keeping harvester rule', async() => {
         const target1 = {
           clusterSelector: {
             matchExpressions: [{
@@ -573,10 +598,201 @@ describe('component: FleetClusterTargets', () => {
         expect(wrapper.emitted('update:value')?.[0][0]).toStrictEqual([{
           clusterSelector: {
             matchExpressions: [{
+              key: 'provider.cattle.io', operator: 'NotIn', values: ['harvester']
+            }, {
               key: 'foo', operator: 'In', values: ['bar']
             }]
           }
         }]);
+      });
+
+      it('should emit custom targets keeping provider rule without harvester', async() => {
+        const target1 = {
+          clusterSelector: {
+            matchExpressions: [{
+              key:      'provider.cattle.io',
+              operator: 'In',
+              values:   ['rke2']
+            }]
+          }
+        };
+
+        const wrapper = mount(FleetClusterTargets, {
+          ...requiredSetup(),
+          props: {
+            targets:   [target1],
+            namespace: 'fleet-default',
+            mode,
+          },
+        });
+
+        wrapper.vm.update();
+        await flushPromises();
+
+        expect(wrapper.emitted('update:value')?.[0][0]).toStrictEqual([{
+          clusterSelector: {
+            matchExpressions: [{
+              key: 'provider.cattle.io', operator: 'In', values: ['rke2']
+            }]
+          }
+        }]);
+      });
+
+      it('should emit harvester rule when other match expressions are removed', async() => {
+        const target1 = {
+          clusterSelector: {
+            matchExpressions: [{
+              key:      'provider.cattle.io',
+              operator: 'NotIn',
+              values:   ['harvester']
+            }, {
+              key:      'foo',
+              operator: 'In',
+              values:   ['bar']
+            }]
+          }
+        };
+
+        const wrapper = mount(FleetClusterTargets, {
+          ...requiredSetup(),
+          props: {
+            targets:   [target1],
+            namespace: 'fleet-default',
+            mode,
+          },
+        });
+
+        const clusterSelectors = wrapper.vm.clusterSelectors as Selector[];
+
+        wrapper.vm.updateMatchExpressions(0, {
+          ...clusterSelectors[0],
+          matchExpressions: [{
+            key:      'provider.cattle.io',
+            operator: 'NotIn',
+            values:   ['harvester']
+          }]
+        }, clusterSelectors[0].key);
+        await flushPromises();
+
+        const emittedValues = wrapper.emitted('update:value');
+
+        expect(emittedValues).toBeDefined();
+
+        const lastEmitted = emittedValues?.[emittedValues.length - 1][0];
+
+        expect(lastEmitted).toStrictEqual([{
+          clusterSelector: {
+            matchExpressions: [{
+              key: 'provider.cattle.io', operator: 'NotIn', values: ['harvester']
+            }]
+          }
+        }]);
+      });
+
+      it('should emit custom targets keeping harvester rule when harvester hosts are visible', async() => {
+        const target1 = {
+          clusterSelector: {
+            matchExpressions: [{
+              key:      'provider.cattle.io',
+              operator: 'NotIn',
+              values:   ['harvester']
+            }, {
+              key:      'foo',
+              operator: 'In',
+              values:   ['bar']
+            }]
+          }
+        };
+
+        const wrapper = mount(FleetClusterTargets, {
+          ...requiredSetup(true),
+          props: {
+            targets:   [target1],
+            namespace: 'fleet-default',
+            mode,
+          },
+        });
+
+        wrapper.vm.update();
+        await flushPromises();
+
+        expect(wrapper.emitted('update:value')?.[0][0]).toStrictEqual([{
+          clusterSelector: {
+            matchExpressions: [{
+              key: 'provider.cattle.io', operator: 'NotIn', values: ['harvester']
+            }, {
+              key: 'foo', operator: 'In', values: ['bar']
+            }]
+          }
+        }]);
+      });
+
+      it('should emit include all rule from harvester rule when harvester hosts are visible', async() => {
+        const target1 = {
+          clusterSelector: {
+            matchExpressions: [{
+              key:      'provider.cattle.io',
+              operator: 'NotIn',
+              values:   ['harvester']
+            }]
+          }
+        };
+
+        const wrapper = mount(FleetClusterTargets, {
+          ...requiredSetup(true),
+          props: {
+            targets:   [target1],
+            namespace: 'fleet-default',
+            mode,
+          },
+        });
+
+        wrapper.vm.update();
+        await flushPromises();
+
+        expect(wrapper.emitted('update:value')?.[0][0]).toStrictEqual([{ clusterSelector: { matchExpressions: [] } }]);
+      });
+
+      it('should emit harvester rule from include all rule as stored by the API', async() => {
+        const target1 = { clusterSelector: {} };
+
+        const wrapper = mount(FleetClusterTargets, {
+          ...requiredSetup(),
+          props: {
+            targets:   [target1],
+            namespace: 'fleet-default',
+            mode,
+          },
+        });
+
+        wrapper.vm.update();
+        await flushPromises();
+
+        expect(wrapper.emitted('update:value')?.[0][0]).toStrictEqual([{
+          clusterSelector: {
+            matchExpressions: [{
+              key: 'provider.cattle.io', operator: 'NotIn', values: ['harvester']
+            }]
+          }
+        }]);
+      });
+
+      it('should emit include all rule from include all rule as stored by the API when harvester hosts are visible', async() => {
+        const target1 = { clusterSelector: {} };
+
+        const wrapper = mount(FleetClusterTargets, {
+          ...requiredSetup(true),
+          props: {
+            targets:   [target1],
+            namespace: 'fleet-default',
+            mode,
+          },
+        });
+
+        wrapper.vm.update();
+        await flushPromises();
+
+        expect(wrapper.emitted('update:value')?.[0][0]).toStrictEqual([{ clusterSelector: { matchExpressions: [] } }]);
       });
 
       it('should emit targets excluding target names and adding harvester rule', async() => {
@@ -879,7 +1095,7 @@ describe('component: FleetClusterTargets', () => {
         expect(clusterSelectors).toStrictEqual([]);
       });
 
-      it('should filter out harvester rule and leave others', () => {
+      it('should keep harvester rule and others', () => {
         const target1 = {
           clusterSelector: {
             matchExpressions: [{
@@ -914,6 +1130,10 @@ describe('component: FleetClusterTargets', () => {
           key:              0,
           matchLabels:      undefined,
           matchExpressions: [{
+            key:      'provider.cattle.io',
+            operator: 'NotIn',
+            values:   ['harvester']
+          }, {
             key:      'foo',
             operator: 'In',
             values:   ['bar']
@@ -1185,7 +1405,7 @@ describe('component: FleetClusterTargets', () => {
         expect(wrapper.emitted('update:value')?.[1][0]).toStrictEqual([{ clusterSelector: { matchLabels: { foo: 'true' } } }]);
       });
 
-      it('should emit custom targets filtering out harvester rule', async() => {
+      it('should emit custom targets keeping harvester rule', async() => {
         const target1 = {
           clusterSelector: {
             matchExpressions: [{
@@ -1217,6 +1437,8 @@ describe('component: FleetClusterTargets', () => {
         expect(wrapper.emitted('update:value')?.[1][0]).toStrictEqual([{
           clusterSelector: {
             matchExpressions: [{
+              key: 'provider.cattle.io', operator: 'NotIn', values: ['harvester']
+            }, {
               key: 'foo', operator: 'In', values: ['bar']
             }]
           }

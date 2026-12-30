@@ -1,4 +1,4 @@
-import { isEmpty, isEqual } from 'lodash';
+import { isEmpty, isEqual, omit } from 'lodash';
 import {
   BundleDeploymentResource,
   BundleResourceKey,
@@ -52,6 +52,19 @@ class Application {
     },
   };
 
+  /**
+   * Whether the targets represent the 'All clusters' option, accounting for both Harvester visibility configurations and ignoring target names
+   *
+   * @param targets the spec.targets of a GitRepo or HelmOp
+   * @returns true if the targets are the include-all rule (as written or as stored) or the Harvester-exclude rule
+   */
+  isAllClustersTargets(targets: Target[]): boolean {
+    const normalized = targets.map((target) => omit(target, 'name'));
+
+    // The API drops the include-all rule's empty matchExpressions, so it is stored as `clusterSelector: {}`
+    return isEqual(normalized, [this.includeAllWorkgroupRule]) || isEqual(normalized, [{ clusterSelector: {} }]) || isEqual(normalized, [this.excludeHarvesterRule]);
+  }
+
   getTargetMode(targets: Target[], namespace: string, areHarvesterHostsVisible: boolean): TargetMode {
     if (namespace === 'fleet-local') {
       return 'local';
@@ -84,17 +97,7 @@ class Application {
       }
     }
 
-    const normalized = [...targets].map((target) => {
-      delete target.name;
-
-      return target;
-    });
-
-    // Check if targets contains only harvester rule or no rule at all after name normalizing
-    // That means the ALL option has been selected previously
-    // one case for feature harvester-baremetal-container-workload ON
-    // and another for feature harvester-baremetal-container-workload OFF
-    if (isEqual(normalized, [this.includeAllWorkgroupRule]) || isEqual(normalized, [this.excludeHarvesterRule])) {
+    if (this.isAllClustersTargets(targets)) {
       mode = 'all';
     }
 
