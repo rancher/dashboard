@@ -149,6 +149,9 @@ const SHARED_PAIRS: [string, string, number][] = [
   ['--link', '--box-bg', TEXT],
   ['--link', '--tabbed-sidebar-bg', TEXT],
   ['--active', '--body-bg', TEXT],
+  ['--rc-unknown', '--rc-unknown-secondary', TEXT],
+  ['--rc-none', '--body-bg', TEXT],
+  ['--rc-none', '--dropdown-hover-bg', TEXT],
 ];
 
 function utilityColorToken(css: string, className: string): string {
