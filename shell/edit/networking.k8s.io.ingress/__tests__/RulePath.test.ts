@@ -80,12 +80,15 @@ describe('component: networking.k8s.io.ingress/RulePath', () => {
     expect(window.getComputedStyle(select.element).minWidth).toStrictEqual('200px');
   });
 
-  it('constrains the path text input inside its flex container so its validation tooltip is not covered by Target Service', () => {
-    const inputContainer = wrapper.find('.rule-path .input-container .input-string');
+  it('passes joinedRight to InputWithSelect and applies target-select-joined when showPathType is true', () => {
+    const inputWithSelect = wrapper.findComponent({ name: 'InputWithSelect' });
+    const targetSelect = wrapper.find('[data-testid="ingress-rule-target"] .target-select-joined');
 
-    expect(inputContainer.exists()).toBe(true);
-    expect(window.getComputedStyle(inputContainer.element).width).toStrictEqual('auto');
-    expect(window.getComputedStyle(inputContainer.element).minWidth).toStrictEqual('0');
+    expect(inputWithSelect.props('joinedRight')).toBe(true);
+    expect(targetSelect.exists()).toBe(true);
+    targetSelect.element.setAttribute(RULE_PATH_SCOPE_ID, '');
+    expect(window.getComputedStyle(targetSelect.element).borderTopLeftRadius).toStrictEqual('0');
+    expect(window.getComputedStyle(targetSelect.element).borderBottomLeftRadius).toStrictEqual('0');
   });
 
   it.each([
@@ -212,7 +215,7 @@ describe('component: networking.k8s.io.ingress/RulePath path validation and sync
     expect(wrapper.vm.servicePort).toStrictEqual('http');
   });
 
-  it('gates required path validation on blur when row is empty, preserves incoming rules, and shows immediately when backend is set', async() => {
+  it('gates required path validation on blur when row is empty and preserves incoming rules', async() => {
     const existingRule = (val: string) => val && !val.startsWith('/') ? 'must start with /' : undefined;
 
     wrapper = mount(RulePath, {
@@ -231,7 +234,6 @@ describe('component: networking.k8s.io.ingress/RulePath path validation and sync
 
     expect(inputWithSelect.props('textRequired')).toBe(true);
     expect(labeledInput.props('requireDirty')).toBe(true);
-    expect(wrapper.vm.showPathRequiredImmediately).toBe(false);
     expect(wrapper.vm.pathRules).toHaveLength(2);
     expect(wrapper.vm.pathRules[0].name).toStrictEqual('required');
     expect(wrapper.vm.pathRules[1]).toBe(existingRule);
@@ -244,22 +246,67 @@ describe('component: networking.k8s.io.ingress/RulePath path validation and sync
 
     await pathInput.trigger('blur');
     expect(wrapper.find(tooltipSelector).exists()).toBe(true);
+  });
 
+  it('shows the required path tooltip immediately without focus or blur when a backend is selected', async() => {
+    wrapper = mount(RulePath, {
+      props: {
+        value: { id: 'p-immediate' },
+        serviceTargets,
+        ingress,
+      },
+    });
+
+    const tooltipSelector = '[data-testid="ingress-rule-path"] [data-testid="labeledTooltip-info-icon"]';
     const targetSelect = wrapper.find('[data-testid="ingress-rule-target"]').findComponent({ name: 'Select' });
+
+    expect(wrapper.find(tooltipSelector).exists()).toBe(false);
 
     targetSelect.vm.$emit('update:value', { label: '' });
     await wrapper.vm.$nextTick();
-    expect(wrapper.vm.showPathRequiredImmediately).toBe(false);
+    expect(wrapper.find(tooltipSelector).exists()).toBe(false);
 
     targetSelect.vm.$emit('update:value', 'web');
     await wrapper.vm.$nextTick();
-
-    expect(wrapper.vm.showPathRequiredImmediately).toBe(true);
-    expect(labeledInput.props('requireDirty')).toBe(false);
-    expect(wrapper.vm.pathRules[0].name).toStrictEqual('pathRequired');
-    expect(wrapper.vm.pathRules[0]('')).toStrictEqual('%validation.required%');
-    expect(wrapper.vm.pathRules[0]('/ok')).toBeUndefined();
     expect(wrapper.find(tooltipSelector).exists()).toBe(true);
+  });
+
+  it('emits the chosen port without waiting for the debounce', () => {
+    wrapper = mount(RulePath, {
+      props: {
+        value: { id: 'p4', backend: { service: { name: 'web' } } },
+        serviceTargets,
+        ingress,
+      },
+    });
+
+    const portSelect = wrapper.find('[data-testid="ingress-rule-port"]').findComponent({ name: 'Select' });
+
+    portSelect.vm.$emit('update:value', 80);
+
+    expect((wrapper.emitted('update:value') as any[][])[0][0].backend.service.port).toStrictEqual({ number: 80 });
+  });
+
+  it('does not run a pending update after unmount', () => {
+    const update = jest.spyOn((RulePath as any).methods, 'update');
+
+    try {
+      wrapper = mount(RulePath, {
+        props: {
+          value: { id: 'p5' },
+          serviceTargets,
+          ingress,
+        },
+      });
+
+      wrapper.findComponent({ name: 'InputWithSelect' }).vm.$emit('update:value', { selected: 'Prefix', text: '/x' });
+      wrapper.unmount();
+      jest.advanceTimersByTime(500);
+
+      expect(update).toHaveBeenCalledTimes(0);
+    } finally {
+      update.mockRestore();
+    }
   });
 
   it('cancels pending debounce and flushes immediately on pathType changes, debounces text edits, and cancels on unmount', async() => {

@@ -39,4 +39,21 @@ describe('inputWithSelect.vue', () => {
     // eslint-disable-next-line no-console
     expect(console.warn).not.toHaveBeenCalled();
   });
+
+  it('applies joined-right class to the input container only when joinedRight is true', () => {
+    const defaultWrapper = shallowMount(InputWithSelectComponent, { props: { options: [{ label: 'a', value: 'a' }] } });
+
+    expect(defaultWrapper.find('.input-container').classes()).not.toContain('joined-right');
+    defaultWrapper.unmount();
+
+    const joinedWrapper = shallowMount(InputWithSelectComponent, {
+      props: {
+        options:     [{ label: 'a', value: 'a' }],
+        joinedRight: true,
+      }
+    });
+
+    expect(joinedWrapper.find('.input-container').classes()).toContain('joined-right');
+    joinedWrapper.unmount();
+  });
 });

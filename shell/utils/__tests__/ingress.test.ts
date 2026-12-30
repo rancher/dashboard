@@ -1,4 +1,4 @@
-import IngressDetailEditHelper from '@shell/utils/ingress';
+import IngressDetailEditHelper, { getBackendServicePort, isIngressPathRequired } from '@shell/utils/ingress';
 import { SECRET_TYPES as TYPES } from '@shell/config/secret';
 import { get, set } from '@shell/utils/object';
 
@@ -548,6 +548,43 @@ describe('ingress', () => {
       expect(defaultBackendPortRequired(undefined, false)).toBeUndefined();
       expect(defaultBackendPortRequired(null, false)).toBeUndefined();
       expect(defaultBackendPortRequired({}, false)).toBeUndefined();
+    });
+  });
+
+  describe('getBackendServicePort', () => {
+    const nested = {
+      servicePortPath:     'service.port.number',
+      servicePortNamePath: 'service.port.name',
+    };
+    const flat = {
+      servicePortPath:     'servicePort',
+      servicePortNamePath: 'servicePort',
+    };
+
+    it.each([
+      ['numeric port', { service: { port: { number: 80 } } }, nested, 80],
+      ['numeric port 0', { service: { port: { number: 0 } } }, nested, 0],
+      ['named port', { service: { port: { name: 'http' } } }, nested, 'http'],
+      ['named port with empty number', { service: { port: { number: '', name: 'http' } } }, nested, 'http'],
+      ['empty port object', { service: { port: {} } }, nested, ''],
+      ['null number', { service: { port: { number: null } } }, nested, ''],
+      ['undefined backend', undefined, nested, ''],
+      ['flat legacy port', { servicePort: 443 }, flat, 443],
+    ])('resolves %s', (_, backend, paths, expected) => {
+      expect(getBackendServicePort(backend, paths)).toStrictEqual(expected);
+    });
+  });
+
+  describe('isIngressPathRequired', () => {
+    it.each([
+      [true, 'Prefix', true],
+      [true, 'Exact', true],
+      [true, 'ImplementationSpecific', false],
+      [false, 'Prefix', false],
+      [false, 'Exact', false],
+      [undefined, 'Prefix', false],
+    ])('returns %s for showPathType=%s pathType=%s', (showPathType, pathType, expected) => {
+      expect(isIngressPathRequired(showPathType, pathType)).toBe(expected);
     });
   });
 });

@@ -15,7 +15,7 @@ import Certificates from './Certificates';
 import Rules from './Rules';
 import IngressClass from './IngressClass';
 import Loading from '@shell/components/Loading';
-import IngressDetailEditHelper from '@shell/utils/ingress';
+import IngressDetailEditHelper, { isIngressPathRequired } from '@shell/utils/ingress';
 
 export default {
   name:         'CRUIngress',
@@ -128,7 +128,7 @@ export default {
 
       const pathLabel = this.t('ingress.rules.path.label');
       const pathRequired = (pathObj) => {
-        if (this.value?.showPathType && (pathObj?.pathType === 'Prefix' || pathObj?.pathType === 'Exact') && !pathObj?.path) {
+        if (isIngressPathRequired(this.value?.showPathType, pathObj?.pathType) && !pathObj?.path) {
           return this.t('validation.required', { key: pathLabel });
         }
       };

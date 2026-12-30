@@ -2,7 +2,9 @@
 import InputWithSelect from '@shell/components/form/InputWithSelect';
 import { LabeledInput } from '@components/Form/LabeledInput';
 import Select from '@shell/components/form/Select';
+import { getBackendServicePort, isIngressPathRequired } from '@shell/utils/ingress';
 import { get, set } from '@shell/utils/object';
+import formRulesGenerator from '@shell/utils/validators/formRules/index';
 import debounce from 'lodash/debounce';
 
 export default {
@@ -71,7 +73,7 @@ export default {
       return this.t('ingress.rules.target.tooltip');
     },
     isPathRequired() {
-      return this.ingress.showPathType && (this.pathType === 'Prefix' || this.pathType === 'Exact');
+      return isIngressPathRequired(this.ingress.showPathType, this.pathType);
     },
     showPathRequiredImmediately() {
       const serviceName = this.serviceName?.label ?? this.serviceName;
@@ -83,14 +85,10 @@ export default {
       const rules = [...(this.rules.path || [])];
 
       if (this.isPathRequired) {
-        const validatePath = (val) => !val ? this.t('validation.required', { key: this.t('ingress.rules.path.label') }) : undefined;
-        const rule = this.showPathRequiredImmediately ? function pathRequired(val) {
-          return validatePath(val);
-        } : function required(val) {
-          return validatePath(val);
-        };
+        const { required } = formRulesGenerator(this.t, { key: this.t('ingress.rules.path.label') });
+        const pathRequired = (val) => required(val);
 
-        rules.unshift(rule);
+        rules.unshift(this.showPathRequiredImmediately ? pathRequired : required);
       }
 
       return rules;
@@ -105,9 +103,7 @@ export default {
     set(this.value.backend, this.ingress.serviceNamePath, get(this.value.backend, this.ingress.serviceNamePath) || '');
 
     this.serviceName = get(this.value.backend, this.ingress.serviceNamePath);
-    const portNumber = get(this.value.backend, this.ingress.servicePortPath);
-
-    this.servicePort = (portNumber !== undefined && portNumber !== null && portNumber !== '' ? portNumber : get(this.value.backend, this.ingress.servicePortNamePath)) ?? '';
+    this.servicePort = getBackendServicePort(this.value.backend, this.ingress);
     this.pathType = this.value.pathType;
     this.path = this.value.path;
   },
@@ -169,6 +165,7 @@ export default {
         ref="first"
         class="path-type"
         data-testid="ingress-rule-path-input"
+        :joined-right="true"
         :options="pathTypes"
         :placeholder="t('ingress.rules.path.placeholder', undefined, true)"
         :select-value="value.pathType"
@@ -200,6 +197,7 @@ export default {
     >
       <Select
         v-model:value="serviceName"
+        :class="{ 'target-select-joined': ingress.showPathType }"
         :options="serviceTargets"
         :status="serviceTargetStatus"
         :taggable="true"
@@ -212,6 +210,7 @@ export default {
     <div
       class="col"
       :class="{'span-2': ingress.showPathType, 'span-3': !ingress.showPathType}"
+      data-testid="ingress-rule-port"
       :style="{'margin-right': '0px'}"
     >
       <LabeledInput
@@ -266,19 +265,9 @@ $row-height: 40px;
     width: calc(49.125% + 1.75% + 1px);
   }
 
-  [data-testid="ingress-rule-target"].span-3 :deep(.unlabeled-select) {
+  .target-select-joined {
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
-  }
-
-  :deep(.input-container) {
-    .input-string {
-      width: auto;
-      min-width: 0;
-      flex: 1 1 0%;
-      border-top-right-radius: 0;
-      border-bottom-right-radius: 0;
-    }
   }
 
   :deep(.input-container) :deep(.in-input.unlabeled-select) {

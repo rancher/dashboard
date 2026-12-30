@@ -92,7 +92,16 @@ export default {
     mode: {
       type:    String,
       default: _EDIT,
-    }
+    },
+
+    /**
+     * Removes the right border radius and constrains the text input inside its flex container
+     * so it joins flush against an adjacent control on the right.
+     */
+    joinedRight: {
+      type:    Boolean,
+      default: false,
+    },
 
   },
 
@@ -133,7 +142,7 @@ export default {
 
 <template>
   <div
-    :class="{ 'select-after': !selectBeforeText }"
+    :class="{ 'select-after': !selectBeforeText, 'joined-right': joinedRight }"
     class="input-container row"
   >
     <LabeledSelect
@@ -209,6 +218,14 @@ export default {
 <style lang='scss' scoped>
 .input-container {
   display: flex;
+
+  &.joined-right .input-string {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 0%;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
 
   &.select-after {
     height: 100%;

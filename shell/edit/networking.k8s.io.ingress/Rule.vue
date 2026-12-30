@@ -1,6 +1,7 @@
 <script>
 import RulePath from '@shell/edit/networking.k8s.io.ingress/RulePath';
 import { LabeledInput } from '@components/Form/LabeledInput';
+import { getBackendServicePort } from '@shell/utils/ingress';
 import { get } from '@shell/utils/object';
 import { random32 } from '@shell/utils/string';
 
@@ -58,9 +59,7 @@ export default {
       });
     },
     pathObjectIsEmpty(pathObject) {
-      const portNumber = get(pathObject?.backend, this.ingress.servicePortPath);
-      const servicePort = portNumber !== undefined && portNumber !== null && portNumber !== '' ? portNumber : get(pathObject?.backend, this.ingress.servicePortNamePath);
-      const hasServicePort = servicePort !== undefined && servicePort !== null && servicePort !== '';
+      const hasServicePort = getBackendServicePort(pathObject?.backend, this.ingress) !== '';
       const serviceName = get(pathObject?.backend, this.ingress.serviceNamePath);
       const path = pathObject?.path;
       const pathType = pathObject?.pathType;
