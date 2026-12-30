@@ -65,7 +65,7 @@ fail() {
 }
 
 # shellcheck disable=SC2016 # $vars below are jq's, not the shell's
-if ! LINES=$(jq -c --arg floor "${FLOOR}" --arg chartBase "${CHART_BASE_URL%/}" --argjson defaultSkip "${DEFAULT_SKIP}" '
+if ! RELEASE_LINES=$(jq -c --arg floor "${FLOOR}" --arg chartBase "${CHART_BASE_URL%/}" --argjson defaultSkip "${DEFAULT_SKIP}" '
   def version: split(".") | map(tonumber);
   def text: type == "string" and length > 0;
   def fields: { "rancher-image": ["tag", "registry"], "helm": ["repo-url"], "kube": ["version"] };
@@ -138,10 +138,10 @@ if ! LINES=$(jq -c --arg floor "${FLOOR}" --arg chartBase "${CHART_BASE_URL%/}" 
   fail '["Could not read the release lines from branches-metadata.json"]'
 fi
 
-jq -r '.warnings[] | "::warning::\(.)"' <<< "${LINES}"
+jq -r '.warnings[] | "::warning::\(.)"' <<< "${RELEASE_LINES}"
 
-if [ "$(jq '.errors | length' <<< "${LINES}")" -gt 0 ]; then
-  fail "$(jq -c '.errors' <<< "${LINES}")"
+if [ "$(jq '.errors | length' <<< "${RELEASE_LINES}")" -gt 0 ]; then
+  fail "$(jq -c '.errors' <<< "${RELEASE_LINES}")"
 fi
 
 # From here a problem belongs to one line: that line is dropped and the others still run.
@@ -180,13 +180,13 @@ while IFS=$'\t' read -r BRANCH HELM; do
   else
     CHART_KUBE=$(jq -c --arg b "${BRANCH}" --arg k "${KUBE_VERSIONS}" '. + { ($b): $k }' <<< "${CHART_KUBE}")
   fi
-done < <(jq -r '.lines[] | [.branch, .helm] | @tsv' <<< "${LINES}")
+done < <(jq -r '.lines[] | [.branch, .helm] | @tsv' <<< "${RELEASE_LINES}")
 
 # Only fetched when a line derives its k3s. Unreadable, it drops only those lines.
 CHANNELS='{"data": []}'
 CHANNELS_ERROR=""
 
-if [ "$(jq '[.lines[] | select(.kubePin == null)] | length' <<< "${LINES}")" -gt 0 ]; then
+if [ "$(jq '[.lines[] | select(.kubePin == null)] | length' <<< "${RELEASE_LINES}")" -gt 0 ]; then
   if ! curl -fsSL --retry 3 --retry-delay 2 --max-time 30 -o "${TMP_DIR}/channels.json" "${K3S_CHANNELS_URL}" 2> "${TMP_DIR}/curl.err" \
     || ! jq -e '.data | type == "array"' "${TMP_DIR}/channels.json" &>/dev/null; then
     CHANNELS_ERROR="could not read the k3s channel list ${K3S_CHANNELS_URL} ($(tr '\n' ' ' < "${TMP_DIR}/curl.err" | sed 's/ *$//')). Set extension-compat.kube.version in branches-metadata.json to run without it"
@@ -196,7 +196,7 @@ if [ "$(jq '[.lines[] | select(.kubePin == null)] | length' <<< "${LINES}")" -gt
 fi
 
 # shellcheck disable=SC2016 # $vars below are jq's, not the shell's
-if ! RESULT=$(jq -c -n --argjson lines "${LINES}" --argjson chartKube "${CHART_KUBE}" --argjson lineErrors "${LINE_ERRORS}" --argjson channels "${CHANNELS}" --arg channelsError "${CHANNELS_ERROR}" '
+if ! RESULT=$(jq -c -n --argjson lines "${RELEASE_LINES}" --argjson chartKube "${CHART_KUBE}" --argjson lineErrors "${LINE_ERRORS}" --argjson channels "${CHANNELS}" --arg channelsError "${CHANNELS_ERROR}" '
   def semver: capture("^v?(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)") | [.a, .b, .c] | map(tonumber);
 
   # A Helm kubeVersion as a list of comparators, all of which must hold, or null when it uses
