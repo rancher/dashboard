@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, PropType } from 'vue';
+import { PropType } from 'vue';
 import { useStore } from 'vuex';
 import { RcStatusBadge } from '@components/Pill';
 import { useI18n } from '@shell/composables/useI18n';
-import { WHATS_NEW_FEATURES } from '@shell/config/release-welcome';
 import { FirstRunFeature } from '@shell/utils/dynamic-content/types';
 
-const props = defineProps({
+defineProps({
   /**
    * Version in the badge, e.g. '2.16', or '2.16.1' on Prime
    */
@@ -16,7 +15,7 @@ const props = defineProps({
   },
 
   /**
-   * Features from dynamic content, the built-in features are shown when not set
+   * Features from dynamic content. A message about the release notes is shown when not set, an empty list hides the card
    */
   features: {
     type:    Array as PropType<FirstRunFeature[]>,
@@ -28,17 +27,11 @@ const store = useStore();
 const { t } = useI18n(store);
 
 const releaseNotesUrl = store.getters['releaseNotesUrl'];
-
-const items = computed<FirstRunFeature[]>(() => props.features || WHATS_NEW_FEATURES.map((feature) => ({
-  id:          feature.id,
-  title:       t(feature.titleKey, {}, true),
-  description: t(feature.descriptionKey, {}, true),
-})));
 </script>
 
 <template>
   <section
-    v-if="items.length"
+    v-if="!features || features.length"
     class="whats-new"
     aria-labelledby="release-welcome-whats-new-title"
     data-testid="release-welcome-whats-new"
@@ -70,9 +63,12 @@ const items = computed<FirstRunFeature[]>(() => props.features || WHATS_NEW_FEAT
         <span class="sr-only">{{ t('releaseWelcome.newTab') }}</span>
       </a>
     </div>
-    <ul class="whats-new__features">
+    <ul
+      v-if="features"
+      class="whats-new__features"
+    >
       <li
-        v-for="feature in items"
+        v-for="feature in features"
         :key="feature.id"
         :data-testid="`release-welcome-feature-${ feature.id }`"
       >
@@ -80,6 +76,13 @@ const items = computed<FirstRunFeature[]>(() => props.features || WHATS_NEW_FEAT
         <span class="whats-new__feature-description">{{ feature.description }}</span>
       </li>
     </ul>
+    <p
+      v-else
+      class="whats-new__message"
+      data-testid="release-welcome-whats-new-message"
+    >
+      {{ t('releaseWelcome.whatsNew.message', {}, true) }}
+    </p>
   </section>
 </template>
 
@@ -125,6 +128,14 @@ const items = computed<FirstRunFeature[]>(() => props.features || WHATS_NEW_FEAT
       flex-direction: column;
       gap: 2px;
     }
+  }
+
+  &__message {
+    margin: 0;
+    padding: 0 0 4px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--muted);
   }
 
   &__feature-title {

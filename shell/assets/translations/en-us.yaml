@@ -4677,22 +4677,7 @@ releaseWelcome:
     title: What's new in this release
     version: "{version}"
     releaseNotes: Release notes
-    features:
-      tables:
-        title: Super-charged tables
-        description: "Tables across the UI are now smarter, featuring advanced filtering, customizable columns and much faster performance on large lists."
-      navigation:
-        title: Improved navigation
-        description: Jump to any cluster with the new switcher, plus a cleaner, reorganized side menu.
-      rancher-cli:
-        title: New CLI
-        description: A new, experimental CLI for Rancher Manager designed to be equally useful for terminal coding agents and administrative users.
-      workload-search:
-        title: Workload search
-        description: Workloads Overview now has a search bar to let you quickly find specific resources.
-      classic-theme:
-        title: Classic theme removed
-        description: 'Modern is now the only theme, so a "ui-brand" setting of "classic" now uses Modern.'
+    message: See the release notes for everything that's new in this release.
   prime:
     title: Ready for production? Go Prime.
     description: "Everything in the community edition, plus 24×7 enterprise support, hardened images from a trusted registry, extended lifecycles and the full SUSE cloud-native suite:"
