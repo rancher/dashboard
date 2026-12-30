@@ -231,7 +231,7 @@ $transition-duration: 150ms;
   }
 }
 .vs--single.vs--searching:not(.vs--open):not(.vs--loading) {
-  .vs__search {
+  .vs__search:not(:focus) {
     opacity: 0.2;
   }
 }
