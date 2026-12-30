@@ -85,7 +85,7 @@ export default {
       const rules = [...(this.rules.path || [])];
 
       if (this.isPathRequired) {
-        const { required } = formRulesGenerator(this.t, { key: this.t('ingress.rules.path.label') });
+        const { required } = formRulesGenerator(this.t.bind(this), { key: this.t('ingress.rules.path.label') });
         const pathRequired = (val) => required(val);
 
         rules.unshift(this.showPathRequiredImmediately ? pathRequired : required);

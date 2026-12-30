@@ -255,6 +255,14 @@ describe('component: networking.k8s.io.ingress/RulePath path validation and sync
         serviceTargets,
         ingress,
       },
+      global: {
+        mocks: {
+          $store: { getters: { 'i18n/t': (key: string) => `%${ key }%` } },
+          t(this: any, key: string) {
+            return this.$store.getters['i18n/t'](key);
+          },
+        },
+      },
     });
 
     const tooltipSelector = '[data-testid="ingress-rule-path"] [data-testid="labeledTooltip-info-icon"]';
