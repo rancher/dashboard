@@ -646,6 +646,42 @@ describe('extension-compat-matrix.sh', () => {
       expect(errorsOf(result)).toStrictEqual([`::error::master: no k3s minor channel in '${ kubeVersion }', the Rancher chart kubeVersion (${ result.chartBase }/release-2.17)`]);
     });
 
+    describe('against a single v1.37.4+k3s1 channel', () => {
+      const channels = channelList([['v1.37', 'v1.37.4+k3s1']]);
+
+      it.each([
+        '<= 1.37.4',
+        '> 1.37.3',
+        '>= 1.37.4',
+        '= 1.37.4',
+        '1.37.4'
+      ])('is that channel\'s release for the range %s', (kubeVersion) => {
+        expect(kubeOf(run(master, { kubeVersion, channels }))).toStrictEqual('v1.37.4+k3s1');
+      });
+
+      it.each([
+        '< 1.37.4',
+        '<= 1.37.3',
+        '> 1.37.4',
+        '= 1.37.3',
+        '1.37.5'
+      ])('is not found for the range %s', (kubeVersion) => {
+        const result = run(master, { kubeVersion, channels });
+
+        expect(errorsOf(result)).toStrictEqual([`::error::master: no k3s minor channel in '${ kubeVersion }', the Rancher chart kubeVersion (${ result.chartBase }/release-2.17)`]);
+      });
+    });
+
+    it.each([
+      ['no', null],
+      ['a non-k3s', 'v1.38.9']
+    ])('skips a newer channel with %s latest release', (_name, latest) => {
+      const channels = JSON.stringify({ data: [{ name: 'v1.38', latest }, { name: 'v1.37', latest: 'v1.37.4+k3s1' }] });
+      const result = run(master, { kubeVersion: '< 1.39.0-0', channels });
+
+      expect([result.code, kubeOf(result)]).toStrictEqual([0, 'v1.37.4+k3s1']);
+    });
+
     it('is the pinned one, without reading the channel list', () => {
       const result = run(pinned('v1.36.1+k3s1'), { channels: null });
 
@@ -1129,6 +1165,13 @@ describe('extension-compatibility-test.yml Slack message', () => {
     const { lines } = await notify({ conclusions: { ...GREEN, 2.18: null } });
 
     expect(lines[0]).toMatch(FAILED);
+  });
+
+  it('says there are no release lines when prepare-matrix succeeded with none', async() => {
+    const conclusions = Object.fromEntries(HARD_CODED.map((label) => [label, 'success']));
+    const { lines } = await notify({ matrix: '[]', conclusions });
+
+    expect(lines[2]).toStrictEqual('Release lines (2.17+): none');
   });
 
   describe('when prepare-matrix failed', () => {
