@@ -1,24 +1,26 @@
-<!-- This template is for Devs to give QA details before moving the issue To-Test -->
 ### Summary
 Fixes #
-<!-- Define findings related to the feature or bug issue. -->
+<!-- In one to three sentences, describe what changed and why. Don't list the files changed, the diff shows them. -->
 
-### Occurred changes and/or fixed issues
-<!-- Include information of the changes, including collateral areas which have been affected by this PR as requirement or for convenience. -->
+### Technical summary
+<!-- The highlights of the technical changes, plus anything a reviewer won't see in the diff: design decisions, trade-offs, follow-up work. -->
 
-### Technical notes summary
-<!-- Outline technical changes which may pass unobserved or may help to understand the process of solving the issue -->
+### How to test
+<!-- Numbered steps reviewers and QA can follow exactly. Include any setup needed, e.g. Airgap, Rancher upgrade, K8s upgrade. -->
 
-### Areas or cases that should be tested
-<!-- Areas that should be tested can include Airgap checks, Rancher upgrades, K8s upgrade, etc. -->
-<!-- Which browser did you use for local testing? The reviewer should test with a different browser. -->
-<!-- Add missing steps or rewrite them if have been missed or to complement existing information. This should define a clear way to reproduce it and not an approximation. -->
+### Tested with
+<!-- Browser and Rancher version used for local testing. -->
 
 ### Areas which could experience regressions
-<!-- Create a detailed list of areas to be analyzed which may be affected by the changes, which would require a prior research to avoid regressions. -->
+<!-- A short list of areas that could be affected by these changes. -->
 
 ### Screenshot/Video
-<!-- Attach screenshot or video of the changes and eventual comparison if you find it necessary -->
+<!-- Before and after screenshots or video are preferred. Repeat the block below for each change shown. -->
+#### <!-- Brief title or description of the change -->
+
+**Before**
+
+**After**
 
 ### Checklist
 - [ ] The PR is linked to an issue and the linked issue has a Milestone, or no issue is needed
@@ -27,6 +29,6 @@ Fixes #
 - [ ] The PR has been self reviewed <!-- There are no TODOs, no incorrect files in the PR, all the required files are there, no commented out code, etc-->
 - [ ] The PR has a reviewer assigned
 - [ ] The PR has automated tests or clear instructions for manual tests and the linked issue has appropriate QA labels, or tests are not needed
-- [ ] The PR has reviewed with UX and tested in light and dark mode, or there are no UX changes
+- [ ] The PR has been reviewed with UX and tested in light and dark mode, or there are no UX changes
 - [ ] The PR has been reviewed in terms of Accessibility
 - [ ] The PR has considered, and if applicable tested with, the three Global Roles `Admin`, `Standard User` and `User Base`
