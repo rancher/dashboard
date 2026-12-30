@@ -9,14 +9,15 @@ export type RcButtonType = {
   focus: () => void;
 }
 
-export type ButtonVariant = 'solid' | 'outline' | 'link' | 'ghost';
+export type ButtonVariant = 'solid' | 'outline' | 'ghost';
 
 /**
  * @deprecated `primary` is `variant="solid"` and `secondary` is `variant="outline"`, both
- * with `color="primary"`. `tertiary` and `multiAction` have no replacement yet and still
- * render as they always have.
+ * with `color="primary"`. Use `RcLink` instead of `link` to take the user somewhere. `link` for
+ * an action, `tertiary` and `multiAction` have no replacement yet and still render as they
+ * always have.
  */
-export type DeprecatedButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'multiAction';
+export type DeprecatedButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'link' | 'multiAction';
 
 export type ButtonColor = 'primary' | 'destructive';
 

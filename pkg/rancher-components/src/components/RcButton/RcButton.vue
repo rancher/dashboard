@@ -12,10 +12,12 @@
  *
  * <rc-button variant="primary" type="submit">Save</rc-button>
  *
- * Ghost and link buttons can take be sized based on their surrounding text. For
- * example, an action that sits in a line of text or inside a field:
+ * Ghost buttons can be sized based on their surrounding text. For example, an
+ * action that sits in a line of text or inside a field:
  *
- * <rc-button variant="link" size="inherit" @click="reset">Reset</rc-button>
+ * <rc-button variant="ghost" size="inherit" aria-label="Copy" left-icon="copy" @click="copy" />
+ *
+ * To take the user somewhere, use RcLink.
  */
 import { computed, ref, resolveComponent, watchEffect } from 'vue';
 import {
@@ -37,7 +39,6 @@ import { warnOnce, DEPRECATED_API_WARNING } from './deprecation';
 const buttonVariants: { variant: ButtonVariant, className: string }[] = [
   { variant: 'solid', className: 'variant-primary' },
   { variant: 'outline', className: 'variant-secondary' },
-  { variant: 'link', className: 'variant-link' },
   { variant: 'ghost', className: 'variant-ghost' },
 ];
 
@@ -45,6 +46,7 @@ const deprecatedVariants: Record<DeprecatedButtonVariant, { className: string }>
   primary:     { className: 'variant-primary' },
   secondary:   { className: 'variant-secondary' },
   tertiary:    { className: 'variant-tertiary' },
+  link:        { className: 'variant-link' },
   multiAction: { className: 'variant-multi-action' },
 };
 
@@ -98,7 +100,7 @@ if (process.env.NODE_ENV !== 'production') {
     }
 
     if (props.size === 'inherit' && !canInherit.value) {
-      console.warn('[RcButton] size="inherit" needs variant="ghost" or variant="link". Using size="medium" instead.'); // eslint-disable-line no-console
+      console.warn('[RcButton] size="inherit" needs variant="ghost". Using size="medium" instead.'); // eslint-disable-line no-console
     }
   });
 }
