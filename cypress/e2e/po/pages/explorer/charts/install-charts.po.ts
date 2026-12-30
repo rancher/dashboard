@@ -114,4 +114,24 @@ export class InstallChartPage extends PagePo {
   customRegistryInput(): LabeledInputPo {
     return new LabeledInputPo('[data-testid="custom-registry-input"]');
   }
+
+  tolerationsCheckbox(): CheckboxInputPo {
+    return new CheckboxInputPo('[data-testid="catalog-install-tolerations-checkbox"]');
+  }
+
+  automaticCPTolerationsCheckbox(): CheckboxInputPo {
+    return new CheckboxInputPo('[data-testid="catalog-install-automatic-cp-tolerations"]');
+  }
+
+  addTolerationButton() {
+    return this.self().get('[data-testid="add-toleration-btn"]');
+  }
+
+  tolerationKeyInput(index = 0) {
+    return this.self().get(`[data-testid="toleration-key-index${ index }"]`);
+  }
+
+  tolerationValueInput(index = 0) {
+    return this.self().get(`[data-testid="toleration-value-index${ index }"]`);
+  }
 }

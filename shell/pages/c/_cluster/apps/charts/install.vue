@@ -19,6 +19,7 @@ import NameNsDescription from '@shell/components/form/NameNsDescription';
 import ResourceCancelModal from '@shell/components/ResourceCancelModal';
 import Questions from '@shell/components/Questions';
 import Tabbed from '@shell/components/Tabbed';
+import Tolerations from '@shell/components/form/Tolerations';
 import UnitInput from '@shell/components/form/UnitInput';
 import YamlEditor, { EDITOR_MODES } from '@shell/components/YamlEditor';
 import YamlOverridesEditor from '@shell/components/YamlOverridesEditor';
@@ -50,6 +51,7 @@ import SelectOrCreateAuthSecret from '@shell/components/form/SelectOrCreateAuthS
 import PrivateRegistry from '@shell/components/form/PrivateRegistry.vue';
 import { PRIVATE_REGISTRY_CONTEXT } from '@shell/components/form/PrivateRegistry.constants';
 import { generateRandomAlphaString } from '@shell/utils/string';
+import { RcHeading } from '@components/RcHeading';
 import { RcSeparator } from '@components/RcSeparator';
 
 const VALUES_STATE = {
@@ -99,12 +101,14 @@ export default {
     ResourceCancelModal,
     Questions,
     Tabbed,
+    Tolerations,
     UnitInput,
     YamlEditor,
     YamlOverridesEditor,
     Wizard,
     SelectOrCreateAuthSecret,
     PrivateRegistry,
+    RcHeading,
     RcSeparator,
   },
 
@@ -370,6 +374,12 @@ export default {
       /* For YAML diff */
       if ( !this.loadedVersion ) {
         this.originalYamlValues = this.valuesYaml;
+
+        if ( this.existing ) {
+          this.automaticCPTolerations = Boolean(this.existing.status?.automaticCPTolerations);
+          this.operationTolerations = clone(this.existing.status?.tolerations || []);
+          this.showTolerationsStep = this.automaticCPTolerations || this.operationTolerations.length > 0;
+        }
       }
 
       this.loadedVersionValues = this.versionInfo?.values || {};
@@ -439,6 +449,9 @@ export default {
       showQuestions:                          true,
       shownReadmeWindows:                     [],
       showCommandStep:                        false,
+      showTolerationsStep:                    false,
+      automaticCPTolerations:                 false,
+      operationTolerations:                   [],
       showCustomRegistryInput:                false,
       isNamespaceNew:                         false,
       selectedSecret:                         null,
@@ -494,6 +507,14 @@ export default {
         descriptionKey: 'catalog.install.steps.helmCli.description',
         ready:          true,
         weight:         10
+      },
+      stepTolerations: {
+        name:           'helmTolerations',
+        label:          this.t('catalog.install.steps.helmTolerations.label'),
+        subtext:        this.t('catalog.install.steps.helmTolerations.subtext'),
+        descriptionKey: 'catalog.install.steps.helmTolerations.description',
+        ready:          true,
+        weight:         5
       },
 
       isPlainLayout: isPlainLayout(this.$route.query),
@@ -794,6 +815,10 @@ export default {
       return this.$store.getters['i18n/withFallback'](descriptionKey, { action: this.action.name, existing: !!this.existing }, '');
     },
 
+    stepTolerationsDescription() {
+      return this.t(this.stepTolerations.descriptionKey);
+    },
+
     steps() {
       const steps = [];
 
@@ -818,6 +843,10 @@ export default {
 
       if (this.showCommandStep) {
         steps.push(this.stepCommands);
+      }
+
+      if (this.showTolerationsStep) {
+        steps.push(this.stepTolerations);
       }
 
       return steps.sort((a, b) => (b.weight || 0) - (a.weight || 0));
@@ -1500,6 +1529,38 @@ export default {
         projectId: this.project,
       };
 
+      if ( this.showTolerationsStep ) {
+        out.automaticCPTolerations = this.automaticCPTolerations;
+
+        const operationTolerations = this.operationTolerations.reduce((acc, toleration) => {
+          if (!toleration) {
+            return acc;
+          }
+
+          const sanitized = { ...toleration };
+
+          if (sanitized.tolerationSeconds === null || sanitized.tolerationSeconds === '') {
+            delete sanitized.tolerationSeconds;
+          }
+
+          if (
+            sanitized.key ||
+            sanitized.operator ||
+            sanitized.value ||
+            sanitized.effect ||
+            sanitized.tolerationSeconds !== undefined
+          ) {
+            acc.push(sanitized);
+          }
+
+          return acc;
+        }, []);
+
+        if ( operationTolerations.length ) {
+          out.operationTolerations = operationTolerations;
+        }
+      }
+
       /*
         Configure Helm CLI options that are specific to
         installs or specific to upgrades.
@@ -1911,6 +1972,13 @@ export default {
             :label="t('catalog.install.steps.helmCli.checkbox', { action: action.name, existing: !!existing })"
           />
 
+          <Checkbox
+            v-model:value="showTolerationsStep"
+            class="mb-20"
+            data-testid="catalog-install-tolerations-checkbox"
+            :label="t('catalog.install.steps.helmTolerations.checkbox')"
+          />
+
           <PrivateRegistry
             v-if="showCustomRegistry"
             :context="PRIVATE_REGISTRY_CONTEXT.CHARTS"
@@ -2194,6 +2262,36 @@ export default {
           />
         </div>
       </template>
+      <template #helmTolerations>
+        <div class="step__tolerations">
+          <Banner
+            v-if="stepTolerationsDescription"
+            color="info"
+            class="description"
+          >
+            {{ stepTolerationsDescription }}
+          </Banner>
+          <div class="mb-20">
+            <Checkbox
+              v-model:value="automaticCPTolerations"
+              data-testid="catalog-install-automatic-cp-tolerations"
+              :label="t('catalog.install.helm.tolerations.automaticCPTolerations.label')"
+              :tooltip="t('catalog.install.helm.tolerations.automaticCPTolerations.tooltip')"
+            />
+          </div>
+          <RcHeading
+            :size="3"
+            class="mb-10"
+          >
+            {{ t('catalog.install.helm.tolerations.customTitle') }}
+          </RcHeading>
+          <Tolerations
+            v-model:value="operationTolerations"
+            :mode="mode"
+            data-testid="catalog-install-operation-tolerations"
+          />
+        </div>
+      </template>
     </Wizard>
   </div>
 </template>
@@ -2271,6 +2369,12 @@ export default {
       .namespace-create-banner {
         margin-bottom: calc($footer-height + 10px);
       }
+    }
+    &__tolerations {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      padding-bottom: calc($footer-height + 20px);
     }
     &__values {
       &__controls {
