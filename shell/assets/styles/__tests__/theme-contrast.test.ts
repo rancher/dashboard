@@ -104,9 +104,10 @@ function resolve(tokens: Tokens, name: string, seen = new Set<string>()): string
 
 function ratio(tokens: Tokens, foreground: string, background: string): number {
   const fg = foreground.startsWith('--') ? resolve(tokens, foreground) : foreground;
-  const bg = background.startsWith('--') ? resolve(tokens, background) : background;
+  const bg = parseColor(background.startsWith('--') ? resolve(tokens, background) : background);
+  const bgOnPage = parseColor(resolve(tokens, '--body-bg')).mix(bg.alpha(1), bg.alpha());
 
-  return parseColor(fg).contrast(parseColor(bg));
+  return parseColor(fg).contrast(bgOnPage);
 }
 
 // WCAG 2.1 AA: 4.5:1 for body text (1.4.3), 3:1 for UI component boundaries (1.4.11)
@@ -135,6 +136,12 @@ const SHARED_PAIRS: [string, string, number][] = [
   ['--on-tertiary-hover', '--tertiary-hover', TEXT],
   ['--on-secondary', '--secondary', TEXT],
   ['--on-secondary', '--secondary-hover', TEXT],
+  ['--buttons-on-destructive', '--buttons-destructive', TEXT],
+  ['--buttons-destructive-quiet', '--body-bg', TEXT],
+  ['--buttons-destructive-quiet', '--box-bg', TEXT],
+  ['--buttons-destructive-quiet', '--modal-bg', TEXT],
+  ['--buttons-destructive-quiet', '--sortable-table-hover-bg', TEXT],
+  ['--buttons-destructive-quiet', '--sortable-table-selected-bg', TEXT],
   ['--on-active', '--active', TEXT],
   ['--on-active', '--active-hover', TEXT],
   ['--on-active-nav', '--active-nav', TEXT],
@@ -215,11 +222,7 @@ describe('theme colour contrast (WCAG 2.1 AA)', () => {
     });
 
     it.each(['--info-banner-bg', '--warning-banner-bg', '--success-banner-bg', '--error-banner-bg'])('keeps links legible on %s', (banner) => {
-      const tokens = themes.primeLight;
-      const tint = parseColor(resolve(tokens, banner));
-      const bannerOnPage = parseColor(resolve(tokens, '--body-bg')).mix(tint.alpha(1), tint.alpha());
-
-      expect(parseColor(resolve(tokens, '--link')).contrast(bannerOnPage)).toBeGreaterThanOrEqual(TEXT);
+      expect(ratio(themes.primeLight, '--link', banner)).toBeGreaterThanOrEqual(TEXT);
     });
 
     // Prime's selection used to be a solid $green-140, off the jungle ramp the buttons are
