@@ -1,11 +1,14 @@
 <script>
 import ResourceTable from '@shell/components/ResourceTable';
 import Tag from '@shell/components/Tag.vue';
+import { BadgeState } from '@components/BadgeState';
 import { STATE, NAME, AGE, FLEET_SUMMARY } from '@shell/config/table-headers';
 import { FLEET, MANAGEMENT } from '@shell/config/types';
 
 export default {
-  components: { ResourceTable, Tag },
+  components: {
+    BadgeState, ResourceTable, Tag
+  },
 
   props: {
     rows: {
@@ -33,6 +36,15 @@ export default {
     ignoreFilter: {
       type:    Boolean,
       default: false,
+    },
+
+    /**
+     * One app bundle's state on each cluster, by id: `{ stateDisplay, stateBackground, sort, error, message }`.
+     * Every row then gets a message row, empty without one: the table leaves the line under a row to its sub-row
+     */
+    appBundleStates: {
+      type:    Object,
+      default: null,
     }
   },
 
@@ -42,9 +54,18 @@ export default {
     },
 
     headers() {
+      const states = this.appBundleStates ? [{
+        name:        'appBundleState',
+        labelKey:    'fleet.dashboard.details.appBundleState',
+        value:       (row) => this.appBundleStates[row.id]?.stateDisplay,
+        // Set on each row by the watcher below
+        sort:        ['appBundleStateSort', 'nameSort'],
+        defaultSort: true,
+        search:      false,
+      }, NAME, { ...STATE, labelKey: 'fleet.dashboard.details.clusterState' }] : [STATE, NAME];
+
       const out = [
-        STATE,
-        NAME,
+        ...states,
         {
           name:     'reposReady',
           labelKey: 'tableHeaders.reposReady',
@@ -74,10 +95,10 @@ export default {
           sort:          'status.agent.lastSeen',
           search:        false,
           formatter:     'LiveDate',
-          formatterOpts: { addSuffix: true },
+          formatterOpts: this.appBundleStates ? { addSuffix: true, wholeUnits: true } : { addSuffix: true },
           width:         120,
         },
-        AGE,
+        ...(this.appBundleStates ? [] : [AGE]),
       ];
 
       return out;
@@ -93,7 +114,23 @@ export default {
     },
   },
 
+  watch: {
+    rows:            { handler: 'sortByAppBundleState', immediate: true },
+    appBundleStates: 'sortByAppBundleState',
+  },
+
   methods: {
+    /** The table sorts by a field of the row, so each cluster carries the order of the app bundle's state on it */
+    sortByAppBundleState() {
+      if (!this.appBundleStates) {
+        return;
+      }
+
+      this.rows.forEach((row) => {
+        row.appBundleStateSort = this.appBundleStates[row.id]?.sort || '';
+      });
+    },
+
     toggleCustomLabels(row) {
       row['displayCustomLabels'] = !row.displayCustomLabels;
     }
@@ -161,8 +198,39 @@ export default {
       >{{ row.bundleInfo.total }}</span>
     </template>
 
+    <template #cell:appBundleState="{row}">
+      <BadgeState
+        v-if="appBundleStates[row.id]"
+        :color="appBundleStates[row.id].stateBackground"
+        :label="appBundleStates[row.id].stateDisplay"
+      />
+      <span
+        v-else
+        class="text-muted"
+      >&mdash;</span>
+    </template>
+
     <template
-      v-if="!removeSubRows"
+      v-if="appBundleStates"
+      #sub-row="{fullColspan, row, onRowMouseEnter, onRowMouseLeave}"
+    >
+      <tr
+        class="sub-row state-description"
+        :data-testid="`fleet-clusters-app-bundle-message-${ row.id }`"
+        @mouseenter="onRowMouseEnter"
+        @mouseleave="onRowMouseLeave"
+      >
+        <td
+          v-if="appBundleStates[row.id]?.message"
+          :colspan="fullColspan"
+          class="text-deemphasized"
+        >
+          {{ appBundleStates[row.id].message }}
+        </td>
+      </tr>
+    </template>
+    <template
+      v-else-if="!removeSubRows"
       #additional-sub-row="{fullColspan, row, onRowMouseEnter, onRowMouseLeave, showSubRow}"
     >
       <tr

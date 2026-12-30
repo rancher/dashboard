@@ -1,4 +1,5 @@
-import { mount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
+import { BadgeState } from '@components/BadgeState';
 import FleetClusters from '@shell/components/fleet/FleetClusters.vue';
 import ResourceTable from '@shell/components/ResourceTable.vue';
 
@@ -660,6 +661,123 @@ describe('component: FleetClusters', () => {
 
       expect(tags).toHaveLength(1);
       expect(tags[0].text()).toBe('region:eu-west');
+    });
+  });
+
+  describe('one app bundle\'s state on each cluster', () => {
+    const states = {
+      'fleet-default/c-1': {
+        stateDisplay: 'Err Applied', stateBackground: 'bg-error', sort: '1 errapplied', error: true, message: 'image not found'
+      },
+      'fleet-default/c-2': {
+        stateDisplay: 'Modified', stateBackground: 'bg-warning', sort: '2 modified', error: false, message: 'still applying'
+      },
+      'fleet-default/c-3': {
+        stateDisplay: 'Ready', stateBackground: 'bg-success', sort: '4 ready', error: false, message: ''
+      },
+    };
+    const rowsOf = (...ids: string[]) => ids.map((id) => ({
+      ...mockRow, id, customLabels: ['env:prod']
+    }));
+
+    /** Each row's state cell, as a table renders a column's cell, its message row and its labels row: the stub of a shallow mount would leave them out */
+    const ResourceTableRows = {
+      props:    ['rows', 'headers'],
+      template: `<div>
+        <div v-for="row in rows" :key="row.id" :data-row="row.id">
+          <div v-if="headers.some((h) => h.name === 'appBundleState')" class="state-cell"><slot name="cell:appBundleState" :row="row" /></div>
+          <table><slot name="sub-row" :fullColspan="9" :row="row" :onRowMouseEnter="() => {}" :onRowMouseLeave="() => {}" /></table>
+          <table><slot name="additional-sub-row" :fullColspan="9" :row="row" :onRowMouseEnter="() => {}" :onRowMouseLeave="() => {}" :showSubRow="false" /></table>
+        </div>
+      </div>`,
+    };
+
+    const shallowWith = (props: Record<string, unknown>) => shallowMount(FleetClusters, {
+      props:  { rows: rowsOf('fleet-default/c-1'), ...props },
+      global: {
+        mocks: { $store: mockStore },
+        stubs: { ResourceTable: ResourceTableRows, Tag: { template: '<span class="tag"><slot /></span>' } },
+      },
+    });
+
+    const rowOf = (wrapper: ReturnType<typeof shallowWith>, id: string) => wrapper.find(`[data-row="${ id }"]`);
+
+    it('should add a first column for it, read from the states by cluster id, and sort by it', () => {
+      const wrapper = shallowWith({ appBundleStates: states });
+      const headers = wrapper.vm.headers as { name: string, value: unknown, sort?: unknown, search?: unknown }[];
+      const column = headers[0];
+
+      expect(headers.map((h) => h.name)).toStrictEqual(['appBundleState', 'name', 'state', 'reposReady', 'helmOpsReady', 'bundlesReady', 'summary', 'lastSeen']);
+      expect(column).toStrictEqual(expect.objectContaining({
+        labelKey: 'fleet.dashboard.details.appBundleState', sort: ['appBundleStateSort', 'nameSort'], defaultSort: true, search: false
+      }));
+      expect((column.value as (row: { id: string }) => string)({ id: 'fleet-default/c-2' })).toBe('Modified');
+      expect((column.value as (row: { id: string }) => string)({ id: 'fleet-default/c-9' })).toBeUndefined();
+      expect(headers[2]).toStrictEqual(expect.objectContaining({ name: 'state', labelKey: 'fleet.dashboard.details.clusterState' }));
+      expect(headers.find((h) => h.name === 'lastSeen')).toStrictEqual(expect.objectContaining({ formatterOpts: { addSuffix: true, wholeUnits: true } }));
+    });
+
+    it('should give each row the order of its state, to sort it by, as the states change', async() => {
+      const rows = rowsOf('fleet-default/c-2', 'fleet-default/c-9');
+      const wrapper = shallowWith({ appBundleStates: states, rows });
+
+      expect(rows.map((r) => (r as { appBundleStateSort?: string }).appBundleStateSort)).toStrictEqual(['2 modified', '']);
+
+      await wrapper.setProps({ appBundleStates: { ...states, 'fleet-default/c-2': { ...states['fleet-default/c-2'], sort: '4 ready' } } });
+
+      expect((rows[0] as { appBundleStateSort?: string }).appBundleStateSort).toBe('4 ready');
+    });
+
+    it('should add no column without them, and keep the clusters\' age', () => {
+      const wrapper = shallowWith({});
+      const headers = wrapper.vm.headers as { name: string, labelKey?: string }[];
+
+      expect(headers.some((h) => h.name === 'appBundleState')).toBe(false);
+      expect(headers.map((h) => h.name).slice(0, 2)).toStrictEqual(['state', 'name']);
+      expect(headers.find((h) => h.name === 'state')?.labelKey).toBe('tableHeaders.state');
+      expect(headers[headers.length - 1].name).toBe('age');
+      expect(headers.find((h) => h.name === 'lastSeen')).toStrictEqual(expect.objectContaining({ formatterOpts: { addSuffix: true } }));
+    });
+
+    it('should show the state as a badge, and a dash on a cluster it has none for', () => {
+      const wrapper = shallowWith({ appBundleStates: states, rows: rowsOf('fleet-default/c-1', 'fleet-default/c-9') });
+      const badge = rowOf(wrapper, 'fleet-default/c-1').findComponent(BadgeState);
+
+      expect(badge.props()).toStrictEqual(expect.objectContaining({ color: 'bg-error', label: 'Err Applied' }));
+      expect(rowOf(wrapper, 'fleet-default/c-9').findComponent(BadgeState).exists()).toBe(false);
+      expect(rowOf(wrapper, 'fleet-default/c-9').find('.state-cell').text()).toBe('—');
+    });
+
+    it.each([
+      ['an error', 'fleet-default/c-1', 'image not found'],
+      ['still applying', 'fleet-default/c-2', 'still applying'],
+    ])('should give the message under the row, in the design\'s secondary text, when %s', (_, id, message) => {
+      const cell = rowOf(shallowWith({ appBundleStates: states, rows: rowsOf(id) }), id).find(`[data-testid="fleet-clusters-app-bundle-message-${ id }"] td`);
+
+      expect(cell.text()).toBe(message);
+      expect(cell.attributes('colspan')).toBe('9');
+      expect(cell.classes()).toStrictEqual(['text-deemphasized']);
+    });
+
+    it('should leave the message row empty when there is none, keeping the line under the row', () => {
+      const row = rowOf(shallowWith({ appBundleStates: states, rows: rowsOf('fleet-default/c-3') }), 'fleet-default/c-3');
+
+      expect(row.find('[data-testid="fleet-clusters-app-bundle-message-fleet-default/c-3"]').exists()).toBe(true);
+      expect(row.find('[data-testid="fleet-clusters-app-bundle-message-fleet-default/c-3"] td').exists()).toBe(false);
+    });
+
+    it('should show the message rather than the labels', () => {
+      const row = rowOf(shallowWith({ appBundleStates: states }), 'fleet-default/c-1');
+
+      expect(row.find('.labels-row').exists()).toBe(false);
+      expect(row.find('.tag').exists()).toBe(false);
+    });
+
+    it('should show the labels as before without them', () => {
+      const row = rowOf(shallowWith({}), 'fleet-default/c-1');
+
+      expect(row.find('[data-testid="fleet-clusters-app-bundle-message-fleet-default/c-1"]').exists()).toBe(false);
+      expect(row.find('.labels-row .tag').text()).toBe('env:prod');
     });
   });
 });

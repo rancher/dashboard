@@ -64,8 +64,10 @@ const props = withDefaults(defineProps<{
   loadingValues?: string[],
   /** Changes as another view is put on the table: its query starts the undo history afresh */
   historyKey?: number,
+  placeholder?: string,
 }>(), {
   historyKey:    0,
+  placeholder:   '',
   value:         '',
   fields:        () => [],
   filterFields:  null,
@@ -956,8 +958,8 @@ onBeforeUnmount(() => {
       :aria-activedescendant="activeDescendantId"
       spellcheck="false"
       data-testid="table-views-query"
-      :data-placeholder="t('tableViews.query.placeholder')"
-      :aria-label="t('tableViews.query.placeholder')"
+      :data-placeholder="placeholder || t('tableViews.query.placeholder')"
+      :aria-label="placeholder || t('tableViews.query.placeholder')"
       @beforeinput="onBeforeInput"
       @input="onInput"
       @paste.prevent="onPaste"

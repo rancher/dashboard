@@ -9,7 +9,7 @@ import {
 import { mapStateToEnum, STATES_ENUM, STATES } from '@shell/plugins/dashboard-store/resource-class';
 import { FLEET as FLEET_LABELS, CAPI } from '@shell/config/labels-annotations';
 import { NAME as EXPLORER_NAME } from '@shell/config/product/explorer';
-import { FleetDashboardState, FleetResourceState, Target, TargetMode } from '@shell/types/fleet';
+import { FleetResourceState, Target, TargetMode } from '@shell/types/fleet';
 import { FLEET, VIRTUAL_HARVESTER_PROVIDER } from '@shell/config/types';
 
 interface Resource extends BundleDeploymentResource {
@@ -112,41 +112,6 @@ class Fleet {
     [FLEET.GIT_REPO]: 'icon icon-git',
     [FLEET.HELM_OP]:  'icon icon-helm',
   };
-
-  dashboardStates: FleetDashboardState[] = [
-    {
-      index:           0,
-      id:              'error',
-      label:           'Error',
-      color:           '#F64747',
-      icon:            'icon icon-error',
-      stateBackground: 'bg-error'
-    },
-    {
-      index:           1,
-      id:              'warning',
-      label:           'Warning',
-      color:           '#DAC342',
-      icon:            'icon icon-warning',
-      stateBackground: 'bg-warning'
-    },
-    {
-      index:           2,
-      id:              'success',
-      label:           'Active',
-      color:           '#5D995D',
-      icon:            'icon icon-checkmark',
-      stateBackground: 'bg-success'
-    },
-    {
-      index:           3,
-      id:              'info',
-      label:           'Pending',
-      color:           '#3d98d3',
-      icon:            'icon icon-warning',
-      stateBackground: 'bg-info'
-    },
-  ];
 
   Application = new Application();
 
@@ -347,12 +312,6 @@ class Fleet {
 
   getDashboardStateId(resource: { stateColor: string }): string {
     return resource?.stateColor?.replace('text-', '') || 'warning';
-  }
-
-  getDashboardState(resource: { stateColor: string }): FleetDashboardState | {} {
-    const stateId = this.getDashboardStateId(resource);
-
-    return this.dashboardStates.find(({ id }) => stateId === id) || {};
   }
 }
 
