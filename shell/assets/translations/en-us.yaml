@@ -1521,6 +1521,11 @@ catalog:
             =1 { second }
             other { seconds }
           }
+      tolerations:
+        automaticCPTolerations:
+          label: Enable automatic control plane tolerations
+          tooltip: Automatically adds tolerations for all taints present on control plane nodes for Helm operation pods
+        customTitle: Custom Tolerations
       wait: Wait
     namespaceIsInProject: "This chart's target namespace, <code>{namespace}</code>, already exists and cannot be added to a different project."
     project: Install into Project
@@ -1582,6 +1587,11 @@ catalog:
         label: Helm Options
         subtext: Change how the app is deployed
         description: Supply additional deployment options
+      helmTolerations:
+        checkbox: Customize Helm operation tolerations
+        label: Tolerations
+        subtext: Configure Helm operation pod tolerations
+        description: Configure tolerations applied to Helm operation pods when installing or upgrading this app.
     version: Version
     versions:
       current: '{ver} (Current)'
@@ -6569,6 +6579,11 @@ promptRemove:
   propagationPolicyBackground: "Deletes the resource immediately and dependents in the background."
 
 promptRemoveApp:
+  applyTolerations: |-
+    {count, plural,
+      =1 { Apply the app's existing Helm operation tolerations to the uninstall operation }
+      other { Apply each app's existing Helm operation tolerations to the uninstall operations }
+    }
   removeCrd: "Delete the CRD associated with this app"
 
 promptRemoveOperation:

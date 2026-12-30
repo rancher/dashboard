@@ -1422,4 +1422,159 @@ describe('page: Install', () => {
       expect(description).toBe('catalog.install.steps.clusterTplValues.description');
     });
   });
+
+  describe('Helm operation tolerations', () => {
+    const createTolerationWrapper = (existing: Record<string, unknown> | null = null) => {
+      return mountInstall({
+        data() {
+          return {
+            existing,
+            chart: {
+              chartName: 'my-chart',
+              repoType:  'cluster',
+              repoName:  'rancher-charts',
+              versions:  [{ version: '1.0.0' }],
+            },
+            version:     { version: '1.0.0', key: '1.0.0' },
+            versionInfo: { values: {} },
+            value:       {
+              metadata: {
+                name:      'my-release',
+                namespace: 'default',
+              },
+            },
+            chartValues: {},
+            query:       { versionName: '1.0.0' },
+            action:      { name: existing ? 'upgrade' : 'install', tKey: existing ? 'upgrade' : 'install' },
+          };
+        },
+        getters: { currentCluster: { id: 'local', nameDisplay: 'local' } },
+        stubs:   {
+          Tolerations: true,
+          RcHeading:   true,
+        },
+      });
+    };
+
+    it('adds stepTolerations to steps only when showTolerationsStep is enabled and exposes stepTolerationsDescription', async() => {
+      const wrapper = createTolerationWrapper();
+
+      expect((wrapper.vm as any).steps.some((s: any) => s.name === 'helmTolerations')).toBe(false);
+
+      await wrapper.setData({ showTolerationsStep: true });
+
+      expect((wrapper.vm as any).steps.some((s: any) => s.name === 'helmTolerations')).toBe(true);
+      expect((wrapper.vm as any).stepTolerationsDescription).toBe('catalog.install.steps.helmTolerations.description');
+    });
+
+    it('hydrates automaticCPTolerations, operationTolerations, and showTolerationsStep from existing.status on upgrade fetch', async() => {
+      const persisted = [{
+        key:      'dedicated',
+        operator: 'Equal',
+        value:    'gpu',
+        effect:   'NoSchedule',
+      }];
+      const existing = {
+        metadata:    { namespace: 'default', name: 'my-release' },
+        spec:        { name: 'my-release', chart: { metadata: {} } },
+        status:      { automaticCPTolerations: true, tolerations: persisted },
+        fetchValues: jest.fn().mockResolvedValue(undefined),
+        values:      {},
+      };
+      const wrapper = createTolerationWrapper(existing);
+
+      jest.spyOn(wrapper.vm as any, 'fetchChart').mockResolvedValue(undefined);
+      jest.spyOn(wrapper.vm as any, 'fetchAutoInstallInfo').mockResolvedValue(undefined);
+      jest.spyOn(wrapper.vm as any, 'loadValuesComponent').mockResolvedValue(undefined);
+
+      await (wrapper.vm as any).$options.fetch.call(wrapper.vm);
+
+      expect((wrapper.vm as any).automaticCPTolerations).toBe(true);
+      expect((wrapper.vm as any).operationTolerations).toStrictEqual(persisted);
+      expect((wrapper.vm as any).showTolerationsStep).toBe(true);
+
+      (wrapper.vm as any).operationTolerations[0].key = 'changed';
+      expect(persisted[0].key).toBe('dedicated');
+    });
+
+    it('keeps showTolerationsStep false on upgrade fetch when existing app has no persisted tolerations', async() => {
+      const existing = {
+        metadata:    { namespace: 'default', name: 'my-release' },
+        spec:        { name: 'my-release', chart: { metadata: {} } },
+        status:      {},
+        fetchValues: jest.fn().mockResolvedValue(undefined),
+        values:      {},
+      };
+      const wrapper = createTolerationWrapper(existing);
+
+      jest.spyOn(wrapper.vm as any, 'fetchChart').mockResolvedValue(undefined);
+      jest.spyOn(wrapper.vm as any, 'fetchAutoInstallInfo').mockResolvedValue(undefined);
+      jest.spyOn(wrapper.vm as any, 'loadValuesComponent').mockResolvedValue(undefined);
+
+      await (wrapper.vm as any).$options.fetch.call(wrapper.vm);
+
+      expect((wrapper.vm as any).automaticCPTolerations).toBe(false);
+      expect((wrapper.vm as any).operationTolerations).toStrictEqual([]);
+      expect((wrapper.vm as any).showTolerationsStep).toBe(false);
+    });
+
+    it('omits toleration fields from actionInput when showTolerationsStep is false', () => {
+      const wrapper = createTolerationWrapper();
+
+      wrapper.vm.automaticCPTolerations = true;
+      wrapper.vm.operationTolerations = [{ key: 'k', operator: 'Exists' }];
+      wrapper.vm.showTolerationsStep = false;
+
+      const { input } = (wrapper.vm as any).actionInput(false);
+
+      expect(input.automaticCPTolerations).toBeUndefined();
+      expect(input.operationTolerations).toBeUndefined();
+    });
+
+    it('includes automaticCPTolerations and sanitized operationTolerations in actionInput when enabled', () => {
+      const wrapper = createTolerationWrapper();
+
+      wrapper.vm.showTolerationsStep = true;
+      wrapper.vm.automaticCPTolerations = true;
+      wrapper.vm.operationTolerations = [
+        null,
+        {},
+        { tolerationSeconds: null },
+        { tolerationSeconds: '' },
+        {
+          key: 'gpu', operator: 'Equal', value: 'true', effect: 'NoSchedule', tolerationSeconds: null
+        },
+        { operator: 'Exists' },
+        {
+          key: 'evict', effect: 'NoExecute', tolerationSeconds: 0
+        },
+      ];
+
+      const { input } = (wrapper.vm as any).actionInput(false);
+
+      expect(input.automaticCPTolerations).toBe(true);
+      expect(input.operationTolerations).toStrictEqual([
+        {
+          key: 'gpu', operator: 'Equal', value: 'true', effect: 'NoSchedule'
+        },
+        { operator: 'Exists' },
+        {
+          key: 'evict', effect: 'NoExecute', tolerationSeconds: 0
+        },
+      ]);
+    });
+
+    it('omits operationTolerations when showTolerationsStep is true but no non-empty tolerations exist', () => {
+      const wrapper = createTolerationWrapper();
+
+      wrapper.vm.showTolerationsStep = true;
+      wrapper.vm.automaticCPTolerations = false;
+      wrapper.vm.operationTolerations = [{}, { tolerationSeconds: '' }];
+
+      const { input } = (wrapper.vm as any).actionInput(true);
+
+      expect(input.automaticCPTolerations).toBe(false);
+      expect(input.operationTolerations).toBeUndefined();
+    });
+  });
 });
