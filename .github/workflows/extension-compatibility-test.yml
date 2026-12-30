@@ -31,10 +31,11 @@ env:
   EXTENSION_SERVER_PORT: "8080"
 
 jobs:
-  # The rows for release lines from 2.17 on, where the release-line Shell versioning starts. They
-  # come from each line's `extension-compat` block in branches-metadata.json: a line joins when its
-  # entry is added (an entry without the block fails this job) and leaves when it is marked `eol`.
-  # The older lines are the hand-written rows in `test-matrix`.
+  # The rows for release lines from 2.17 on, where the release-line Shell versioning starts. Each is
+  # derived from the line's entry in branches-metadata.json (image tag, Rancher chart channel, the
+  # newest k3s the chart allows, default skip flags), with the entry's `extension-compat` block as
+  # overrides only. A line joins when its entry is added and leaves when it is marked `eol`. The
+  # older lines are the hand-written rows in `test-matrix`.
   prepare-matrix:
     name: Release line matrix
     runs-on: ubuntu-latest
@@ -43,7 +44,10 @@ jobs:
       && (github.repository_owner == 'rancher' || github.event_name == 'workflow_dispatch')
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
-      labels: ${{ steps.matrix.outputs.labels }}
+      # Set when there were problems, so the Slack message can say why. dropped is the labels of the
+      # lines that couldn't be resolved; the others are still in matrix.
+      errors: ${{ steps.matrix.outputs.errors }}
+      dropped: ${{ steps.matrix.outputs.dropped }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -51,6 +55,16 @@ jobs:
       - name: Build the matrix from branches-metadata.json
         id: matrix
         run: ./.github/workflows/scripts/extension-compat-matrix.sh
+
+      # The script keeps the lines it could resolve, so they still run. This fails the run for the
+      # ones it dropped.
+      - name: Fail for dropped release lines
+        if: steps.matrix.outputs.errors != ''
+        env:
+          DROPPED: ${{ steps.matrix.outputs.dropped }}
+        run: |
+          echo "::error::Release lines not tested: ${DROPPED}. See the errors from the previous step."
+          exit 1
 
   test-matrix:
     timeout-minutes: 45
@@ -500,9 +514,13 @@ jobs:
     timeout-minutes: 45
     runs-on: ubuntu-latest
     needs: prepare-matrix
-    # A matrix with no rows is an error in GitHub Actions, so skip the job instead
+    # Runs the lines prepare-matrix resolved even when it failed for others it dropped. A matrix with
+    # no rows is an error in GitHub Actions, and a fatal prepare-matrix failure leaves no matrix at
+    # all, so skip the job for both.
     if: >-
-      vars.DISABLE_EXTENSION_COMPAT_TEST != 'true'
+      !cancelled()
+      && vars.DISABLE_EXTENSION_COMPAT_TEST != 'true'
+      && needs.prepare-matrix.outputs.matrix != ''
       && needs.prepare-matrix.outputs.matrix != '[]'
     strategy:
       fail-fast: false
@@ -543,12 +561,16 @@ jobs:
         uses: actions/github-script@d746ffe35508b1917358783b479e04febd2b8f71 # v9.0.0
         env:
           PREPARE_RESULT: ${{ needs.prepare-matrix.result }}
-          RELEASE_LINE_LABELS: ${{ needs.prepare-matrix.outputs.labels }}
+          PREPARE_ERRORS: ${{ needs.prepare-matrix.outputs.errors }}
+          PREPARE_DROPPED: ${{ needs.prepare-matrix.outputs.dropped }}
+          RELEASE_LINE_MATRIX: ${{ needs.prepare-matrix.outputs.matrix }}
         with:
           script: |
-            // Columns match the version_labels of the test-matrix rows, then the release-line rows,
-            // in display order.
-            const versions = ['2.12', '2.13', '2.14', '2.15', '2.16', ...JSON.parse(process.env.RELEASE_LINE_LABELS || '[]')];
+            // The version_labels of the hand-written test-matrix rows, which retire as their lines
+            // reach end of life, then the release-line rows from prepare-matrix, in display order.
+            const hardCoded = ['2.12', '2.13', '2.14', '2.15', '2.16'];
+            const releaseRows = JSON.parse(process.env.RELEASE_LINE_MATRIX || '[]');
+            const versions = [...hardCoded, ...releaseRows.map((row) => row.version_label)];
 
             // Each matrix row is a job named "Rancher <version_label>"; read its conclusion.
             // This job can start a few seconds before the API records the last row's conclusion,
@@ -575,19 +597,48 @@ jobs:
 
             const emoji = { success: '✅', failure: '❌', skipped: '⏭️', cancelled: '🚫' };
             let anyFail = false;
-            const cells = versions.map((v) => {
+            const cell = (v) => {
               const c = conclusionByLabel[v];
               // A row with no conclusion is unknown, not passed - never let it report the run as green.
               if (!c || c === 'failure' || c === 'cancelled') { anyFail = true; }
               return `${v} ${emoji[c] || '⚪'}`;
-            });
+            };
+            const hardCodedCells = hardCoded.map(cell);
+            // The k3s is derived, so it can change between runs with no commit: show it
+            const releaseCells = releaseRows.map((row) => ({ label: row.version_label, text: `${cell(row.version_label)} (k3s ${row.kube_version})` }));
 
-            // Without the metadata there are no release-line rows to report, which would otherwise
-            // read as a green run
+            // A line prepare-matrix dropped, or every line when it failed outright, has no row to
+            // report, which would otherwise read as a green run. Say why, so whoever reads it knows
+            // what to fix.
+            const failures = [];
+            let notRun = null;
             if (process.env.PREPARE_RESULT !== 'success') {
               anyFail = true;
-              cells.push(`release lines ${emoji[process.env.PREPARE_RESULT] || '❌'}`);
+
+              const readJson = (name) => {
+                try { return JSON.parse(process.env[name] || '[]'); } catch (e) { core.warning(`Could not read ${name}: ${e.message}`); return []; }
+              };
+              const errors = readJson('PREPARE_ERRORS');
+              const dropped = readJson('PREPARE_DROPPED');
+
+              if (dropped.length) {
+                releaseCells.push(...dropped.map((label) => ({ label, text: `${label} not run ❌` })));
+              } else {
+                notRun = `not run ${emoji[process.env.PREPARE_RESULT] || '❌'}`;
+              }
+
+              failures.push(`Release line matrix ${process.env.PREPARE_RESULT || 'did not run'}:`);
+              failures.push(...(errors.length ? errors.map((error) => `• ${error}`) : ['• no reason recorded, see the run']));
             }
+
+            const hardCodedLine = `Hard-coded rows (${hardCoded[0]}–${hardCoded[hardCoded.length - 1]}, retiring): ${hardCodedCells.join('  |  ')}`;
+            const byVersion = (a, b) => {
+              const [am, an] = a.label.split('.').map(Number);
+              const [bm, bn] = b.label.split('.').map(Number);
+              return (am - bm) || (an - bn);
+            };
+            const releaseText = [...releaseCells].sort(byVersion).map((c) => c.text).concat(notRun ? [notRun] : []);
+            const releaseLine = `Release lines (2.17+): ${releaseText.length ? releaseText.join('  |  ') : 'none'}`;
 
             const overall = anyFail ? 'failed' : 'passed';
             const headEmoji = anyFail ? '❌' : '✅';
@@ -602,7 +653,9 @@ jobs:
 
             const text = [
               `${headEmoji} Extension Compatibility Test — ${overall} (Run #${process.env.GITHUB_RUN_NUMBER}, ${date})`,
-              cells.join('  |  '),
+              hardCodedLine,
+              releaseLine,
+              ...failures,
               `Commit ${shortSha} (${ref})`,
               runUrl,
               commitUrl,
@@ -618,7 +671,11 @@ jobs:
               .addLink(shortSha, commitUrl)
               .addRaw(` (${ref})`)
               .addBreak()
-              .addRaw(cells.join(' | '))
+              .addRaw(hardCodedLine)
+              .addBreak()
+              .addRaw(releaseLine)
+              .addBreak()
+              .addRaw(failures.join('<br>'))
               .write();
 
       - name: Send to Slack webhook
