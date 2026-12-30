@@ -287,7 +287,7 @@ export class Plugin implements IPlugin {
   addTab(where: string, when: LocationConfig | string, tab: Tab): void {
     // tackling https://github.com/rancher/dashboard/issues/11122, we don't want the tab to added in _EDIT view, unless overriden
     // on extensions side we won't document the mode param for this extension point
-    if (where === TabLocation.RESOURCE_DETAIL && (typeof when === 'object' && !when.mode)) {
+    if (where === TabLocation.RESOURCE_DETAIL && (when && typeof when === 'object' && !Array.isArray(when) && !when.mode)) {
       when.mode = [_DETAIL];
     }
 
