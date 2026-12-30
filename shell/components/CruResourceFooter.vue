@@ -92,7 +92,7 @@ export default {
         id="cru-cancel"
         :data-testid="componentTestid + '-cancel'"
         type="button"
-        variant="secondary"
+        variant="outline"
         size="large"
         @click="confirmCancelRequired ? checkCancel(true) : $emit('cancel-confirmed', true)"
       >

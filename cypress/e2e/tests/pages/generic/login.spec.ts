@@ -137,6 +137,23 @@ describe('Local authentication', { tags: ['@generic', '@adminUser', '@standardUs
       cy.get('[data-testid="login-provider-submit"]').should('have.length', 1);
     });
 
+    it('Does not log a deprecation warning for the provider login buttons', () => {
+      const loginPage = new LoginPagePo();
+
+      cy.visit(LoginPagePo.url, {
+        onBeforeLoad(win) {
+          cy.spy(win.console, 'warn').as('consoleWarn');
+        },
+      });
+
+      loginPage.providerSubmitButton().shouldContainText('gh-community');
+      loginPage.openProviderList();
+      loginPage.selectProvider('okta-partner');
+      loginPage.providerSubmitButton().shouldContainText('okta-partner');
+
+      cy.get('@consoleWarn').should('not.be.calledWithMatch', '[RcButton] Deprecated');
+    });
+
     it('Shows only the list once a different provider is asked for', () => {
       const loginPage = new LoginPagePo();
 

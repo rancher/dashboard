@@ -231,7 +231,7 @@ const close = () => {
       <div class="release-welcome__footer">
         <span class="release-welcome__hint">{{ t('releaseWelcome.reopenHint') }}</span>
         <RcButton
-          variant="primary"
+          variant="solid"
           data-testid="release-welcome-close"
           autofocus
           @click="close"

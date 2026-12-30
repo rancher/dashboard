@@ -22,7 +22,7 @@ const emit = defineEmits<{(e: 'create'): void }>();
       </p>
       <div class="auth-providers-empty__actions">
         <rc-button
-          variant="primary"
+          variant="solid"
           data-testid="auth-config-create"
           @click="emit('create')"
         >

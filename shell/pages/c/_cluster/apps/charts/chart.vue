@@ -565,8 +565,9 @@ export default {
         <RcButton
           v-clean-tooltip="t('catalog.chart.viewReadmeSeparately.tooltip')"
           class="open-readme-button"
-          secondary
+          variant="outline"
           rightIcon="external-link"
+          data-testid="chart-open-readme"
           @click="openReadme()"
         >
           {{ t('catalog.chart.viewReadmeSeparately.label') }}

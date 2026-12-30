@@ -145,7 +145,7 @@ export default {
           actions.push({
             label:   this.t('catalog.chart.chartButton.action.install'),
             action:  'install',
-            role:    'primary',
+            variant: 'solid',
             icon:    'plus',
             version: selectedVersion,
           });
@@ -153,10 +153,10 @@ export default {
       } else {
         if (!this.info.builtin) {
           actions.push({
-            label:  this.t('plugins.uninstall.label'),
-            action: 'uninstall',
-            role:   'secondary',
-            icon:   'trash',
+            label:   this.t('plugins.uninstall.label'),
+            action:  'uninstall',
+            variant: 'outline',
+            icon:    'trash',
           });
         }
 
@@ -166,7 +166,7 @@ export default {
               actions.push({
                 label:   this.t('catalog.chart.chartButton.action.upgrade'),
                 action:  'upgrade',
-                role:    'primary',
+                variant: 'solid',
                 icon:    'upgrade-alt',
                 version: selectedVersion,
               });
@@ -175,7 +175,7 @@ export default {
             actions.push({
               label:   this.t('catalog.chart.chartButton.action.downgrade'),
               action:  'downgrade',
-              role:    'primary',
+              variant: 'solid',
               icon:    'downgrade-alt',
               version: selectedVersion,
             });
@@ -380,8 +380,9 @@ export default {
             v-for="btn in panelActions"
             :key="btn.action"
             size="large"
-            :variant="btn.role"
+            :variant="btn.variant"
             :left-icon="btn.icon"
+            :data-testid="`extension-details-${ btn.action }`"
             @click="onButtonClick(btn)"
           >
             {{ btn.label }}

@@ -1526,14 +1526,17 @@ export default class Resource {
    * Override this getter to provide additional action buttons or a custom component
    * for the detail page title bar.
    *
+   * The host renders an array's buttons. Before Rancher 2.17 it draws `outline` as a solid button, so
+   * an extension that supports those hosts should pass `secondary` instead.
+   *
    * @returns {undefined|object|Array} A Vue component definition, an array of RcButton props, or undefined
    *
    * @example
    * // Using an array of button props with the new variant/size props
    * get detailPageAdditionalActions() {
    *   return [
-   *     { label: 'Action 1', variant: 'secondary', onClick: () => this.doAction1() },
-   *     { label: 'Action 2', variant: 'primary', size: 'large', onClick: () => this.doAction2() }
+   *     { label: 'Action 1', variant: 'outline', onClick: () => this.doAction1() },
+   *     { label: 'Action 2', variant: 'solid', size: 'large', onClick: () => this.doAction2() }
    *   ];
    * }
    *
@@ -1546,7 +1549,7 @@ export default class Resource {
    *   return defineComponent({
    *     render() {
    *       return h(RcButton, {
-   *         variant: 'primary',
+   *         variant: 'solid',
    *         onClick: () => console.log('clicked')
    *       }, () => 'Click Me');
    *     }

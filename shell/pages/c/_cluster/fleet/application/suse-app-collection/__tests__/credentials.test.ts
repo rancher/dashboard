@@ -3,6 +3,7 @@ import type { ComponentPublicInstance } from 'vue';
 import { flushPromises, shallowMount, VueWrapper } from '@vue/test-utils';
 import Credentials from '@shell/pages/c/_cluster/fleet/application/suse-app-collection/credentials.vue';
 import { SECRET_TYPES } from '@shell/config/secret';
+import { RcButton } from '@components/RcButton';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 let mockRoute: { name: string, params: Record<string, string>, query: Record<string, string> };
@@ -173,5 +174,15 @@ describe('page: fleet/application/suse-app-collection/credentials', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({
       name: CHARTS, params: { cluster: '_' }, query: { secret: 'fleet-appco-auth-a', workspace: 'team-a' }
     });
+  });
+
+  it('should cancel to the create page from an outline button when it did not come from the charts', async() => {
+    const wrapper = await createWrapper({}, []);
+    const cancel = wrapper.findComponent<typeof RcButton>('[data-testid="appco-credentials-cancel"]');
+
+    await cancel.trigger('click');
+
+    expect(cancel.props('variant')).toBe('outline');
+    expect(mockRouter.push).toHaveBeenCalledWith({ name: 'c-cluster-fleet-application-create', params: { cluster: '_' } });
   });
 });

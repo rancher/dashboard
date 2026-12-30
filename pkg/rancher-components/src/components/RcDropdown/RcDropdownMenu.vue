@@ -9,7 +9,7 @@ import { RcDropdownMenuComponentProps, DropdownOption } from './types';
 import IconOrSvg from '@shell/components/IconOrSvg';
 
 withDefaults(defineProps<RcDropdownMenuComponentProps>(), {
-  buttonVariant: 'primary',
+  buttonVariant: 'solid',
   buttonSize:    undefined,
 });
 

@@ -1252,7 +1252,7 @@ export default {
                 :key="act.action"
                 v-clean-tooltip="actionTooltip"
                 type="button"
-                variant="primary"
+                variant="solid"
                 :class="{[bulkActionClass]:true}"
                 :disabled="!act.enabled"
                 :data-testid="componentTestid + '-' + act.action"

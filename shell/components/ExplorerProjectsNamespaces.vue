@@ -523,7 +523,7 @@ export default {
           <div class="right mr-10">
             <rc-button
               v-if="isNamespaceCreatable && (canSeeProjectlessNamespaces || group.group.key !== notInProjectKey)"
-              variant="secondary"
+              variant="outline"
               class="mr-5"
               :to="createNamespaceLocation(group.group)"
             >

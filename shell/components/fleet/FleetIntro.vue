@@ -68,7 +68,7 @@ export default {
     >
       <rc-button
         size="large"
-        variant="secondary"
+        variant="outline"
         :to="to"
       >
         {{ t(`fleet.${ labelKey }.intro.add`) }}

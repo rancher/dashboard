@@ -487,7 +487,7 @@ export const OpenWithoutTrigger: Story = {
       <div>
         <RcButton
           ref="button"
-          variant="secondary"
+          variant="outline"
           aria-haspopup="menu"
           :aria-expanded="open"
           @click="open = true"

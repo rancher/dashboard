@@ -341,7 +341,7 @@ export default {
           #left
         >
           <FileSelector
-            variant="secondary"
+            variant="outline"
             :label="t('generic.readFromFile')"
             @selected="onFileSelected"
           />

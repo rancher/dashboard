@@ -32,7 +32,7 @@ const { t } = useI18n(store);
       :close="close"
     >
       <RcButton
-        variant="secondary"
+        variant="outline"
         size="large"
         :aria-label="secondaryLabel ? undefined : closeAriaLabel"
         data-testid="rc-drawer-footer-secondary"
@@ -48,7 +48,7 @@ const { t } = useI18n(store);
     >
       <RcButton
         v-if="primaryLabel"
-        variant="primary"
+        variant="solid"
         size="large"
         data-testid="rc-drawer-footer-primary"
         @click="emit('primary')"

@@ -20,7 +20,7 @@ const to = computed(() => ({ name: 'c-cluster', params: { cluster: props.row?.id
 <template>
   <rc-button
     v-if="row.canExplore"
-    variant="secondary"
+    variant="outline"
     data-testid="cluster-manager-list-explore-management"
     :to="to"
   >
@@ -28,7 +28,7 @@ const to = computed(() => ({ name: 'c-cluster', params: { cluster: props.row?.id
   </rc-button>
   <rc-button
     v-else
-    variant="secondary"
+    variant="outline"
     data-testid="cluster-manager-list-explore"
     :disabled="true"
   >

@@ -103,7 +103,7 @@ export default {
               <p class="mt-20">
                 <rc-button
                   size="large"
-                  variant="secondary"
+                  variant="outline"
                   @click="$router.push(previousRoute.fullPath)"
                 >
                   {{ t('nav.failWhale.reload') }}

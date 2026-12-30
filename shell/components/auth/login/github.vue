@@ -18,7 +18,7 @@ export default {
   <div class="text-center">
     <RcButton
       ref="btn"
-      variant="primary"
+      variant="solid"
       size="large"
       data-testid="login-provider-submit"
       @click="login"

@@ -44,7 +44,7 @@ const publish = () => {
 
     <template #primary-action>
       <RcButton
-        variant="primary"
+        variant="solid"
         size="large"
         data-testid="table-views-publish-confirm"
         @click="publish"

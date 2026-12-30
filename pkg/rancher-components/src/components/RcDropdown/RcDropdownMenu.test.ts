@@ -1,8 +1,19 @@
 import { shallowMount } from '@vue/test-utils';
 import RcDropdownMenu from '@components/RcDropdown/RcDropdownMenu.vue';
-import { RcDropdown } from '@components/RcDropdown';
+import { RcDropdown, RcDropdownTrigger } from '@components/RcDropdown';
 
 describe('component: RcDropdownMenu.vue', () => {
+  describe('buttonVariant prop', () => {
+    it('should default to a solid trigger', () => {
+      const wrapper = shallowMount(RcDropdownMenu, {
+        props:  { options: [] },
+        global: { renderStubDefaultSlot: true },
+      });
+
+      expect(wrapper.findComponent(RcDropdownTrigger).attributes('variant')).toBe('solid');
+    });
+  });
+
   describe('container prop', () => {
     it('should forward the container to RcDropdown', () => {
       const wrapper = shallowMount(RcDropdownMenu, { props: { options: [], container: 'body' } });

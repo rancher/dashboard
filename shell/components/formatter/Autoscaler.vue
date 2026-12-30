@@ -46,7 +46,7 @@ const stopPropagation = (event: Event) => {
       >
         <RcButton
           v-if="row.provCluster.canPauseResumeAutoscaler"
-          variant="secondary"
+          variant="outline"
           size="small"
           class="action"
           @click="() => {props.row.toggleAutoscalerRunner(); close()}"

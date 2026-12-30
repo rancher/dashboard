@@ -50,7 +50,7 @@ const featureFlagsLocation = {
     <div>
       <rc-button
         v-if="prime"
-        variant="secondary"
+        variant="outline"
         size="small"
         :to="featureFlagsLocation"
         data-testid="auth-config-prime-notice-action"
@@ -59,7 +59,7 @@ const featureFlagsLocation = {
       </rc-button>
       <rc-button
         v-else
-        variant="secondary"
+        variant="outline"
         size="small"
         :href="PRIME_URL"
         target="_blank"

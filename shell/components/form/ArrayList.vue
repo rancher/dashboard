@@ -491,7 +491,7 @@ export default {
           <RcButton
             v-if="useRcButton"
             size="small"
-            variant="secondary"
+            variant="outline"
             :class="[addClass]"
             :data-testid="`${componentTestid}-button`"
             :disabled="loading || disableAdd"

@@ -148,7 +148,7 @@ const doImport = () => {
       #actions="{ close }"
     >
       <RcButton
-        variant="primary"
+        variant="solid"
         size="large"
         data-testid="table-views-share-close"
         @click="close"
@@ -161,7 +161,7 @@ const doImport = () => {
       #primary-action
     >
       <RcButton
-        variant="primary"
+        variant="solid"
         size="large"
         :disabled="!canImport"
         data-testid="table-views-import-confirm"

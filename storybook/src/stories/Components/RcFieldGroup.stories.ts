@@ -70,8 +70,8 @@ export const ToggleModeAndDisabled: Story = {
     },
     template: `
       <div style="${ toolbar }">
-        <RcButton variant="secondary" @click="isView = !isView">{{ isView ? 'Edit' : 'View' }}</RcButton>
-        <RcButton variant="secondary" @click="isDisabled = !isDisabled">{{ isDisabled ? 'Enable' : 'Disable' }}</RcButton>
+        <RcButton variant="outline" @click="isView = !isView">{{ isView ? 'Edit' : 'View' }}</RcButton>
+        <RcButton variant="outline" @click="isDisabled = !isDisabled">{{ isDisabled ? 'Enable' : 'Disable' }}</RcButton>
       </div>
       <RcFieldGroup :mode="isView ? 'view' : 'edit'" :disabled="isDisabled">
         <div style="${ column }">
@@ -101,7 +101,7 @@ export const NestedGroups: Story = {
     },
     template: `
       <div style="${ toolbar }">
-        <RcButton variant="secondary" @click="isView = !isView">{{ isView ? 'Edit' : 'View' }}</RcButton>
+        <RcButton variant="outline" @click="isView = !isView">{{ isView ? 'Edit' : 'View' }}</RcButton>
       </div>
       <RcFieldGroup :mode="isView ? 'view' : 'edit'">
         <div style="${ column }">
@@ -142,7 +142,7 @@ export const ProvidedByAComposable: Story = {
     },
     template: `
       <div style="${ toolbar }">
-        <RcButton v-for="m in modes" :key="m" :variant="m === mode ? 'primary' : 'secondary'" @click="mode = m">{{ m }}</RcButton>
+        <RcButton v-for="m in modes" :key="m" :variant="m === mode ? 'solid' : 'outline'" @click="mode = m">{{ m }}</RcButton>
       </div>
       <ResourceForm :mode="mode">
         <RcInput v-model="name" label="Name" required />

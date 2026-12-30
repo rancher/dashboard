@@ -1373,7 +1373,7 @@ Pattern for a dashboard with nothing to show yet — no registries configured, n
       <SubtleLink :href="docsUrl" target="_blank" rel="noopener noreferrer nofollow" />
     </template>
   </RichTranslation>
-  <RcButton primary class="empty-cta" @click="goToCreate">
+  <RcButton variant="solid" class="empty-cta" @click="goToCreate">
     {{ t('myext.empty.cta') }}
   </RcButton>
 </div>
@@ -1400,7 +1400,7 @@ Pattern for pages that trigger long-running backend work and then have to keep t
 **Core components:** `RcButton`, `SortableTable`, `growl` store
 
 **Notes:**
-- **Scan button:** `RcButton variant="primary"` with `icon-play`, disabled until something is selected
+- **Scan button:** `RcButton variant="solid"` with `icon-play`, disabled until something is selected
 - **Bulk actions:** `SortableTable` with `:table-actions="true"` and `@selection`, with the custom buttons in the `#header-left` slot
 - **Feedback:** dispatch `growl/success` or `growl/error` on completion, then reload the rows. Never leave the button in a loading state with no outcome
 - **Refresh:** the Dashboard re-reads every 20 s with `setInterval`, cleared in `beforeUnmount`. Use this *only* for data that does not come from Steve

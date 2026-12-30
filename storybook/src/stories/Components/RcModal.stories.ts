@@ -89,11 +89,11 @@ export const Default: Story = {
       components: { RcModal, RcButton },
       setup:      () => ({ args, ...showHandlers(updateArgs) }),
       template:   `
-        <RcButton variant="primary" @click="openModal">Open modal</RcButton>
+        <RcButton variant="solid" @click="openModal">Open modal</RcButton>
         <RcModal v-bind="args" @close="closeModal" @primary-action="closeModal">
           <p>Modals used to re-implement their own header, padding, dividers and footer. RcModal supplies all of it, so every modal in dashboard lines up.</p>
           <template #primary-action="{ primaryAction }">
-            <RcButton variant="primary" size="large" @click="primaryAction">Confirm</RcButton>
+            <RcButton variant="solid" size="large" @click="primaryAction">Confirm</RcButton>
           </template>
         </RcModal>
       `,
@@ -118,11 +118,11 @@ export const Confirmation: Story = {
       components: { RcModal, RcButton },
       setup:      () => ({ args, ...showHandlers(updateArgs) }),
       template:   `
-        <RcButton variant="primary" @click="openModal">Delete namespace</RcButton>
+        <RcButton variant="solid" @click="openModal">Delete namespace</RcButton>
         <RcModal v-bind="args" @close="closeModal" @primary-action="closeModal">
           <p>You are attempting to delete the Namespace <b>my-namespace</b>. This cannot be undone.</p>
           <template #primary-action="{ primaryAction }">
-            <RcButton variant="primary" size="large" @click="primaryAction">Delete</RcButton>
+            <RcButton variant="solid" size="large" @click="primaryAction">Delete</RcButton>
           </template>
         </RcModal>
       `,
@@ -154,14 +154,14 @@ export const WithSections: Story = {
         project: ref(''),
       }),
       template: `
-        <RcButton variant="primary" @click="openModal">Move namespace</RcButton>
+        <RcButton variant="solid" @click="openModal">Move namespace</RcButton>
         <RcModal v-bind="args" @close="closeModal" @primary-action="closeModal">
           <p>You are moving the following namespaces:</p>
           <ul><li>my-namespace</li><li>my-other-namespace</li></ul>
           <LabeledInput v-model:value="project" label="Target project" />
           <template #actions="{ cancel, primaryAction }">
             <RcButton variant="tertiary" size="large" @click="cancel">Cancel</RcButton>
-            <RcButton variant="primary" size="large" @click="primaryAction">Move</RcButton>
+            <RcButton variant="solid" size="large" @click="primaryAction">Move</RcButton>
           </template>
         </RcModal>
       `,
@@ -194,12 +194,12 @@ export const WithSelect: Story = {
         projects: ['Default', 'System', 'Monitoring', 'Logging'],
       }),
       template: `
-        <RcButton variant="primary" @click="openModal">Move namespace</RcButton>
+        <RcButton variant="solid" @click="openModal">Move namespace</RcButton>
         <RcModal v-bind="args" @close="closeModal" @primary-action="closeModal">
           <LabeledSelect v-model:value="project" label="Target project" :options="projects" />
           <template #actions="{ cancel, primaryAction }">
             <RcButton variant="tertiary" size="large" @click="cancel">Cancel</RcButton>
-            <RcButton variant="primary" size="large" @click="primaryAction">Move</RcButton>
+            <RcButton variant="solid" size="large" @click="primaryAction">Move</RcButton>
           </template>
         </RcModal>
       `,
@@ -232,13 +232,13 @@ export const Autofocus: Story = {
         name:      ref(''),
       }),
       template: `
-        <RcButton variant="primary" @click="openModal">Rename namespace</RcButton>
+        <RcButton variant="solid" @click="openModal">Rename namespace</RcButton>
         <RcModal v-bind="args" @close="closeModal" @primary-action="closeModal">
           <LabeledInput v-model:value="namespace" label="Namespace" />
           <LabeledInput v-model:value="name" label="New name" autofocus />
           <template #actions="{ cancel, primaryAction }">
             <RcButton variant="tertiary" size="large" @click="cancel">Cancel</RcButton>
-            <RcButton variant="primary" size="large" @click="primaryAction">Rename</RcButton>
+            <RcButton variant="solid" size="large" @click="primaryAction">Rename</RcButton>
           </template>
         </RcModal>
       `,
@@ -264,12 +264,12 @@ export const TallContent: Story = {
       components: { RcModal, RcButton },
       setup:      () => ({ args, ...showHandlers(updateArgs) }),
       template:   `
-        <RcButton variant="primary" @click="openModal">Open modal</RcButton>
+        <RcButton variant="solid" @click="openModal">Open modal</RcButton>
         <RcModal v-bind="args" @close="closeModal" @primary-action="closeModal">
           <p v-for="n in 40" :key="n">Paragraph {{ n }} of a very long modal body.</p>
           <template #actions="{ cancel, primaryAction }">
             <RcButton variant="tertiary" size="large" @click="cancel">Cancel</RcButton>
-            <RcButton variant="primary" size="large" @click="primaryAction">Confirm</RcButton>
+            <RcButton variant="solid" size="large" @click="primaryAction">Confirm</RcButton>
           </template>
         </RcModal>
       `,
@@ -295,13 +295,13 @@ export const RichTitle: Story = {
       components: { RcModal, RcButton },
       setup:      () => ({ args, ...showHandlers(updateArgs) }),
       template:   `
-        <RcButton variant="primary" @click="openModal">Open modal</RcButton>
+        <RcButton variant="solid" @click="openModal">Open modal</RcButton>
         <RcModal v-bind="args" @close="closeModal" @primary-action="closeModal">
           <template #title>Restore cluster from <i>snapshot-2026-08-19</i></template>
           <p>The cluster will be unavailable while the snapshot is restored.</p>
           <template #actions="{ cancel, primaryAction }">
             <RcButton variant="tertiary" size="large" @click="cancel">Cancel</RcButton>
-            <RcButton variant="primary" size="large" @click="primaryAction">Restore</RcButton>
+            <RcButton variant="solid" size="large" @click="primaryAction">Restore</RcButton>
           </template>
         </RcModal>
       `,
@@ -329,13 +329,13 @@ export const WiredWithComposable: Story = {
     setup:      () => useModal<string>(),
     template:   `
       <div style="display: flex; gap: 12px;">
-        <RcButton variant="primary" @click="open('my-namespace')">Delete my-namespace</RcButton>
-        <RcButton variant="primary" @click="open('my-other-namespace')">Delete my-other-namespace</RcButton>
+        <RcButton variant="solid" @click="open('my-namespace')">Delete my-namespace</RcButton>
+        <RcButton variant="solid" @click="open('my-other-namespace')">Delete my-other-namespace</RcButton>
       </div>
       <RcModal v-bind="modal" title="Are you sure?" size="small" @primary-action="close">
         <p>You are attempting to delete the Namespace <b>{{ payload }}</b>. This cannot be undone.</p>
         <template #primary-action="{ primaryAction }">
-          <RcButton variant="primary" size="large" @click="primaryAction">Delete</RcButton>
+          <RcButton variant="solid" size="large" @click="primaryAction">Delete</RcButton>
         </template>
       </RcModal>
     `,

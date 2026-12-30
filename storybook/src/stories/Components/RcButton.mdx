@@ -28,7 +28,7 @@ Each variant in its disabled state. All variants share the same muted colors whe
 RcButton renders `type="button"`, so pressing it inside a `<form>` doesn't submit the form. For a form's submit button, pass `type="submit"`:
 
 ```html
-<rc-button variant="primary" type="submit">Save</rc-button>
+<rc-button variant="solid" type="submit">Save</rc-button>
 ```
 
 A button rendered as a link (`to` or `href`) has no `type`.
@@ -41,6 +41,8 @@ This enables client-side navigation while preserving all button styling.
 The rendered HTML changes from:
 - **Without `to`:** `<button class="rc-button btn variant-primary ...">` 
 - **With `to`:** `<a class="rc-button btn variant-primary ..." href="/path">`
+
+The class names keep the earlier variant names: `solid` renders `variant-primary` and `outline` renders `variant-secondary`.
 
 This improves accessibility and enables standard link behaviors like ctrl+click to open in a new tab.
 

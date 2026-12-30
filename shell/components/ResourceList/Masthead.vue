@@ -236,7 +236,7 @@ export default {
           <slot name="createButton">
             <RcButton
               v-if="hasEditComponent && _isCreatable"
-              variant="primary"
+              variant="solid"
               size="large"
               :data-testid="componentTestid+'-create'"
               :to="_createLocation"
@@ -245,7 +245,7 @@ export default {
             </RcButton>
             <RcButton
               v-else-if="_isYamlCreatable"
-              variant="primary"
+              variant="solid"
               size="large"
               :data-testid="componentTestid+'-create-yaml'"
               :to="_yamlCreateLocation"

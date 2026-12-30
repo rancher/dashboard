@@ -252,7 +252,7 @@ export default {
         @onInput="valuesChanged"
       />
       <FileSelector
-        variant="primary"
+        variant="solid"
         size="small"
         :label="t('generic.readFromFile')"
         @selected="onFileSelected"

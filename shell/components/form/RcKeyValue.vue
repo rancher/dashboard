@@ -862,7 +862,7 @@ export default {
                   >
                   <FileSelector
                     v-if="parseValueFromFile && readAllowed && !isView && isValueFieldEmpty(row[valueName])"
-                    variant="secondary"
+                    variant="outline"
                     size="small"
                     :label="t('generic.upload')"
                     :include-file-name="true"
@@ -934,7 +934,7 @@ export default {
         <RcButton
           v-if="addAllowed && useRcButton"
           size="small"
-          variant="secondary"
+          variant="outline"
           :class="[addClass]"
           data-testid="add_row_item_button"
           :disabled="loading || disabled || (keyOptions && filteredKeyOptions.length === 0)"

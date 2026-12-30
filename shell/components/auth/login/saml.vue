@@ -107,7 +107,7 @@ defineExpose({ focus });
     <RcButton
       v-if="!invalidCLILogin"
       ref="btn"
-      variant="primary"
+      variant="solid"
       size="large"
       data-testid="login-provider-submit"
       @click="login"
