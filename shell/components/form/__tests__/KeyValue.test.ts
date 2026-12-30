@@ -767,6 +767,44 @@ describe('component: KeyValue', () => {
     });
   });
 
+  describe('when the focus moves after an edit', () => {
+    const mountEdited = async() => {
+      const wrapper = mount(KeyValue, {
+        props:    { value: { foo: 'bar' }, mode: 'edit' } as any,
+        attachTo: document.body,
+        global:   { mocks: { t: (key: string) => key }, stubs: { CodeMirror: true, TextAreaAutoGrow: true } },
+      });
+      const key = wrapper.find('[data-testid="input-kv-item-key-0"]');
+
+      (key.element as HTMLInputElement).focus();
+      await key.setValue('baz');
+
+      return { wrapper, key };
+    };
+
+    it('should emit the edit at once when it leaves the component', async() => {
+      const { wrapper, key } = await mountEdited();
+
+      expect(wrapper.emitted('update:value')).toBeUndefined();
+
+      (key.element as HTMLInputElement).blur();
+
+      expect(wrapper.emitted('update:value')).toStrictEqual([[{ baz: 'bar' }]]);
+
+      wrapper.unmount();
+    });
+
+    it('should keep waiting for more edits when it stays in the component', async() => {
+      const { wrapper, key } = await mountEdited();
+
+      await key.trigger('focusout', { relatedTarget: wrapper.find('button').element });
+
+      expect(wrapper.emitted('update:value')).toBeUndefined();
+
+      wrapper.unmount();
+    });
+  });
+
   it('titles the editor without adding to the page heading outline', () => {
     const wrapper = mount(KeyValue, {
       props:  { mode: 'edit', title: 'Custom Links' } as any,

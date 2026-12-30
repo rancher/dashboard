@@ -112,6 +112,21 @@ skipGeometric=true`
     expect(result).toStrictEqual(expectedResult);
   });
 
+  it.each([
+    ['no options', undefined],
+    ['options without a line width', {}],
+  ])('should keep the value of a line longer than 80 characters given %s', (_, options) => {
+    const data = { [key]: `# ${ 'a comment longer than 80 characters '.repeat(4) }\n\nfoo=bar\nbar=foo\n` };
+
+    expect(jsyaml.load(dumpBlock(data, options))).toStrictEqual(data);
+  });
+
+  it('should respect an explicit lineWidth option', () => {
+    const data = { [key]: `${ 'word '.repeat(20) }\n` };
+
+    expect(dumpBlock(data, { lineWidth: 40 }).trim().split('\n').length).toBeGreaterThan(2);
+  });
+
   it('should not attempt to replace indicators when a header cannot be found', () => {
     const data = {
       a: 'a\nb\tc',
