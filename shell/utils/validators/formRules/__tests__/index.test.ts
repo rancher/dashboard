@@ -146,6 +146,55 @@ describe('formRules', () => {
     );
   });
 
+  describe('httpUrl', () => {
+    const message = JSON.stringify({ message: 'validation.repository.httpUrl' });
+    const testCases: [string | undefined, string | undefined][] = [
+      ['https://charts.rancher.io', undefined],
+      ['http://charts.rancher.io', undefined],
+      ['https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/packages/helm/stable', undefined],
+      ['https://example.com/~user/charts', undefined],
+      ['https://example.com/a+b/charts', undefined],
+      ['http://[fd00::1]:8080/charts', undefined],
+      ['https://localhost:8005', undefined],
+      ['https://rancher-ui/charts', undefined],
+      ['', undefined],
+      [undefined, undefined],
+
+      ['https:/ /', message],
+      ['https:/foo.com', message],
+      ['http:foo.com', message],
+      ['https://https://', message],
+      ['https://user:pass@https://foo', message],
+      ['https:///foo', message],
+      ['https://\\foo', message],
+      ['https://foo\\bar', message],
+      ['https://foo.com:', message],
+      ['https://example.com:99999', message],
+      ['https://..', message],
+      ['https://.com', message],
+      ['https://foo..bar', message],
+      ['https://-foo.com', message],
+      ['https://foo-.com', message],
+      ['https://1', message],
+      ['https://1.2', message],
+      ['https://example.com/charts ', message],
+      ['https://git%20hub.com/charts', message],
+      ['https://a', message],
+      ['git@github.com:rancher/charts.git', message],
+      ['ssh://git@github.com/rancher/charts.git', message],
+      ['oci://registry.example.com/charts', message],
+      ['ftp://example.com/charts', message],
+      ['charts.rancher.io', message],
+    ];
+
+    it.each(testCases)(
+      'should return undefined or correct message for httpUrl(%p)',
+      (url, expected) => {
+        expect(formRules.httpUrl(url)).toStrictEqual(expected);
+      }
+    );
+  });
+
   describe('urlRepository', () => {
     const message = JSON.stringify({ message: 'validation.repository.url' });
     const testCases = [
@@ -157,9 +206,18 @@ describe('formRules', () => {
       ['https://github.com/rancher/%20dashboard/', undefined],
       ['https://github.com/rancher/dashboard/%20', undefined],
       ['https://localhost:8005', undefined],
+      ['https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/packages/helm/stable', undefined],
+      ['https://example.com/~user/charts', undefined],
+      ['https://example.com/a+b/charts', undefined],
+      ['http://[fd00::1]:8080/charts', undefined],
 
       // Valid SSH
       ['git@github.com:rancher/dashboard.git', undefined],
+      ['git@gitserver:team/charts.git', undefined],
+      ['git@bitbucket.example.com:~jdoe/charts.git', undefined],
+      ['git@[fd00::1]:team/charts.git', undefined],
+      ['ssh://git@bitbucket.example.com:7999/~jdoe/charts.git', undefined],
+      ['ssh://git@[fd00::1]:22/team/charts.git', undefined],
       ['git@github.com:rancher/dashboard', undefined],
       ['git@github.com:rancher/dashboard/', undefined],
       ['git@github.com:rancher/%20dashboard/', undefined],
@@ -181,6 +239,7 @@ describe('formRules', () => {
       ['ht%20tps://github.com/rancher/dashboard ', message],
       ['https://git%20hub.com/rancher/dashboard/%20', message],
       ['https://https://', message],
+      ['https:/ /', message],
       ['http:/ww.abc.com', message],
       ['http:ww.abc.com', message],
       ['foo://github.com/rancher/dashboard/', message],
@@ -197,8 +256,14 @@ describe('formRules', () => {
       ['%20git@github.comrancher/dashboard', message],
       ['git@git%20hub.comrancher/dashboard', message],
       ['git@git.apps.local:/fleet/fleet-local.git', message],
+      ['git@user@host:org/repo.git', message],
+      ['git@host?foo:org/repo.git', message],
+      ['git@host#bar:org/repo.git', message],
+      ['git@1:org/repo.git', message],
+      ['git@host\\foo:org/repo.git', message],
       ['git@.git', message],
       ['git@', message],
+      ['ssh://git@github.com:/rancher/dashboard.git', message],
       ['ssh://git@github.com:/rancher/dashboard.git ', message],
       ['ssh://git@github.com/rancher/ dashboard.git', message],
       ['ssh://git@github.com/rancher/ dashboard', message],
@@ -227,8 +292,14 @@ describe('formRules', () => {
       ['oci://my.domain.com/my/image:tag', undefined],
       ['oci://localhost:5000', undefined],
       ['oci://region.objectstorage.example.com/n', undefined],
+      ['oci://[fd00::1]:5000/charts', undefined],
+      ['oci://example.com/~user/charts+1/my%2Fchart', undefined],
 
       // Invalid
+      ['oci:/ /', message],
+      ['oci:///charts', message],
+      ['oci://1', message],
+      ['oci://git%20hub.com/charts', message],
       ['http://example.com/oci', message],
       ['https://oci.cloud.com', message],
       ['ftp://oci.server.net', message],

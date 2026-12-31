@@ -155,6 +155,45 @@ describe('Apps', () => {
         appRepoCreate.authSelectOrCreate().authSelect().getOptions().contains('Create an SSH Key Secret')
           .should('not.exist');
       });
+
+      it('Should validate repository URLs and block creation when invalid', () => {
+        appRepoList.create();
+
+        const appRepoCreate = new AppClusterRepoEditPo('local', 'create');
+
+        appRepoCreate.waitForPage();
+        appRepoCreate.nameNsDescription().name().set('invalid-url-test');
+
+        appRepoCreate.enterHelmIndexURL('https:/ /');
+        appRepoCreate.helmIndexUrlInput().self().blur();
+        appRepoCreate.helmIndexUrlInput().validationMessage().should('contain', 'It must be a valid HTTP(S) URL with no spaces');
+        appRepoCreate.create().expectToBeDisabled();
+
+        appRepoCreate.enterHelmIndexURL('git@github.com:rancher/charts.git');
+        appRepoCreate.helmIndexUrlInput().self().blur();
+        appRepoCreate.create().expectToBeDisabled();
+
+        appRepoCreate.enterHelmIndexURL('https://charts.rancher.io');
+        appRepoCreate.create().expectToBeEnabled();
+
+        appRepoCreate.selectRcItemCard('git-repo');
+        appRepoCreate.enterGitRepoName('https:/ /');
+        appRepoCreate.gitRepoUrlInput().self().blur();
+        appRepoCreate.gitRepoUrlInput().validationMessage().should('contain', 'It must be a valid HTTP(s) or SSH URL');
+        appRepoCreate.create().expectToBeDisabled();
+
+        appRepoCreate.enterGitRepoName('git@gitserver:team/charts.git');
+        appRepoCreate.create().expectToBeEnabled();
+
+        appRepoCreate.selectRcItemCard('oci-url');
+        appRepoCreate.enterOciURL('oci:/ /');
+        appRepoCreate.ociUrlInput().self().blur();
+        appRepoCreate.ociUrlInput().validationMessage().should('contain', 'It must be a valid OCI URL');
+        appRepoCreate.create().expectToBeDisabled();
+
+        appRepoCreate.enterOciURL('oci://registry.example.com/charts');
+        appRepoCreate.create().expectToBeEnabled();
+      });
     });
 
     describe('Refresh', () => {
