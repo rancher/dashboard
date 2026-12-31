@@ -34,6 +34,8 @@ export default {
 
       // enter
       (out[13] = (e, opt) => {
+        e.preventDefault();
+
         if (!vm.open) {
           vm.open = true;
 

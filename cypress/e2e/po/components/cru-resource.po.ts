@@ -2,6 +2,10 @@ import ComponentPo from '@/cypress/e2e/po/components/component.po';
 import AsyncButtonPo from '@/cypress/e2e/po/components/async-button.po';
 
 export default class CruResourcePo extends ComponentPo {
+  form(): Cypress.Chainable {
+    return this.self().find('[data-testid="cru-form"]');
+  }
+
   findSubTypeByName(name: string) {
     return this.self().find(`[data-testid="subtype-banner-item-${ name }"]`);
   }

@@ -19,11 +19,11 @@ export default class LabeledSelectWithCreatePo extends ComponentPo {
    * The new-value input, shown while creating a new value
    */
   createInput(): LabeledInputPo {
-    return new LabeledInputPo(this.self().find('.create-input input'));
+    return new LabeledInputPo(this.self().find('[data-testid="labeled-select-with-create-input"]'));
   }
 
   isCreating(): Cypress.Chainable<boolean> {
-    return this.self().then(($el) => $el.find('.create-input').length > 0);
+    return this.self().then(($el) => $el.find('[data-testid="labeled-select-with-create-input"]').length > 0);
   }
 
   /**
@@ -34,7 +34,18 @@ export default class LabeledSelectWithCreatePo extends ComponentPo {
     this.select().clickOptionWithLabel(createLabel);
   }
 
+  /**
+   * The element of the select that has focus while its dropdown is closed
+   */
+  combobox(): Cypress.Chainable {
+    return this.self().find('[data-testid="labeled-select"]');
+  }
+
+  cancelButton(): Cypress.Chainable {
+    return this.self().find('[data-testid="labeled-select-with-create-cancel"]');
+  }
+
   cancelCreate() {
-    return this.self().find('.create-input button').click();
+    return this.cancelButton().click();
   }
 }

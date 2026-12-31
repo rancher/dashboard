@@ -1157,6 +1157,57 @@ describe('component: LabeledSelect', () => {
     });
   });
 
+  describe('enter key inside a form', () => {
+    const mountSelect = () => mount(LabeledSelect, {
+      props: {
+        value:      'a',
+        options:    [{ label: 'A', value: 'a' }, { label: 'B', value: 'b' }],
+        searchable: true,
+        clearable:  true,
+      }
+    });
+
+    const pressEnter = async(element: Element) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter', keyCode: 13, bubbles: true, cancelable: true
+      });
+
+      element.dispatchEvent(event);
+      await flushPromises();
+
+      return event;
+    };
+
+    it('should open the closed select without submitting the form', async() => {
+      const wrapper = mountSelect();
+      const event = await pressEnter(wrapper.element);
+
+      expect(wrapper.vm.isOpen).toBe(true);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it.each([
+      ['the dropdown is closed', { open: false, typeAheadPointer: -1 }],
+      ['the pointer is on an option', { open: true, typeAheadPointer: 1 }],
+      ['no option matches', { open: true, typeAheadPointer: -1 }],
+    ])('should not submit the form from the search input when %s', async(_, state) => {
+      const wrapper = mountSelect();
+      const select = wrapper.vm.$refs['select-input'] as any;
+
+      Object.assign(select, state);
+      const event = await pressEnter(select.searchEl);
+
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('should leave Enter to the clear button when it has focus', async() => {
+      const wrapper = mountSelect();
+      const event = await pressEnter(wrapper.find('.vs__clear').element);
+
+      expect(event.defaultPrevented).toBe(false);
+    });
+  });
+
   describe('function: filterOptions', () => {
     it('should return all options when search query is empty', () => {
       const options = [

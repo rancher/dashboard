@@ -687,6 +687,7 @@ export default {
     :id="hasLabel ? labeledSelectLabelId : undefined"
     ref="select"
     class="labeled-select"
+    data-testid="labeled-select"
     :class="[
       $attrs.class,
       {
@@ -713,7 +714,7 @@ export default {
     :aria-required="requiredField"
     @click="clickSelect"
     @keydown.self.esc="clearKeptSearch"
-    @keydown.self.enter="clickSelect"
+    @keydown.self.enter.prevent="clickSelect"
     @keydown.self.down.prevent="clickSelect"
     @keydown.self.space.prevent="clickSelect"
   >
