@@ -440,7 +440,12 @@ describe('CruCatalogRepo - form validation', () => {
 
   it.each([
     ['disables', '', 'true'],
+    ['disables', 'https:/ /', 'true'],
+    ['disables', 'git@github.com:rancher/charts.git', 'true'],
     ['enables', 'https://charts.example.com', 'false'],
+    ['enables', 'https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/packages/helm/stable', 'false'],
+    ['enables', 'https://example.com/~user/charts', 'false'],
+    ['enables', 'http://[fd00::1]:8080/charts', 'false'],
   ])('%s Add Repository when the Helm index URL is %p', async(_, url, disabled) => {
     const wrapper = createValidationWrapper({ url });
 
@@ -451,7 +456,10 @@ describe('CruCatalogRepo - form validation', () => {
 
   it.each([
     ['disables', '', 'true'],
+    ['disables', 'https:/ /', 'true'],
     ['enables', 'https://github.com/rancher/charts', 'false'],
+    ['enables', 'git@gitserver:team/charts.git', 'false'],
+    ['enables', 'ssh://git@bitbucket.example.com:7999/~jdoe/charts.git', 'false'],
   ])('%s Add Repository when the Git repo URL is %p', async(_, gitRepo, disabled) => {
     const wrapper = createValidationWrapper();
 
@@ -462,13 +470,20 @@ describe('CruCatalogRepo - form validation', () => {
     expect(addRepositoryDisabled(wrapper)).toStrictEqual(disabled);
   });
 
-  it('disables Add Repository when the OCI URL is empty', async() => {
+  it.each([
+    ['disables', '', 'true'],
+    ['disables', 'oci:/ /', 'true'],
+    ['disables', 'https://registry.example.com/charts', 'true'],
+    ['enables', 'oci://registry.example.com/charts', 'false'],
+    ['enables', 'oci://[fd00::1]:5000/charts', 'false'],
+  ])('%s Add Repository when the OCI URL is %p', async(_, url, disabled) => {
     const wrapper = createValidationWrapper();
 
     wrapper.vm.onTargetChange(CLUSTER_REPO_TYPES.OCI_URL);
+    wrapper.vm.value.spec.url = url;
     await flushPromises();
 
-    expect(addRepositoryDisabled(wrapper)).toStrictEqual('true');
+    expect(addRepositoryDisabled(wrapper)).toStrictEqual(disabled);
   });
 
   it('disables Save when editing a repository whose URL has been cleared', async() => {
@@ -478,6 +493,51 @@ describe('CruCatalogRepo - form validation', () => {
     await flushPromises();
 
     expect(wrapper.findComponent({ name: 'Footer' }).props('disableSave')).toStrictEqual(true);
+  });
+
+  it('shows the URL validation error immediately in edit mode when an existing repository has an invalid URL', async() => {
+    const wrapper = createValidationWrapper({ url: 'https:/ /' }, _EDIT);
+
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: 'Footer' }).props('disableSave')).toStrictEqual(true);
+    expect(wrapper.findComponent({ name: 'LabeledTooltip' }).props('value')).toStrictEqual('validation.repository.httpUrl');
+  });
+
+  it('shows the URL validation error immediately in clone mode when an existing repository has an invalid Git URL', async() => {
+    const wrapper = createValidationWrapper({ gitRepo: 'https:/ /' }, _CREATE);
+
+    await flushPromises();
+
+    expect(addRepositoryDisabled(wrapper)).toStrictEqual('true');
+    expect(wrapper.findComponent({ name: 'LabeledTooltip' }).props('value')).toStrictEqual('validation.repository.url');
+  });
+
+  it('does not show a premature error on the new URL input when switching target cards in edit mode', async() => {
+    const wrapper = createValidationWrapper({ url: 'https://charts.example.com' }, _EDIT);
+
+    await flushPromises();
+
+    wrapper.vm.onTargetChange(CLUSTER_REPO_TYPES.GIT_REPO);
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: 'LabeledTooltip' }).exists()).toStrictEqual(false);
+  });
+
+  it('does not show a format error when focusing an empty Git or OCI URL input in create mode', async() => {
+    const wrapper = createValidationWrapper();
+
+    wrapper.vm.onTargetChange(CLUSTER_REPO_TYPES.GIT_REPO);
+    await flushPromises();
+    await wrapper.find('[data-testid="clusterrepo-git-repo-input"]').trigger('focus');
+
+    expect(wrapper.findComponent({ name: 'LabeledTooltip' }).exists()).toStrictEqual(false);
+
+    wrapper.vm.onTargetChange(CLUSTER_REPO_TYPES.OCI_URL);
+    await flushPromises();
+    await wrapper.find('[data-testid="clusterrepo-oci-url-input"]').trigger('focus');
+
+    expect(wrapper.findComponent({ name: 'LabeledTooltip' }).exists()).toStrictEqual(false);
   });
 
   it.each([

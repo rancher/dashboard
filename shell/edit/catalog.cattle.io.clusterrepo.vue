@@ -50,6 +50,7 @@ export default {
   setup() {
     const store = useStore();
     const { t } = useI18n(store);
+    const { urlRepository, ociRegistry } = formRulesGenerator(t, {});
     const { getRules, isFormValid } = useFormValidation(
       t,
       [
@@ -60,20 +61,24 @@ export default {
         },
         {
           path:           'gitRepo',
-          rules:          ['required'],
+          rules:          ['required', 'gitRepoUrl'],
           translationKey: 'catalog.repo.gitRepo.label',
         },
         {
           path:           'helmUrl',
-          rules:          ['required'],
+          rules:          ['required', 'httpUrl'],
           translationKey: 'catalog.repo.url.label',
         },
         {
           path:           'ociUrl',
-          rules:          ['required'],
+          rules:          ['required', 'ociRepoUrl'],
           translationKey: 'catalog.repo.oci.urlLabel',
         },
-      ]
+      ],
+      {
+        gitRepoUrl: (val: string) => val ? urlRepository(val) : undefined,
+        ociRepoUrl: (val: string) => val ? ociRegistry(val) : undefined,
+      }
     );
 
     return { getRules, isFormValid };
@@ -140,6 +145,14 @@ export default {
     if (targetFromQuery && this.clusterRepoTargets.some(({ id }) => id === targetFromQuery)) {
       // Trigger onTargetChange to properly initialize form fields for the selected target
       this.onTargetChange(targetFromQuery);
+    }
+  },
+
+  mounted() {
+    const initialUrl = this.clusterRepoType === CLUSTER_REPO_TYPES.GIT_REPO ? this.value.spec.gitRepo : this.value.spec.url;
+
+    if (this.mode !== _VIEW && initialUrl) {
+      (this.$refs.urlInput as { touch?: () => void }).touch?.();
     }
   },
 
@@ -398,6 +411,8 @@ export default {
       <template v-if="clusterRepoType === CLUSTER_REPO_TYPES.GIT_REPO">
         <div class="col span-6">
           <LabeledInput
+            ref="urlInput"
+            :key="CLUSTER_REPO_TYPES.GIT_REPO"
             v-model:value.trim="value.spec.gitRepo"
             name="gitRepo"
             :required="true"
@@ -423,6 +438,8 @@ export default {
       <template v-else-if="clusterRepoType === CLUSTER_REPO_TYPES.OCI_URL">
         <div class="col span-6">
           <LabeledInput
+            ref="urlInput"
+            :key="CLUSTER_REPO_TYPES.OCI_URL"
             v-model:value.trim="value.spec.url"
             name="ociUrl"
             :required="true"
@@ -438,6 +455,8 @@ export default {
       <template v-else-if="clusterRepoType === CLUSTER_REPO_TYPES.SUSE_APP_COLLECTION">
         <div class="col span-6">
           <LabeledInput
+            ref="urlInput"
+            :key="CLUSTER_REPO_TYPES.SUSE_APP_COLLECTION"
             v-model:value.trim="value.spec.url"
             name="ociUrl"
             :required="true"
@@ -456,6 +475,8 @@ export default {
         class="col span-6"
       >
         <LabeledInput
+          ref="urlInput"
+          :key="CLUSTER_REPO_TYPES.HELM_URL"
           v-model:value.trim="value.spec.url"
           name="helmUrl"
           :required="true"

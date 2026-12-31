@@ -1,5 +1,4 @@
 import semver from 'semver';
-import { parse } from '@shell/utils/url';
 import { RBAC } from '@shell/config/types';
 import { HCI } from '@shell/config/labels-annotations';
 import isEmpty from 'lodash/isEmpty';
@@ -58,6 +57,86 @@ const runValidators = (val: any, validators: Validator[]) => {
       return message;
     }
   }
+};
+
+const isValidHost = (host: string): boolean => {
+  const isIpv6 = host.startsWith('[') && host.endsWith(']');
+
+  if (!isIpv6) {
+    if (host.length < 2) {
+      return false;
+    }
+
+    if (/^\d+(\.\d+)*$/.test(host)) {
+      if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+        return false;
+      }
+    } else if (host.split('.').some((label) => !label || label.startsWith('-') || label.endsWith('-'))) {
+      return false;
+    }
+  }
+
+  try {
+    const parsed = new URL(`http://${ host }`);
+
+    return parsed.hostname.length >= 2 && !parsed.port && parsed.pathname === '/';
+  } catch {
+    return false;
+  }
+};
+
+const isValidStandardUrl = (value: string, protocols: readonly string[]): boolean => {
+  if (!value || typeof value !== 'string' || /\s/.test(value) || value.includes('\\')) {
+    return false;
+  }
+
+  const match = value.match(/^([a-z][a-z0-9+.-]*):\/\//i);
+
+  if (!match || !protocols.includes(match[1].toLowerCase())) {
+    return false;
+  }
+
+  const rest = value.slice(match[0].length);
+
+  if (!rest || rest.startsWith('/')) {
+    return false;
+  }
+
+  const authority = rest.split(/[/?#]/, 1)[0];
+  const hostPort = authority.includes('@') ? authority.slice(authority.lastIndexOf('@') + 1) : authority;
+  const hostPortMatch = hostPort.match(/^(\[[0-9a-fA-F:]+\]|[^:]+)(?::(\d+))?$/);
+
+  if (!hostPortMatch || !isValidHost(hostPortMatch[1])) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(`http://${ rest }`);
+
+    return parsed.hostname.length >= 2;
+  } catch {
+    return false;
+  }
+};
+
+const isValidScpSshUrl = (value: string): boolean => {
+  if (!value || typeof value !== 'string' || /\s/.test(value) || value.includes('\\')) {
+    return false;
+  }
+
+  const target = value.replace(/^ssh:\/\//i, '');
+
+  if (target.includes('://')) {
+    return false;
+  }
+
+  const match = target.match(/^([^@:/]+)@(\[[0-9a-fA-F:]+\]|[^:/@?#\\]+):(.+)$/);
+
+  if (!match || match[3].startsWith('/')) {
+    return false;
+  }
+
+  return isValidHost(match[2]);
 };
 
 export interface ValidationOptions {
@@ -176,84 +255,26 @@ export default function(
 
   const genericUrl: Validator = (val: string) => val && !isValidUrl(val) ? t('validation.genericUrl') : undefined;
 
+  const httpUrl: Validator = (val: string) => val && !isValidStandardUrl(val, ['http', 'https']) ? t('validation.repository.httpUrl') : undefined;
+
   const urlRepository: Validator = (url: string) => {
     const message = t('validation.repository.url');
 
-    if (!url) {
-      return message;
+    if (isValidStandardUrl(url, ['http', 'https', 'ssh']) || isValidScpSshUrl(url)) {
+      return undefined;
     }
 
-    if (url.includes(' ')) {
-      return message;
-    }
-
-    const {
-      protocol,
-      authority,
-      host,
-      port,
-      path
-    } = parse(url);
-
-    // Test duplicate protocol
-    if (!host || protocol === host) {
-      return message;
-    }
-
-    // Test http(s)/ssh protocol
-    if (protocol && (!/^(http|https|ssh)$/gm.test(protocol) || (!url.startsWith('https://') && !url.startsWith('http://') && !url.startsWith('ssh://')))) {
-      return message;
-    }
-
-    // Test ssh, authority must be valid (SSH user + host)
-    if (!protocol && !port && (!authority.endsWith(':') || path.startsWith('/'))) {
-      return message;
-    }
-
-    // Encoded space characters (%20) are allowed only in the path
-    const hostAndPath = `${ host }${ path.replaceAll('%20', '') }`;
-
-    // Test host/path
-    if (!/^([\w\.@\:\/\-]+)([\d\/\w.-]+?)(.git){0,1}(\/)?$/gm.test(hostAndPath)) {
-      return message;
-    }
-
-    return undefined;
+    return message;
   };
 
   const ociRegistry: Validator = (url: string) => {
     const message = t('validation.oci.url');
 
-    if (!url) {
-      return message;
+    if (isValidStandardUrl(url, ['oci'])) {
+      return undefined;
     }
 
-    if (url.includes(' ')) {
-      return message;
-    }
-
-    const {
-      protocol,
-      host,
-      path
-    } = parse(url);
-
-    // Test duplicate protocol
-    if (!host || protocol === host) {
-      return message;
-    }
-
-    // Test oci protocol
-    if (!url.startsWith('oci://')) {
-      return message;
-    }
-
-    // Test host/path
-    if (!/^([\w\.@\:\/\-]+)([\d\/\w.-]+?)(\/)?$/gm.test(`${ host }${ path }`)) {
-      return message;
-    }
-
-    return undefined;
+    return message;
   };
 
   const version: Validator = (value: string) => {
@@ -663,6 +684,7 @@ export default function(
     trailingForwardSlash,
     url,
     genericUrl,
+    httpUrl,
     matching,
     maxLength,
     maxValue,

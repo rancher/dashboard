@@ -46,12 +46,16 @@ export default class AppClusterRepoEditPo extends PagePo {
     return new SelectOrCreateAuthPo('[data-testid="clusterrepo-auth-secret"]');
   }
 
+  gitRepoUrlInput(): LabeledInputPo {
+    return new LabeledInputPo('[data-testid="clusterrepo-git-repo-input"]');
+  }
+
   gitRepoName() {
     return this.self().get('[data-testid="clusterrepo-git-repo-input"]').invoke('val');
   }
 
   enterGitRepoName(name: string) {
-    return new LabeledInputPo('[data-testid="clusterrepo-git-repo-input"]').set(name);
+    return this.gitRepoUrlInput().set(name);
   }
 
   gitRepoBranchName() {
@@ -62,12 +66,20 @@ export default class AppClusterRepoEditPo extends PagePo {
     return new LabeledInputPo('[data-testid="clusterrepo-git-branch-input"]').set(name);
   }
 
+  helmIndexUrlInput(): LabeledInputPo {
+    return new LabeledInputPo('[data-testid="clusterrepo-helm-url-input"]');
+  }
+
   helmIndexUrl() {
     return this.self().get('[data-testid="clusterrepo-helm-url-input"]').invoke('val');
   }
 
   enterHelmIndexURL(url: string) {
-    return new LabeledInputPo('[data-testid="clusterrepo-helm-url-input"]').set(url);
+    return this.helmIndexUrlInput().set(url);
+  }
+
+  ociUrlInput(): LabeledInputPo {
+    return new LabeledInputPo('[data-testid="clusterrepo-oci-url-input"]');
   }
 
   ociUrl() {
@@ -75,7 +87,7 @@ export default class AppClusterRepoEditPo extends PagePo {
   }
 
   enterOciURL(url: string) {
-    return new LabeledInputPo('[data-testid="clusterrepo-oci-url-input"]').set(url);
+    return this.ociUrlInput().set(url);
   }
 
   ociCaBundle() {
