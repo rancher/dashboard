@@ -15,19 +15,20 @@ export default {
       required: true
     }
   },
-  data() {
-    const statusHeaders = [
-      TYPE,
-      STATUS,
-      LAST_UPDATED,
-      REASON,
-      MESSAGE
-    ];
+  computed: {
+    statusRows() {
+      return this.resource?.status?.conditions || [];
+    },
 
-    return {
-      statusRows: this.resource.status.conditions || [],
-      statusHeaders
-    };
+    statusHeaders() {
+      return [
+        TYPE,
+        STATUS,
+        LAST_UPDATED,
+        REASON,
+        MESSAGE
+      ];
+    }
   },
 
   methods: {
